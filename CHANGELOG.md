@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (30 Nov 2026)
+
+- Release carries the site bundle.
+
 ## 0.1.1 (27 Nov 2026)
 
 - Win the work: one request pipeline with lead feeds and website requests, online booking links, and quote links with signed copies.
