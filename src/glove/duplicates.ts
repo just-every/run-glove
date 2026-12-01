@@ -46,8 +46,8 @@ export function duplicatesOf(s: State, customer: Row) {
 
 export const holders = ['sites', 'enquiries', 'quotes', 'jobs', 'invoices', 'payments'] as const
 
-/** A survivor and every customer merged into it, including through earlier merges. */
-export function mergedCustomerIds(s: State, customerId: string) {
+/** The given customers and every customer merged into them, including through earlier merges. */
+export function mergedCustomerIds(s: State, roots: readonly string[]) {
   const merged = new Map<string, string[]>()
   for (const row of s.customers) {
     if (!row.mergedInto) continue
@@ -55,8 +55,10 @@ export function mergedCustomerIds(s: State, customerId: string) {
     children.push(row.id)
     merged.set(row.mergedInto, children)
   }
-  const ids = new Set([customerId])
-  for (const id of ids) for (const child of merged.get(id) ?? []) ids.add(child)
+  const ids = new Set(roots)
+  for (const id of ids) {
+    for (const child of merged.get(id) ?? []) ids.add(child)
+  }
   return ids
 }
 

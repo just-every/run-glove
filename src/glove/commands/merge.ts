@@ -45,7 +45,7 @@ export const merge: Handler = async (c, type, p) => {
       if (record.status !== 'merged') fail('MERGE_STATE', 'This merge was already undone.')
       // A job created after the merge cannot be split from its original call or site.
       const moved = new Set(record.moved.map((row: Row) => row.id))
-      const merged = new Set<string>(record.mergedIds.flatMap((id: string) => [...mergedCustomerIds(c.s, id)]))
+      const merged = mergedCustomerIds(c.s, record.mergedIds)
       const calls = new Set(c.s.conversations.filter(call => merged.has(call.customerId)).map(call => call.id))
       const newJob = c.s.jobs.find(job => job.serviceCall?.callId && !moved.has(job.id) && (calls.has(job.serviceCall.callId) || moved.has(job.siteId)))
       if (newJob) fail('CHANGED_SINCE', 'A service job created from a call depends on this merge.', { kind: 'jobs', id: newJob.id })

@@ -3,6 +3,7 @@ import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
 import { equipmentAt } from './equipment'
 import { branchIdOf, branchZone, sameBranch } from '../branches'
+import { recordBranch } from '../branch-access'
 import { priceTax } from '../sales-tax'
 import { checkDiscount, givenCents } from '../discounts'
 import { agreementVisits } from '../agreement-due'
@@ -189,6 +190,7 @@ function serviceCall(c: Context, p: any) {
   const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? callCustomer?.id), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
   if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')
   if (callCustomer && callCustomer.id !== customer.id) fail('CUSTOMER', 'Choose the current customer on the logged call.')
+  if (call && recordBranch(c.s, call) !== branchIdOf(c.s, site)) fail('BRANCH', 'Choose a site in the same branch as the logged call.')
   if (call?.jobId) fail('DUPLICATE', 'This call is already linked to a job.', { jobId: call.jobId })
   if (enquiry && enquiry.customerId !== customer.id) fail('ENQUIRY', 'That request belongs to another customer.')
   if (enquiry && ['won', 'lost'].includes(enquiry.status)) fail('ENQUIRY_STATE', `This request is already ${enquiry.status}.`)

@@ -74,6 +74,21 @@ test('BOOK-005 office creates only one job from an in-scope inbound call under c
   const newJob = await b.office.run('job.create', { ...payload, callId: pending.id })
   assert.deepEqual([newJob.customerId, newJob.title, newJob.serviceCall.callId], [current.id, pending.text, pending.id])
   await h.command('customer.unmerge', { mergeId: latestMerge.id, version: latestMerge.version }, { error: 'CHANGED_SINCE' })
+
+  // A call already recorded by a main-branch office must stay in that branch
+  // if the owner later assigns its customer to a different branch.
+  const newCustomer = await h.command('customer.save', { name: 'Unassigned caller' })
+  const mainCall = await b.office.run('conversation.log', { ...incoming, customerId: newCustomer.id, text: 'Main branch call' })
+  const northSite = await h.command('site.save', { customerId: newCustomer.id, address: '5 North St', branchId: branch.id })
+  await h.command('job.create', { callId: mainCall.id, siteId: northSite.id }, { error: 'BRANCH' })
+  const customerStream = await h.request(`/api/glove/conversation?customerId=${newCustomer.id}`)
+  const mainEntry = (await customerStream.json()).entries.find(entry => entry.id === `call:${mainCall.id}`)
+  assert.deepEqual([mainEntry.callId, mainEntry.jobId], [undefined, null])
+  await h.command('branch.limit', { operatorId: b.office.id, branchId: branch.id })
+  const northStream = await h.request(`/api/glove/conversation?customerId=${newCustomer.id}`, { as: b.office.cookie })
+  assert.equal(northStream.status, 200)
+  assert.deepEqual((await northStream.json()).entries, [])
+  await b.office.run('job.create', { callId: mainCall.id, siteId: northSite.id }, { error: 'NOT_FOUND' })
 })
 
 test('BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {
