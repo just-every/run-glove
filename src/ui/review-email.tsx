@@ -38,12 +38,14 @@ export function ReviewEmailSettings({ s, run }: { s: Glove; run: Run }) {
       }
     } finally { setPending(false) }
   }
-  const messages = (s.messages ?? []).filter(m => m.kind === 'reviewRequest' && m.customerId === customerId).sort((a, z) => z.createdAt.localeCompare(a.createdAt))
+  const customerJobIds = new Set(s.jobs.filter(job => job.customerId === customerId).map(job => job.id))
+  const messages = (s.messages ?? []).filter(m => m.kind === 'reviewRequest' && (m.customerId === customerId || customerJobIds.has(m.jobId))).sort((a, z) => z.createdAt.localeCompare(a.createdAt))
   const periodDays = b.reviewRequests?.periodDays
   const periodEnd = messages[0] && periodDays ? when(new Date(Date.parse(messages[0].createdAt) + periodDays * 86400000).toISOString(), b.timezone) : null
   const automatic = b.reviewRequests?.automatic
   return <section className="panel" aria-label="Review email" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
     <h2>Review email</h2><p>{b.reviewRequests?.enabled ? automatic ? `Automatic email enabled at ${automatic.sendTime} in each job’s branch time zone` : 'Manual email enabled' : 'Off'}</p>
+    {b.reviewRequests?.enabled && !s.mailConnected && <p>Connect customer email to send review requests.</p>}
     <details><summary>Edit review wording and period</summary>
       <form aria-label="Review email settings" onSubmit={e => { e.preventDefault(); if (approved && !stale) void act('review.configure', { ...draft, enabled: true, approved: true }, draft.automatic ? 'Saved. Automatic review email is enabled.' : 'Saved. Manual review email is enabled.') }}>
         <fieldset disabled={pending} style={{ border: 0, minWidth: 0, padding: 0 }}><legend>Uniform request for every customer</legend>
@@ -77,7 +79,6 @@ export function ReviewEmailSettings({ s, run }: { s: Glove; run: Run }) {
       <Field label="Completed and paid job">{p => <select {...p} value={jobId} onChange={e => { setJobId(e.target.value); setSendConfirmation(null); setNotice('') }}><option value="">Choose completed and paid job</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.number} · {j.title}</option>)}</select>}</Field>
       {!jobs.length && <p>No completed and paid jobs for this customer.</p>}
       {gate?.reason && <p role="status">Request unavailable: {gate.reason}.</p>}
-      {!s.mailConnected && <p>Connect customer email before requesting a review.</p>}
       <label className="check-line"><input type="checkbox" checked={confirmSend} disabled={!selected || !!gate?.reason || pending || !s.mailConnected} onChange={e => setSendConfirmation(e.target.checked ? sendBasis : null)} /> Send the saved uniform request to {customer.email || 'the current email'} for this job.</label>
       <button type="button" disabled={pending || !selected || !gate || !!gate.reason || !confirmSend || !s.mailConnected} onClick={() => void act('review.request', { jobId, confirmation: { businessVersion: b.version, customerVersion: customer.version, address: customer.email } }, '')}>Send one review email</button>
       <ul className="rows" aria-label="Review provider outcomes">{messages.map(m => <li key={m.id}><div><strong>{s.jobs.find(j => j.id === m.jobId)?.number} · {s.messageStates?.[m.id]?.text ?? 'Attempt recorded; outcome unknown'}</strong><p>{when(m.createdAt, b.timezone)} · {m.to}</p>{s.messageStates?.[m.id]?.next && <p>{s.messageStates[m.id].next}{periodEnd && <> {periodDays}-day customer period. No further request before {periodEnd}.</>}</p>}</div></li>)}</ul>

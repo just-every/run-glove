@@ -2,7 +2,7 @@ import { bump, business, event, expectVersion, fail, find, newId, oneOf, text } 
 import { authority, roleSql } from './access'
 import { invoiceBalance } from './balances'
 import { branchZone } from './branches'
-import { deliverMail, isAddress, queueEmail, requireOutboundMail } from './mail'
+import { customerMailConnected, deliverMail, isAddress, queueEmail, requireOutboundMail } from './mail'
 import { quoteEmailFooter } from './email-preferences'
 import { commit, load } from './storage'
 import { instant, localParts } from './time'
@@ -11,6 +11,7 @@ import type { Actor, Context, State, Row } from './model'
 import type { Bindings } from '../auth.server'
 
 const dayMs = 86_400_000
+const inEmailHours = (time: string) => time >= '08:00' && time < '18:00'
 const sendTimeFormat = /^(?:0[89]|1[0-7]):(?:00|15|30|45)$/
 const jobInvoices = (s: State, job: Row) => s.invoices.filter(i => i.jobId === job.id && !i.erasedAt)
 const jobVisits = (s: State, job: Row) => s.visits.filter(v => v.jobId === job.id && v.status !== 'cancelled')
@@ -29,9 +30,13 @@ function contactReason(customer: Row | undefined) {
 }
 
 function reviewPeriodEnd(s: State, customerId: string, days: number, excluding?: string) {
+  // Merging a duplicate moves its jobs but retains the original message records.
+  const jobs = new Set(s.jobs.filter(job => job.customerId === customerId).map(job => job.id))
   let end = -Infinity
   for (const m of s.messages) {
-    if (m.kind === 'reviewRequest' && m.customerId === customerId && m.id !== excluding) end = Math.max(end, Date.parse(m.createdAt) + days * dayMs)
+    if (m.kind === 'reviewRequest' && m.id !== excluding && (m.customerId === customerId || jobs.has(m.jobId))) {
+      end = Math.max(end, Date.parse(m.createdAt) + days * dayMs)
+    }
   }
   return end
 }
@@ -39,9 +44,11 @@ function reviewPeriodEnd(s: State, customerId: string, days: number, excluding?:
 export function reviewReason(s: State, job: Row, now: string) {
   const config = business(s).reviewRequests
   if (!config?.enabled) return 'disabled'
-  return contactReason(s.customers.find(customer => customer.id === job.customerId)) ??
-    (!reviewWorkReady(s, job) ? 'job must be complete and paid' :
-      Date.parse(now) < reviewPeriodEnd(s, job.customerId, config.periodDays) ? 'period already requested' : null)
+  const reason = contactReason(s.customers.find(customer => customer.id === job.customerId))
+  if (reason) return reason
+  if (!reviewWorkReady(s, job)) return 'job must be complete and paid'
+  if (Date.parse(now) < reviewPeriodEnd(s, job.customerId, config.periodDays)) return 'period already requested'
+  return inEmailHours(localParts(now, branchZone(s, job)).time) ? null : 'outside review email hours'
 }
 
 function queueReview(c: Context, job: Row, customer: Row) {
@@ -113,7 +120,7 @@ function dueAt(s: State, job: Row, at: string, excluding?: string) {
   if (s.messages.some(m => m.kind === 'reviewRequest' && m.jobId === job.id && m.id !== excluding) || !reviewWorkReady(s, job)) return null
 
   const zone = branchZone(s, job), { date, time } = localParts(at, zone)
-  if (time < automatic.sendTime || time >= '18:00') return null
+  if (time < automatic.sendTime || !inEmailHours(time)) return null
   const completedAt = [job.completedAt, ...jobVisits(s, job).map(v => v.completion?.receivedAt)].filter(Boolean).sort().at(-1)
   const invoices = jobInvoices(s, job), invoiceIds = new Set(invoices.map(i => i.id))
   const paidAt = [
@@ -136,7 +143,7 @@ export async function runReviewRequests(env: Bindings, at: string) {
   const db = env.DB
   for (let count = 0; count < 50; count++) {
     const before = await load(db), b = before.business[0], id = b?.reviewRequests?.automatic?.by
-    if (!b?.reviewRequests?.enabled || !id || !b.mail) return
+    if (!b?.reviewRequests?.enabled || !id || !await customerMailConnected(db, before)) return
     const owner = await db.prepare(`SELECT display_name AS name,version,${roleSql('?')} AS role FROM oa_operators WHERE id=? AND status='active'`).bind(id, id, id).first<{ name: string; version: number; role: string }>()
     const limit = before.branchAccess.find(r => r.id === id)
     if (!owner || owner.role !== 'owner' || (limit && limit.limited !== false)) return

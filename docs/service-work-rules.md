@@ -1023,7 +1023,7 @@ the stream is read from `GET /api/glove/conversation?customerId=` or `?jobId=` a
 
 After a job is complete and paid (owner chooses the trigger), Glove asks the customer for a Google review by text or email, at most once per owner-set period per customer, never asks a customer who opted out, and records the request and any review that the Google Business Profile connection reports. Every eligible customer gets the same wording regardless of sentiment.
 
-Automatic email starts off. The owner chooses a completion or payment trigger and a daily send time in the job’s branch time zone. The selected milestone must occur after the trigger is enabled. Glove waits until the job is both complete and fully paid, then sends at the next configured time if permission still matches the customer’s current address. Manual and automatic requests share the same period. The worker reserves at most one automatic request per job and skips jobs that qualified within a used customer period.
+Automatic email starts off. The owner chooses a completion or payment trigger and a daily send time in the job’s branch time zone. The selected milestone must occur after the trigger is enabled. Glove waits until the job is both complete and fully paid, then sends at the next configured time if permission still matches the customer’s current address. Manual and automatic requests share the same customer period across jobs and merges, and both use the branch-local 08:00–18:00 email window. The worker pauses automatic review email until the owner has connected a mail provider. It reserves at most one automatic request per job and skips jobs that qualified within a used customer period.
 
 ## COMM-009 operating rules
 
