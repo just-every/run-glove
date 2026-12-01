@@ -2,7 +2,7 @@ import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, nextNumber, type Context, type Row, type State } from '../model'
-import { lines, totals, thousandths, quantity, cents, dollars, documentDiscount } from '../money'
+import { lines, totals, thousandths, quantity, signedCents, dollars, documentDiscount } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { isMemberDiscount, memberDiscount } from '../agreements'
 import { priceTax, taxContext } from '../sales-tax'
@@ -64,7 +64,7 @@ function templateLines(c: Context, value: unknown, name: string) {
   return value.map((l: any, i: number) => {
     const at = `${name}[${i}]`, item = l?.serviceId ? find(c.s, 'services', l.serviceId) : null
     if (!item && l?.unitPrice === undefined) fail('INPUT', `${at} is a price-book item or fixes its own price.`, { field: `${at}.unitPrice` }, 400)
-    return { serviceId: item?.id ?? null, description: text(l?.description, `${at}.description`, { optional: !!item, max: 500 }), quantity: quantity(thousandths(l?.quantity ?? '1', `${at}.quantity`)), ...(l?.unitPrice !== undefined ? { unitPrice: dollars(cents(l.unitPrice, `${at}.unitPrice`)), tax: l?.tax ?? item?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE') } : {}) }
+    return { serviceId: item?.id ?? null, description: text(l?.description, `${at}.description`, { optional: !!item, max: 500 }), quantity: quantity(thousandths(l?.quantity ?? '1', `${at}.quantity`)), ...(l?.unitPrice !== undefined ? { unitPrice: dollars(signedCents(l.unitPrice, `${at}.unitPrice`)), tax: l?.tax ?? item?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE') } : {}) }
   })
 }
 

@@ -40,6 +40,13 @@ test('QUOTE-001 three options and two add-ons: the job carries exactly the chose
   // The owner saves the options as a template; the duct clean keeps its fixed price.
   const template = await h.command('template.save', { name: 'Cooling tune-up', options: options.map(o => ({ name: o.name, lines: o.lines.map(l => ({ serviceId: l.serviceId, quantity: l.quantity })) })), addOns: [{ name: 'Surge protector', lines: [{ description: 'Surge protector', unitPrice: '95.00' }] }, { name: 'Duct clean', lines: [{ description: 'Duct clean', unitPrice: '320.00', tax: 'FREE' }] }], terms: 'Valid 30 days' })
   await b.dispatcher.run('template.save', { name: 'Mine', options: [] }, { error: 'FORBIDDEN' })
+  await h.command('role.save', { name: 'Template editor', permissions: ['template.save'] }, { error: 'INPUT' })
+  const legacyRole = await h.command('role.save', { name: 'Legacy quote writer', permissions: ['quote.draft'] })
+  // Simulate the permission saved before the template command became owner-only.
+  await h.db.prepare("UPDATE glove_records SET data=json_set(data,'$.permissions[#]','template.save') WHERE kind='roles' AND id=?").bind(legacyRole.id).run()
+  const legacyWriter = await h.person('Legacy quote writer', `custom:${legacyRole.id}`)
+  assert.ok(!(await legacyWriter.state()).actor.commands.includes('template.save'))
+  await legacyWriter.run('template.save', { id: template.id, version: template.version, name: 'Mine', options: template.options }, { error: 'FORBIDDEN' })
   await h.command('service.save', { id: filter.id, version: filter.version, code: filter.code, name: filter.name, kind: 'material', unit: 'each', unitCost: '6.00', unitPrice: '21.00', tax: 'GST' })
   const second = await b.dispatcher.run('quote.draft', { customerId: b.customer.id, siteId: b.site.id, title: 'Second unit tune-up', templateId: template.id })
   const rev = second.revisions[0]
@@ -52,6 +59,11 @@ test('QUOTE-001 three options and two add-ons: the job carries exactly the chose
   await h.command('template.save', { id: template.id, version: template.version, name: 'Cooling tune-up', options: [{ name: 'Only', lines: [{ serviceId: uv.id }] }] })
   const after = (await h.state()).quotes.find(q => q.id === second.id)
   assert.deepEqual(after.revisions, second.revisions)
+  const discount = await h.command('service.save', { name: 'Loyalty discount', code: 'LOYALTY', kind: 'discount', unitPrice: '-30.00' })
+  const discounted = await h.command('template.save', { name: 'Fixed loyalty discount', options: [{ lines: [{ serviceId: b.service.id }, { serviceId: discount.id, unitPrice: '-20.00' }] }] })
+  const loyaltyQuote = await h.command('quote.draft', { customerId: b.customer.id, siteId: b.site.id, title: 'Loyalty tune-up', templateId: discounted.id })
+  assert.equal(loyaltyQuote.revisions[0].lines[1].unitPrice, '-20.00')
+  assert.equal(loyaltyQuote.revisions[0].totals.subtotal, '169.00')
   assert.deepEqual((await b.priyaPerson.state()).templates, [], 'technicians do not read templates')
 })
 

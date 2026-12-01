@@ -3,6 +3,7 @@ import type { Glove, Rec, Run } from './api'
 import { Badge, Empty, Field, Problem, money, useAction } from './controls'
 import { can } from './roles'
 import { shrink } from './photos'
+import { QuoteTemplates } from './quote-templates'
 
 // MONEY-003, MONEY-006 on the Team screen: services, materials and flat-rate tasks with
 // their cost, fixed or category-markup price, supplier part numbers, the
@@ -28,6 +29,7 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
     {owner && <ItemForm s={s} run={run} categories={categories} />}
     {owner && <Categories run={run} categories={categories} />}
     {can(s.actor, 'pricebook.import') && <ImportCsv run={run} />}
+    {can(s.actor, 'template.save') && <QuoteTemplates s={s} run={run} />}
   </section>
 }
 
