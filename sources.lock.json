@@ -5944,7 +5944,7 @@
       "executable": false
     },
     "tests/api/purchasing.test.mjs": {
-      "sha256": "d6ca614fbcf71625131cdd85622bd852037731fd83b4672cc4361bc70579bbde",
+      "sha256": "ecf7acbdfec0a3e7499ff1f2cf9dc26def2859f0926528bb073023e6cee7f757",
       "executable": false
     },
     "tests/api/push.test.mjs": {
@@ -6528,7 +6528,7 @@
       "executable": false
     },
     "tests/fixtures/peer-redaction.mjs": {
-      "sha256": "764a9a195a0a4286d8ce90742a9963990e5da5a939be8b05a178b8974871c3e5",
+      "sha256": "591cb33179f7c2c9fc441f8ac82857363b08fad3c8775b861c84b686757b8da5",
       "executable": false
     },
     "tests/fixtures/portable-maps.mjs": {

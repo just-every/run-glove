@@ -381,7 +381,7 @@ async function purchasingRemainder(h, b, { cap, filter, warehouse, job, visit, c
     const timeline = await (await h.request(`/api/glove/jobs/${job.id}/timeline`)).json()
     const queued = timeline.events.find(e => e.kind === 'email.queued' && e.subjectId === message.id)
     assert.equal(queued.actorId, b.office.id)
-    assert.ok(queued.summary.includes(`${po.number} to Synthetic supplier to ${to} through Postmark; delivery is not yet reported`))
+    assert.equal(queued.summary, `${b.office.name} queued ${po.number} to Synthetic supplier for ${to} through Postmark; delivery is not yet reported`)
     await unchanged(b.office, 'email.send', { ...payload, version: saved.version }, 'PO_STATE')
     await unchanged(b.office, 'po.save', { ...order, id: saved.id, version: saved.version }, 'PO_STATE')
     emailOrders.push(saved)
