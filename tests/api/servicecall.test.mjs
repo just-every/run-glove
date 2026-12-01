@@ -46,6 +46,19 @@ test('BOOK-005 office creates only one job from an in-scope inbound call under c
   const state = await h.state()
   assert.deepEqual(state.jobs.map(row => row.id), [job.id])
   assert.deepEqual(state.conversations.find(row => row.id === call.id), { ...call, jobId: job.id, version: call.version + 1 })
+
+  const survivor = await h.command('customer.save', { name: 'Harbourview Dental Clinic' })
+  await h.command('customer.merge', {
+    survivorId: survivor.id, mergedIds: [b.customer.id],
+    versions: { [survivor.id]: survivor.version, [b.customer.id]: state.customers.find(row => row.id === b.customer.id).version },
+  })
+  await h.restart()
+  for (const query of [`customerId=${survivor.id}`, `jobId=${job.id}`]) {
+    const response = await h.request(`/api/glove/conversation?${query}`, { as: b.office.cookie })
+    assert.equal(response.status, 200)
+    const original = (await response.json()).entries.find(entry => entry.id === `call:${call.id}`)
+    assert.deepEqual([original.callId, original.jobId, original.author], [call.id, job.id, survivor.name])
+  }
 })
 
 test('BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {

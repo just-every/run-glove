@@ -71,7 +71,7 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
     ...v.conversations.filter(x => job || site ? x.jobId && jobIds.has(x.jobId) : customerIds.has(x.customerId)).map((x): StreamEntry => {
       if (x.kind !== 'call') return { id: `note:${x.id}`, at: x.createdAt, jobId: x.jobId, kind: 'note', direction: 'internal', channel: 'note', author: x.by.name, to: null, recordedBy: x.by.name, text: x.text, delivery: 'Internal note: not sent to the customer' }
       const inbound = x.direction === 'inbound', provider = x.provider === 'twilio'
-      const canLink = !site && inbound && !x.provider && x.customerId === customer.id && (!x.jobId || sourceCalls.has(x.id))
+      const canLink = !site && inbound && !x.provider && (sourceCalls.has(x.id) || (!x.jobId && x.customerId === customer.id))
       return {
         id: `call:${x.id}`, ...(canLink ? { callId: x.id } : {}),
         at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: provider ? 'business phone' : 'phone call (logged)',

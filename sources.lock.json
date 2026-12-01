@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "src/glove/conversation.ts": {
-      "sha256": "109080e02870636c376473a02269fea12c21d9ff6db8493b91e278660dcbad7b",
+      "sha256": "8463156946b612cf2ecdd80fdc6ca75436d618ebbc2682bdf229c556ef15768a",
       "executable": false
     },
     "src/glove/costing.ts": {
@@ -5928,7 +5928,7 @@
       "executable": false
     },
     "tests/api/servicecall.test.mjs": {
-      "sha256": "347e39edcaa5d07d5edc3d111b8bcd3af7baf0e4f88cb3dcc0ee9e64bb79cdac",
+      "sha256": "4c695afa23237e440e8406c6561938324e7b0455e9fe10d3cedc0532b36d8387",
       "executable": false
     },
     "tests/api/servicetitan-memberships.test.mjs": {
