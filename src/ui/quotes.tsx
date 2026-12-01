@@ -40,7 +40,16 @@ export function Quotes({ s, run }: { s: Glove; run: Run }) {
         <section className="panel"><h2>Quotes</h2>
           {!s.quotes.length ? <Empty title="No quotes yet">Draft one from a request or with New quote.</Empty> :
             <table className="table"><thead><tr><th>Quote</th><th>Customer</th><th>Total incl. tax</th><th>Status</th></tr></thead><tbody>
-              {[...s.quotes].reverse().map(q => { const rev = q.revisions.at(-1); return <tr key={q.id} className={open === q.id ? 'selected' : ''}><td><button className="link-button" onClick={() => { setOpen(q.id); setDrafting(null) }}><span className="nowrap">{q.number}</span> · {q.title}</button></td><td>{byId(s.customers, q.customerId)?.name}</td><td>{money((q.acceptance?.totals ?? rev.totals).total)}</td><td><Badge tone={tone[q.status as keyof typeof tone] ?? 'grey'}>{q.status === 'draft' && rev.preparedBy.role === 'agent' ? 'Agent draft' : q.status[0].toUpperCase() + q.status.slice(1)}</Badge></td></tr> })}
+              {[...s.quotes].reverse().map(q => {
+                const rev = q.revisions.at(-1)
+                return <tr key={q.id} className={open === q.id ? 'selected' : ''}>
+                  <td><button className="link-button" onClick={() => { setOpen(q.id); setDrafting(null) }}><span className="nowrap">{q.number}</span> · {q.title}</button></td>
+                  <td>{byId(s.customers, q.customerId)?.name}</td><td>{money((q.acceptance?.totals ?? rev.totals).total)}</td>
+                  <td><Badge tone={tone[q.status as keyof typeof tone] ?? 'grey'}>{q.status === 'draft' && rev.preparedBy.role === 'agent' ? 'Agent draft' : q.status[0].toUpperCase() + q.status.slice(1)}</Badge>
+                    {q.status === 'draft' && rev.n === 1 && q.fieldQuote?.outsideRange && <> <Badge tone="gold">Outside field pricing bounds</Badge></>}
+                  </td>
+                </tr>
+              })}
             </tbody></table>}
         </section>
         <SourceReport s={s} />
@@ -153,6 +162,7 @@ function QuoteDraft({ s, run, enquiryId, done }: { s: Glove; run: Run; enquiryId
 
 function QuoteDetail({ s, quote, run }: { s: Glove; quote: Rec; run: Run }) {
   const rev = quote.revisions.at(-1)
+  const fieldJob = byId(s.jobs, quote.fieldQuote?.jobId)
   const [revising, setRevising] = useState(false), [validUntil, setValidUntil] = useState('')
   const [options, setOptions] = useState<Block[]>(blocksOf(rev).options), [addOns, setAddOns] = useState<Block[]>(blocksOf(rev).addOns)
   const [choice, setChoice] = useState<Choice>({ optionId: '', addOnIds: [] })
@@ -175,6 +185,7 @@ function QuoteDetail({ s, quote, run }: { s: Glove; quote: Rec; run: Run }) {
   return <section className="panel" aria-labelledby="quote-title">
     <h2 id="quote-title">{quote.number} · {quote.title}</h2>
     <p>{byId(s.customers, quote.customerId)?.name} · {byId(s.sites, quote.siteId)?.address}</p>
+    {quote.fieldQuote && <p className="muted">{quote.fieldQuote.kind === 'changeOrder' ? 'Field change order' : 'Field quote'}{fieldJob ? ` for ${fieldJob.number}` : ''}.{quote.fieldQuote.outsideRange && <> <Badge tone="gold">Original draft outside field pricing bounds</Badge> ({quote.fieldQuote.policy.minPercent}%–{quote.fieldQuote.policy.maxPercent}% of book price).</>}</p>}
     <QuoteAssessment quote={quote} />
     <QuoteFollowupTasks s={s} quote={quote} run={run} />
     <h3>Revision {rev.n} <Badge tone={rev.approval ? 'green' : 'gold'}>{rev.approval ? `Price approved by ${rev.approval.name}` : 'Price not approved'}</Badge></h3>

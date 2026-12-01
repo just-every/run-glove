@@ -65,6 +65,10 @@
 .tech-app .center { text-align: center; }
 .tech-app .actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .tech-app .completion .actions .complete { flex: 1 1 100%; }
+.tech-app .field-quote-option { min-width: 0; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.tech-app .field-quote-option legend { font-weight: 650; }
+.tech-app .field-quote-line + .field-quote-line { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tech-app .field-quote-option .actions { margin-top: 8px; }
 @media (max-width: 599px) { .tech-app { font-size: 16px; } .tech-app .card { padding: 18px 16px; } .tech-app .material-form { grid-template-columns: 1fr; } }
 @media (max-width: 479px) {
   /* The phone's header keeps the lockup, the person's initials and Sign out on one line. */
