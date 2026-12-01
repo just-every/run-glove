@@ -3074,14 +3074,15 @@ Core · target · **partial** · From TEAM-003 · Register R-15, R-16, R-17
 
 Core · target · **partial**
 
-**Requirement.** The owner's home shows today's jobs and their state, technicians on the clock, revenue booked and paid today, open quotes, unbilled completed jobs, receivables and agreements due. The [operating rules](docs/service-work-rules.md#report-001-operating-rules) retain the record formats and calculations.
+**Requirement.** The owner's home shows today's jobs and their state, technicians on the clock, revenue booked and paid today, open quotes, unbilled completed jobs, receivables and agreements due. Today's staff-recorded cash and check totals include recorded refunds and appear separately from Stripe test activity. The [operating rules](docs/service-work-rules.md#report-001-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. A fixture with a fixture day checks every figure against the records it summarizes (today's tiles; each later tile is checked by its own clause's acceptance).
 2. PLAN-005, PLAN-012, PLAN-013 fixed-monthly invoices inherit its ct-approved period-end issue date, separate approval time, later-of-period/approval due-date basis, approval-gated aging and frozen report/export dates; preexisting documents keep their original basis.
+3. With Stripe disconnected, a browser journey records cash and check receipts and a refund, checks the exact net totals for the business's local date after reload, and verifies that credits and allocations leave those totals unchanged. A route fixture verifies that retained Stripe test payments and tips are reported separately.
 
-**Evidence.** `src/glove/dashboard.ts`, `src/glove/api.ts`, `src/ui/today.tsx`, `tests/browser/journey.spec.ts`, `tests/api/security.test.mjs`
-**Gap.** The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — A fixture with a fixture day checks every figure against the records it summarizes (today's tiles; each later tile is checked by its own clause's acceptance).; point 2 — PLAN-005, PLAN-012, PLAN-013 fixed-monthly invoices inherit its ct-approved period-end issue date, separate approval time, later-of-period/approval due-date basis, approval-gated aging and frozen report/export dates; preexisting documents keep their original basis. See docs/contract/DONE-AUDIT.md for each named outcome.
+**Evidence.** `src/glove/dashboard.ts`, `src/glove/api.ts`, `src/ui/today.tsx`, `tests/browser/journey.spec.ts`, `tests/api/security.test.mjs`. Point 3 is covered by `tests/browser/today-collections.spec.ts` (local date, receipts and refunds after reload, unchanged totals after credit and allocation) and `tests/api/payments.test.mjs` (separate Stripe test payments and tips after disconnect).
+**Gap.** Complete proof remains open for point 1 (all dashboard figures) and point 2 (fixed-monthly invoice date rules). See docs/contract/DONE-AUDIT.md for the earlier audit.
 
 #### REPORT-002 — Job, revenue, technician and lead reports
 

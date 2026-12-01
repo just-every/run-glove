@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "a1b9895f9bdab23c1614017d6589aea6f65c6c1dfbcc3b9d59dd83eff399d1d3",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "9560c254cba59d25c43fc12b28c7232368667dca0a0e2a8a84a1cf91382c13ef",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "cfe481cbb38caf579caccc6b7e8ec01c6344b1dfd5fbc3225844d9596d2a1f5e",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "af7d359f99f62daabe5326ac8a115a033e536aaeb82db3facf2e2d2a23aa43ba",
       "executable": false
     },
     "docs/site.json": {
