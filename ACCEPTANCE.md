@@ -9,9 +9,9 @@ The primary journey: Capture the customer request, quote and book the work, disp
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 46 | 175 | 16 | 237 |
-| Agent surface | 1 | 12 | 13 | 26 |
+| Agent surface | 1 | 13 | 12 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 47 | 188 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -3825,7 +3825,7 @@ Core · push-further · **partial** · Cites BASE-AUDIT-001, BASE-ROLE-001
 
 #### SURFACE-001 — Service-work registry coverage
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-013 · Register R-5, R-6, R-7, R-8
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-013 · Register R-5, R-6, R-7, R-8
 
 **Requirement.** The service coordinator exposes the table’s service-work jobs through the same action registry used by Glove screens and embedded agents.
 
@@ -3834,8 +3834,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-002, BASE
 2. Quote, dispatch, invoice and maintenance fixtures yield the same Glove revision and business outcome through their UI action and tool.
 3. The existing embedded front-office, collection, quote, callback and brief workflows identify their calls by these registry jobs.
 
-**Evidence.** None.
-**Gap.** The service-work MCP mapping, computed-class fixtures and company-policy conformance journey are unbuilt.
+**Evidence.** `src/glove/agent-door/quotes.ts`, `agent-surface.json`, `tests/agent-native-quotes.mjs`
+**Gap.** A scoped coordinator drafts a quote from a request under company policy. Native parity checks cover line totals, sales tax and one replay-safe draft awaiting price approval. Full Core discovery, dispatch, invoice and maintenance parity, and the embedded workflow mappings remain open.
 
 #### SURFACE-002 — The linked service-work resources
 

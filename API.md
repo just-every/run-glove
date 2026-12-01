@@ -628,10 +628,11 @@ readback commands and their remaining provider boundaries.
 
 The shared MCP and company-policy door is documented in
 [Company agent door](docs/agent-door.md). Price-book reads expose the native `businessRevision` for category and bulk-price
-preconditions, and service `version` for item preconditions. The declared scope currently covers
-internal price-book inspection and updates, category markup and bulk price
-adjustment, using the sponsor's current native authority. Customer, provider,
-payment and coordinator-week work is not yet registered. Native integration
-tokens retain the API-002 door and its original purpose; no email match turns
-one into a Business sponsor. `/agents` is the signed-in person's policy,
-Pause, review and audit door.
+preconditions, and service `version` for item preconditions. The registry covers
+internal price-book work and `glove.quotes.prepare`. The quote tool requires
+`quotes:write`, `enquiryId`, `title`, and the desk's `lines`, `options` or `templateId`.
+Send an `idempotency_key` and use the request's version as `expected_revision`
+when drafting from a previously read request. The tool returns the draft ID,
+revision, currency and priced options and add-ons. The desk uses its existing
+price approval action. Native integration tokens retain the API-002 door.
+`/agents` is the signed-in person's policy, Pause, review and audit door.

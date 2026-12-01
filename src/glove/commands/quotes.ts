@@ -14,7 +14,7 @@ import type { Handler } from './types'
 // recorded with how it was given. A changed price is a new revision that needs
 // its own approval; an accepted quote is frozen.
 
-const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
+const who = (c: Context) => ({ id: c.actor.agentDoor?.agentId ?? c.actor.id, name: c.actor.name, role: c.actor.agentDoor ? 'agent' : c.actor.role })
 
 /** Record a person's decision on agent- or person-prepared work, with the exact version decided. */
 export function approval(c: Context, subjectKind: string, subject: Row, label: string, revision: number, preparedBy: unknown, decision: 'approved' | 'declined', note = '') {

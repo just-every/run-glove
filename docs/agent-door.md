@@ -9,7 +9,7 @@ never grants authority. Native sessions retain their Origin and CSRF checks.
 
 ## Current service-coordinator scope
 
-The current registry is deliberately limited to internal price-book work:
+The registry covers internal price-book work and request-based quote drafts.
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ The current registry is deliberately limited to internal price-book work:
 | `glove.pricebook.update` | `service.save` for an existing item | standard | MONEY-003, FIELD-002, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.category` | `pricebook.category` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.adjust` | `pricebook.adjust` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
+| `glove.quotes.prepare` | `quote.draft` from an existing request | standard | GLOVE-03, QUOTE-001, SURFACE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.events.list` | Base's built-in retained-door events | standard | BASE-AGENT-010 |
 
 The price-book records are `glove://services/{id}` and
@@ -30,7 +31,7 @@ change a customer's frozen quote, invoice, agreement or decision. There are no
 payment, outbound-provider, spend, native Undo or queue-continuation tools.
 No provider network edge is declared because these tools make no provider call.
 
-Mutations require native Owner authority without branch limits. They use the
+Price-book mutations require native Owner authority without branch limits. They use the
 same native handlers, permission checker and atomic storage guard as the desk.
 They compute affected-item facts with the same pure native preparation that proposes the write, fence that classified record snapshot at commit, and retain the native record revision, once-only command outcome, timeline and
 `<agent> for <person>` attribution. `expected_revision` refuses stale work;
@@ -42,6 +43,16 @@ or rolls unrelated recurring work forward during a price-book action.
 If native storage preparation would also stop expired client follow-up tasks,
 the tool refuses with `native_housekeeping_required` and changes nothing. A
 person completes that native housekeeping before retrying the price-book work.
+
+Quote preparation requires `quotes:write` and the sponsor's current `quote.draft`
+permission for the request's branch. Pass the request's `enquiryId`, a `title`,
+the same `lines`, `options` or `templateId` the desk uses, and an `idempotency_key`.
+`expected_revision` checks the request's version. Native pricing applies the
+company's tax settings and discount rules. The result includes the draft ID,
+revision and totals per option and add-on. The desk can open the draft and
+approve its price. Company policy decides whether the agent can prepare it.
+Customer erasure redacts shared quote decisions and receipts in the native
+privacy transaction. Erased calls replay as tombstones during the replay window.
 
 ## People and approvals
 
@@ -64,18 +75,8 @@ present. No native approval or reversal is fabricated by an adapter.
 
 ## Remaining coordinator work
 
-This is a partial adoption, not the full coordinator surface. Customer, request,
-quote, job, dispatch, field evidence, invoice, payment, agreement, conversation,
-privacy, payroll and provider-bearing work remains outside this registry. The
-existing native doors keep their own authority; their existence is not MCP
-support. The ct surface's broader tool names, classes, resource graph and seeded
-service-week journey are not claimed here.
-
-Base's adoption contract requires a client-custody mapping and an agreed
-redaction and atomic erasure fence before retaining client-bearing arguments,
-results, summaries, audit and replay content. It supplies no generic client
-custody adapter at this runtime revision. Those tools must remain closed until
-the custody integration preserves DATA-001's native erasure obligations.
+The broader coordinator surface still requires custody mappings for its
+customer, dispatch, invoice, payment, communication and provider workflows.
 Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
 and spend enforcement are undeclared optional families. The pinned Base runtime
 unconditionally installs `glove.events.list`; this compatibility entry is not a

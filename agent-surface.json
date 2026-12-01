@@ -60,6 +60,13 @@
       ]
     },
     {
+      "name": "glove.quotes.prepare",
+      "scope": "quotes:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["GLOVE-03", "QUOTE-001", "SURFACE-001", "BASE-AGENT-002", "BASE-AGENT-006", "BASE-AGENT-012"]
+    },
+    {
       "name": "glove.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -252,6 +259,17 @@
       }
     },
     {
+      "id": "prepare_quote",
+      "tool": "glove.quotes.prepare",
+      "args": {
+        "enquiryId": { "$fixture": "quoteRequest", "pointer": "" },
+        "title": "Replace air filter",
+        "lines": [{ "description": "Filter replacement", "quantity": "1.5", "unitPrice": "25.01" }]
+      },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }],
+      "target": { "kind": "enquiry", "id": { "$fixture": "quoteRequest", "pointer": "" } }
+    },
+    {
       "id": "events",
       "tool": "glove.events.list",
       "args": {
@@ -269,6 +287,7 @@
       "initializer": "tests/initialize-agent-owner.mjs"
     },
     "journey": "tests/agent-native-journey.mjs",
+    "fixtures": { "module": "tests/agent-quote-fixtures.mjs" },
     "replayAdmission": {
       "prepare": [
         "catalogue",

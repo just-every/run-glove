@@ -9,7 +9,7 @@ export default async function ({ request, origin, claim, displayName, returnTo }
     if (!result.ok || !body.ok) throw Error('Native price-book fixture preparation failed')
     return body.result
   }
-  await command('business.save', { name: 'Avery Field Service', timezone: 'America/Chicago', currency: 'USD' })
+  await command('business.save', { name: 'Avery Field Service', timezone: 'America/Chicago', currency: 'USD', taxSettings: { jurisdictions: [{ id: 'tx', name: 'Austin combined', rate: '8.25', zips: ['78704'], taxLabor: false }] } })
   await command('service.save', { code: 'FILTER', name: 'Replace air filter', kind: 'material', category: 'Parts', unitCost: '12.00', unitPrice: '25.00', tax: 'TAXABLE' })
   return response
 }

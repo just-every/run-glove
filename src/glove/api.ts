@@ -604,7 +604,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     // The import journal commits before its batch record is settled below.
     // Keep the original schedule for the notification after that final commit.
     const notificationBefore = before
-    const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none' })
+    const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none', ...(type === 'privacy.erase' ? { agentErasureSecret: env.SESSION_SECRET } : {}) })
     let c = fresh(), result: unknown
     if (actor.role === 'agent' && before.business[0]?.agentsPaused) fail('PAUSED', 'The owner has paused every agent.', null, 403)
     result = await inBranch(c, async () => {
