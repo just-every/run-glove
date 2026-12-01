@@ -17,7 +17,7 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
     let cookie = b.priyaPerson.cookie
     let allowState = true
     let loseReply = false
-    let holdNextState: (() => Promise<void>) | undefined
+    let holdNextState: ((actorId: string) => Promise<void>) | undefined
     const attempts: { id: string; status: number }[] = []
     const readQueue = (): Promise<Queued[]> => phone.evaluate(() => JSON.parse(localStorage.getItem('glove.outbox') ?? '[]'))
     const renewSession = async (person: { session: { operator: { email: string } } }) => {
@@ -56,11 +56,12 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
         }
       }
       const headers = Object.fromEntries(response.headers)
+      const body = Buffer.from(await response.arrayBuffer())
       if (hold) {
-        await hold()
+        await hold(JSON.parse(body.toString()).actor.id)
         headers['x-glove-test-delayed-state'] = '1'
       }
-      await route.fulfill({ status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) })
+      await route.fulfill({ status: response.status, headers, body })
     })
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     await gotoHarness(phone, process.env.GLOVE_OPEN)
@@ -170,27 +171,35 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
     }
 
     await test.step('a delayed state response cannot restore the previous technician after a sign-in change', async () => {
-      const held = Promise.withResolvers<void>()
+      await phone.evaluate(() => {
+        const fetchFromPage = window.fetch
+        window.fetch = async (...args) => {
+          const response = await fetchFromPage.call(window, ...args)
+          if (response.headers.has('x-glove-test-delayed-state')) {
+            const body = await response.json()
+            response.json = async () => body
+            // Observe the delivery after the app's promise continuations run.
+            setTimeout(() => { document.documentElement.dataset.delayedStateDelivered = 'true' }, 0)
+          }
+          return response
+        }
+      })
+      const held = Promise.withResolvers<string>()
       const release = Promise.withResolvers<void>()
-      holdNextState = () => { held.resolve(); return release.promise }
-      let oldRequest: ReturnType<typeof phone.waitForResponse>
+      holdNextState = (actorId) => { held.resolve(actorId); return release.promise }
       try {
         await phone.evaluate(() => { location.hash = 'before-switch' })
-        await held.promise
+        expect(await held.promise).toBe(b.priyaPerson.id)
         // A sign-in in another tab changes the credentials of subsequent requests.
         await renewSession(b.tomPerson)
         await phone.evaluate(() => { location.hash = 'after-switch' })
         await expect(phone.getByText('Tom Brooks', { exact: true })).toBeAttached()
-        oldRequest = phone.waitForResponse(response => response.headers()['x-glove-test-delayed-state'] === '1')
       } finally { release.resolve() }
-      const oldResponse = await oldRequest
-      await oldResponse.finished()
-      expect((await oldResponse.json()).actor.id).toBe(b.priyaPerson.id)
-      await phone.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-      expect(await phone.getByText('Tom Brooks', { exact: true }).count()).toBe(1)
-      await expect(phone.getByText(job.title)).toHaveCount(0)
+      await expect(phone.locator('html')).toHaveAttribute('data-delayed-state-delivered', 'true')
       expect(await phone.evaluate(() => JSON.parse(localStorage.getItem('glove.day') ?? 'null')?.actorId)).toBe(b.tomPerson.id)
-    })
+      await expect(phone.getByText('Tom Brooks', { exact: true })).toBeAttached()
+      await expect(phone.getByText(job.title)).toHaveCount(0)
+    }, { timeout: 30_000 })
 
     await test.step('a new sign-in losing its first state response cannot open the previous cached day', async () => {
       await freshSignIn(b.priyaPerson)

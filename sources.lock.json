@@ -6100,7 +6100,7 @@
       "executable": false
     },
     "tests/browser/offline-capture.spec.ts": {
-      "sha256": "8340dc00b85a25d8e5a2aa9a960abc0e54a1a3042b07bf6f508f42929598b654",
+      "sha256": "923a98b6fb690d1be962c0aa4431aaae06a8b5078cee4fe042c602a255c7f3d4",
       "executable": false
     },
     "tests/browser/phone-desk.ts": {
