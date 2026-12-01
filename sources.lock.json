@@ -6052,7 +6052,7 @@
       "executable": false
     },
     "tests/browser/due-visit-offers.spec.ts": {
-      "sha256": "9831a8cea3d91b0a6a27291075c48e1094a0f40d29dc5b7107fd564e42e25654",
+      "sha256": "9220020edb43b2fc2ad9b0fba6724b758a36816099641b05508df00e6399ebcf",
       "executable": false
     },
     "tests/browser/due-visits.spec.ts": {
