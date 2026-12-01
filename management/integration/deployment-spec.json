@@ -354,6 +354,12 @@
       "name": "0061_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0062_customer_hub.sql",
+      "sha256": "bbf82bbd97ce619541a0dc749302a264980354e30724b3d094fab58f531a67b7",
+      "sql": "-- One reusable bearer per customer. Only its hash is kept, outside the backup.\nCREATE TABLE glove_customer_hub_secrets (\n  customer_id TEXT PRIMARY KEY,\n  id TEXT NOT NULL UNIQUE,\n  hash TEXT NOT NULL UNIQUE,\n  issuer_id TEXT NOT NULL,\n  expires_at TEXT NOT NULL\n);\n\nCREATE TRIGGER glove_customer_hub_delete AFTER DELETE ON glove_records\nWHEN OLD.kind='customers'\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE customer_id=OLD.id;\nEND;\n\nCREATE TRIGGER glove_customer_hub_withdraw AFTER UPDATE OF data ON glove_records\nWHEN NEW.kind='customers' AND (\n  json_extract(NEW.data,'$.erasedAt') IS NOT NULL OR\n  json_extract(NEW.data,'$.mergedInto') IS NOT NULL OR\n  json_extract(NEW.data,'$.archived')=1 OR\n  json_extract(OLD.data,'$.email') IS NOT json_extract(NEW.data,'$.email')\n)\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE customer_id=NEW.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

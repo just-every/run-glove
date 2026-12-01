@@ -606,8 +606,10 @@ The customer opens `/customer-hub#token=<bearer>`. The page sends an
 `Authorization: Bearer <bearer>` header to `GET /api/glove/public/customer-hub`.
 The installation and link determine the customer. The response contains their
 sent or decided quotes, future booked visits, approved invoices and confirmed
-payment receipts. Inactive links return the same 404. Activity and the business
-export keep issuance, access and revocation facts. Installation archives
+payment receipts, with the remaining link lifetime in `expiresInMs`. The page
+rechecks access on focus and clears the displayed records when the link expires.
+Inactive links return the same 404. Activity and the business export keep
+issuance, access and revocation facts. Installation archives
 exclude the link credentials.
 
 
