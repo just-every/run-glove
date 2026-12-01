@@ -2305,7 +2305,7 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-1
 **Acceptance.**
 1. A fixture advances a clock through the schedule for two invoices, pays one after the first reminder, and checks it received nothing more.
 
-**Evidence.** `tests/api/reminders.test.mjs` covers zero balance, disputes and aging. `tests/browser/reminders.spec.ts` records and withdraws consent for the billing email on Customers, pauses and resumes reminders on Invoices, and checks provider attempts and the disputed invoice in aging after advancing the fixture clock.
+**Evidence.** `tests/api/reminders.test.mjs` covers zero balance, disputes and aging. `tests/browser/reminders.spec.ts` records and withdraws consent on Customers, checks that consent stays tied to the previous billing email after an address change, verifies the fallback address needs its own consent, pauses and resumes reminders on Invoices, and checks provider attempts and the disputed invoice in aging after advancing the fixture clock.
 **Gap.** Customer payment links under PAY-002 and RL-106, payment-reminder SMS under COMM-002, and live provider proof remain open. RL-102 covers shared consent and quiet-hours policy.
 
 #### PAY-006 — Consumer financing through Wisetack

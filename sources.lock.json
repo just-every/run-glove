@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "08820650bd8f01846186c4169df7af52e25c198715cf67820b7c73053f4a0d5e",
+      "sha256": "bf43b97200872195ceeb5525ac3ede88c84504c799a6d275ea61563843534574",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6c5c31b65d0fa14b9d19c791abc901c6ea14dc6cc09776f0ef29ebecff8d7693",
+      "sha256": "beedb5ae049568ae29f118387759e01fffd8b262c047ad768b7fbc1f2b01cab1",
       "executable": false
     },
     "DEMO.md": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "921325218fcb1ee165059d15e85e116221094244b71fd58622f467da44f08b86",
+      "sha256": "1e2fadca40c1b11e96e474ea11c6bca770fe9109e4b3b3f062315c0b9f0df7c8",
       "executable": false
     },
     "docs/voice.md": {
@@ -5384,7 +5384,7 @@
       "executable": false
     },
     "src/ui/payment-reminders.tsx": {
-      "sha256": "b4338ae53cd1474cf7e0530390833877cf4eacd57e63b0dec4e81d3e92071c96",
+      "sha256": "e8cf468261d7ea150224baddeed14f35abf389f1dc158002cb4cab7cb658bb56",
       "executable": false
     },
     "src/ui/payouts.tsx": {
@@ -6132,7 +6132,7 @@
       "executable": false
     },
     "tests/browser/reminders.spec.ts": {
-      "sha256": "776336c62a37f408756f51a03a6053a550930099511d5bac78e2c30e518763fd",
+      "sha256": "07e839ff4572661f82a81381f3441594d5906f87c803ecc005a0fa4d8e5d6b1d",
       "executable": false
     },
     "tests/browser/revenue.spec.ts": {

@@ -8,17 +8,14 @@ function canManageReminders(s: Glove, command: string) {
 }
 
 export function PaymentReminderConsent({ s, customer, run }: { s: Glove; customer: Rec; run: Run }) {
-  const [reference, setReference] = useState('')
   const { error, act } = useAction()
   if (!canManageReminders(s, 'reminder.consent') || customer.mergedInto) return null
 
   const address = customer.apEmail || customer.email
   const consent = customer.automaticEmail?.payments
   const active = consent?.enabled === true && consent.address === address
-  const canRecord = Boolean(address) && !active
-  const canWithdraw = consent?.enabled === true
-  const save = (enabled: boolean) => act(run('reminder.consent', {
-    customerId: customer.id, version: customer.version, purpose: 'payments', enabled, reference: reference.trim(),
+  const save = (enabled: boolean, reference: string) => act(run('reminder.consent', {
+    customerId: customer.id, version: customer.version, purpose: 'payments', enabled, reference,
   }))
 
   return <section className="panel" aria-label="Payment reminder consent">
@@ -27,15 +24,18 @@ export function PaymentReminderConsent({ s, customer, run }: { s: Glove; custome
     <p role="status">{active ? 'Consent recorded for the current billing email.' :
       consent?.enabled ? 'Consent was recorded for a different billing email.' :
       consent ? 'Consent withdrawn.' : 'No consent recorded.'}</p>
-    {(canRecord || canWithdraw) && <form onSubmit={e => { e.preventDefault(); void save(canRecord) }}>
-      <Field label="Consent or withdrawal reference">{p => <input {...p} value={reference} onChange={e => setReference(e.target.value)} maxLength={300} required />}</Field>
-      <div className="actions">
-        <button type="submit" disabled={!reference.trim()}>{canRecord ? 'Record consent' : 'Withdraw consent'}</button>
-        {canRecord && canWithdraw && <button type="button" disabled={!reference.trim()} onClick={() => void save(false)}>Withdraw consent</button>}
-      </div>
-    </form>}
+    {address && !active && <ConsentForm key="record" enable onSubmit={save} />}
+    {consent?.enabled && <ConsentForm key="withdraw" enable={false} onSubmit={save} />}
     <Problem error={error} />
   </section>
+}
+
+function ConsentForm({ enable, onSubmit }: { enable: boolean; onSubmit: (enable: boolean, reference: string) => void }) {
+  const [reference, setReference] = useState('')
+  return <form onSubmit={e => { e.preventDefault(); if (reference.trim()) onSubmit(enable, reference.trim()) }}>
+    <Field label={enable ? 'Consent reference' : 'Withdrawal reference'}>{p => <input {...p} value={reference} onChange={e => setReference(e.target.value)} maxLength={300} required />}</Field>
+    <div className="actions"><button type="submit" disabled={!reference.trim()}>{enable ? 'Record consent' : 'Withdraw consent'}</button></div>
+  </form>
 }
 
 export function InvoiceReminderDispute({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }) {
@@ -57,7 +57,7 @@ export function InvoiceReminderDispute({ s, invoice, run }: { s: Glove; invoice:
       }))
     }}>
       <Field label={active ? 'Resolution reason' : 'Dispute reason'}>{p => <input {...p} value={reason} onChange={e => setReason(e.target.value)} maxLength={500} required />}</Field>
-      <div className="actions"><button type="submit" disabled={!reason.trim()}>{active ? 'Resolve dispute and resume reminders' : 'Record dispute and pause reminders'}</button></div>
+      <div className="actions"><button type="submit" disabled={!reason.trim()}>{active ? 'Resolve dispute' : 'Record dispute and pause reminders'}</button></div>
     </form>
     <Problem error={error} />
   </section>
