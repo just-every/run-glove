@@ -2068,7 +2068,7 @@
       "executable": false
     },
     "src/glove/commands/setup.ts": {
-      "sha256": "2c498c47afaf9f4baa0d5f0c3b3d27a8b8bc9f3275e3dda42b5a7a5b7667c3a7",
+      "sha256": "3c014bdd9071286c69cb59fe6edc83fb548aa3a29ae3f5dda5f889df0fbcf9f4",
       "executable": false
     },
     "src/glove/commands/stock.ts": {
@@ -2172,7 +2172,7 @@
       "executable": false
     },
     "src/glove/field-quotes.ts": {
-      "sha256": "359b85857cab47f992155cfb47422ade0131e3d3c324d95e4ea3bddc0db72351",
+      "sha256": "5f9ab5aeb325ca6a7a8f6ec45fbee1ba266160d88bdfe2593fc48d2df2cf689d",
       "executable": false
     },
     "src/glove/financing.ts": {
@@ -5808,7 +5808,7 @@
       "executable": false
     },
     "tests/api/options.test.mjs": {
-      "sha256": "adc3e97357f0a51b208f82f61bb4d0be8d8763895f3c73d0f6620203ea2035da",
+      "sha256": "7b897d30394aab296ff67543671b215fbb8ab3d78e9b99377fd810c8cac55245",
       "executable": false
     },
     "tests/api/payments.test.mjs": {

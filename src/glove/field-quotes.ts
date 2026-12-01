@@ -24,7 +24,7 @@ export function fieldQuoteView(s: State, actor: Actor, visitId: unknown) {
   return {
     visitId: visit.id, policy: tech.fieldPricing,
     services: s.services.filter(x => !x.archived).map(({ id, code, name, description, unit, unitPrice, tax }) => ({ id, code, name, description, unit, unitPrice, tax })),
-    quotes: s.quotes.filter(q => !q.erasedAt && q.fieldQuote?.technicianId === tech.id && q.fieldQuote?.visitId === visit.id).map(q => visibleCosts(q, actor)),
+    quotes: s.quotes.filter(q => !q.erasedAt && q.fieldQuote?.technicianId === tech.id && q.fieldQuote?.visitId === visit.id && q.revisions[0]?.preparedBy?.id === actor.id).map(q => visibleCosts(q, actor)),
   }
 }
 
