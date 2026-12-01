@@ -195,7 +195,8 @@ const documentHash = document => createHash('sha256').update(orderedJson(documen
 async function start(root, port) {
   const runtime = child(root, ['dev', '--foreground', '--port', String(port), '--no-queue'])
   try {
-    const deadline = Date.now() + 120000
+    // Cold Vite and Worker startup shares the same allowance as browser verification.
+    const deadline = Date.now() + 10 * 60_000
     while ((!runtime.output().includes('RER_READY') || !runtime.output().includes('RER_OPEN')) && Date.now() < deadline) {
       if (runtime.proc.exitCode !== null) throw Error(clean(runtime.output()).slice(-3000))
       await new Promise(r => setTimeout(r, 200))
