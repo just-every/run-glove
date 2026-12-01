@@ -35,6 +35,8 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 If automatic Node or pnpm downloads fail and npm works, use the
 [runtime fallback](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail) and
 repeat `rer dev`.
+If Linux container setup fails after claiming the owner, see the
+[subreaper launch](RUN-LOCALLY.md#when-linux-container-setup-fails-after-claiming-the-owner).
 
 ## Run it locally
 
@@ -113,6 +115,9 @@ flags, private state, deployment inputs and remote limitations.
 Glove builds on Base owner/operator auth, D1 and mail. Its field-service
 commands live in `src/glove/`, its desk and technician screens in `src/ui/`,
 and scheduled jobs are registered in `src/server.ts`.
+Read [ADAPT.md](ADAPT.md) for business settings, custom fields, customer-facing
+branding and a reproducible example. Keep business-specific choices in the
+example or the owner's installation.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

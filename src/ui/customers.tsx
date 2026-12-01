@@ -12,7 +12,7 @@ import { can } from './roles'
 import { ExpiringWarranties, SiteEquipment } from './equipment'
 import { PropertyHistory, matches } from './property-history'
 import { ServiceCallForm } from './service-call'
-import { CustomValues, CustomerTags, FieldSettings, MarketingConnect, Segments } from './custom-fields'
+import { CustomFieldInputs, CustomValues, CustomerTags, FieldSettings, MarketingConnect, Segments } from './custom-fields'
 import { Duplicates } from './duplicates'
 import { Conversation } from './conversation'
 import { CustomerAgreements } from './agreements'
@@ -30,34 +30,39 @@ export function Customers({ s, run, focus }: { s: Glove; run: Run; focus?: strin
   const [open, setOpen] = useState<string | null>(focus || null)
   const [query, setQuery] = useState('')
   const customer = byId(s.customers, open)
-  const found = s.customers.filter(c => !c.mergedInto && matches(s, c, query))
+  const fields = (s.customFields ?? []).filter(f => f.record === 'customers' && !f.archived)
+  const found = s.customers.filter(c => !c.mergedInto && matches(s, c, query, fields))
   return <div className="page">
     <section className="titlebar"><div><h1>Customers</h1><p className="subtitle">Who you work for and where</p></div>
       <div className="date-actions">{s.actor.reads.includes('export') && <a className="button" href="/api/glove/customers.csv" download>Export CSV</a>}{can(s.actor, 'customer.save') && <button className="primary" onClick={() => setOpen('new')}>New customer</button>}</div></section>
     <div className="two-col">
       <div><ExpiringWarranties s={s} /><section className="panel"><h2>Customers</h2>
-        {s.customers.length > 0 && <Field label="Search customers" hint="Name, phone, email or address">{p => <input {...p} type="search" value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
-        {!s.customers.length ? <Empty title="No customers yet">Add your first customer, or bring them in from ServiceM8 or a CSV under More.</Empty> : !found.length ? <Empty title="No customer matches">Try part of a phone number, a street or a name.</Empty> :
+        {s.customers.length > 0 && <Field label="Search customers" hint={fields.length ? 'Name, phone, email, address or custom field value' : 'Name, phone, email or address'}>{p => <input {...p} type="search" value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
+        {!s.customers.length ? <Empty title="No customers yet">Add your first customer, or bring them in from ServiceM8 or a CSV under More.</Empty> : !found.length ? <Empty title="No customer matches">Try a different search.</Empty> :
           <table className="table"><thead><tr><th>Customer</th><th>Contact</th><th>Sites</th></tr></thead><tbody>
-            {found.map(c => <tr key={c.id} className={open === c.id ? 'selected' : ''}><td><button className="link-button" onClick={() => setOpen(c.id)}>{c.name}</button>{c.archived && <> <Badge tone="grey">Archived</Badge></>}{c.source && <> <Badge tone="grey">{c.source.system}</Badge></>}</td><td>{c.contact || c.email}</td><td>{s.sites.filter(x => x.customerId === c.id).length}</td></tr>)}
+            {found.map(c => <tr key={c.id} className={open === c.id ? 'selected' : ''}><td><button className="link-button" onClick={() => setOpen(c.id)}>{c.name}</button>{c.archived && <> <Badge tone="grey">Archived</Badge></>}{c.source && <> <Badge tone="grey">{c.source.system}</Badge></>}
+              {fields.map(f => c.custom?.[f.id] == null ? null : <div className="muted" key={f.id}>{f.label}: {c.custom[f.id]}</div>)}</td><td>{c.contact || c.email}</td><td>{s.sites.filter(x => x.customerId === c.id).length}</td></tr>)}
           </tbody></table>}
       </section><Segments s={s} run={run} /><FieldSettings s={s} run={run} /><MarketingConnect s={s} run={run} /></div>
       <div>
-        {open === 'new' && <CustomerForm key="new" s={s} run={run} done={id => setOpen(id)} />}
+        {open === 'new' && <CustomerForm key="new" s={s} run={run} fields={fields} done={id => setOpen(id)} />}
         {customer && <><CustomerHubPreview key={`preview-${customer.id}`} s={s} run={run} customer={customer} /><CustomerPrivacy s={s} run={run} customer={customer} />{!customer.erasedAt && <><CustomerForm key={customer.id + customer.version} s={s} run={run} customer={customer} done={() => {}} /><SourceNotes row={customer} />{s.actor.reads.includes('reports') && <StatementDownload key={customer.id} customerId={customer.id} />}<CustomerSmsConsent key={`sms-${customer.id}`} s={s} run={run} customer={customer} /><TaxExemption key={`tax-${customer.id}-${customer.version}`} s={s} run={run} customer={customer} /><CustomerTags key={`tags-${customer.id}-${customer.version}`} s={s} run={run} customer={customer} /><CustomValues key={`custom-${customer.id}-${customer.version}`} s={s} run={run} kind="customers" row={customer} title="Customer fields" /><Duplicates s={s} run={run} customer={customer} /><CustomerAgreements key={`plans-${customer.id}`} s={s} run={run} customer={customer} /><Conversation s={s} run={run} customerId={customer.id} /><Sites s={s} run={run} customer={customer} /><ServiceCallForm key={`call-${customer.id}`} s={s} run={run} customerId={customer.id} /><SiteEquipment key={customer.id + s.sites.length} s={s} run={run} customer={customer} /></>}</>}
       </div>
     </div>
   </div>
 }
 
-function CustomerForm({ s, run, customer, done }: { s: Glove; run: Run; customer?: Rec; done: (id: string) => void }) {
+function CustomerForm({ s, run, customer, fields = [], done }: { s: Glove; run: Run; customer?: Rec; fields?: Rec[]; done: (id: string) => void }) {
   const [form, setForm] = useState<Form>(customer ? { name: customer.name, kind: customer.kind ?? 'residential', abn: customer.abn ?? '', contact: customer.contact ?? '', email: customer.email ?? '', phone: customer.phone ?? '', billingAddress: customer.billingAddress ?? '', billingContact: customer.billingContact ?? '', apEmail: customer.apEmail ?? '', requirePo: customer.requirePo === true } : blank)
   // Other contacts are sent only once edited, so moved-in contacts keep their source details.
   const [others, setOthers] = useState<string | null>(null)
+  const [values, setValues] = useState<Record<string, string>>({})
   const { error, act } = useAction()
   const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
   const editable = can(s.actor, 'customer.save') && !customer?.erasedAt
-  const payload = { ...form, ...(others !== null ? { contacts: parseContacts(others) } : {}) }
+  const customFields = !customer && can(s.actor, 'record.custom') ? fields : []
+  const custom = Object.fromEntries(customFields.map(f => [f.id, values[f.id]]).filter(([, value]) => value))
+  const payload = { ...form, ...(others !== null ? { contacts: parseContacts(others) } : {}), ...(Object.keys(custom).length ? { custom } : {}) }
   return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('customer.save', customer ? { ...payload, id: customer.id, version: customer.version } : payload), c => done(c.id)) }}>
     <h2>{customer ? customer.name : 'New customer'}</h2>
     {customer && s.emailWarnings?.[customer.id] && <p role="alert" className="warning">{s.emailWarnings[customer.id].text}. {s.emailWarnings[customer.id].next}</p>}
@@ -75,6 +80,7 @@ function CustomerForm({ s, run, customer, done }: { s: Glove; run: Run; customer
         <label className="check-line"><input type="checkbox" checked={form.requirePo} onChange={e => setForm({ ...form, requirePo: e.target.checked })} /> Requires a purchase-order number on invoices</label>
       </>}
       <Field label="Other contacts" hint="One per line: name, role, phone, email">{p => <textarea {...p} value={others ?? contactLines(customer?.contacts)} onChange={e => setOthers(e.target.value)} />}</Field>
+      <CustomFieldInputs fields={customFields} values={values} set={(id, value) => setValues({ ...values, [id]: value })} />
     </fieldset>
     {customer?.source && <p className="muted">Moved in from {customer.source.system} (ID {customer.source.id})</p>}
     <Problem error={error} />

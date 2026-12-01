@@ -61,6 +61,23 @@ rer dev
 This also works when the shell already has newer global versions. Both
 version checks should show the checkout's pins.
 
+### When Linux container setup fails after claiming the owner
+
+If setup reaches `First owner claimed` and then reports
+`Your application is running locally failed (Error)`, check whether the
+container has an init process that reaps orphaned children. RER waits for the
+temporary Worker and its helpers to exit before finishing setup. In a
+container such as Codex Cloud, where PID 1 may leave zombies behind, run the
+same launch beneath the available Tini subreaper:
+
+```sh
+docker-init -s -- rer dev --foreground
+```
+
+If your distribution installs Tini as `tini`, use that name. For explicit
+setup and browser or full verification commands use the same
+`docker-init -s --` prefix. Rerunning setup keeps the owner and local records.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -91,9 +108,11 @@ a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL`
-and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
+and `RER_OPEN URL`. Open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. Legacy `rer dev --login`
-uses the same automatic sign-in. Treat `RER_OPEN` as a credential; do not share it.
+uses the same automatic sign-in. The human-readable line beginning
+“Open your app, already signed in” contains the same credential. Suppress
+both lines in captured output or tooling shared with others.
 Until first-run completion is stored durably, app routes send the signed-in owner
 to `/setup`; signed-out visitors sign in and return there. Once complete,
 `/setup` opens the app or settings.
