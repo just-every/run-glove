@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5972cc09b9e3bc5ba98740badb0e97929276de0b93ae31d27a2fbd37a3db6858",
+      "sha256": "1c935aa252b0b2e85e3765e86eae80265e50eb8f92513f9e9b71d3577cd85882",
       "executable": false
     },
     "ADAPT.md": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "0296a9f0683712e95ab9c40783f5d17018f18d4432592bd0eed65d0fc0f11b7d",
+      "sha256": "eb2d949ee1f67b9a6e8b7c5da7d39a607e2b8fd8180ea8008bfdcd2ff0846c66",
       "executable": false
     },
     "base-copies.json": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "aebf840e282b7a0de43d47174774a1dbbf7f58bb17eed9a2caeb4d2c196b8f73",
+      "sha256": "cc9ccb094227771a5405874936156e093247eda97f909d93fbe8ec529b0dd7d5",
       "executable": false
     },
     "DEMO.md": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "12d776ba0a9869d48c079c7e45fe29dd43a0c3dd19f9bbe623aa18e5e95b484b",
+      "sha256": "4c5da1d5a17cf11d8292ad64d85f525260500f25521dc8188a50e11f958c4f39",
       "executable": false
     },
     "docs/site.json": {
@@ -1908,7 +1908,7 @@
       "executable": false
     },
     "src/glove/agreements.ts": {
-      "sha256": "4bcf890f5ed04659c92dafe24b9d40e68d3ce4feadb212057038737d63bbace0",
+      "sha256": "ff732e86c9674b00cad29f2b6eb391384948d2a0af1a4d0db60f3192ee1dc723",
       "executable": false
     },
     "src/glove/api.ts": {
@@ -5404,7 +5404,7 @@
       "executable": false
     },
     "src/ui/invoice-payments.tsx": {
-      "sha256": "25d53ee8bd4bd746207cb61dc80c1d0607fcb58a2c1237823071843bf9990dcc",
+      "sha256": "fbe17a8d0b52a76567e7814195b2d53b0e10a250a9b998a200bc6baca7de91dc",
       "executable": false
     },
     "src/ui/invoice-progress.tsx": {
@@ -5696,7 +5696,7 @@
       "executable": false
     },
     "tests/api/agreements.test.mjs": {
-      "sha256": "9828dace7f243d1fa9209c7cbe453aeb4dce2aeebd4472f8d012926f6f693341",
+      "sha256": "be96593832f1b8510ccb9084703729050c994225ae4d07c6e869c58b95b90e82",
       "executable": false
     },
     "tests/api/arrival-status-flow.mjs": {
@@ -5896,7 +5896,7 @@
       "executable": false
     },
     "tests/api/movein.test.mjs": {
-      "sha256": "2b86e9cac5509e24c0123f8921a2f5e2df61916c9850d54b71cf593da2a3d5e3",
+      "sha256": "c36c0e0dd9894344fb2d3e32be46ee59b58e17100cb2c8a38fc49e39f00c14a3",
       "executable": false
     },
     "tests/api/nameplates.test.mjs": {
@@ -6860,7 +6860,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "cf2b40ef825cac5afbb185a90d7fd670bf23bfbd3a839c8c63a5a06e1e496f61",
+      "sha256": "6772b206d2f688d6d2ab6c66e6d6be3d6299f9044d8bf6991aa12252011e6065",
       "executable": false
     },
     "tests/runtime.mjs": {

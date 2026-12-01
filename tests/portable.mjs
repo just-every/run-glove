@@ -1048,6 +1048,12 @@ try {
       else assert.match(payment.checkoutUrl, /^https:\/\/checkout\.stripe\.com\//)
       checkoutCases.push({ invoice, payment, commandId, payload })
     }
+    const service = await payOwner.cmd('service.save', { code: 'PORTABLE-TUNE', name: 'Portable tune-up', unitPrice: '120.00' })
+    const plan = await payOwner.cmd('plan.save', { name: 'Portable maintenance', price: '240.00', termMonths: 12, includedVisits: 2, visitServiceId: service.id })
+    const invoice = checkoutCases[0].invoice
+    const acceptance = { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted: true }
+    const acceptanceId = randomUUID()
+    const enrollment = await payOwner.cmd('agreement.enrollCheckout', acceptance, acceptanceId)
     const postSettlement = async (checkout, secret = 'synthetic-glove-82') => {
       const at = Date.parse('2025-03-01T12:00:00Z') / 1000
       const body = { id: `synthetic-glove-event-${checkout.paymentId}`, created: at, type: checkout.intent.status === 'succeeded' ? 'payment_intent.succeeded' : 'payment_intent.processing', data: { object: checkout.intent } }
@@ -1109,6 +1115,13 @@ try {
     assert.equal((await running.request('/api/glove/state', 'GET', undefined, payOwner.cookie)).status, 401)
     assert.equal(await providerPosts(), 0, 'import and setup do not charge')
     const payAfter = await restoredOwner.get('/api/glove/export')
+    const exportedAgreement = payBefore.agreements.find(a => a.id === enrollment.id)
+    assert.deepEqual(exportedAgreement, enrollment, 'PLAN-002 the business export carries the entire accepted agreement')
+    assert.deepEqual(payAfter.agreements.find(a => a.id === enrollment.id), exportedAgreement, 'PLAN-002 restore keeps every agreement field')
+    assert.deepEqual(payAfter.invoices.find(i => i.id === enrollment.invoiceId), payBefore.invoices.find(i => i.id === invoice.id))
+    assert.equal(payAfter.sites.find(s => s.id === enrollment.siteId).id, paySite.id)
+    assert.deepEqual(await restoredOwner.cmd('agreement.enrollCheckout', acceptance, acceptanceId), enrollment, 'PLAN-002 restore keeps the saved checkout outcome')
+    assert.deepEqual(await restoredOwner.cmd('agreement.enrollCheckout', acceptance), enrollment, 'PLAN-002 a new submission after restore keeps the original agreement')
     assert.deepEqual(payAfter.jobs.find(j => j.id === payJob.id).series.billing.autopayHistory, payHistory)
     assert.deepEqual(payAfter.payments.find(p => p.id === pending.id), payBefore.payments.find(p => p.id === pending.id))
     assert.deepEqual(payAfter.timeline, payBefore.timeline, 'attributable permission and provider history survive')
