@@ -2544,7 +2544,7 @@
       "executable": false
     },
     "src/glove/view.ts": {
-      "sha256": "a482261fba500aca73406f4a49b2e5f73fc73e0df5506412d6a26b0e1a956eed",
+      "sha256": "68cd1a354bb19036df14ff054d88804f07bac77be845f681316c70258fa9ad55",
       "executable": false
     },
     "src/glove/visit-arrival-notice.ts": {
@@ -5844,7 +5844,7 @@
       "executable": false
     },
     "tests/api/progress-change.test.mjs": {
-      "sha256": "52a1cc2ad331af8504bf0a9d1f18694284e5dbb7606108b8eb9cf716928c2f72",
+      "sha256": "acf3a3c29311911aac2a9d1b81078887feca8ac766632d0cdff5758de0b7ef22",
       "executable": false
     },
     "tests/api/purchasing.test.mjs": {
