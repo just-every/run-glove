@@ -148,8 +148,9 @@ async function deliver(db: D1Database, work: Work, lease: string): Promise<Resul
   if (!await currentTarget()) return null
   const timestamp = String(Math.floor(Date.now() / 1_000))
   const signature = createHmac('sha256', target.signing_secret).update(`${timestamp}.${work.body}`).digest('hex')
+  const address = resolution.addresses[work.attempts % resolution.addresses.length]
   try {
-    const httpStatus = await postWebhook(url, resolution.address, work.body, timestamp, signature)
+    const httpStatus = await postWebhook(url, address, work.body, timestamp, signature)
     return { outcome: httpStatus < 300 ? 'delivered' : 'http', httpStatus }
   } catch { return { outcome: 'network' } }
 }

@@ -59,7 +59,7 @@ Each POST carries a JSON body `{id, type, occurredAt, data}`. For `visit.booked`
 
 Validate the `X-Glove-Signature` header (`v1=<hex>`) by computing HMAC-SHA256 over the literal `X-Glove-Timestamp` header (Unix seconds), a period, and the raw request body bytes. Use the full UTF-8 signing secret, including its prefix, as the key. Compare the signatures in constant time, enforce a timestamp tolerance, and deduplicate by `id` before acting. Glove keeps the event ID and exact body across retries and signs each attempt with its own timestamp.
 
-The Worker processes the queue on its 15-minute schedule. A 2xx acknowledges the delivery. Glove tries again after 15, 30, 60, 120 and 240 minutes on failures. Each attempt checks the current public DNS answers and connects directly to a checked address, validating TLS for the destination hostname. Glove refuses private or reserved addresses and does not follow redirects. The endpoint must be reachable via the Worker's outbound TCP sockets. On Cloudflare-hosted installations, those sockets cannot connect to Cloudflare IP ranges.
+The Worker processes the queue on its 15-minute schedule. A 2xx acknowledges the delivery. Glove tries again after 15, 30, 60, 120 and 240 minutes on failures. Each attempt checks the current public DNS answers and connects directly to a checked address, validating TLS for the destination hostname. Retries can use another checked address when the hostname has several. Glove refuses private or reserved addresses and does not follow redirects. The endpoint must be reachable via the Worker's outbound TCP sockets. On Cloudflare-hosted installations, those sockets cannot connect to Cloudflare IP ranges.
 
 ## QuickBooks company review
 

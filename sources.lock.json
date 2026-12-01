@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "85079de16932bd8bfa71fc6c2c378bdc5b2c6f8ff2a7a0186cfcbea1ba93a421",
+      "sha256": "9a1dc1007ac4f2dbfb4516f45a44dc27cf793fa2a44dce36109d50eee5a493a7",
       "executable": false
     },
     "base-copies.json": {
@@ -1852,7 +1852,7 @@
       "executable": false
     },
     "src/glove/access.ts": {
-      "sha256": "7ca292ea5fee6435ad0c62da2e325753ccfc3449cfc0e61faf02051293119837",
+      "sha256": "28b63e3b393f2912f3f77010628518a16ca83bdb2bc6138e2c083df95e61711e",
       "executable": false
     },
     "src/glove/activity.ts": {
@@ -2576,11 +2576,11 @@
       "executable": false
     },
     "src/glove/webhook-egress.ts": {
-      "sha256": "9f3652a448cb72e3840e3c3624c0800859c06374bf9f0acadd7fff0c3799b0c9",
+      "sha256": "1052d25d5aaf73c8a681c53fd759ab662fb9270ec5af3a8598bd824578ef495b",
       "executable": false
     },
     "src/glove/webhooks.ts": {
-      "sha256": "53c720f9c2bad0efe6da1099da7ddef40a87933d771279be79c6035663b52e44",
+      "sha256": "12f5cdafae0bd6ebc335350a282246d96f8d9aeec29e439caed8601629c81ea1",
       "executable": false
     },
     "src/glove/xero/client.ts": {
@@ -6000,7 +6000,7 @@
       "executable": false
     },
     "tests/api/webhooks.test.mjs": {
-      "sha256": "24e66bae776cbbaa408ea6cceb4628880cc61908c06338256a4ded013b849636",
+      "sha256": "2c5a0366cc479e916e8526b604d5603257203b554c0ea5edaf220bac8356e3f9",
       "executable": false
     },
     "tests/api/worker.ts": {
@@ -6708,7 +6708,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "0222cdb32802494f0059f0f89b2361e8019152d7c3439400e0988bd1e929a305",
+      "sha256": "58756771f5af57b7ab132f4481d8f43303bc5517df177868fa7267a78c854816",
       "executable": false
     },
     "tests/runtime.mjs": {

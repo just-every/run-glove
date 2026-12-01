@@ -39,7 +39,7 @@ function publicAddress(address: string, family: 4 | 6) {
 }
 
 type DnsAnswer = { Status?: number; TC?: boolean; Answer?: { type: number; data: string }[] }
-type Resolution = { status: 'resolved'; address: string } | { status: 'dns' | 'refused' }
+type Resolution = { status: 'resolved'; addresses: string[] } | { status: 'dns' | 'refused' }
 
 /** Refuse a mixed answer too. A failure to check either address family is not a pass. */
 export async function resolveWebhook(hostname: string): Promise<Resolution> {
@@ -56,7 +56,9 @@ export async function resolveWebhook(hostname: string): Promise<Resolution> {
     }))
     const addresses = answers.flat()
     if (addresses.some(({ address, family }) => !publicAddress(address, family))) return { status: 'refused' }
-    return addresses.length ? { status: 'resolved', address: addresses[0].address } : { status: 'dns' }
+    return addresses.length
+      ? { status: 'resolved', addresses: [...new Set(addresses.map(answer => answer.address))] }
+      : { status: 'dns' }
   } catch { return { status: 'dns' } }
 }
 

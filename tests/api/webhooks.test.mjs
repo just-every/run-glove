@@ -44,7 +44,7 @@ test('API-002 point 1 and API-007 points 1–2: signed visit and paid invoice ho
     if (url.origin === 'https://cloudflare-dns.com') {
       const name = url.searchParams.get('name'), type = url.searchParams.get('type')
       dns.push([name, type])
-      const Answer = type === 'A' ? [{ type: 1, data: '8.8.4.4' }] :
+      const Answer = type === 'A' ? ['8.8.4.4', '8.8.8.8'].map(data => ({ type: 1, data })) :
         privateAddress && name === 'changing.example.test' ? [{ type: 28, data: 'fd00::1' }] : []
       return Response.json({ Status: 0, Answer })
     }
@@ -56,7 +56,7 @@ test('API-002 point 1 and API-007 points 1–2: signed visit and paid invoice ho
     const event = JSON.parse(body)
     posts.push({ address, options, tls, line, headers, body, event })
     if (tls.expectedServerHostname === 'changing.example.test') return new Response('HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1/\r\n\r\n')
-    if (event.type === 'visit.booked' && posts.filter(p => p.tls.expectedServerHostname === 'receiver.example.test' && p.event.type === event.type).length === 1) {
+    if (event.type === 'visit.booked' && address.hostname === '8.8.4.4') {
       return new Response('HTTP/1.1 503 Unavailable\r\n\r\n')
     }
     return new Response('HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n')
@@ -67,6 +67,10 @@ test('API-002 point 1 and API-007 points 1–2: signed visit and paid invoice ho
   const limited = await h.person('Limited owner', 'owner')
   await h.command('branch.limit', { operatorId: limited.id, branchId: branch.id })
   const input = { name: 'Office receiver', endpoint, events: ['visit.booked', 'invoice.paid'], branchId: 'main' }
+  for (const permission of ['webhook.subscribe', 'webhook.disable']) {
+    assert.ok(!(await h.state()).grantable.includes(permission), 'webhook management is reserved to owners')
+    await h.command('role.save', { name: 'Webhook manager', permissions: [permission] }, { error: 'INPUT' })
+  }
   const token = await h.command('token.issue', { name: 'Dispatcher integration', role: 'dispatcher' })
   const bearer = { authorization: 'Bearer ' + token.token }
   const forbidden = await h.request('/api/glove/commands', { method: 'POST', as: '', headers: bearer, body: { commandId: randomUUID(), type: 'webhook.subscribe', payload: input } })
@@ -115,9 +119,9 @@ test('API-002 point 1 and API-007 points 1–2: signed visit and paid invoice ho
   }
 
   await Promise.all([h.scheduled(at), h.scheduled(at)])
-  const signed = (post, subscription, time) => {
+  const signed = (post, subscription, time, address = '8.8.4.4') => {
     const hostname = new URL(subscription.origin).hostname
-    assert.deepEqual(post.address, { hostname: '8.8.4.4', port: 443 })
+    assert.deepEqual(post.address, { hostname: address, port: 443 })
     assert.equal(post.options.secureTransport, 'starttls')
     assert.equal(post.tls.expectedServerHostname, hostname)
     assert.equal(post.headers.Host, hostname)
@@ -153,7 +157,7 @@ test('API-002 point 1 and API-007 points 1–2: signed visit and paid invoice ho
   await h.scheduled(retryAt)
   assert.equal(posts.length, 4, 'only the receiver with a public address was reached')
   const retry = posts.at(-1)
-  signed(retry, receiver, retryAt)
+  signed(retry, receiver, retryAt, '8.8.8.8')
   assert.equal(retry.body, first.body, 'retry reuses the event id and exact body')
   assert.equal(dns.filter(([name, type]) => name === 'changing.example.test' && type === 'AAAA').length, 2)
   const attemptLog = async subscription => {

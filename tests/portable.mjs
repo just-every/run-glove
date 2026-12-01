@@ -257,6 +257,12 @@ async function calendarRestore() {
   const customer = await owner.cmd('customer.save', { name: 'Portable calendar customer' })
   const site = await owner.cmd('site.save', { customerId: customer.id, address: '15 Portable Calendar Street' })
   const tech = await owner.cmd('technician.save', { name: 'Portable Google technician' })
+  const webhookPath = 'private-portable-webhook-path', webhookQuery = 'private-portable-webhook-query'
+  const webhook = await owner.cmd('webhook.subscribe', {
+    name: 'Portable booking receiver',
+    endpoint: `https://receiver.example.test/${webhookPath}?key=${webhookQuery}`,
+    events: ['visit.booked'],
+  })
   // DISP-008: populate both provider mappings, uncertain outcomes and queued work through public commands.
   const portableCalendars = []
   const calendarJob = await owner.cmd('job.create', { customerId: customer.id, siteId: site.id, title: 'Portable calendar custody' })
@@ -276,6 +282,8 @@ async function calendarRestore() {
   const calendarCustody = await (await running.request('/__portable/calendars')).json()
   assert.deepEqual(calendarCustody.counts, { glove_calendar_credentials: 2, glove_calendar_work: 6, glove_calendar_events: 2 })
   const calendarState = await owner.get('/api/glove/state')
+  const webhookDeliveries = calendarState.webhookDeliveries.filter(delivery => delivery.subscriptionId === webhook.id)
+  assert.equal(webhookDeliveries.length, 4, 'API-007 enqueues the four bookings in the source installation')
   for (const { technician } of portableCalendars) {
     const current = calendarState.technicians.find(t => t.id === technician.id)
     assert.equal(current.calendarOutcome.state, 'unknown')
@@ -289,11 +297,21 @@ async function calendarRestore() {
   const archiveBytes = await readFile(archive), audienceManifest = JSON.parse(archiveBytes.toString('utf8').split('\n')[0])
   for (const table of ['glove_calendar_credentials', 'glove_calendar_work', 'glove_calendar_events']) assert.ok(!audienceManifest.tables.some(t => t.name === table), 'DISP-008 actual archive omits calendar execution tables')
   for (const value of ['synthetic-glove-714', 'synthetic-glove-715']) assert.ok(!archiveBytes.includes(Buffer.from(value)), 'DISP-008 actual archive omits credentials')
+  for (const table of ['glove_webhook_subscriptions', 'glove_webhook_deliveries', 'glove_webhook_attempts']) {
+    assert.ok(!audienceManifest.tables.some(item => item.name === table), 'API-007 actual archive omits webhook execution tables')
+  }
+  assert.ok(webhook.signingSecret, 'API-007 supplies a signing secret on creation')
+  for (const value of [webhook.signingSecret, webhookPath, webhookQuery, ...webhookDeliveries.map(delivery => delivery.eventId)]) {
+    assert.ok(!archiveBytes.includes(Buffer.from(value)), 'API-007 actual archive omits webhook credentials and delivery identities')
+  }
   await command(destination, ['import', '--input', archive, '--yes'])
   running = await install(destination)
   assert.equal((await running.request('/api/glove/state', 'GET', undefined, owner.cookie)).status, 401, 'source sessions never open the restored installation')
   const after = await running.owner.get('/api/glove/export')
   for (const kind of ['customers', 'sites', 'technicians', 'jobs', 'visits', 'timeline']) assert.deepEqual(after[kind], before[kind], 'calendar business history survives the actual archive')
+  const restoredState = await running.owner.get('/api/glove/state')
+  assert.deepEqual(restoredState.webhookSubscriptions, [], 'API-007 requires explicit reconnection after restore')
+  assert.deepEqual(restoredState.webhookDeliveries, [], 'API-007 restore does not enqueue past bookings')
   const calendarImported = await (await running.request('/__portable/calendars')).json()
   assert.deepEqual(calendarImported.counts, { glove_calendar_credentials: 0, glove_calendar_work: 0, glove_calendar_events: 0 })
   const restoredCalendarVisits = after.visits
