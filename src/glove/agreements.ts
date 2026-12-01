@@ -9,7 +9,7 @@ import type { Handler } from './commands/types'
 // whole months, included visits of one price-book service, member repair
 // discount percent, priority booking, inspection forms). A plan is sold to a
 // customer at one of their sites by the desk, recorded as sold by phone, in
-// person or on an accepted quote, and the agreement keeps a copy of the plan
+// person, on an accepted quote or at invoice checkout. The agreement keeps a copy of the plan
 // as sold. Its term runs from the start date for the plan's months, the last
 // day being the day before the same date that many months later (local dates
 // in the business time zone, inclusive). The k-th of n included visits is due
@@ -149,21 +149,39 @@ export const agreements: Handler = async (c, type, p) => {
       event(c, { jobId: null, subjectKind: 'plan', subjectId: row.id, kind: 'plan.saved', summary: `${c.actor.name} saved the plan ${row.name}: $${row.price} for ${row.termMonths} months, ${row.includedVisits} × ${service.name}, ${row.repairDiscountPercent}% off repairs${row.priorityBooking ? ', priority booking' : ''}`, data: { termMonths: row.termMonths, includedVisits: row.includedVisits } })
       return row
     }
-    case 'agreement.sell': {
+    case 'agreement.sell':
+    case 'agreement.enrollCheckout': {
+      const checkout = type === 'agreement.enrollCheckout'
+      const invoice = checkout ? find(c.s, 'invoices', p.invoiceId) : null
+      const job = invoice ? find(c.s, 'jobs', invoice.jobId) : null
+      if (invoice) {
+        if (p.accepted !== true) fail('INPUT', 'Confirm that the customer accepted this plan.', { field: 'accepted' }, 400)
+        if (invoice.customerId !== job?.customerId || invoice.openingBalance || !['approved', 'exported'].includes(invoice.status)) fail('INVOICE_STATE', 'Choose an approved service invoice.')
+        const existing = c.s.agreements.find(a => a.invoiceId === invoice.id)
+        if (existing) {
+          if (existing.planId !== p.planId) fail('AGREEMENT', 'This invoice already has a maintenance agreement.')
+          event(c, { jobId: null, subjectKind: 'agreement', subjectId: existing.id, kind: 'agreement.checkoutReplayed', summary: `${c.actor.name} retrieved the existing plan enrollment for ${invoice.number}`, data: { invoiceId: invoice.id } })
+          return existing
+        }
+        expectVersion(invoice, p.invoiceVersion)
+      }
       const plan = find(c.s, 'plans', p.planId)
       if (plan.archived) fail('PLAN', 'That plan is archived.')
-      const customer = find(c.s, 'customers', p.customerId), site = find(c.s, 'sites', p.siteId, 'sites')
+      if (checkout) expectVersion(plan, p.planVersion)
+      const customer = find(c.s, 'customers', invoice ? invoice.customerId : p.customerId), site = find(c.s, 'sites', job ? job.siteId : p.siteId, 'sites')
       if (customer.mergedInto) fail('MERGED', `${customer.name} was merged into another customer.`)
       if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')
-      const via = oneOf(p.via, viaKinds, 'via')
+      const via = checkout ? 'invoice checkout' : oneOf(p.via, viaKinds, 'via')
       const quote = via === 'quote' ? find(c.s, 'quotes', p.quoteId) : null
       if (quote && (quote.customerId !== customer.id || quote.status !== 'accepted')) fail('QUOTE', 'Sell on a quote this customer accepted.')
-      const startDate = dateOk(p.startDate ?? localDate(c.s, c.now), 'startDate')
+      const startDate = dateOk((checkout ? undefined : p.startDate) ?? localDate(c.s, c.now), 'startDate')
       const endDate = dayBefore(addMonths(startDate, plan.termMonths))
       if (c.s.agreements.some(a => a.siteId === site.id && !a.endedAt && a.startDate <= endDate && startDate <= a.endDate)) fail('AGREEMENT', 'This site already has an agreement in that term.')
       const { id: _i, version: _v, createdAt: _c, updatedAt: _u, archived: _a, ...snapshot } = plan
-      const row = put(c.s, 'agreements', { id: newId(), version: 1, createdAt: c.now, customerId: customer.id, siteId: site.id, planId: plan.id, plan: snapshot, startDate, endDate, soldOn: localDate(c.s, c.now), via, quoteId: quote?.id ?? null, soldBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, soldByTechnicianId: p.soldByTechnicianId ? find(c.s, 'technicians', p.soldByTechnicianId).id : null, endedAt: null, endedOn: null, endReason: null })
-      event(c, { jobId: null, subjectKind: 'agreement', subjectId: row.id, kind: 'agreement.sold', summary: `${c.actor.name} sold ${plan.name} to ${customer.name} (${via}${quote ? ` ${quote.number}` : ''}), ${startDate} to ${endDate}`, data: { planId: plan.id, via, startDate, endDate } })
+      const invoiceLink = invoice ? { invoiceId: invoice.id } : {}
+      const row = put(c.s, 'agreements', { id: newId(), version: 1, createdAt: c.now, customerId: customer.id, siteId: site.id, planId: plan.id, plan: snapshot, startDate, endDate, soldOn: localDate(c.s, c.now), via, quoteId: quote?.id ?? null, ...invoiceLink, soldBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, soldByTechnicianId: !checkout && p.soldByTechnicianId ? find(c.s, 'technicians', p.soldByTechnicianId).id : null, endedAt: null, endedOn: null, endReason: null })
+      const sourceNumber = invoice?.number ?? quote?.number
+      event(c, { jobId: null, subjectKind: 'agreement', subjectId: row.id, kind: 'agreement.sold', summary: `${c.actor.name} sold ${plan.name} to ${customer.name} (${via}${sourceNumber ? ` ${sourceNumber}` : ''}), ${startDate} to ${endDate}`, data: { planId: plan.id, via, startDate, endDate, ...invoiceLink } })
       return row
     }
     case 'agreement.end': {

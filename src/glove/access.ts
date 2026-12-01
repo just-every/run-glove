@@ -186,6 +186,7 @@ export const permissions: Record<string, Role[]> = {
   'plan.save': ['owner'],
   'agreement.prepare': ['agent', 'owner', 'dispatcher'],
   'agreement.sell': desk,
+  'agreement.enrollCheckout': ['owner', 'office'],
   'agreement.end': desk,
   'agreement.renewalRecord': desk,
   'agreement.renewalCancel': desk,
@@ -312,6 +313,7 @@ export const customerPreviewAuthorityMessage = 'An Owner without branch limits m
 
 export function allow(actor: Actor, type: string) {
   if ((type === 'agreement.renewalRecord' || type === 'agreement.renewalCancel') && (!actor.sessionId || actor.token || actor.agentDoor)) fail('FORBIDDEN', 'A signed-in staff member records renewal decisions.', null, 403)
+  if (type === 'agreement.enrollCheckout' && !actor.sessionId) fail('FORBIDDEN', 'Sign in to record a customer’s plan acceptance.', null, 403)
   if (type === 'customer.hubPreview' && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', customerPreviewAuthorityMessage, null, 403)
   if ((type === 'customer.hubLink' || type === 'customer.hubLinkRevoke') && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'An Owner without branch limits must sign in to manage customer hub links.', null, 403)
   if (['payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge'].includes(type) && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'Owner access required', null, 403)

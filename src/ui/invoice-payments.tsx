@@ -20,6 +20,7 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
   return <section aria-labelledby="invoice-payments-title">
     <h3 id="invoice-payments-title">Payments and balance</h3>
     <p><strong>Amount due {money((Math.max(0, net) / 100).toFixed(2))}</strong> · Credit {money((Math.max(0, -net) / 100).toFixed(2))}</p>
+    <CheckoutEnrollment s={s} invoice={invoice} run={run} />
     <p className="muted">Cash and checks are office records. Stripe is test mode only; a pending or unknown provider response never means paid.</p>
     <Problem error={error} />
     <SavedCardPayment s={s} invoice={invoice} amountDue={net} run={run} />
@@ -47,5 +48,40 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
     <ul className="rows">{rows.map(p => <li key={p.id}><div><strong>{p.kind === 'refund' ? 'Refund' : p.kind === 'allocation' ? 'Credit transfer' : p.kind === 'credit' ? 'Credit' : 'Payment'} · {p.method} · {money((p.qboImported || p.xeroImported) ? ((p.effects ?? []).filter((e: Rec) => e.invoiceId === invoice.id).reduce((n: number, e: Rec) => n + e.amountCents, 0) / 100).toFixed(2) : p.kind === 'allocation' ? p.allocatedAmount : p.amount)}</strong><p>{p.kind === 'refund' && Number(p.tip ?? 0) > 0 ? `Tip refunded ${money(p.tip)} · ` : ''}{p.status}{p.providerReference ? ` · ${p.providerReference}` : ''}{p.reference ? ` · ${p.reference}` : ''}</p>{p.kind === 'refund' && p.status === 'reserved' && <p>Outcome unknown. Inspect Stripe; do not send another refund.</p>}
       {p.kind === 'refund' && p.status === 'pending' && can(s.actor, 'payment.refundRefresh') && <button onClick={() => act(run('payment.refundRefresh', { refundId: p.id, version: p.version }))}>Refresh refund status</button>}
       {p.status === 'paid' && !p.xeroImported && !['allocation', 'credit'].includes(p.kind) && can(s.actor, 'payment.receipt') && <button onClick={() => act(run('payment.receipt', { paymentId: p.id, version: p.version }))}>Email {p.kind === 'refund' ? 'refund' : 'payment'} receipt</button>}</div></li>)}</ul>
+  </section>
+}
+
+function CheckoutEnrollment({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }) {
+  const { error, act, setError } = useAction()
+  const [planId, setPlanId] = useState(''), [confirmedTerms, setConfirmedTerms] = useState('')
+  const [declined, setDeclined] = useState(false)
+  const enrolled = s.agreements?.find(a => a.invoiceId === invoice.id)
+  if (enrolled) return <p role="status">Maintenance plan enrolled · <a href={`/document?kind=agreement&id=${enrolled.id}`}>{enrolled.plan.name}</a></p>
+
+  const job = s.jobs.find(j => j.id === invoice.jobId)
+  const site = s.sites.find(x => x.id === job?.siteId && x.customerId === invoice.customerId)
+  const plans = (s.plans ?? []).filter(p => !p.archived)
+  if (!can(s.actor, 'agreement.enrollCheckout') || !['approved', 'exported'].includes(invoice.status) || invoice.openingBalance || !site || !plans.length) return null
+
+  const plan = plans.find(p => p.id === planId)
+  const terms = plan ? `${plan.id}/${plan.version}` : ''
+  const accepted = !!plan && confirmedTerms === terms
+  return <section aria-label="Maintenance plan enrollment">
+    <h4>Maintenance plan enrollment</h4>
+    {declined ? <><p role="status">Continuing without a maintenance plan.</p><button type="button" onClick={() => setDeclined(false)}>Offer a plan again</button></> : <form onSubmit={e => {
+      e.preventDefault()
+      if (plan && accepted) void act(run('agreement.enrollCheckout', { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted }))
+    }}>
+      <p>Service site · {site.address}</p>
+      <Field label="Maintenance plan">{p => <select {...p} value={planId} onChange={e => { setPlanId(e.target.value); setConfirmedTerms(''); setError(null) }} required><option value="">Choose a plan</option>{plans.map(p => <option key={p.id} value={p.id}>{p.name} · {money(p.price)}</option>)}</select>}</Field>
+      {plan && <><p>{money(plan.price)} for {plan.termMonths} months · {plan.includedVisits} included {plan.includedVisits === 1 ? 'visit' : 'visits'} ({plan.visitServiceName}) · {plan.repairDiscountPercent}% off repairs{plan.priorityBooking ? ' · Priority booking' : ''}</p>
+        <label className="check-line"><input type="checkbox" checked={accepted} onChange={e => setConfirmedTerms(e.target.checked ? terms : '')} required /> Customer accepted this plan</label></>}
+      <p className="muted">Record the agreement here and collect the invoice payment separately.</p>
+      <Problem error={error} />
+      <div className="actions">
+        <button type="submit" disabled={!accepted}>Record plan acceptance</button>
+        <button type="button" onClick={() => { setDeclined(true); setConfirmedTerms(''); setError(null) }}>Continue without a plan</button>
+      </div>
+    </form>}
   </section>
 }

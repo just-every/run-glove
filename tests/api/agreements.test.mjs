@@ -10,12 +10,36 @@ import { connectMail, receipt, textOf, deliveryIdOf } from '../fixtures/mail-pro
 import { exportedFixture } from '../fixtures/movein.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { installation, assertTrail, mailEvents, postEvents } from './harness.mjs'
+import { installation, assertTrail, business, mailEvents, postEvents } from './harness.mjs'
+import { paidInvoice } from '../fixtures/payment-journey.mjs'
 import { parseCsv } from '../../src/glove/csv-format.ts'
 
 const monthsBefore = (date, n) => { const [y, m, d] = date.split('-').map(Number), t = y * 12 + m - 1 - n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}-${String(Math.min(d, 28)).padStart(2, '0')}` }
 
 test('PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, used, discounted, counted due, reported and segmented', async t => {
+  await scenario(t, 'Checkout requires explicit acceptance, current plan terms and access to the invoice', async t => {
+    const h = await installation({ at: '2026-11-09T12:00:00Z' })
+    t.after(() => h.close())
+    const b = await business(h, { currency: 'USD' })
+    const invoice = await paidInvoice(h, b, '2026-10-20')
+    const terms = { name: 'Comfort Club', price: '228.00', termMonths: 12, includedVisits: 2, visitServiceId: b.service.id }
+    const plan = await h.command('plan.save', terms)
+    const payload = { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted: true }
+    await b.dispatcher.run('agreement.enrollCheckout', payload, { error: 'FORBIDDEN' })
+    const branch = await h.command('branch.save', { name: 'Other branch', prefix: 'OTHER', timezone: 'UTC', zips: [] })
+    const limited = await h.person('Branch Office', 'office')
+    await h.command('branch.limit', { operatorId: limited.id, branchId: branch.id })
+    await limited.run('agreement.enrollCheckout', payload, { error: 'NOT_FOUND' })
+    await b.office.run('agreement.enrollCheckout', { ...payload, accepted: false }, { error: 'INPUT' })
+    const revised = await h.command('plan.save', { ...terms, id: plan.id, version: plan.version, price: '240.00' })
+    await b.office.run('agreement.enrollCheckout', payload, { error: 'STALE' })
+    assert.deepEqual((await b.office.state()).agreements, [])
+    const enrollment = await b.office.run('agreement.enrollCheckout', { ...payload, planVersion: revised.version })
+    assert.equal(enrollment.plan.price, '240.00')
+    assert.equal(enrollment.invoiceId, invoice.id)
+    assert.equal(enrollment.siteId, b.site.id)
+    assert.deepEqual((await b.office.state()).payments, [])
+  })
   await scenario(t, 'PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, used, discounted, counted due, reported and segmented', async (t) => {
   // UTC is November 6; the business is still on November 5.
   const at = '2026-11-06T00:30:00.000Z'
