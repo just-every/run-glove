@@ -519,8 +519,8 @@ a missing connection, location, route or failed provider response makes that
 technician unavailable. The same site needs no relocation, and a day without
 adjacent visits needs no inter-visit drive. Another eligible technician may
 serve a window that one technician cannot reach. Current schedule and Owner
-authority are fenced again at the atomic booking commit. Customer service
-selection and priority treatment remain gaps.
+authority are fenced again at the atomic booking commit. Priority treatment
+remains a gap.
 
 The existing public booking endpoint rechecks real capacity and assigns an
 eligible technician automatically at choice. It returns no technician ID or
@@ -531,6 +531,32 @@ Customer service selection, automatic confirmation delivery, deposits,
 customer cancellation and fees are not available on this preparatory door.
 Booking adds an internal desk confirmation task, never an automatic charge
 or send. BOOK-002, BOOK-011, BOOK-012, BOOK-013 stays partial; see its exact remaining Gap in CONTRACT.md.
+
+### Customer-selected service booking (BOOK-002)
+
+From **Team & settings → Price book → Online booking**, an unscoped signed-in
+Owner can publish an active service for instant booking without a deposit.
+`booking.configure {serviceId, version, mode, durationMinutes?}` accepts
+`off`, `instant`, or `deposit`. Only `instant` publishes a service and
+requires a visit length from 15 to 480 whole minutes. The owner can share
+`/book` with customers.
+
+- `GET /api/glove/public/booking/catalogue` returns the installation’s published
+  service names and IDs, business name and date range.
+- Same-origin `POST /api/glove/public/booking/availability` accepts
+  `{serviceId, address, date}` and returns eligible arrival windows with no
+  technician or competing-job details. Include the ZIP code in the address.
+  Dates run from today to 14 days ahead in the business zone. Windows start
+  every 30 minutes from 8 AM and must end by 6 PM. The original branch's
+  skills, service area, hours, time off, calendar, visits and verified travel
+  can narrow those windows. When connected, Google Maps checks the address
+  and travel.
+- Same-origin `POST /api/glove/public/booking/reserve` takes the same fields
+  plus `{slotId, name, email, submissionId}` (a new UUID). A stale window
+  returns `SLOT_TAKEN`. The same submission and details return the original
+  confirmation while a changed submission using the same ID is refused.
+  The native customer, site, service call, visit, activity and desk
+  confirmation task commit together. The browser shows the confirmed window.
 
 ## QuickBooks sandbox sync
 

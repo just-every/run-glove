@@ -26,9 +26,41 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
       <td data-label="Inside or checklist">{x.components?.length ? x.components.map((c: Rec) => `${code(c.serviceId)} × ${c.quantity}`).join(', ') : x.checklist.length ? `${x.checklist.length} checklist items` : '—'}</td>
     </tr>)}</tbody></table>}
     {owner && <ItemForm s={s} run={run} categories={categories} />}
+    {can(s.actor, 'booking.configure') && <OnlineBooking services={s.services} run={run} />}
     {owner && <Categories run={run} categories={categories} />}
     {can(s.actor, 'pricebook.import') && <ImportCsv run={run} />}
   </section>
+}
+
+function OnlineBooking({ services, run }: { services: Rec[]; run: Run }) {
+  const [id, setId] = useState('')
+  const eligible = services.filter(service => !service.archived && (service.kind ?? 'service') === 'service')
+  const selected = eligible.find(service => service.id === id)
+  if (!eligible.length) return null
+  return <div>
+    <h3>Online booking</h3>
+    <p>Publish individual services for instant booking without a deposit. Share the <a href="/book" target="_blank" rel="noopener noreferrer">public booking page</a> with customers.</p>
+    <Field label="Service to configure">{p => <select {...p} value={id} onChange={e => setId(e.target.value)}>
+      <option value="">Choose a service</option>
+      {eligible.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
+    </select>}</Field>
+    {selected && <OnlineBookingSettings key={`${selected.id}-${selected.version}`} service={selected} run={run} />}
+  </div>
+}
+
+function OnlineBookingSettings({ service, run }: { service: Rec; run: Run }) {
+  const [mode, setMode] = useState(service.onlineBooking?.mode ?? 'off')
+  const [minutes, setMinutes] = useState(String(service.onlineBooking?.durationMinutes ?? 60))
+  const { act, error } = useAction()
+  return <form onSubmit={e => { e.preventDefault(); void act(run('booking.configure', { serviceId: service.id, version: service.version, mode, durationMinutes: Number(minutes) })) }}>
+    <Field label="Online booking mode">{p => <select {...p} value={mode} onChange={e => setMode(e.target.value)}>
+      <option value="off">Off</option>
+      <option value="instant">Instant booking without a deposit</option>
+      <option value="deposit">Requires a deposit (contact the office)</option>
+    </select>}</Field>
+    {mode === 'instant' && <Field label="Visit length in minutes">{p => <input {...p} type="number" min={15} max={480} step={1} required value={minutes} onChange={e => setMinutes(e.target.value)} />}</Field>}
+    <Problem error={error} /><button type="submit">Save online booking settings</button>
+  </form>
 }
 
 function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[] }) {
