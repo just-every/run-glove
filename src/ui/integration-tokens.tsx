@@ -42,7 +42,7 @@ const webhookEvents = Object.keys(webhookLabels) as WebhookType[]
 const webhookBlank = { name: '', endpoint: '', branchId: '', events: webhookEvents }
 const outcomes: Record<string, string> = {
   delivered: 'Accepted', refused: 'Private or disallowed destination', dns: 'DNS lookup failed',
-  network: 'No response confirmed', http: 'Receiver returned an error', unconfirmed: 'Outcome unknown', sending: 'Sending',
+  network: 'No response confirmed', http: 'Receiver did not accept', unconfirmed: 'Outcome unknown', sending: 'Sending',
 }
 
 function SignedWebhooks({ s, run, zone }: { s: Glove; run: Run; zone: string }) {
@@ -87,7 +87,7 @@ function SignedWebhooks({ s, run, zone }: { s: Glove; run: Run; zone: string }) 
         <p className="muted">{delivery.name} · {when(delivery.at, zone)}</p>
         <p className="muted">Event <code>{delivery.eventId}</code></p>
         {delivery.nextAttemptAt && <p>Next attempt {when(delivery.nextAttemptAt, zone)}</p>}
-        {delivery.attempts.map(attempt => <p key={attempt.attempt} className="muted">Attempt {attempt.attempt} · {when(attempt.at, zone)} · {outcomes[attempt.outcome]}{attempt.httpStatus !== null ? ` (HTTP ${attempt.httpStatus})` : ''}</p>)}</div>
+        {delivery.attempts.map(attempt => <p key={attempt.attempt} className="muted">Attempt {attempt.attempt} · {when(attempt.at, zone)} · {outcomes[attempt.outcome] ?? attempt.outcome}{attempt.httpStatus !== null ? ` (HTTP ${attempt.httpStatus})` : ''}</p>)}</div>
     </li>)}</ul> : <Empty title="No deliveries yet" />}
   </section>
 }

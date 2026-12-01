@@ -26,6 +26,8 @@ rer dev
 
 Everyone signs in again afterwards: the archive keeps people, roles and records, never sessions, so a sign-in from the old installation does not open the new one.
 
+Reconnect signed webhook receivers after restoring. The archive excludes webhook subscriptions, signing secrets and delivery queues.
+
 ## Reset
 
 `rer reset --yes` removes the local installation and everything in it. Export first if you want to keep anything.

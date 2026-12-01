@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "b16829ea2897ff14153a89b831203349b9879d4b311339df05c09ea71872696c",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "85079de16932bd8bfa71fc6c2c378bdc5b2c6f8ff2a7a0186cfcbea1ba93a421",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "06d2016cc50be183c08a20b914a2848a05a6f7abf8b752468127b457533153da",
       "executable": false
     },
     "DEMO.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "93c8ed9078dcf7a3e78b60114aa3b3a46a0bc004731225300ca31867b87f4a7b",
+      "sha256": "2b0a3bf6cf9f310e4235531d762a71a25592b2794eb4239aa751fc81d324f550",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -236,7 +236,7 @@
       "executable": false
     },
     "docs/data-flows.md": {
-      "sha256": "f5ece4479658f805257ec471de44d965e143988aab1547b5b23b69df779f9463",
+      "sha256": "5c7ee2f0ce1e5f6056177b0880b8291510397757434213b141c2e4fb03f9fdc1",
       "executable": false
     },
     "docs/dispatch.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "754334e96cf47b989f3b5ae2d191bb723888babd288c68857a1647e21ad0c5d9",
       "executable": false
     },
     "docs/site.json": {
@@ -292,7 +292,7 @@
       "executable": false
     },
     "docs/team.md": {
-      "sha256": "1edad6e489f13bc788f0d26a241a7f083e4643c278024157ee2d19a7f5543f33",
+      "sha256": "962664281994fd908aa876b0d6932db56c3431d7046acb791e5cad735b7b7b6a",
       "executable": false
     },
     "docs/verify.md": {
@@ -553,6 +553,10 @@
     },
     "migrations/core/0061_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0062_webhooks.sql": {
+      "sha256": "0e0b08dab90c39feaf43e23dad94d7b3bebb86faffff0a189006963f1c6f8f4a",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1620,7 +1624,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "4ad4a61454a1670c8ceceeb7ab8c85545d5f3d9b261b690f831632339776d617",
+      "sha256": "157f1aa6bfa6fc4843a45159b89afaf2f962805dcf85ccd1dfc71104f596b04e",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1884,7 +1888,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "7bf8af776632896ba8f829ed5188e43833b6d0869c8f271a6798faf8f3e401d4",
+      "sha256": "f9da2b080544968dd962dbae6aa3ff5926efb1d65b11b68837d545da9144650b",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -2244,7 +2248,7 @@
       "executable": false
     },
     "src/glove/model.ts": {
-      "sha256": "7193ed7ceaa7494e95deff04a30936d26a0f9f6b08fb43e7dffb51ee32778596",
+      "sha256": "ea612cb6cabbdd84bab675006c8c83758071547faa19e13f46eefc76d5006893",
       "executable": false
     },
     "src/glove/money.ts": {
@@ -2569,6 +2573,14 @@
     },
     "src/glove/voice.ts": {
       "sha256": "92aa1b98ee371b68b524030deb943b9eb85649f2329509a79c3276001342ad26",
+      "executable": false
+    },
+    "src/glove/webhook-egress.ts": {
+      "sha256": "9f3652a448cb72e3840e3c3624c0800859c06374bf9f0acadd7fff0c3799b0c9",
+      "executable": false
+    },
+    "src/glove/webhooks.ts": {
+      "sha256": "53c720f9c2bad0efe6da1099da7ddef40a87933d771279be79c6035663b52e44",
       "executable": false
     },
     "src/glove/xero/client.ts": {
@@ -5324,7 +5336,7 @@
       "executable": false
     },
     "src/ui/integration-tokens.tsx": {
-      "sha256": "567ab9eec71ebda63db4c1725ce44170c06cf284a44f43177cff19356dbc233b",
+      "sha256": "394c178285c2d5a4f859410062612e3e6abd3b686f0c3b69fee206c59fc006c4",
       "executable": false
     },
     "src/ui/invoice-batch.tsx": {
@@ -5985,6 +5997,10 @@
     },
     "tests/api/voice-flow.mjs": {
       "sha256": "bfd38f73c4a9efd5ad3650748e77d617628787a0aff3110fc031dc573bfbe6ac",
+      "executable": false
+    },
+    "tests/api/webhooks.test.mjs": {
+      "sha256": "24e66bae776cbbaa408ea6cceb4628880cc61908c06338256a4ded013b849636",
       "executable": false
     },
     "tests/api/worker.ts": {

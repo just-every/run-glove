@@ -47,6 +47,20 @@ Reserve with Google intake accepts a relayed REST `Booking` record, not a live G
 - `GET /api/glove/state` gives the owner `integrationTokens: [{id, name, role, branchId, createdAt, lastUsedAt, revokedAt}]` (empty for everyone else).
 - A token call needs no Origin header. A token is refused every owner command and never sends `token.*`, `role.*`, `grant.*`, `agents.pause`, `branch.limit`, `*.connect`, `push.setup` or `technician.calendar`.
 
+## Signed webhooks (API-007)
+
+The signed-in Owner without branch limits manages webhooks under **More → Team → Signed webhooks**, or through the same-origin commands.
+
+- `webhook.subscribe {name, endpoint, events, branchId?}` accepts a public HTTPS hostname on port 443 and a list drawn from `visit.booked` and `invoice.paid`. Omit `branchId` for every branch, use `"main"` for the main business, or give one branch ID. The response includes a `signingSecret` only on the first successful command. Save it on the receiver before the next scheduled delivery. Up to 25 subscriptions can be active at once.
+- `webhook.disable {subscriptionId}` cancels queued attempts and removes the signing secret and full endpoint from the installation. To change an endpoint or replace its signing secret, disable the subscription and add a new one.
+- `GET /api/glove/state` gives that Owner `webhookSubscriptions` and the 50 most recent `webhookDeliveries`. The log shows the event ID, subscription, state, next attempt, and each attempt's time and outcome. Receiver response bodies, signatures, signing secrets, and endpoint paths and queries are excluded.
+
+Each POST carries a JSON body `{id, type, occurredAt, data}`. For `visit.booked`, `data` contains `visitId`, `jobId`, `startAt` and `endAt`. For `invoice.paid`, it contains `invoiceId` and `jobId` (nullable). An invoice must reach a settled balance. A partial or pending payment does not trigger the event.
+
+Validate the `X-Glove-Signature` header (`v1=<hex>`) by computing HMAC-SHA256 over the literal `X-Glove-Timestamp` header (Unix seconds), a period, and the raw request body bytes. Use the full UTF-8 signing secret, including its prefix, as the key. Compare the signatures in constant time, enforce a timestamp tolerance, and deduplicate by `id` before acting. Glove keeps the event ID and exact body across retries and signs each attempt with its own timestamp.
+
+The Worker processes the queue on its 15-minute schedule. A 2xx acknowledges the delivery. Glove tries again after 15, 30, 60, 120 and 240 minutes on failures. Each attempt checks the current public DNS answers and connects directly to a checked address, validating TLS for the destination hostname. Glove refuses private or reserved addresses and does not follow redirects. The endpoint must be reachable via the Worker's outbound TCP sockets. On Cloudflare-hosted installations, those sockets cannot connect to Cloudflare IP ranges.
+
 ## QuickBooks company review
 
 The signed-in Owner without branch limits runs `qbo.discover {}` to read the complete company. Its first response includes a transient `review` JSON string with matched, ambiguous and unmatched proposals, matching rules, candidate identities and customer-facing comparison fields, name clashes, and provider-only records left untouched. The response contains no access token, provider sync token or raw provider payload. Review content stays in screen memory; it is absent from saved command outcomes, Activity and business export.

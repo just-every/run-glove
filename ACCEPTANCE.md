@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 47 | 175 | 15 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 48 | 187 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -3314,8 +3314,8 @@ Core · target · **partial** · From API-002 · Cites BASE-AUDIT-001, BASE-DATA
 6. A request with Authorization: Bearer <token> acts as that role through every read and command door, without the same-origin check sessions need.
 7. What a token changes is in Activity under "<name> (integration token)" with its role; the owner's token list shows each token's role, branch, issue time, last use (every request) and revocation, never the token or its hash.
 
-**Evidence.** `src/glove/tokens.ts`, `src/glove/access.ts`, `src/ui/integration-tokens.tsx`, `tests/api/tokens.test.mjs`, `tests/api/security.test.mjs`
-**Gap.** signed webhooks wait on the Base egress door with the resolved-address check (gr-base-285)
+**Evidence.** `tests/api/tokens.test.mjs`, `tests/api/security.test.mjs`, `tests/api/webhooks.test.mjs` (point 1: dispatcher token refusal and signed booking and paid invoice events with retry)
+**Gap.** The remaining target triggers are request creation, quote approval and job completion. End-to-end token archive exclusion proof is still due.
 
 #### API-006 — Integration policy and workflow authority
 
@@ -3328,12 +3328,12 @@ Core · target · **partial** · From API-002 · Cites BASE-AGENT-005, BASE-OPS-
 2. The company’s policy decides within the sponsor’s current authority.
 3. A workflow rule a token created runs as that token's current role and branch, and is logged "not allowed" once the token is revoked.
 
-**Evidence.** `src/glove/tokens.ts`, `src/glove/access.ts`, `src/ui/integration-tokens.tsx`, `tests/api/tokens.test.mjs`, `tests/api/security.test.mjs`
-**Gap.** signed webhooks wait on the Base egress door with the resolved-address check (gr-base-285)
+**Evidence.** `tests/api/tokens.test.mjs` (point 3: workflow runs follow current token role, branch, and revocation)
+**Gap.** Separate proof is still due for the agent action classes and their company-policy dispositions in points 1 and 2.
 
 #### API-007 — Signed webhook delivery
 
-Core · target · **missing** · From API-002 · Cites BASE-OPS-003, BASE-SECRET-001
+Core · target · **done** · From API-002 · Cites BASE-OPS-003, BASE-SECRET-001
 
 **Requirement.** Signed webhook delivery supports the service business with the outcomes below. The [operating rules](docs/service-work-rules.md#api-002-operating-rules) retain the record formats and calculations.
 
@@ -3341,8 +3341,8 @@ Core · target · **missing** · From API-002 · Cites BASE-OPS-003, BASE-SECRET
 1. A booked visit and a paid invoice produce signed webhook events, with retries and an operator delivery log.
 2. Delivery validates the resolved destination at use time and preserves the refusal boundary if the address changes.
 
-**Evidence.** `src/glove/tokens.ts`, `src/glove/access.ts`, `src/ui/integration-tokens.tsx`, `tests/api/tokens.test.mjs`, `tests/api/security.test.mjs`
-**Gap.** Signed webhook delivery remains unbuilt pending adoption of the Base egress door with destination resolution at use time. Integration-token and workflow-rule behavior is delivered separately in API-002 and API-006.
+**Evidence.** `tests/api/webhooks.test.mjs` (point 1: check settlement and visit booking produce independently verified HMACs, durable same-ID retry and an owner delivery log; point 2: use-time DNS checks on both attempts, numeric address pinning, and refusal when a private address appears); `src/ui/integration-tokens.tsx`, `src/glove/background.ts`
+**Gap.** None.
 
 #### API-003 — Zapier and Crank apps
 

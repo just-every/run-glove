@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { allow } from './access'
 import { invoiceBalance } from './balances'
+import { invoicePaid } from './payments'
 import { recordBranch } from './branch-access'
 import { event, fail, newId, oneOf, text, type Actor, type Context, type Row, type State } from './model'
 import { postWebhook, resolveWebhook, webhookDestination } from './webhook-egress'
@@ -41,7 +42,7 @@ export const webhookCommands: Handler = async (c, type, p, db) => {
   const branchId = p.branchId ?? null
   if (branchId !== null && branchId !== 'main' && !c.s.branches.some(branch => branch.id === branchId)) fail('INPUT', 'Choose one of your branches or every branch.', { field: 'branchId' }, 400)
   const active = await db.prepare('SELECT COUNT(*) AS n FROM glove_webhook_subscriptions WHERE disabled_at IS NULL').first<number>('n')
-  if (active! >= 25) fail('WEBHOOK_LIMIT', 'Disable an existing subscription before adding another.')
+  if ((active ?? 0) >= 25) fail('WEBHOOK_LIMIT', 'Disable an existing subscription before adding another.')
 
   const id = newId()
   const random = crypto.getRandomValues(new Uint8Array(32))
@@ -123,8 +124,8 @@ export function webhookWrites(c: Context, before: State, type: string): Context[
     const previous = previousInvoices.get(invoice.id)
     const wasDue = previous ? invoiceBalance(before, previous) : null
     const isDue = invoiceBalance(c.s, invoice)
-    // Only a transition from an outstanding invoice to fully settled.
-    if (wasDue !== null && wasDue > 0 && isDue !== null && isDue <= 0) {
+    // A previously unpaid invoice can settle at approval if it already holds a deposit.
+    if ((wasDue === null || wasDue > 0) && isDue !== null && isDue <= 0 && invoicePaid(c.s, invoice.id) > 0) {
       writes.push(enqueue(c, 'invoice.paid', invoice, { invoiceId: invoice.id, jobId: invoice.jobId ?? null }))
     }
   }
@@ -135,7 +136,7 @@ type Work = { id: number; body: string; attempts: number }
 type Result = { outcome: 'delivered' | 'dns' | 'http' | 'network' | 'refused'; httpStatus?: number }
 type Target = { endpoint: string; signing_secret: string }
 
-async function deliver(db: D1Database, work: Work, lease: string, timestamp: string): Promise<Result | null> {
+async function deliver(db: D1Database, work: Work, lease: string): Promise<Result | null> {
   const currentTarget = () => db.prepare(`SELECT s.endpoint,s.signing_secret FROM glove_webhook_deliveries d
     JOIN glove_webhook_subscriptions s ON s.id=d.subscription_id WHERE d.id=? AND d.lease_id=? AND s.disabled_at IS NULL`).bind(work.id, lease).first<Target>()
   const target = await currentTarget()
@@ -145,6 +146,7 @@ async function deliver(db: D1Database, work: Work, lease: string, timestamp: str
   const resolution = await resolveWebhook(url.hostname)
   if (resolution.status !== 'resolved') return { outcome: resolution.status }
   if (!await currentTarget()) return null
+  const timestamp = String(Math.floor(Date.now() / 1_000))
   const signature = createHmac('sha256', target.signing_secret).update(`${timestamp}.${work.body}`).digest('hex')
   try {
     const httpStatus = await postWebhook(url, resolution.address, work.body, timestamp, signature)
@@ -172,8 +174,7 @@ export async function deliverWebhooks(db: D1Database, at: string) {
         SELECT id,attempts,?,'sending' FROM glove_webhook_deliveries WHERE id=? AND lease_id=?`).bind(at, work.id, lease),
     ])
     if (!claim.meta.changes) continue
-    const timestamp = String(Math.floor(Date.parse(at) / 1000))
-    const result = await deliver(db, work, lease, timestamp)
+    const result = await deliver(db, work, lease)
     if (!result) continue
     const { outcome, httpStatus } = result
     const state = outcome === 'delivered' || outcome === 'refused' ? outcome : attempt < maxAttempts ? 'retrying' : 'failed'

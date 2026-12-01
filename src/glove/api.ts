@@ -655,7 +655,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     await deliverSms(env.DB, c)
     await deliverCalendars(env.DB)
     if (c.reminderInvoiceId) await runReminders(env, c.now, c.reminderInvoiceId)
-    // API-002, API-006, API-007: a new token is in this response only; the saved outcome a replay returns never holds it.
+    // Issued integration and webhook credentials appear only in the first response.
     return json(visibleOutcome(c.reveal ? { ...committed, result: { ...(committed.result as object), ...c.reveal } } : committed, type, actor))
   }
   return fail('BUSY', 'Records kept changing. Send the same command again.', null, 409)

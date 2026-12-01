@@ -26,3 +26,9 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 | Viewer | Reads the desk's records |
 
 A role change applies to that person's very next action.
+
+## Signed webhooks
+
+Open **More → Team → Signed webhooks** to send booked-visit and paid-invoice events to another system. Add a name and a public HTTPS endpoint, choose the events and branch scope, and copy the signing secret into the receiving system. Glove shows the secret once.
+
+The delivery log shows whether each event is queued, accepted, waiting for another attempt, or refused. Use the event ID to match a delivery to the receiver's records. Disable a subscription to stop future attempts. To replace its endpoint or secret, add a new subscription.

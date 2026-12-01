@@ -2048,7 +2048,7 @@ Every read and command people use is a documented HTTP door ([API.md](https://gi
 
 ## API-002 operating rules
 
-The owner issues scoped tokens for integrations, each acting as one role, revocable; webhooks fire signed events (request created, quote approved, visit booked, job completed, invoice paid) with retries and a delivery log.
+The owner issues revocable integration tokens scoped to one role. The webhook target also includes request creation, quote approval and job completion alongside the booking and invoice events described below.
 
 only the owner issues (`token.issue {name, role, branchId?}`) and revokes (`token.revoke`) integration tokens.
 
@@ -2072,7 +2072,7 @@ What a token changes is in Activity under "<name> (integration token)" with its 
 
 A workflow rule a token created runs as that token's current role and branch, and is logged "not allowed" once the token is revoked.
 
-Signed webhooks, the other half of this clause, are not built yet: the delivery host must be checked on its resolved address with no DNS-rebinding gap, which waits on the Base egress door (gr-base-285); `invoice.paid` is carried by `PAY-002`/`PAY-004`.
+For API-007, the signed-in Owner without branch limits configures subscriptions to `visit.booked` and `invoice.paid` for all branches or one branch. The event and delivery intent commit with the booking or settlement. The scheduled Worker checks all DNS answers on every attempt and connects to a checked address while verifying the endpoint hostname with TLS. Deliveries retain their event ID across retries. The Owner sees attempt history and can disable a subscription. See the API reference for the signing format and endpoint rules. [API reference](https://github.com/just-every/run-glove/blob/main/API.md#signed-webhooks-api-007)
 
 ## API-003 operating rules
 

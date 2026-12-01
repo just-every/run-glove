@@ -149,6 +149,7 @@ test('API-002 point 1 and API-007 points 1–2: signed visit and paid invoice ho
   await h.scheduled('2026-11-05T12:14:59.000Z')
   assert.equal(posts.length, 3, 'restart preserves backoff')
   privateAddress = true
+  await h.setTime(retryAt)
   await h.scheduled(retryAt)
   assert.equal(posts.length, 4, 'only the receiver with a public address was reached')
   const retry = posts.at(-1)
