@@ -9,7 +9,7 @@ never grants authority. Native sessions retain their Origin and CSRF checks.
 
 ## Current service-coordinator scope
 
-The current registry is deliberately limited to internal price-book work:
+The tool registry covers internal price-book work.
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -42,6 +42,36 @@ or rolls unrelated recurring work forward during a price-book action.
 If native storage preparation would also stop expired client follow-up tasks,
 the tool refuses with `native_housekeeping_required` and changes nothing. A
 person completes that native housekeeping before retrying the price-book work.
+
+## Follow a service request
+
+An owner can assign an invited native account the **Agent** role and limit it
+to a branch under **More → Team → People and roles**. The agent uses its
+signed-in session for a same-origin JSON POST to `/mcp` with the installation
+origin in the `Origin` header. This grants only the `service-work:read` MCP
+scope. A signed Business credential can also carry that scope and uses its
+current native sponsor's read and branch access. Both paths use the company's
+policy for standard reads.
+
+Start with `glove://requests/{id}`, using the ID from the native request record
+(`enquiries` in `GET /api/glove/state`). Call `resources/read` with
+`{"uri":"glove://requests/<id>"}` and follow the JSON `links`.
+
+| URI template | Record |
+| --- | --- |
+| `glove://requests/{id}` | Request with customer, property, assessment and quote links when present |
+| `glove://customers/{id}` | Service contact and billing address |
+| `glove://sites/{id}` | Property address, access notes and customer link |
+| `glove://assessments/{id}` | Assessment job, its status and request link |
+| `glove://quotes/{id}` | Quote with its current revision, all revisions, desk-approved prices and recorded customer acceptance |
+| `glove://quotes/{id}/revisions/{revision}` | The stored revision's prices, options, add-ons and approval |
+
+After a revision, `currentRevision` can point to a draft while
+`pricedRevisions` still points to an earlier desk-approved price. Once the
+customer accepts, `acceptedRevision` identifies the exact revision and the
+quote's `acceptance` records their chosen option, add-ons and amounts. Customer
+and record text is marked as untrusted. Missing IDs and records outside the
+current branch return the same resource refusal.
 
 ## People and approvals
 

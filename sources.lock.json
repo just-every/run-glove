@@ -156,11 +156,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "3b68e6201bcc18eec81a02ed33e70743bf76253d8f6dcf8f3eef33075cd1ebcb",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "dfbfaf986474577b627dcab1f1ef7ba0345ab8b67a0faccbce3af9d14ec45e24",
+      "sha256": "d51790b8a9ccb5325d3c73bce5316a26cfce766bb858e9341f24f0315ab6ced6",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "d8a8dc9796b5700fa280de5e5743856312249cf3ef0d74c8a9f8d253af4e9ac2",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "64f93305df97ac5b596a2209d9a82a2626a754ed6a130eb1756a3d49d7ade802",
       "executable": false
     },
     "DEMO.md": {
@@ -208,11 +208,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "5c6bd8cd427b4d351ea65ba9681e40097db023d0776b46742139b2ea5a8c048d",
+      "sha256": "f5373fe25fa3bce5332689a044a159e5296e6589f0e8a11ba7606cd9ea2cd5ce",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "402492460e13cdca733d0d33a09e58bbe58c26acf9c6c2108c1de6a11e34f2d5",
+      "sha256": "b7fba2144e5aef6b930c4a9a9e174d730bec5c23d22b50423183e05dbf367424",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -1856,7 +1856,7 @@
       "executable": false
     },
     "src/glove/agent-door/index.ts": {
-      "sha256": "4e2c9a4e907032386754b2325d0dfa4e581480348b9c7acd30117cf11199eccd",
+      "sha256": "be670e268b7f4738d21f72be365f3963831fe04cff59e196e46e911f0135c65c",
       "executable": false
     },
     "src/glove/agent-door/native.ts": {
@@ -1865,6 +1865,10 @@
     },
     "src/glove/agent-door/people.ts": {
       "sha256": "11c4993403a9fc6ab32dfb4708cd4626c11745ed2e599506a352c969df9b8b67",
+      "executable": false
+    },
+    "src/glove/agent-door/service-work.ts": {
+      "sha256": "a4013c62fdf20719de7f90058ea3e41353fa409f293e9afebdd6baad30591216",
       "executable": false
     },
     "src/glove/agent-door/tools.ts": {
@@ -5604,7 +5608,7 @@
       "executable": false
     },
     "tests/agent-native-journey.mjs": {
-      "sha256": "06346cc2a55d913b4f2f04628c588790b75bbed430eb71e4df7ecce14372f1e3",
+      "sha256": "2b2de56333517c4e61a8f277053d88a4c74591f16a137e92ca3c34ddd879d36c",
       "executable": false
     },
     "tests/agent-native-parity.mjs": {
@@ -5613,6 +5617,10 @@
     },
     "tests/agent-native-pause.mjs": {
       "sha256": "4d72046eb5d87e84ff1235a0aa189c66e478fad601239f5ac10dd16fe057c373",
+      "executable": false
+    },
+    "tests/agent-native-service-work.mjs": {
+      "sha256": "a41864db0cdbdbc7a5eba1b8eb411c1ac8d8064f8a2423b5bd9285ccd0d86af4",
       "executable": false
     },
     "tests/api/agreements.test.mjs": {
@@ -6677,6 +6685,10 @@
     },
     "tests/initialize-agent-owner.mjs": {
       "sha256": "fe3fc562cfe3d0f38f8be039f3fca7e51a407a75ee2657e08c46176c989e7a0a",
+      "executable": false
+    },
+    "tests/initialize-branch-agent.mjs": {
+      "sha256": "34feb17399afd5e2782c0fd06b18e1d8cd737ffed12126838c08ab463f99fdb5",
       "executable": false
     },
     "tests/INVENTORY.md": {

@@ -9,9 +9,9 @@ The primary journey: Capture the customer request, quote and book the work, disp
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 46 | 175 | 16 | 237 |
-| Agent surface | 1 | 12 | 13 | 26 |
+| Agent surface | 1 | 13 | 12 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 47 | 188 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -3839,7 +3839,7 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-002, BASE
 
 #### SURFACE-002 — The linked service-work resources
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-003
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-003
 
 **Requirement.** The resources preserve Glove’s customer, property, work and accounting relationships without turning a customer bearer into general business access.
 
@@ -3849,8 +3849,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-003
 3. An invoice links its approved revision, related stages, credits and confirmed payment effects; an agreement links its entitlements and due visits.
 4. The customer-facing signed-copy resource returns the same immutable bytes as the owning quote or report door; a desk-only original stays separate.
 
-**Evidence.** None.
-**Gap.** The service-work MCP mapping, computed-class fixtures and company-policy conformance journey are unbuilt.
+**Evidence.** `tests/agent-native-journey.mjs`, `tests/agent-native-service-work.mjs`, `agent-surface.json`
+**Gap.** Point 1 links the request, customer, property, assessment, quote and exact desk-approved and customer-accepted revisions through MCP. The journey exercises the native Agent role and current branch bounds. Points 2–4 still need completed-visit, invoice and agreement links and immutable signed-copy resources.
 
 #### SURFACE-003 — Invoice and commitment classification
 
@@ -4047,7 +4047,7 @@ Agent surface · target · **partial** · From BASE-AGENT-003 · Cites BASE-AGEN
 1. Read an item and the catalogue as the permitted native roles, with category markups visible only to roles that read costs.
 
 **Evidence.** `agent-surface.json`, `tests/initialize-agent-owner.mjs`, `tests/agent-native-journey.mjs`; normal rer 0.2.87 verify with the foundation shard passed 700/700 BASE-AGENT points, including native person/tool readback under both policies, current native revision preconditions, independent audit targets, revision/key conflicts, once-only replay, measured bulk effects, Pause, resource policy and attributable Activity.
-**Gap.** Only native price-book item and catalogue resources are declared. Client-bearing record resources and the optional resource-refresh family are undeclared pending custody integration.
+**Gap.** The optional resource-refresh family remains undeclared. SURFACE-002 tracks the linked service-work resources.
 
 #### SURFACE-017 — Native sponsor identity binding
 

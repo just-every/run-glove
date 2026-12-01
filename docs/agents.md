@@ -6,7 +6,7 @@ The server computes each call's risk classes from the actual operation and curre
 
 People control policy and Pause. An agent acts for its named sponsor within that person's authority and never widens its own authority. Records distinguish the agent's work from a person's own decision.
 
-The MCP registry, class fixtures and policy-matrix conformance journey are still missing. The contract's SURFACE rows track that work; a documented target is not a claim that those tools are available now.
+The MCP door has price-book tools and linked reads for requests, customers, properties, assessments and quote revisions. The contract's SURFACE rows track the rest of the service-coordinator journey.
 
 ## The current command door
 
@@ -20,4 +20,4 @@ Under **More → Activity**, **Approvals** lists decisions with what was prepare
 
 ## Connecting to the current door
 
-Invite the agent under **More → Team → People and roles** with the Agent role. Its sign-in reads `GET /api/glove/state` and sends commands to `POST /api/glove/commands`. The repository's [API reference](https://github.com/just-every/run-glove/blob/main/API.md) lists the currently supported commands and role permissions. This is separate from the unbuilt MCP service-coordinator surface.
+Invite the agent under **More → Team → People and roles** with the Agent role. Its sign-in reads `GET /api/glove/state` and sends commands to `POST /api/glove/commands`. The same account can follow linked service-work records through `/mcp` under the company's policy and its current branch limit. See [Company agent door](agent-door.md#follow-a-service-request) and the [API reference](../API.md).

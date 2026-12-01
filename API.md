@@ -630,8 +630,9 @@ The shared MCP and company-policy door is documented in
 [Company agent door](docs/agent-door.md). Price-book reads expose the native `businessRevision` for category and bulk-price
 preconditions, and service `version` for item preconditions. The declared scope currently covers
 internal price-book inspection and updates, category markup and bulk price
-adjustment, using the sponsor's current native authority. Customer, provider,
-payment and coordinator-week work is not yet registered. Native integration
+adjustment, using the sponsor's current native authority. MCP also exposes
+branch-scoped request, customer, property, assessment, quote and exact revision
+reads under `service-work:read`. Native integration
 tokens retain the API-002 door and its original purpose; no email match turns
 one into a Business sponsor. `/agents` is the signed-in person's policy,
 Pause, review and audit door.

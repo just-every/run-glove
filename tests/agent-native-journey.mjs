@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { browserProof } from './agent-browser-proof.mjs'
 import { pricebookParity } from './agent-native-parity.mjs'
 import { pricebookPause } from './agent-native-pause.mjs'
+import { serviceWorkJourney } from './agent-native-service-work.mjs'
 
 /** Only public native and shared doors. No account writer or substituted authority. */
 export default async function ({ request, origin, cookie, tool }) {
@@ -46,6 +47,8 @@ export default async function ({ request, origin, cookie, tool }) {
   console.log(await pricebookParity({ request, origin, cookie, tool }).catch(error => { console.log(`Price-book parity failed: ${error.stack}`); throw error }))
   await pricebookPause({ request, origin, cookie, tool }).catch(error => { console.log(`Price-book Pause failed: ${error.stack}`); throw error })
   console.log('Native price-book journey: revision conflict, argument conflict, once-only replay, native Pause, measured bulk effects and attributable Activity passed.')
+  await serviceWorkJourney({ request, origin, cookie }).catch(error => { console.log(`Service-work resources failed: ${error.stack}`); throw error })
+  console.log('Native service-work resources: linked records, exact priced and accepted revisions and branch refusals passed.')
 }
 
 /** The person and agent read back the same production records in both policies. */

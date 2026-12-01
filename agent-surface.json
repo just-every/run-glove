@@ -110,7 +110,13 @@
   ],
   "resources": [
     "glove://services/{id}",
-    "glove://pricebook/catalogue"
+    "glove://pricebook/catalogue",
+    "glove://requests/{id}",
+    "glove://customers/{id}",
+    "glove://sites/{id}",
+    "glove://assessments/{id}",
+    "glove://quotes/{id}",
+    "glove://quotes/{id}/revisions/{revision}"
   ],
   "witness": {
     "tool": "glove.pricebook.read",
@@ -268,6 +274,15 @@
     "owner": {
       "initializer": "tests/initialize-agent-owner.mjs"
     },
+    "sponsors": [
+      { "label": "owner" },
+      {
+        "label": "branch-agent",
+        "email": "branch-agent@example.com",
+        "initializer": "tests/initialize-branch-agent.mjs",
+        "negativeOnly": true
+      }
+    ],
     "journey": "tests/agent-native-journey.mjs",
     "replayAdmission": {
       "prepare": [
