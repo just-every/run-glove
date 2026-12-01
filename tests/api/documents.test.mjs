@@ -1,3 +1,4 @@
+import branding from '../../src/branding.json' with { type: 'json' }
 import { scenario } from '../fixtures/scenario.mjs'
 import { documentPhoto, documentLogo } from '../fixtures/document-images.mjs'
 import test from 'node:test'
@@ -25,6 +26,7 @@ test('QUOTE-005, QUOTE-015 customer quote documents freeze branding, owner templ
   const opened = await read(''), d = (await opened.json()).document
   assert.equal(d.business.legalName, 'Synthetic Glove LLC')
   assert.equal(d.business.ein, '12-3456789')
+  assert.equal(d.business.accent, branding.primaryColor)
   assert.deepEqual(d.business.licenses.map(l => l.number), ['synthetic-glove-9','synthetic-glove-10'])
   assert.equal(d.template.terms, 'Payment due in 14 days.')
   assert.equal(d.options[0].lines[0].customerDescription, service.description)

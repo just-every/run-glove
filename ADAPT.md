@@ -10,12 +10,14 @@ of sample choices.
 
 | Change | Where to make it | What it affects |
 | --- | --- | --- |
-| Installation name and accent | `APP_NAME` and `PRIMARY_COLOR` in a local answers file passed to `rer setup` | The installed Lobby and sign-in frames |
-| Business name and customer logo | **More → Team → Business** | The name on customer surfaces and the logo on customer documents |
-| Customer document wording | **More → Team → Document templates** | Plain-text heading, terms and footer by document kind. Quote links and completed reports freeze the wording and identity when created |
+| Installation name and accent | `APP_NAME` and `PRIMARY_COLOR` in a local answers file passed to `rer setup` | The installed Lobby and sign-in frames; new customer document identities also capture the installation accent |
+| Business name and customer logo | **Team → Business** | The name on customer surfaces and the logo on customer documents |
+| Customer document wording | **Team → Document templates** | Plain-text heading, terms and footer by document kind. Quote links and completed reports freeze the wording and identity when created |
 | Customer fields | **Customers → Custom fields** | The owner defines fields. Active customer fields appear on **New customer**, on the customer list, and in customer search. Use **Customer fields** to edit values later |
 | Reporting on custom fields | **Customers → Segments** | Filter by a field and value, or leave filters blank for all live customers. An owner or office user can download the segment CSV, with one column per active customer field |
-| Dispatch rules | **More → Team → Business → When booking a technician who…** | Set skills, availability and service area independently to warn or refuse. Set a technician's ZIP codes under **Availability** and book a test visit to check the result |
+| Intake workflow | **Rules → New rule** | For example, when a request is created, leave an in-app notice for its reviewer. Check the run log after creating a request |
+| Staff permissions | **Team → Custom roles**, then **People and roles** | Create the role before inviting someone. A custom role can read desk records. Grant only the commands the person needs, then check access with their own sign-in |
+| Dispatch rules | **Team → Business → When booking a technician who…** | Set skills, availability and service area independently to warn or refuse. Set a technician's ZIP codes under **Availability** and book a test visit to check the result |
 
 The **Export CSV** button in the customer list produces the customer, contact
 and site move-in format. Segment CSVs are for reporting. The customer CSV

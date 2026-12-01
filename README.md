@@ -33,7 +33,7 @@ reachable, follow the [runtime fallback in RUN-LOCALLY.md](RUN-LOCALLY.md#when-a
 Open the private sign-in URL printed by `rer dev` on this computer and confirm
 first-run setup at `/setup` if prompted. Glove lives at `/app` under the
 installed Lobby at `/`. Both the `RER_OPEN` line and its human-readable
-equivalent carry the development sign-in key. Start under More → Team with
+equivalent carry the development sign-in key. Start under Team with
 your business name, booking time zone, price book, and team. Stop the server
 with `rer dev --stop`.
 

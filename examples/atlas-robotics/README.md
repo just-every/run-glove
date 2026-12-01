@@ -32,7 +32,7 @@ branding values. Setup generates its own private credentials.
 
 The complete values are in [settings.json](settings.json).
 
-1. In **More → Team**, save **Atlas Robotics** as the business name,
+1. In **Team**, save **Atlas Robotics** as the business name,
    **Europe/Berlin** as the booking time zone and
    `service@atlas-robotics.test` as the service email. Use USD for this local
    exercise. Future German billing would require EUR and VAT support.
