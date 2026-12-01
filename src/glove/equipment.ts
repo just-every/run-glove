@@ -22,12 +22,13 @@ export function warranties(e: Row, today: string) {
   return { manufacturer: warranty(e.manufacturerWarrantyUntil, today), labor: warranty(e.laborWarrantyUntil, today) }
 }
 
-export const touched = (s: State, e: Row) => (job: Row) => (job.equipmentIds ?? []).includes(e.id) || s.captures.some(x => x.jobId === job.id && x.equipmentId === e.id)
+export const touched = (s: Pick<State, 'captures'>, e: Row) => (job: Row) => (job.equipmentIds ?? []).includes(e.id) || s.captures.some(x => x.jobId === job.id && x.equipmentId === e.id)
 
-/** Every job that touched the unit, oldest first, with its visits and the field items recorded against the unit. */
-export function serviceHistory(s: State, e: Row, jobs: Row[]) {
+/** Service history from the records the caller can read, in job order. */
+export function serviceHistory(s: Pick<State, 'visits' | 'captures' | 'technicians'>, e: Row, jobs: Row[]) {
   const technician = (id: string) => s.technicians.find(t => t.id === id)?.name ?? ''
-  return jobs.filter(touched(s, e)).map(job => ({
+  const touchedUnit = touched(s, e)
+  return jobs.filter(job => job.siteId === e.siteId && touchedUnit(job)).map(job => ({
     jobId: job.id, number: job.number, title: job.title, status: job.status,
     visits: s.visits.filter(v => v.jobId === job.id).map(v => ({ visitId: v.id, date: v.local.date, start: v.local.start, technician: technician(v.technicianId), status: v.status })),
     captures: s.captures.filter(x => x.jobId === job.id && x.equipmentId === e.id).map(({ id, kind, deviceTime, visitId, label, result, note, text, caption, description, quantity, unit, refrigerant, formName, answers, flagged }) => ({ id, kind, deviceTime, visitId, label, result, note, text, caption, description, quantity, unit, refrigerant, formName, answers, flagged })),

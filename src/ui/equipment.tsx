@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { serviceHistory, warranties, type equipmentRecord } from '../glove/equipment'
 import { byId, today, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
@@ -13,20 +14,36 @@ import { shrink } from './photos'
 
 export const equipmentLabel = (e: Rec) => [e.type, e.make, e.model].filter(Boolean).join(' ')
 
-/** Days from `from` to `until` (YYYY-MM-DD); a warranty ending within 90 days is expiring. */
-function warranty(until: string, from: string) {
-  if (!until) return null
-  const days = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
-  return days < 0 ? { tone: 'red' as const, text: `expired ${until}` } : days <= 90 ? { tone: 'gold' as const, text: `expiring ${until}` } : { tone: 'green' as const, text: `until ${until}` }
-}
-
-function Warranties({ s, e }: { s: Glove; e: Rec }) {
-  const now = today(s.business[0]?.timezone ?? 'UTC')
-  const shown = [['Manufacturer warranty', warranty(e.manufacturerWarrantyUntil, now)], ['Labor warranty', warranty(e.laborWarrantyUntil, now)]] as const
-  return <>{shown.map(([name, w]) => w && <Badge key={name} tone={w.tone}>{`${name} ${w.text}`}</Badge>)}</>
+function Warranties({ s, e, showMissing = false }: { s: Glove; e: Rec; showMissing?: boolean }) {
+  const { manufacturer, labor } = warranties(e, today(s.business[0]?.timezone ?? 'UTC'))
+  const shown = [['Manufacturer warranty', manufacturer], ['Labor warranty', labor]] as const
+  return <>{shown.map(([name, w]) => {
+    if (!w.until) return showMissing ? <p className="muted" key={name}>{name} not recorded</p> : null
+    const tone = w.state === 'expired' ? 'red' : w.state === 'expiring' ? 'gold' : 'green'
+    return <Badge key={name} tone={tone}>{`${name} ${w.state === 'active' ? 'until' : w.state} ${w.until}`}</Badge>
+  })}</>
 }
 
 const facts = (e: Rec) => [e.serial && `Serial ${e.serial}`, e.installedOn && `installed ${e.installedOn}`, e.refrigerant, e.location].filter(Boolean).join(' · ')
+
+function ServiceHistory({ history }: { history: ReturnType<typeof serviceHistory> }) {
+  if (!history.length) return <p className="muted">No service history available for this unit.</p>
+  return <ul className="equipment-history">{history.map(job => <li key={job.jobId}>
+    <strong>{job.number} · {job.title}</strong>
+    {job.visits.map(v => <p key={v.visitId} className="muted">{v.date} {v.technician} ({v.status})</p>)}
+    {job.captures.map(x => {
+      if (x.kind === 'form') {
+        const readings = (x.answers ?? []).filter((a: Rec) => a.type === 'reading' || a.type === 'number')
+        return <div key={x.id}>
+          <p>{x.formName}{x.flagged ? ` — ${x.flagged} reading${x.flagged === 1 ? '' : 's'} out of range` : ''}</p>
+          {readings.length > 0 && <ul className="answers">{readings.map((a: Rec) =>
+            <li key={a.questionId} className={a.flagged ? 'flagged' : undefined}>{a.label}: {a.value}{a.unit ? ` ${a.unit}` : ''}{a.flagged ? ` — out of range ${a.min}–${a.max} ${a.unit}` : ''}</li>)}</ul>}
+        </div>
+      }
+      return <p key={x.id}>{x.kind === 'refrigerant' ? `${x.refrigerant.type}: ${x.refrigerant.added} lb added, ${x.refrigerant.recovered} lb recovered` : x.text ?? x.label ?? x.description ?? x.caption ?? x.kind}</p>
+    })}
+  </li>)}</ul>
+}
 
 const blank = { siteId: '', type: '', make: '', model: '', serial: '', installedOn: '', refrigerant: '', location: '', manufacturerWarrantyUntil: '', laborWarrantyUntil: '' }
 
@@ -34,7 +51,7 @@ const blank = { siteId: '', type: '', make: '', model: '', serial: '', installed
 export function SiteEquipment({ s, run, customer }: { s: Glove; run: Run; customer: Rec }) {
   const sites = s.sites.filter(x => x.customerId === customer.id)
   const [form, setForm] = useState({ ...blank, siteId: sites[0]?.id ?? '' })
-  const [history, setHistory] = useState<any>(null)
+  const [history, setHistory] = useState<ReturnType<typeof equipmentRecord> | null>(null)
   const { error, act } = useAction()
   const set = (key: keyof typeof blank) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
   const units = s.equipment.filter(e => sites.some(x => x.id === e.siteId))
@@ -45,10 +62,7 @@ export function SiteEquipment({ s, run, customer }: { s: Glove; run: Run; custom
       <strong>{equipmentLabel(e)}</strong><p className="muted">{facts(e)}{sites.length > 1 ? ` · ${byId(s.sites, e.siteId)?.address}` : ''}</p><p><Warranties s={s} e={e} /></p><CustomValues key={e.id + e.version} s={s} run={run} kind="equipment" row={e} title={`Equipment fields for ${equipmentLabel(e)}`} />
     </div><button onClick={() => void open(e.id)}>Service history</button></li>)}</ul>}
     {history && <div aria-live="polite"><h3>{equipmentLabel(history.equipment)} service history</h3>
-      {!history.history.length ? <p className="muted">No jobs have touched this unit yet.</p> : <ul className="rows">{history.history.map((j: Rec) => <li key={j.jobId}><div><strong>{j.number} · {j.title}</strong>
-        <p className="muted">{j.visits.map((v: Rec) => `${v.date} ${v.technician} (${v.status})`).join('; ')}</p>
-        {j.captures.map((x: Rec) => <p key={x.id}>{x.kind === 'refrigerant' ? `${x.refrigerant.type}: ${x.refrigerant.added} lb added, ${x.refrigerant.recovered} lb recovered` : x.kind === 'form' ? `${x.formName}${x.flagged ? ` — ${x.flagged} reading${x.flagged === 1 ? '' : 's'} out of range` : ''}` : x.text ?? x.label ?? x.description ?? x.caption ?? x.kind}</p>)}
-      </div></li>)}</ul>}
+      <ServiceHistory history={history.history} />
       {history.refrigerant.entries.length > 0 && <p className="muted">Refrigerant on this unit: {history.refrigerant.added} lb added, {history.refrigerant.recovered} lb recovered</p>}
     </div>}
     {can(s.actor, 'equipment.save') && <form onSubmit={e => { e.preventDefault(); void act(run('equipment.save', form), () => setForm({ ...blank, siteId: form.siteId })) }}>
@@ -92,6 +106,7 @@ type Queue = (type: string, payload: Record<string, any>, label: string) => void
 /** The phone's equipment card for a visit's site: units from the loaded records, adding one, and refrigerant added or recovered. */
 export function PhoneEquipment({ s, visit, siteId, queue, queued }: { s: Glove; visit: Rec; siteId: string; queue: Queue; queued: Queued[] }) {
   const units = s.equipment.filter(e => e.siteId === siteId)
+  const [openUnit, setOpenUnit] = useState<string | null>(null)
   const pending = queued.filter(q => q.type === 'equipment.save')
   const charges = s.captures.filter(x => x.visitId === visit.id && x.kind === 'refrigerant'), pendingCharges = queued.filter(q => q.payload.kind === 'refrigerant')
   const empty = { type: '', make: '', model: '', serial: '', location: '' }
@@ -101,7 +116,23 @@ export function PhoneEquipment({ s, visit, siteId, queue, queued }: { s: Glove; 
   return <section className="card equipment" aria-labelledby="equipment-title">
     <h2 id="equipment-title" className="section-title">Equipment</h2>
     <div className="material-list">
-      {units.map(e => <div className="material-row" key={e.id}><strong>{equipmentLabel(e)}</strong>{facts(e) && <> · {facts(e)}</>}<br /><Warranties s={s} e={e} /> <button type="button" onClick={() => { setForm(true); setEditing(e); setAdding({ type: e.type, make: e.make, model: e.model, serial: e.serial, location: e.location }) }}>Update</button></div>)}
+      {units.map(e => {
+        const open = openUnit === e.id
+        const label = equipmentLabel(e)
+        const heading = `equipment-history-${e.id}`
+        return <div className="material-row" key={e.id}>
+          <strong>{label}</strong>{facts(e) && <> · {facts(e)}</>}
+          <div><Warranties s={s} e={e} showMissing /></div>
+          <div className="actions">
+            <button type="button" aria-expanded={open} aria-label={`Service history for ${label}${e.serial ? ` (${e.serial})` : ''}`} onClick={() => setOpenUnit(open ? null : e.id)}>Service history</button>
+            <button type="button" onClick={() => { setForm(true); setEditing(e); setAdding({ type: e.type, make: e.make, model: e.model, serial: e.serial, location: e.location }) }}>Update</button>
+          </div>
+          {open && <section aria-labelledby={heading}>
+            <h3 id={heading}>{label} service history</h3>
+            <ServiceHistory history={serviceHistory(s, e, s.jobs)} />
+          </section>}
+        </div>
+      })}
       {pending.map(q => <div className="material-row" key={q.commandId}>{q.label} · waiting to send</div>)}
       {!units.length && !pending.length && <div className="material-row muted">None recorded at this site</div>}
     </div>

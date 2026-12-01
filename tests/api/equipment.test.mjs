@@ -44,6 +44,7 @@ describe('CUST-002 and FIELD-007: equipment, warranties and service history at a
     await b.priyaPerson.run('visit.capture', { visitId: visit.id, deviceTime: '2026-10-20T00:21:00+11:00', kind: 'note', equipmentId: furnace.id, text: 'Checked the furnace filter while here' })
     const elsewhere = await h.command('equipment.save', { siteId: otherSite.id, type: 'Water heater' })
     await b.priyaPerson.run('visit.capture', { visitId: visit.id, deviceTime: '2026-10-20T00:22:00+11:00', kind: 'note', equipmentId: elsewhere.id, text: 'x' }, { error: 'EQUIPMENT' })
+    assert.equal((await h.request(`/api/glove/equipment/${elsewhere.id}`, { as: b.priyaPerson.cookie })).status, 404)
     // On the phone the technician updates the condenser's serial and adds the thermostat they found.
     condenser = await b.priyaPerson.run('equipment.save', { visitId: visit.id, id: condenser.id, version: condenser.version, type: 'AC condenser', make: 'Trane', model: 'XR14', serial: 'C-7788-B', installedOn: '2019-06-11', refrigerant: 'R-410A', location: 'Roof, north side', manufacturerWarrantyUntil: condenser.manufacturerWarrantyUntil, laborWarrantyUntil: condenser.laborWarrantyUntil, deviceTime: '2026-10-20T00:30:00+11:00' })
     assert.equal(condenser.photos.length, 1, 'earlier photos stay')
