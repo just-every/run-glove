@@ -1,7 +1,8 @@
 import { addMonths, agreementVisits } from './agreement-due'
-import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, business, type Row, type State } from './model'
+import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, business, type Context, type Row, type State } from './model'
 import { cents, dollars, type DocumentDiscount } from './money'
 import { localParts } from './time'
+import { commit, load } from './storage'
 import type { Handler } from './commands/types'
 
 // PLAN-002 maintenance agreements. The owner defines plans (price, term in
@@ -24,7 +25,8 @@ export const viaKinds = ['phone', 'in person', 'quote'] as const
 // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: how the customer gave their decline of one included visit.
 export const declineMethods = ['phone', 'email reply', 'text reply', 'in person'] as const
 
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+const dayBefore = (date: string) => addDays(date, -1)
 const dateOk = (v: unknown, name: string) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : fail('INPUT', `Give ${name} as YYYY-MM-DD.`, { field: name }, 400)
 const whole = (v: unknown, name: string, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? v as number : fail('INPUT', `${name} is a whole number from ${min} to ${max}.`, { field: name }, 400)
 const percent = (v: unknown) => typeof v === 'string' && /^\d{1,2}(\.\d{1,2})?$/.test(v) && Number(v) < 100 ? String(Number(v)) : fail('INPUT', 'repairDiscountPercent is a percent from 0 to 99.99.', { field: 'repairDiscountPercent' }, 400)
@@ -33,6 +35,64 @@ const percent = (v: unknown) => typeof v === 'string' && /^\d{1,2}(\.\d{1,2})?$/
 export const localDate = (s: State, iso: string) => localParts(iso, business(s).timezone).date
 
 export const active = (a: Row, date: string) => !a.endedAt && !a.importedInactive && a.startDate <= date && (!a.endDate || date <= a.endDate)
+
+function renewalTerm(a: Row) {
+  if (a.imported || a.importedInactive || a.erasedAt || !a.endDate) return null
+  const startDate = addDays(a.endDate, 1)
+  return { startDate, endDate: dayBefore(addMonths(startDate, a.plan.termMonths)) }
+}
+
+function renewalBlock(s: State, a: Row, term: { startDate: string; endDate: string }) {
+  if (!s.customers.some(r => r.id === a.customerId && !r.erasedAt && !r.mergedInto)
+    || !s.sites.some(r => r.id === a.siteId && r.customerId === a.customerId && !r.erasedAt)) return 'The agreement’s customer or site is unavailable.'
+  if (s.agreements.some(r => r.id !== a.id && !r.endedAt && !r.erasedAt && !r.importedInactive
+    && (r.siteId === a.siteId || r.siteIds?.includes(a.siteId))
+    && r.startDate <= term.endDate && (!r.endDate || r.endDate >= term.startDate))) return 'Another agreement covers this site during the next term.'
+  return null
+}
+
+export function renewalPreview(s: State, a: Row, today: string) {
+  const term = renewalTerm(a)
+  if (!term) return null
+  const r = a.renewal
+  const closed = r?.successorId ? 'renewed' : r?.cancelledAt || a.endedAt ? 'cancelled'
+    : !r && today >= term.startDate ? 'expired' : null
+  if (closed) return { ...term, status: closed, reason: null, upcoming: false, canRecord: false, canCancel: false } as const
+  const reason = renewalBlock(s, a, term)
+  const status = reason ? 'blocked' : r ? 'scheduled' : 'needsRecords'
+  return { ...term, status, reason, upcoming: term.startDate <= addDays(today, 30), canRecord: status === 'needsRecords', canCancel: true } as const
+}
+
+/** Materialize authorized terms in the installation's business time zone. */
+export async function runAgreementRenewals(db: D1Database, at: string) {
+  const before = await load(db)
+  if (!before.agreements.some(a => a.renewal?.recordedAt && !a.endedAt && !a.renewal.cancelledAt && !a.renewal.successorId)) return
+  const today = localDate(before, at)
+  const c: Context = {
+    s: structuredClone(before), now: at, commandId: newId(), events: [], sql: [], files: [],
+    actor: { id: 'system:agreement-renewals', name: 'Glove', role: 'owner', sessionId: '', operatorVersion: 0, agreementRenewalRun: true },
+  }
+  for (const a of before.agreements) {
+    if (!a.renewal?.recordedAt || a.renewal.cancelledAt || a.renewal.successorId || a.endedAt) continue
+    const term = renewalTerm(a)
+    if (!term || today < term.startDate || renewalBlock(c.s, a, term)) continue
+    const next = put(c.s, 'agreements', {
+      id: newId(), version: 1, createdAt: at, customerId: a.customerId, siteId: a.siteId, planId: a.planId,
+      plan: a.plan, ...term, renewedFromId: a.id, via: 'renewal', soldOn: null, quoteId: null, soldBy: null,
+      soldByTechnicianId: null, endedAt: null, endedOn: null, endReason: null,
+      ...(Object.hasOwn(a, 'branchId') ? { branchId: a.branchId } : {}),
+    })
+    bump(c.s, 'agreements', a, { renewal: { ...a.renewal, successorId: next.id, renewedAt: at } })
+    event(c, { jobId: null, subjectKind: 'agreement', subjectId: next.id, kind: 'agreement.renewed', summary: `Glove renewed ${a.plan.name} for ${term.startDate} to ${term.endDate}`, data: { previousAgreementId: a.id, ...term } })
+    if (c.events.length === 25) break
+  }
+  if (!c.events.length) return
+  try { await commit(db, c, before, 'agreement.renewalRun', c.commandId, { renewed: c.events.length }) }
+  catch (error) {
+    // A concurrent command or cron pass changed the snapshot. The next run reads its outcome.
+    if ((await load(db)).version === before.version) throw error
+  }
+}
 
 /** The customer's active agreement on a date (the earliest sold), if any. */
 export const activeAgreement = (s: State, customerId: string, date: string) => s.agreements.find(a => a.customerId === customerId && active(a, date)) ?? null
@@ -65,11 +125,11 @@ export function agreementVisit(s: State, agreementId: unknown, customerId: strin
   return a
 }
 
-/** REPORT-002, REPORT-004 agreements: sold in the period by plan, active on its last day, and churn: agreements ended, or whose term ended, in the period (renewals arrive with PLAN-003). */
+/** REPORT-002, REPORT-004 agreements: sales, active agreements and ended terms without a renewal. */
 export function agreementReport(s: State, from: string, to: string) {
   const inPeriod = (d: string | null) => !!d && d >= from && d <= to
   const sold = s.agreements.filter(a => inPeriod(a.soldOn))
-  const churned = s.agreements.filter(a => a.endedAt ? inPeriod(a.endedOn) : inPeriod(a.endDate))
+  const churned = s.agreements.filter(a => !a.renewal?.successorId && (a.endedAt ? inPeriod(a.endedOn) : inPeriod(a.endDate)))
   const plans = [...new Set(sold.map(a => a.plan.name as string))].sort()
   return { sold: sold.length, active: s.agreements.filter(a => active(a, to)).length, churn: churned.length, soldValue: dollars(sold.reduce((n, a) => n + cents(a.plan.price, 'price'), 0)), byPlan: plans.map(plan => ({ plan, sold: sold.filter(a => a.plan.name === plan).length })) }
 }
@@ -108,6 +168,35 @@ export const agreements: Handler = async (c, type, p) => {
       if (a.endedAt) fail('AGREEMENT', 'This agreement has already ended.')
       const row = bump(c.s, 'agreements', a, { endedAt: c.now, endedOn: localDate(c.s, c.now), endReason: text(p.reason, 'reason', { max: 500 }), endedBy: { id: c.actor.id, name: c.actor.name } })
       event(c, { jobId: null, subjectKind: 'agreement', subjectId: a.id, kind: 'agreement.ended', summary: `${c.actor.name} ended ${a.plan.name} for ${find(c.s, 'customers', a.customerId).name}: ${row.endReason}`, data: null })
+      return row
+    }
+    case 'agreement.renewalRecord': {
+      const a = find(c.s, 'agreements', p.agreementId); expectVersion(a, p.version)
+      const today = localDate(c.s, c.now), preview = renewalPreview(c.s, a, today)
+      if (!preview?.canRecord) return fail('RENEWAL', preview?.reason ?? 'This agreement cannot schedule a renewal.')
+      const recordedDate = (value: unknown, name: string, before: string) => {
+        const date = dateOk(value, name)
+        if (addDays(date, 0) !== date || date > today || date >= before) fail('INPUT', `${name} must be a real date that has already occurred and is before ${before}.`, { field: name }, 400)
+        return date
+      }
+      const renewal = {
+        authorizedOn: recordedDate(p.authorizedOn, 'Authorization date', preview.startDate),
+        authorizationReference: text(p.authorizationReference, 'Authorization details', { max: 500 }),
+        noticeSentOn: recordedDate(p.noticeSentOn, 'Notice date', a.endDate),
+        noticeReference: text(p.noticeReference, 'Notice details', { max: 500 }),
+        recordedAt: c.now, recordedBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role },
+      }
+      const row = bump(c.s, 'agreements', a, { renewal })
+      event(c, { jobId: null, subjectKind: 'agreement', subjectId: a.id, kind: 'agreement.renewalRecorded', summary: `${c.actor.name} recorded authorization and advance notice for the ${preview.startDate} renewal of ${a.plan.name}`, data: { startDate: preview.startDate, authorizedOn: renewal.authorizedOn, noticeSentOn: renewal.noticeSentOn } })
+      return row
+    }
+    case 'agreement.renewalCancel': {
+      const a = find(c.s, 'agreements', p.agreementId); expectVersion(a, p.version)
+      const preview = renewalPreview(c.s, a, localDate(c.s, c.now))
+      if (!preview?.canCancel) return fail('RENEWAL', 'This agreement has no renewal that can be cancelled.')
+      const reason = text(p.reason, 'Cancellation reason', { max: 500 })
+      const row = bump(c.s, 'agreements', a, { renewal: { ...a.renewal, cancelledAt: c.now, cancelledBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, reason } })
+      event(c, { jobId: null, subjectKind: 'agreement', subjectId: a.id, kind: 'agreement.renewalCancelled', summary: `${c.actor.name} cancelled the ${preview.startDate} renewal of ${a.plan.name}`, data: { startDate: preview.startDate } })
       return row
     }
     // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: a person records the customer's explicit decline of one included

@@ -37,7 +37,7 @@ function agreementEntries(v: View, site: Row): HistoryEntry[] {
   const mine = v.agreements.filter(a => a.siteId === site.id), plan = new Map(mine.map(a => [a.id, a.plan.name as string]))
   const entry = (at: string, kind: string, id: string, label: string, status: string | null = null): HistoryEntry => ({ at, kind, id, jobId: null, label, status })
   return [
-    ...mine.map(a => entry(a.createdAt, 'agreement', a.id, `${a.plan.name} sold (${a.via}): ${a.startDate} to ${a.endDate}, ${a.plan.includedVisits} included visits`, a.endedAt ? 'ended' : 'sold')),
+    ...mine.map(a => entry(a.createdAt, 'agreement', a.id, `${a.plan.name} ${a.renewedFromId ? 'renewed' : `sold (${a.via})`}: ${a.startDate} to ${a.endDate}, ${a.plan.includedVisits} included visits`, a.endedAt ? 'ended' : a.renewedFromId ? 'renewed' : 'sold')),
     ...mine.filter(a => a.endedAt).map(a => entry(a.endedAt, 'agreement', `${a.id}:ended`, `${a.plan.name} ended by ${a.endedBy?.name ?? 'staff'}: ${a.endReason}`, 'ended')),
     ...mine.flatMap(a => (a.declines ?? []).map((d: Row) => entry(d.at, 'agreement decline', `${a.id}:${d.index}`, `${a.plan.name} visit ${d.index + 1} (due ${d.due}) declined by ${d.customerName} (${d.method}), recorded by ${d.recordedBy.name}: ${d.reason}`, 'declined'))),
     ...v.bookingOffers.filter(o => plan.has(o.agreementId) || (o.serviceBooking && o.siteId === site.id)).flatMap((o): HistoryEntry[] => {

@@ -15,7 +15,7 @@ import { ServiceCallForm } from './service-call'
 import { CustomValues, CustomerTags, FieldSettings, MarketingConnect, Segments } from './custom-fields'
 import { Duplicates } from './duplicates'
 import { Conversation } from './conversation'
-import { CustomerAgreements } from './agreements'
+import { CustomerAgreements, UpcomingRenewals } from './agreements'
 
 // Customers, the sites where the work happens and the equipment installed
 // there; a business customer's billing contact and accounts-payable email
@@ -35,7 +35,7 @@ export function Customers({ s, run, focus }: { s: Glove; run: Run; focus?: strin
     <section className="titlebar"><div><h1>Customers</h1><p className="subtitle">Who you work for and where</p></div>
       <div className="date-actions">{s.actor.reads.includes('export') && <a className="button" href="/api/glove/customers.csv" download>Export CSV</a>}{can(s.actor, 'customer.save') && <button className="primary" onClick={() => setOpen('new')}>New customer</button>}</div></section>
     <div className="two-col">
-      <div><ExpiringWarranties s={s} /><section className="panel"><h2>Customers</h2>
+      <div><UpcomingRenewals s={s} openCustomer={setOpen} /><ExpiringWarranties s={s} /><section className="panel"><h2>Customers</h2>
         {s.customers.length > 0 && <Field label="Search customers" hint="Name, phone, email or address">{p => <input {...p} type="search" value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
         {!s.customers.length ? <Empty title="No customers yet">Add your first customer, or bring them in from ServiceM8 or a CSV under More.</Empty> : !found.length ? <Empty title="No customer matches">Try part of a phone number, a street or a name.</Empty> :
           <table className="table"><thead><tr><th>Customer</th><th>Contact</th><th>Sites</th></tr></thead><tbody>

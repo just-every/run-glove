@@ -101,7 +101,7 @@ import { subcontract, necTotals, necCsv } from './subcontract'
 import { payroll, week, payrollRun, gustoCsv, adpCsv, quickbooksCsv, missingIds } from './payroll'
 import { conversations, stream } from './conversation'
 import { dueVisits } from './agreement-due'
-import { agreements, entitlements, active, localDate } from './agreements'
+import { agreements, entitlements, active, localDate, renewalPreview } from './agreements'
 import { suggest } from './commands/suggest'
 import { notify, ownDevices } from './push'
 import { callbackPack } from './callbacks'
@@ -515,7 +515,12 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     readRole(actor, 'state')
     if (fieldRole(actor)) fail('FORBIDDEN', 'Agreements are the desk\'s.', null, 403)
     const view = visible(s, actor) as typeof s, customerId = url.searchParams.get('customerId'), today = localDate(s, new Date().toISOString())
-    return json({ today, agreements: view.agreements.filter(a => !customerId || a.customerId === customerId).map(a => ({ ...a, active: active(a, today), entitlements: entitlements(view, a) })) })
+    const agreements = view.agreements.filter(a => !customerId || a.customerId === customerId)
+      .map(a => ({ ...a, active: active(a, today), entitlements: entitlements(view, a), nextTerm: renewalPreview(view, a, today) }))
+    if (url.searchParams.get('upcoming') === '1') {
+      return json({ today, agreements: agreements.filter(a => a.nextTerm?.upcoming).sort((a, b) => a.nextTerm!.startDate.localeCompare(b.nextTerm!.startDate)) })
+    }
+    return json({ today, agreements })
   }
   if (url.pathname === '/api/glove/timesheets') {
     readRole(actor, 'state')
