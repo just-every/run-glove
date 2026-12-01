@@ -231,6 +231,8 @@ The customer opens `/report#token=<bearer>` (shared by staff, or emailed by the 
 - `GET /api/glove/public/booking` with `Authorization: Bearer TOKEN` reads only that visit's service, address and open offered slots. `POST` to the same path, same-origin JSON `{slotId}`, books exactly one of them under the offering person's current active role/branch, with GLOVE-05 checks. A taken slot answers `SLOT_TAKEN` and `error.details.offer` with remaining slots; it never reveals other customers' conflict details. Success revokes the bearer atomically. No cookie or token in a query string. All answers are private/no-store.
 - Office may `visit.book` only jobs with a matching `agreementId`, after the ordinary exact-conflict review; never `visit.change`/`visit.cancel`. The dispatcher keeps other bookings; Office workflow rules retain API-005’s automatic-booking prohibition. Only an emailed link's provider report claims delivery.
 
+`GET /api/glove/due-visits/suggestions?agreementId=ID&index=0&date=YYYY-MM-DD` previews up to five future half-hour slots between 09:00 and 17:00 in the visit's branch time zone. The signed-in person needs the current permissions to offer and book the included visit, and to create its job if needed. The response is `{slots: [{technicianId, date, start, end, timezone}]}`. Dispatch can pass any of these slots to `agreement.offer`, which checks current conflicts again. The preview creates no job or reservation.
+
 `GET /api/glove/due-visits?from=YYYY-MM-DD&through=YYYY-MM-DD&area=ZIP`
 
 The response also contains maintenance checks for completed entitlements in the current branch, with frozen copy identities, accepted capture references and the retained preparation status. Unprepared or changed evidence requires explicit preparation before the desk presents a current flag. Imported completion without native attributable evidence stays unavailable.
@@ -239,6 +241,11 @@ are inclusive; through defaults to the business local today. Omit from for all
 outstanding earlier visits; omit area for every ZIP. Each row has its agreement
 ID and ordinal, due date, customer/site, job/visit IDs and completion/booking
 state. Booking and term end never remove an outstanding entitlement.
+The `followUps` array contains at most one `{entitlementId, offerId, sentAt}`
+for each unbooked visit in the filtered list, starting 48 hours after its latest
+recorded outside send or email request for an unused, unrevoked offer. Expired
+offers can still need follow-up. Reading the flag sends no message and does not
+verify delivery.
 
 `job.create` with `agreementId` optionally accepts `agreementVisitIndex`, a
 zero-based unclaimed included-visit ordinal. Omission takes the first available

@@ -1,8 +1,10 @@
 import { allow } from './access'
-import { branchIdOf } from './branches'
+import { branchIdOf, branchZone } from './branches'
 import { agreementVisits } from './agreement-due'
-import { autoAssign, dispatch, slot, conflicts } from './commands/dispatch'
-import { bump, event, expectVersion, fail, find, newId, put, text, type Context, type Row } from './model'
+import { agreementVisit } from './agreements'
+import { autoAssign, dispatch, slot, conflicts, type Slot } from './commands/dispatch'
+import { bump, event, expectVersion, fail, find, newId, Problem, put, text, type Context, type Row } from './model'
+import { instant } from './time'
 import { sha256 } from '../modules/import-kit/src/d1/index'
 import { address, outboundMailConnection, queueEmail } from './mail'
 import type { Handler } from './commands/types'
@@ -10,6 +12,62 @@ import type { Handler } from './commands/types'
 export const bookingHash = (token: string) => sha256(`glove-booking-link:${token}`)
 export const bookingHeaders = { 'cache-control': 'no-store, private', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', vary: 'Authorization' }
 export const unavailableBooking = (): never => fail('BOOKING_LINK', 'This booking link is unavailable or has expired. Ask the business for a new link.', null, 404)
+
+function offerableVisit(c: Context, agreement: Row, index: unknown) {
+  const visit = agreementVisits(c.s, agreement).find(v => v.index === index)
+  if (!visit || visit.completed || visit.declined || visit.booked || visit.sourceClosed) fail('ENTITLEMENT', 'Choose an outstanding included visit without a live booking.')
+  return visit!
+}
+
+function allowAgreementOffer(c: Context) {
+  allow(c.actor, 'agreement.offer')
+  if (c.actor.token) fail('FORBIDDEN', 'A person offers these visits while signed in.', null, 403)
+  allow(c.actor, 'visit.book')
+}
+
+function agreementSlotOpen(c: Context, job: Row, candidate: Slot) {
+  return candidate.startAt > c.now && c.s.technicians.some(t => t.id === candidate.technicianId && t.active) &&
+    !conflicts(c, job, candidate, null).length
+}
+
+/** Preview the same eligibility and conflict checks used to issue explicit slots. */
+export function suggestAgreementSlots(c: Context, agreementId: string | null, index: number, date: string | null) {
+  allowAgreementOffer(c)
+  const agreement = find(c.s, 'agreements', agreementId)
+  const visit = offerableVisit(c, agreement, index)
+  const site = find(c.s, 'sites', visit.siteId ?? agreement.siteId)
+  const timezone = branchZone(c.s, site)
+  instant(date, '12:00', timezone, 'Offer date')
+
+  if (!visit.jobId) {
+    allow(c.actor, 'job.create')
+    agreementVisit(c.s, agreement.id, agreement.customerId, site.id, c.now, visit.index)
+  }
+  const job = visit.jobId ? find(c.s, 'jobs', visit.jobId) : {
+    id: '', version: 0, siteId: site.id, status: 'open',
+    lines: agreement.importedEntitlements?.[visit.index]?.lines ?? [{ serviceId: agreement.plan.visitServiceId }],
+  }
+  if (job.status !== 'open') fail('JOB_STATE', 'Choose an open job for the included visit.')
+  const technicians = c.s.technicians.filter(t => t.active && branchIdOf(c.s, t) === branchIdOf(c.s, job))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  const suggestions = []
+  const windows = generatedWindows({ date, start: '09:00', end: '17:00', durationMinutes: 30, stepMinutes: 30 })
+  for (const { date, start, end } of windows) {
+    for (const tech of technicians) {
+      const candidate = { date, start, end, technicianId: tech.id }
+      try {
+        if (!agreementSlotOpen(c, job, slot(c, candidate))) continue
+      } catch (error) {
+        if (error instanceof Problem && ['TIME', 'ELIGIBILITY'].includes(error.code)) continue
+        throw error
+      }
+      suggestions.push({ ...candidate, timezone })
+      break
+    }
+    if (suggestions.length === 5) break
+  }
+  return suggestions
+}
 
 export function offeredJob(c: Context, link: Row) {
   if (link.serviceBooking) {
@@ -39,8 +97,8 @@ export async function bookingView(c: Context, link: Row, db: D1Database) {
   return {
     business: c.s.business[0]?.name, service: find(c.s, 'agreements', link.agreementId).importedEntitlements?.[link.index]?.name ?? find(c.s, 'agreements', link.agreementId).plan.visitServiceName,
     address: find(c.s, 'sites', job.siteId).address, expiresAt: link.expiresAt,
-    slots: link.slots.flatMap((offer: Row) => {
-      try { return Date.parse(offer.startAt) > Date.parse(c.now) && !conflicts(c, job, offer as any, null).length ? [{ id: offer.id, ...offer.local }] : [] } catch { return [] }
+    slots: link.slots.flatMap((offer: Slot & { id: string }) => {
+      try { return agreementSlotOpen(c, job, offer) ? [{ id: offer.id, ...offer.local }] : [] } catch { return [] }
     }),
   }
 }
@@ -48,14 +106,11 @@ export async function bookingView(c: Context, link: Row, db: D1Database) {
 export const bookingOffers: Handler = async (c, type, p, db) => {
   if (type === 'booking.offer') return serviceOffer(c, p, db)
   if (!['agreement.offer', 'agreement.offerRevoke', 'agreement.offerSent'].includes(type)) return undefined
-  allow(c.actor, type)
   if (type === 'agreement.offer') {
     // The link delegates a person's current authority, never an integration token.
-    if (c.actor.token) fail('FORBIDDEN', 'A person offers these visits while signed in.', null, 403)
-    allow(c.actor, 'visit.book')
+    allowAgreementOffer(c)
     const a = find(c.s, 'agreements', p.agreementId)
-    const v = agreementVisits(c.s, a).find(v => v.index === p.index) ?? fail('ENTITLEMENT', 'Choose an included visit.')
-    if (!v || v.completed || v.declined || v.booked || ('sourceClosed' in v && v.sourceClosed)) fail('ENTITLEMENT', 'Choose an outstanding included visit without a live booking.')
+    const v = offerableVisit(c, a, p.index)
     if (!Array.isArray(p.slots) || !p.slots.length || p.slots.length > 10) fail('INPUT', 'Offer 1 to 10 slots.', null, 400)
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: an emailed link goes only to the customer's own address on record; it is still shown once, as ruled.
     const customer = find(c.s, 'customers', a.customerId)
@@ -78,6 +133,7 @@ export const bookingOffers: Handler = async (c, type, p, db) => {
     const message = queueEmail(c, { kind: 'bookingLink', subjectKind: 'bookingOffer', subjectId: row.id, customerId: customer.id, jobId: job.id, to: emailTo, subject: `Choose a time for your ${service} visit`, text: `${b.name} has times for the ${service} visit included in your ${a.plan.name} plan at ${find(c.s, 'sites', job.siteId).address}:\n\n${choices}\n(times are ${slots[0].local.timezone ?? b.timezone})\n\nChoose one here (the link works once and expires ${row.expiresAt.slice(0, 10)}):\n${c.origin}/book#token=${token}\n\nOr reply to this email to ask for another time.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`, label: `the booking link for included visit ${v.index + 1}` })
     return bump(c.s, 'bookingOffers', row, { emailed: { at: c.now, by: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, messageId: message.id, to: emailTo } })
   }
+  allow(c.actor, type)
   const link = find(c.s, 'bookingOffers', p.offerId); expectVersion(link, p.version)
   if (link.serviceBooking && (c.actor.role !== 'owner' || c.actor.token || c.actor.branch)) fail('FORBIDDEN', 'Only the signed-in unscoped owner manages service booking links.', null, 403)
   if (link.revokedAt || Date.parse(link.expiresAt) <= Date.parse(c.now)) fail('BOOKING_LINK', 'This offer is already used, revoked or expired.')
