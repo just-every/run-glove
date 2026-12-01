@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "b35c930af71888da5d6932d59d4357782d075e341f64643d53c236b64bd71112",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "9f9fcb9f5a8d8a6f16bc2d8ace01a0a00d421ce3c972caa9e846e2d8d9b19c18",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "eb83f4106e4876ede44631fb391183c4660007d6ae8d38b161ee8e4072ab271c",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "eb80d09c596786ecb08aecceda0f1d7a2a930c85ef46a8cb69de8e8ffc533e31",
       "executable": false
     },
     "docs/site.json": {
@@ -1848,7 +1848,7 @@
       "executable": false
     },
     "src/glove/access.ts": {
-      "sha256": "729f7c84d55aa07563394a9d6c64f40bcfd5412ed05336632c07d10d6eb04e37",
+      "sha256": "2a09db57a669a314da0e62c1416facb6d53a10104d82011c8ae7a5e3a61a3f00",
       "executable": false
     },
     "src/glove/activity.ts": {
@@ -1880,7 +1880,7 @@
       "executable": false
     },
     "src/glove/agreements.ts": {
-      "sha256": "18bd56b7ad594240254c4da37db94d544e10c43b393711832cdd4fba1c2a508e",
+      "sha256": "ccae4961c816b150299aed088417eb5ea8ae8a34715c9f57293ebc2cf272e31c",
       "executable": false
     },
     "src/glove/api.ts": {
@@ -5144,7 +5144,7 @@
       "executable": false
     },
     "src/ui/agreements.tsx": {
-      "sha256": "179f00c92b17dce77cdffde66d44f4fd9b23205359442ebac96a5d735ae329a2",
+      "sha256": "e33d3664e995bc6bbef992670cab460c11fb841a0d15efa9300983fcf404cf18",
       "executable": false
     },
     "src/ui/api.ts": {
@@ -5332,7 +5332,7 @@
       "executable": false
     },
     "src/ui/invoice-payments.tsx": {
-      "sha256": "eaa36d48701abb250e414f8f0e4aecc14b12754c0c47983a478a862692dc58c9",
+      "sha256": "25d53ee8bd4bd746207cb61dc80c1d0607fcb58a2c1237823071843bf9990dcc",
       "executable": false
     },
     "src/ui/invoice-progress.tsx": {
@@ -5616,7 +5616,7 @@
       "executable": false
     },
     "tests/api/agreements.test.mjs": {
-      "sha256": "23719a8b21a22825a796e6ca85cac280a0a8183cdbe5d0523b4e192e2c744c20",
+      "sha256": "5630f8dab71b033ea4e63d60d7c695b9b06ba69b468009e8a8d3590a6def9d47",
       "executable": false
     },
     "tests/api/arrival-status-flow.mjs": {
@@ -6001,6 +6001,10 @@
     },
     "tests/browser/branches.spec.ts": {
       "sha256": "fdf66a3c31545e833bafafe7f139779458c305c441592d2fd780803c55d2713f",
+      "executable": false
+    },
+    "tests/browser/checkout-enrollment.spec.ts": {
+      "sha256": "255172847d17c31506ffc7679f5064e2ef0f2aad8588d42d99193e31992165fb",
       "executable": false
     },
     "tests/browser/commission-download-journey.ts": {

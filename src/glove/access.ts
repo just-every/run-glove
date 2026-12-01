@@ -184,6 +184,7 @@ export const permissions: Record<string, Role[]> = {
   'plan.save': ['owner'],
   'agreement.prepare': ['agent', 'owner', 'dispatcher'],
   'agreement.sell': desk,
+  'agreement.enrollCheckout': ['owner', 'office'],
   'agreement.end': desk,
   // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: the desk records a customer's explicit decline of one included visit.
   'agreement.decline': desk,
@@ -299,6 +300,7 @@ const holds = (actor: Actor, type: string) => !(actor.branch && branchReadOnly.h
 export const customerPreviewAuthorityMessage = 'An Owner without branch limits must sign in to inspect this customer preview'
 
 export function allow(actor: Actor, type: string) {
+  if (type === 'agreement.enrollCheckout' && !actor.sessionId) fail('FORBIDDEN', 'Sign in to record a customer’s plan acceptance.', null, 403)
   if (type === 'customer.hubPreview' && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', customerPreviewAuthorityMessage, null, 403)
   if (['payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge'].includes(type) && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'Owner access required', null, 403)
   if (actor.token && tokenNever.has(type)) fail('FORBIDDEN', 'Integration tokens never manage tokens, roles, grants, branch limits or keys.', { type }, 403)
