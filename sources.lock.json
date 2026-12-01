@@ -6156,7 +6156,7 @@
       "executable": false
     },
     "tests/browser/desk-fixture.ts": {
-      "sha256": "49cede1d166698ba06ff417b0f4ecda77546d7be56d6ecdc458dacef102cea7c",
+      "sha256": "e3c7056d6f3122c5029df3a67d7ab828305d2cc5a8f228d2fbc542539223bb79",
       "executable": false
     },
     "tests/browser/discounts.spec.ts": {
