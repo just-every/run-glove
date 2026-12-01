@@ -9,7 +9,7 @@ import type { Handler } from './types'
 export const recordKinds = ['customers', 'sites', 'jobs', 'equipment'] as const
 const types = ['text', 'number', 'date', 'yes/no', 'choice'] as const
 
-function valueOf(field: Row, v: unknown, name: string) {
+export function customFieldValue(field: Row, v: unknown, name: string) {
   if (v === null || v === undefined || v === '') return null
   switch (field.type) {
     case 'number': return typeof v === 'string' && /^-?\d{1,12}(\.\d{1,4})?$/.test(v) ? v : fail('INPUT', `${field.label} is a number.`, { field: name }, 400)
@@ -25,7 +25,7 @@ export function customValues(c: Context, kind: typeof recordKinds[number], value
   return Object.fromEntries(Object.entries(values).map(([id, value]) => {
     const field = find(c.s, 'customFields', id)
     if (field.record !== kind || field.archived) fail('INPUT', `${field.label} is not a field of ${kind}.`, { field: id }, 400)
-    return [id, valueOf(field, value, `${key}.${id}`)]
+    return [id, customFieldValue(field, value, `${key}.${id}`)]
   }))
 }
 
@@ -42,7 +42,7 @@ function filterOf(c: Context, f: any) {
     const field = find(c.s, 'customFields', x?.fieldId)
     if (!['customers', 'sites'].includes(field.record)) fail('INPUT', 'A segment filters on customer and site fields.', { field: `filter.fields[${i}]` }, 400)
     const op = oneOf(x?.op, ops, `filter.fields[${i}].op`)
-    return { fieldId: field.id, op, value: op === 'set' || op === 'unset' ? null : valueOf(field, x?.value, `filter.fields[${i}].value`) }
+    return { fieldId: field.id, op, value: op === 'set' || op === 'unset' ? null : customFieldValue(field, x?.value, `filter.fields[${i}].value`) }
   })
   const years = f?.equipmentOlderThanYears === undefined || f?.equipmentOlderThanYears === null ? null : Number.isInteger(f.equipmentOlderThanYears) && f.equipmentOlderThanYears >= 1 && f.equipmentOlderThanYears <= 50 ? f.equipmentOlderThanYears : fail('INPUT', 'equipmentOlderThanYears is 1 to 50.', { field: 'filter.equipmentOlderThanYears' }, 400)
   return { tagsAll: tags(f?.tagsAll, 'filter.tagsAll'), tagsNone: tags(f?.tagsNone, 'filter.tagsNone'), fields, equipmentOlderThanYears: years, noAgreement: f?.noAgreement === true }

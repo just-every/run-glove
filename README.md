@@ -28,30 +28,33 @@ rer dev
 If you already cloned the checkout, run `rer dev` from its root. If the CLI is
 missing, run `npx -y @runeditrun/rer cli install` and add `$HOME/.local/bin`
 to this shell's PATH. If either pinned runtime download fails while npm is
-reachable, follow the [runtime fallback in RUN-LOCALLY.md](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail).
+reachable, follow the [runtime fallback](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail).
+In a Linux container without a reaping init process, start under Tini from the first setup.
+Use the [subreaper command](RUN-LOCALLY.md#when-linux-container-setup-fails-after-claiming-the-owner) if setup stopped after claiming the owner.
 
 Open the private sign-in URL printed by `rer dev` on this computer and confirm
 first-run setup at `/setup` if prompted. Glove lives at `/app` under the
 installed Lobby at `/`. Both the `RER_OPEN` line and its human-readable
-equivalent carry the development sign-in key. Start under Team with
-your business name, booking time zone, price book, and team. Stop the server
+equivalent carry the development sign-in key. Choose **Team** in the app navigation to set the business name and booking time zone,
+then add the price book and staff. On a narrow screen, open the current screen’s menu button. Stop the server
 with `rer dev --stop`.
 
 `rer verify` builds, typechecks and runs every flow test, the export/restore proof and the desktop and phone browser journeys. `rer check` checks the declared operations; `rer describe` reports what each command does.
 
-The full installation moves as one archive:
+Back up the installation from its own checkout:
 
 ```sh
+rer dev --stop
 rer export --output exports/glove.rer
-rer import --input exports/glove.rer --yes
 ```
 
-Restore into an empty installation of the same Glove release, then run `rer setup` and sign in again: the archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from ServiceM8 is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first. No hosted deployment is accepted for this seed yet.
+In a separate empty checkout of the same revision, run `rer import --input /absolute/private/path/glove.rer --yes`, then set up with the original owner and branding answers and sign in again. The archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from ServiceM8 is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first. No hosted deployment is accepted for this seed yet.
 
 Read [the contract](CONTRACT.md), [the API](API.md), [the move-in kit](IMPORT.md) and [operations](OPERATIONS.md) before changing behavior.
 
 To adapt the seed for a business, follow the [adaptation guide](ADAPT.md)
-and run the [Atlas Robotics example](examples/atlas-robotics/README.md).
+for settings and the [Atlas Robotics example](examples/atlas-robotics/README.md).
+The [Juniper Legal runbook](examples/juniper-legal/RUNBOOK.md) takes a Toronto firm from an intake spreadsheet to classified clients, a partner review notice and a staff sign-in.
 
 The source code is public at [just-every/run-glove](https://github.com/just-every/run-glove).
 
@@ -60,9 +63,10 @@ The source code is public at [just-every/run-glove](https://github.com/just-ever
 
 From the checkout root, `rer dev` alone launches it for review: it installs pinned
 dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-glove`, then from the checkout:
+prints `RER_READY` and a sign-in link. To choose the owner in an existing fresh checkout, run these commands from its root:
 
 ```sh
+rer install
 rer setup --owner-email you@example.com
 rer dev
 ```

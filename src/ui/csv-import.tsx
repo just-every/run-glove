@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Field, Problem, useAction } from './controls'
-import { columns, autoMapping, parseCsv, type CsvField, type ColumnMapping } from '../glove/csv-format'
+import { mappingFields, rememberedMappingFits, autoMapping, parseCsv, type MappedField, type ColumnMapping } from '../glove/csv-format'
 
 // CUST-003: a customer CSV in any column order. The owner matches its columns
 // to Glove's fields once (Glove remembers them), previews new, matched and
@@ -13,19 +13,20 @@ export function CsvImport({ s, run }: { s: Glove; run: Run }) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [mapping, setMapping] = useState<ColumnMapping>({})
   const { error, act } = useAction()
+  const labels = mappingFields(s.customFields)
   const headers = file ? headersOf(file.text) : []
   const choose = async (picked: File | undefined) => {
     if (!picked) return
     const text = await picked.text(), found = headersOf(text), remembered: ColumnMapping = s.business[0]?.csvMapping ?? {}
     setFile({ name: picked.name, text })
-    setMapping(Object.values(remembered).length && Object.values(remembered).every(h => !h || found.includes(h)) ? remembered : autoMapping(found))
+    setMapping(rememberedMappingFits(remembered, found, labels) ? remembered : autoMapping(found))
   }
   return <form className="panel" aria-label="Import customers from a CSV" onSubmit={e => { e.preventDefault(); if (file) void act(run('import.stage', { format: 'csv', files: [file], mapping }), () => { setFile(null); setMapping({}) }) }}>
     <h2>Import customers from a CSV</h2>
     <p>One row per customer, or several rows sharing a Customer ID for a customer with several properties or contacts. Glove's own customer export is in this shape. Nothing is written until you commit the preview.</p>
     <Field label="Customer CSV">{p => <input {...p} type="file" accept=".csv,text/csv" onChange={e => void choose(e.target.files?.[0])} />}</Field>
     {file && <fieldset className="field-grid"><legend>Which column holds each field</legend>
-      {(Object.keys(columns) as CsvField[]).map(field => <Field key={field} label={columns[field]}>{p => <select {...p} value={mapping[field] ?? ''} onChange={e => setMapping({ ...mapping, [field]: e.target.value || undefined })}>
+      {(Object.keys(labels) as MappedField[]).map(field => <Field key={field} label={labels[field]}>{p => <select {...p} value={mapping[field] ?? ''} onChange={e => setMapping({ ...mapping, [field]: e.target.value || undefined })}>
         <option value="">Not in this file</option>{[...new Set(headers)].map(h => <option key={h} value={h}>{h}</option>)}
       </select>}</Field>)}
     </fieldset>}

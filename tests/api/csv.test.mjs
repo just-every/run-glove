@@ -134,3 +134,33 @@ test('CUST-003: a 500-row customer CSV previews, commits, undoes, and the export
   await until('import.commit', { batchId: review.id, version: review.version, fingerprint: review.preview.fingerprint })
   assert.deepEqual((await h.state()).customers.find(customer => customer.id === b.customer.id).contacts, [contact])
 })
+
+test('explicit CSV mappings bring in validated customer fields and keep matched records intact', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await h.command('business.save', { name: 'Desk', timezone: 'UTC' })
+  const field = await h.command('field.save', { record: 'customers', label: 'Track', type: 'choice', choices: ['A', 'B'] })
+  const mapping = { customerId: 'ID', name: 'Name', [`custom:${field.id}`]: 'Old track' }
+  const stage = (text, options = {}) => h.command('import.stage', {
+    format: 'csv', files: [{ name: 'register.csv', text: 'ID,Name,Old track\n' + text }], ...options,
+  })
+  const commit = batch => ({ batchId: batch.id, version: batch.version, fingerprint: batch.preview.fingerprint })
+  const batch = await stage('1,First,A\n2,Second,C', { mapping })
+  assert.deepEqual(batch.preview.rows, { total: 2, new: 1, matched: 0, rejected: 1 })
+  assert.deepEqual(batch.preview.unusedColumns, [])
+  assert.match(batch.preview.rejected[0].reason, /Track is one of A, B/)
+  await h.command('import.commit', commit(batch))
+  assert.deepEqual((await h.state()).customers.map(c => c.custom), [{ [field.id]: 'A' }])
+  const again = await stage('1,First,B')
+  assert.deepEqual(again.preview.matched[0].differs, ['Custom field: Track'])
+  assert.deepEqual(again.preview.effects, {})
+  const later = await stage('3,Third,B')
+  await h.command('field.save', { ...field, archived: true })
+  await h.command('import.commit', commit(later), { error: 'IMPORT_STALE' })
+  assert.deepEqual((await stage('3,Third,B')).preview.unusedColumns, ['ID', 'Old track'])
+  const wrong = await h.command('field.save', { record: 'jobs', label: 'Track', type: 'text' })
+  await h.command('import.stage', {
+    format: 'csv', files: [{ name: 'register.csv', text: 'Name,Old track\nThird,B' }],
+    mapping: { name: 'Name', [`custom:${wrong.id}`]: 'Old track' },
+  }, { error: 'INPUT' })
+})

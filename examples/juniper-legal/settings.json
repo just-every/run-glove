@@ -1,0 +1,20 @@
+{
+  "business": {
+    "name": "Juniper Legal",
+    "timezone": "America/Toronto",
+    "email": "intake@juniper-legal.test"
+  },
+  "field": { "record": "customers", "type": "choice", "label": "Client side", "choices": ["Employee", "Employer"] },
+  "role": { "name": "Intake coordinator", "permissions": ["customer.save", "record.custom", "enquiry.create"] },
+  "staff": { "displayName": "Morgan Lee", "email": "morgan@juniper-legal.test" },
+  "rule": {
+    "name": "Partner conflict review",
+    "trigger": "enquiry.created",
+    "action": { "kind": "notify", "to": "owner", "message": "Check the conflicts register before offering a consultation." }
+  },
+  "quote": {
+    "heading": "Initial consultation outline",
+    "terms": "We will confirm the conflict check and scope before scheduling your consultation.",
+    "footer": "Juniper Legal · Employment law · Toronto"
+  }
+}

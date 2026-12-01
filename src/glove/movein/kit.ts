@@ -264,7 +264,7 @@ async function stageCsv(db: D1Database, c: Context, p: any) {
   const b = business(c.s), file = Array.isArray(p.files) ? p.files[0] : undefined
   let headers: string[] = []
   try { headers = typeof file?.text === 'string' ? (parseCsv(file.text)[0] ?? []).map(h => h.trim()) : [] } catch { /* readCsv reports the parse error */ }
-  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system: 'CSV', label: text(p.label, 'label', { optional: true, max: 200 }) || `Customer CSV ${typeof file?.name === 'string' ? file.name.slice(0, 120) : ''}`.trim(), timezone: b.timezone, files: p.files, mapping: columnMapping(headers, p.mapping, b.csvMapping), status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
+  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system: 'CSV', label: text(p.label, 'label', { optional: true, max: 200 }) || `Customer CSV ${typeof file?.name === 'string' ? file.name.slice(0, 120) : ''}`.trim(), timezone: b.timezone, files: p.files, mapping: columnMapping(headers, p.mapping, b.csvMapping, c.s.customFields), status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
   const read = readCsv(c.s, batch)
   const planned = await planD1Import(read.bundle, read.mapping, kitContext(db, batch, authority(c.actor)))
   put(c.s, 'imports', { ...batch, preview: { fingerprint: planned.fingerprint, effects: tally(planned), ...read.review }, fileSummary: read.bundle.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) })

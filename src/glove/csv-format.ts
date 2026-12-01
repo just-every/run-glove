@@ -1,3 +1,5 @@
+import type { Row } from './model'
+
 // CUST-003: the customer CSV's columns and RFC 4180 reading and writing,
 // shared by the server and the move-in screen (no server imports here).
 
@@ -9,7 +11,21 @@ export const columns = {
   siteAddress: 'Site address', siteZip: 'Site ZIP', siteAccessNotes: 'Site access notes', siteContact: 'Site contact', siteContactPhone: 'Site contact phone', siteContactEmail: 'Site contact email',
 } as const
 export type CsvField = keyof typeof columns
-export type ColumnMapping = Partial<Record<CsvField, string>>
+export type MappedField = CsvField | `custom:${string}`
+export type ColumnMapping = Partial<Record<MappedField, string>>
+
+/** A label can change or collide with a built-in column. Save mappings by field ID. */
+export function mappingFields(fields: Row[]): Record<MappedField, string> {
+  const labels: Record<MappedField, string> = { ...columns }
+  for (const field of fields) {
+    if (field.record === 'customers' && !field.archived) labels[`custom:${field.id}`] = `Custom field: ${field.label}`
+  }
+  return labels
+}
+
+export function rememberedMappingFits(mapping: ColumnMapping, headers: string[], labels: Record<MappedField, string>) {
+  return !!mapping.name && Object.entries(mapping).every(([key, header]) => Object.hasOwn(labels, key) && typeof header === 'string' && headers.includes(header))
+}
 
 /** The mapping a file gets with no choice made: columns named like Glove's own headers. */
 export const autoMapping = (headers: string[]): ColumnMapping =>

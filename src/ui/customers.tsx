@@ -40,7 +40,7 @@ export function Customers({ s, run, focus }: { s: Glove; run: Run; focus?: strin
     <div className="two-col">
       <div><UpcomingRenewals s={s} openCustomer={setOpen} /><ExpiringWarranties s={s} /><section className="panel"><h2>Customers</h2>
         {s.customers.length > 0 && <Field label="Search customers" hint={fields.length ? 'Name, phone, email, address or custom field value' : 'Name, phone, email or address'}>{p => <input {...p} type="search" value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
-        {!s.customers.length ? <Empty title="No customers yet">Add your first customer, or bring them in from ServiceM8 or a CSV under More.</Empty> : !found.length ? <Empty title="No customer matches">Try a different search.</Empty> :
+        {!s.customers.length ? <Empty title="No customers yet">Add your first customer, or bring them in from ServiceM8 or a CSV under Move in.</Empty> : !found.length ? <Empty title="No customer matches">Try a different search.</Empty> :
           <table className="table"><thead><tr><th>Customer</th><th>Contact</th><th>Sites</th></tr></thead><tbody>
             {found.map(c => <tr key={c.id} className={open === c.id ? 'selected' : ''}><td><button className="link-button" onClick={() => setOpen(c.id)}>{c.name}</button>{c.archived && <> <Badge tone="grey">Archived</Badge></>}{c.source && <> <Badge tone="grey">{c.source.system}</Badge></>}
               {fields.map(f => c.custom?.[f.id] == null ? null : <div className="muted" key={f.id}>{f.label}: {c.custom[f.id]}</div>)}</td><td>{c.contact || c.email}</td><td>{s.sites.filter(x => x.customerId === c.id).length}</td></tr>)}

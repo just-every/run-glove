@@ -164,7 +164,7 @@ function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise
         <Field label="Email">{p => <input {...p} type="email" value={invite.email} onChange={e => setInvite({ ...invite, email: e.target.value })} required />}</Field>
         <Field label="Role">{p => <select {...p} value={invite.role} onChange={e => setInvite({ ...invite, role: e.target.value })}>{roleOptions(s)}</select>}</Field>
       </div>
-      <p className="muted">They get a sign-in link by email. An agent signs in the same way and can only prepare work for a person to approve.</p>
+      <p className="muted">In local development, open the sign-in page in a browser that has used the private local entry link and choose the invited person. Local mail is suppressed. On a mail-enabled installation, the invitee receives a sign-in link by email.</p>
       <div className="actions"><button className="primary" type="submit">Send invitation</button></div>
     </form>
     <Problem error={error} />

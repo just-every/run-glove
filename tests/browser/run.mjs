@@ -28,7 +28,7 @@ async function runInstallation(selection, name, answers) {
     await cp(join(root, 'dist/site'), join(parent, 'site'), { recursive: true })
     let owner = ['--owner-email', ['owner', 'example.test'].join('@')]
     if (answers) {
-      const path = '.seed/atlas-answers.json'
+      const path = '.seed/example-answers.json'
       await mkdir(join(root, '.seed'), { recursive: true })
       await writeFile(join(root, path), await readFile(join(root, answers)), { mode: 0o600 })
       owner = ['--answers', path]
@@ -39,7 +39,7 @@ async function runInstallation(selection, name, answers) {
     )
     const output = await command(join(workspace, 'node_modules/.bin/playwright'), ['test', '--config', join(workspace, 'tests/browser/playwright.config.ts'), '--workers=1', ...selection], workspace, { GLOVE_BASE_URL: runtime.origin, GLOVE_OPEN: runtime.entry, GLOVE_SITE_ROOT: join(parent, 'site'), GLOVE_SCREENSHOTS: screenshots, GLOVE_PRODUCT_HEAD: sourceHead, GLOVE_BROWSER_OUTPUT: join(evidence, 'results', name) })
     console.log(redact(output))
-    console.log(`Real install, setup and dev journeys passed at 1440 and 390. Screenshots: ${screenshots}`)
+    console.log(`Passed ${name} browser tests against a fresh local installation.`)
   } catch (error) {
     failure = error
     // The dev runtime's own output names a reload, restart or server error behind a stalled journey.
@@ -52,22 +52,26 @@ async function runInstallation(selection, name, answers) {
   if (failure) throw failure
 }
 
-// The fresh owner and Atlas each need their own installation. Keep the
+// The fresh owner and each branded example need their own installation. Keep the
 // remaining journey files in their existing shared installation and order.
 const selection = process.argv.slice(2)
 const files = selection.filter(arg => arg.endsWith('.spec.ts'))
 const options = selection.filter(arg => !arg.endsWith('.spec.ts'))
 const fresh = /(?:^|\/)fresh-install\.spec\.ts$/
-const atlas = /(?:^|\/)atlas-robotics\.spec\.ts$/
+const examples = ['atlas-robotics', 'juniper-legal']
+const exampleFile = name => `tests/browser/${name}.spec.ts`
+const isExample = file => examples.some(name => file.split('/').pop() === `${name}.spec.ts`)
 try {
   if (!files.length || files.some(file => fresh.test(file))) {
     await runInstallation([...options, 'tests/browser/fresh-install.spec.ts'], 'fresh-install')
   }
-  if (!files.length || files.some(file => atlas.test(file))) {
-    await runInstallation([...options, 'tests/browser/atlas-robotics.spec.ts'], 'atlas-robotics', 'examples/atlas-robotics/setup.answers.json')
+  for (const name of examples) {
+    if (!files.length || files.some(file => file.split('/').pop() === `${name}.spec.ts`)) {
+      await runInstallation([...options, exampleFile(name)], name, `examples/${name}/setup.answers.json`)
+    }
   }
   const selectedFiles = files.length ? files :
     (await readdir(join(workspace, 'tests/browser'))).filter(file => file.endsWith('.spec.ts')).sort().map(file => `tests/browser/${file}`)
-  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file))
+  const journeys = selectedFiles.filter(file => !fresh.test(file) && !isExample(file))
   if (journeys.length) await runInstallation([...options, ...journeys], 'journeys')
 } catch (error) { console.error(redact(error.message)); process.exitCode = 1 }

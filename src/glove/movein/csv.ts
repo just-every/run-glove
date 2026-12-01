@@ -1,8 +1,9 @@
 import { canonicalJson, sha256, type SourceBundle, type SourceRecord, type ImportMapping, type MappingResult, type TargetEffect } from '../../modules/import-kit/src/d1/index'
 import { Problem, fail, type Row, type State } from '../model'
 import { address as sameAddress, batchDuplicates } from '../duplicates'
+import { customFieldValue } from '../commands/segments'
 import { customerFields, siteFields } from '../commands/setup'
-import { columns, autoMapping, parseCsv, formatCsv, unguard, type CsvField, type ColumnMapping } from '../csv-format'
+import { columns, autoMapping, parseCsv, formatCsv, unguard, mappingFields, rememberedMappingFits, type CsvField, type MappedField, type ColumnMapping } from '../csv-format'
 
 // CUST-003: customers, contacts and properties from a CSV, through the same
 // import kit journal as a move-in (movein/kit.ts). Rows sharing a Customer ID
@@ -28,22 +29,23 @@ const yes = (v: string) => /^(yes|y|true|1)$/i.test(v) ? true : /^(no|n|false|0|
 const comparable = (field: string, v: unknown) => field === 'requirePo' ? v === true : field === 'kind' ? String(v || 'residential') : String(v ?? '')
 
 /** The file's columns for each Glove field: the one chosen, else the one remembered from the last commit if it fits, else Glove's own headers. */
-export function columnMapping(headers: string[], given: unknown, remembered: unknown): ColumnMapping {
-  const shaped = (m: unknown): m is ColumnMapping => !!m && typeof m === 'object' && !Array.isArray(m) && Object.entries(m).every(([f, h]) => f in columns && (typeof h === 'string' || h === null))
+export function columnMapping(headers: string[], given: unknown, remembered: unknown, fields: Row[]): ColumnMapping {
+  const labels = mappingFields(fields)
+  const shaped = (m: unknown): m is ColumnMapping => !!m && typeof m === 'object' && !Array.isArray(m) && Object.entries(m).every(([f, h]) => Object.hasOwn(labels, f) && (typeof h === 'string' || h === null))
   let chosen: ColumnMapping
   if (given !== undefined && given !== null) {
-    if (!shaped(given)) return fail('INPUT', 'mapping names a CSV column for Glove fields.', { fields: columns }, 400)
+    if (!shaped(given)) return fail('INPUT', 'mapping names a CSV column for Glove fields.', { fields: labels }, 400)
     const absent = Object.values(given).filter(h => h && !headers.includes(h))
     if (absent.length) fail('IMPORT_MAPPING', `This file has no column ${absent.join(', ')}.`, { headers }, 400)
     chosen = given
-  } else if (shaped(remembered) && Object.values(remembered).filter(Boolean).every(h => headers.includes(h!))) chosen = remembered
+  } else if (shaped(remembered) && rememberedMappingFits(remembered, headers, labels)) chosen = remembered
   else chosen = autoMapping(headers)
   const mapping = Object.fromEntries(Object.entries(chosen).filter(([, h]) => h)) as ColumnMapping
-  if (!mapping.name) fail('IMPORT_MAPPING', "Choose the column that holds each customer's name.", { headers, fields: columns }, 400)
+  if (!mapping.name) fail('IMPORT_MAPPING', "Choose the column that holds each customer's name.", { headers, fields: labels }, 400)
   return mapping
 }
 
-type Values = Partial<Record<CsvField, string>>
+type Values = Partial<Record<MappedField, string>>
 type Fields = Record<string, any>
 type Group = { key: string; customerId: string; first: number; customer: Fields; rows: number[]; seen: Map<string, number>; contacts: Fields[]; sites: Map<string, { row: number; fields: Fields }> }
 
@@ -83,8 +85,13 @@ export function readCsv(s: State, batch: Row) {
   if (!body.length) fail('IMPORT_PARSE', `${name} has a header row but no customers.`, null, 400)
   if (body.length > MAX_ROWS) fail('IMPORT_SIZE', `A customer CSV has at most ${MAX_ROWS} rows.`, null, 400)
   const mapping: ColumnMapping = batch.mapping
-  const at = Object.fromEntries(Object.entries(mapping).map(([f, h]) => [f, headers.indexOf(h!)])) as Record<CsvField, number>
+  const at = Object.fromEntries(Object.entries(mapping).map(([f, h]) => [f, headers.indexOf(h!)])) as Record<MappedField, number>
   const mappedContactFields = Object.entries(contactKeys).filter(([field]) => field in mapping).map(([, field]) => field)
+  const customFields = Object.keys(mapping).filter(key => key.startsWith('custom:')).map(key => {
+    const field = s.customFields.find(f => f.id === key.slice(7) && f.record === 'customers' && !f.archived)
+    if (!field) return fail('IMPORT_STALE', 'A mapped customer field is no longer available. Preview the file again.')
+    return field
+  })
   const usedColumns = new Set(Object.values(at))
   const artifactHash = sha256(bytes)
   const source = (kind: string, sourceId: string, payload: any, row: number): SourceRecord => ({ namespace: CSV_NAMESPACE, kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash, location: { artifact: name, row } })
@@ -96,9 +103,22 @@ export function readCsv(s: State, batch: Row) {
     const v: Values = Object.fromEntries(Object.entries(at).map(([f, i]) => [f, unguard((cells[i] ?? '').trim()).trim()]))
     if (v.customerId && v.customerId.length > 100) { rejected.push({ row, reason: `${mapping.customerId}: at most 100 characters.` }); continue }
     let read
-    try { read = readRow(v) } catch (error) { rejected.push({ row, reason: reasonOf(error, mapping) }); continue }
+    const custom: Fields = {}
+    try {
+      read = readRow(v)
+      for (const field of customFields) {
+        const key = `custom:${field.id}` as const
+        const value = v[key]
+        if (value) custom[field.id] = customFieldValue(field, value, mapping[key]!)
+      }
+    } catch (error) { rejected.push({ row, reason: reasonOf(error, mapping) }); continue }
+    // Keep the source identity stable when an optional custom column changes.
     const key = v.customerId ? `id:${v.customerId}` : `fields:${hash(read.customer)}`
     const group = groups.get(key)
+    if (read.customer && Object.keys(custom).length) Object.assign(read.customer, { custom })
+    if (group && !read.customer && Object.entries(custom).some(([id, value]) => value !== group.customer.custom?.[id])) {
+      rejected.push({ row, reason: `Customer fields differ from row ${group.first}, which has the same Customer ID.` }); continue
+    }
     if (!group && !read.customer) { rejected.push({ row, reason: `${mapping.name}: the first row for Customer ID ${v.customerId} names the customer.` }); continue }
     const repeat = group?.seen.get(canonicalJson(v as any))
     if (repeat) { rejected.push({ row, reason: `Repeats row ${repeat} exactly.` }); continue }
@@ -131,6 +151,7 @@ export function readCsv(s: State, batch: Row) {
         })))
       const differs = [
         ...customerKeys.filter(k => k in mapping && comparable(k, existing[k]) !== comparable(k, g.customer[k])),
+        ...customFields.filter(field => (existing.custom?.[field.id] ?? '') !== (g.customer.custom?.[field.id] ?? '')).map(field => `Custom field: ${field.label}`),
         ...(contactDiffers ? ['contacts'] : []),
         ...[...g.sites.values()].filter(x => { const held = ownSites.find(y => sameAddress(y.address) === sameAddress(x.fields.address)); return held && Object.entries(siteKeys).some(([f, k]) => f in mapping && String(held[k] ?? '') !== x.fields[k]) }).map(x => `site ${x.fields.address}`),
       ]

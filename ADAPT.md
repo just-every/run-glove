@@ -6,7 +6,8 @@ checkout or worktree for the adapted installation. Setup writes
 in that checkout. It also saves the local owner and settings.
 Keep the business's setup answers, logo and fixture data together. The
 [Atlas Robotics example](examples/atlas-robotics/README.md) has a complete set
-of sample choices.
+of sample choices. For a CSV move-in, staff invitation and a request rule in one
+installation, use the [Juniper Legal runbook](examples/juniper-legal/RUNBOOK.md).
 
 | Change | Where to make it | What it affects |
 | --- | --- | --- |
@@ -16,13 +17,15 @@ of sample choices.
 | Customer fields | **Customers → Custom fields** | The owner defines fields. Active customer fields appear on **New customer**, on the customer list, and in customer search. Use **Customer fields** to edit values later |
 | Reporting on custom fields | **Customers → Segments** | Filter by a field and value, or leave filters blank for all live customers. An owner or office user can download the segment CSV, with one column per active customer field |
 | Intake workflow | **Rules → New rule** | For example, when a request is created, leave an in-app notice for its reviewer. Check the run log after creating a request |
-| Staff permissions | **Team → Custom roles**, then **People and roles** | Create the role before inviting someone. A custom role can read desk records. Grant only the commands the person needs, then check access with their own sign-in |
+| Staff permissions | **Team → Custom roles**, then **People and roles** | Create the role before inviting someone. A custom role can read desk records. Give a clerk both `customer.save` and `record.custom` to classify a customer at creation. Test an allowed write and a refused export with the clerk’s own sign-in |
 | Dispatch rules | **Team → Business → When booking a technician who…** | Set skills, availability and service area independently to warn or refuse. Set a technician's ZIP codes under **Availability** and book a test visit to check the result |
 
 The **Export CSV** button in the customer list produces the customer, contact
-and site move-in format. Segment CSVs are for reporting. The customer CSV
-import maps only its documented move-in fields and lists unused columns in
-the preview. Use `rer export` for an installation archive that retains tags,
+and site move-in format. Segment CSVs are for reporting. Before a CSV move-in, save the business and define any customer fields.
+Under **Move in → Import customers from a CSV**, select the file and explicitly
+match the source column beside **Custom field: <label>**. Check unused columns,
+rejected rows and matched differences before committing. An edited definition
+may require a fresh preview. Keep stable source IDs when splitting files. Use `rer export` for an installation archive that retains tags,
 field definitions and values.
 
 For API-driven setup, read [API.md](API.md). Send commands with the signed-in

@@ -24,9 +24,18 @@ From your own ServiceM8 API access, save each list as a JSON file named for the 
 
 Add any attachment files you downloaded; their file names keep the attachment ID. A file you leave out contributes nothing. Together the files may be up to 1.4 MB per move-in, so split a large history into batches: customers and staff first, then jobs by year.
 
+## Customer register from a spreadsheet
+
+Save the register as UTF-8 CSV and include its stable client ID. Define any customer
+fields under **Customers → Custom fields** first. Open **Move in → Import customers
+from a CSV**, select the file and choose a source column for each field, including
+**Custom field: <label>**. Compare new, matched and rejected rows and unused columns
+with the register before committing. Existing customers keep their details.
+After commit, **Original files and checksums** opens the retained source file.
+
 ## Preview
 
-Under **More → Move in**, choose the files under **Export files**, name the move-in if you like and choose **Preview**. The preview shows, for each ServiceM8 list, how many records become Glove records, are merged or are rejected (with the file and item number), which attachment files are missing, the ServiceM8 fields Glove does not use, and how many records an earlier move-in already brought in.
+Under **Move in**, choose the files under **Export files**, name the move-in if you like and choose **Preview**. The preview shows, for each ServiceM8 list, how many records become Glove records, are merged or are rejected (with the file and item number), which attachment files are missing, the ServiceM8 fields Glove does not use, and how many records an earlier move-in already brought in.
 
 Compare the counts with ServiceM8 before you commit.
 
@@ -98,7 +107,7 @@ invented export shape is claimed by this implementation.
 
 ## Jobber client CSV
 
-In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **More → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
+In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
 
 Glove groups rows with the same `J_ID` and imports names, contact details, billing addresses, properties and archive status. Add up to 200 UTF-8 CSV files totaling 1.4 MB per move-in. If Jobber sends several attachments that exceed the limit together, preview and commit them in smaller groups.
 
@@ -152,7 +161,7 @@ receipt. Compare the preview with the source before committing real records.
 In Service Fusion, open **Reports → Reports Dashboard → Customer List → Custom**.
 For a full list, clear the creation-date range, check **Include Inactive
 Customers** if you need them, and select all columns. Choose
-**Excel** and click **Generate Report**. Then open **More → Move in** in Glove,
+**Excel** and click **Generate Report**. Then open **Move in** in Glove,
 choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
 (up to 1.4 MB). Use smaller creation-date ranges if the workbook or preview is
 too large. Review the customer and property destinations, unused columns and

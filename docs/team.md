@@ -1,4 +1,4 @@
-**More → Team** holds your business details, price book, technicians and the people who use Glove. Only the owner changes these.
+**Team** holds your business details, price book, technicians and the people who use Glove. Only the owner changes these.
 
 ## Business
 
@@ -28,3 +28,13 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 | Viewer | Reads the desk's records |
 
 A role change applies to that person's very next action.
+
+For an intake clerk who creates classified customers and logs requests, build a
+custom role with `customer.save`, `record.custom` and `enquiry.create`. Custom
+roles can read desk records. The export and report permissions are separate.
+Choose the saved role when inviting the person under **People and roles**.
+
+On the owner's local computer, open the private development entry in a separate
+browser profile, sign out there, and choose **Sign in as** the invited person.
+Keep the original owner's profile open. Creating a request and checking that
+the business export returns HTTP 403 exercises both sides of the role.
