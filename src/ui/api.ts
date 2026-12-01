@@ -38,6 +38,7 @@ export function useGlove() {
   const [keptAt, setKeptAt] = useState<string | null>(null)
   const [sessionExpired, setSessionExpired] = useState(false)
   const fieldSession = useRef<'active' | 'expired' | null>(null)
+  const stateReads = useRef({ started: 0, accepted: 0 })
   const flight = useRef(false)
   const expireFieldSession = useCallback(() => {
     fieldSession.current = 'expired'
@@ -46,27 +47,36 @@ export function useGlove() {
     setState(null)
   }, [])
   const refresh = useCallback(async () => {
-    const expired = () => fieldSession.current === 'expired'
-    if (expired()) return
+    const reads = stateReads.current
+    const sequence = ++reads.started
+    // A delayed reply from before an account switch must not restore that person's records.
+    const stale = () => fieldSession.current === 'expired' || sequence < reads.accepted
+    if (stale()) return
     let response: Response
     try { response = await fetch('/api/glove/state', { credentials: 'same-origin', cache: 'no-store' }) }
     catch (error) {
-      if (expired()) return
+      if (stale()) return
       // FIELD-001: with no signal a technician's phone opens the day it kept.
       const kept = readDay()
       if (kept) { fieldSession.current = 'active'; setState(current => current ?? kept.state); setKeptAt(kept.savedAt); return }
       throw error
     }
-    if (expired()) return
+    if (stale()) return
     if (response.status === 401) {
+      reads.accepted = sequence
       if (fieldSession.current === 'active') expireFieldSession()
-      else window.location.href = '/signin?returnTo=%2Fapp'
+      else {
+        if (readDay()) forgetDay()
+        window.location.href = '/signin?returnTo=%2Fapp'
+      }
       return
     }
     const body = await response.json() as Glove & { error?: Failure }
+    if (stale()) return
     if (!response.ok) throw new Error(body?.error?.message ?? 'Records could not load.')
+    reads.accepted = sequence
     await eraseLocalCopies(body.privacyFences ?? [])
-    if (expired()) return
+    if (stale()) return
     setUnconfirmed(prior => prior && refersErased(prior, body.privacyFences ?? []) ? null : prior)
     fieldSession.current = body.actor.role === 'technician' || body.actor.role === 'subcontractor' ? 'active' : null
     setState(body)

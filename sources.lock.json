@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "745fc738db0a1a3e9b4dd33280f33fb74422945b4e08e1a76e4dd59c43f1ec41",
+      "sha256": "fbbad4ee673b0e5dfaf5d5ec74fe36df9bb5f0668ae684bb7587f0879b29d851",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "815cad0bab55bf5e72487434b84ff7fae6af1a9b16c52774c868748ed2dc1178",
+      "sha256": "7c69256752242e60c15ef5bfbfa65968d8631dc88677ba2464381fded5d53155",
       "executable": false
     },
     "DEMO.md": {
@@ -5148,7 +5148,7 @@
       "executable": false
     },
     "src/ui/api.ts": {
-      "sha256": "09f2e12d6e4d908fe35cd84f48f8f08e6fcf745d29c3d68a55923095b861a107",
+      "sha256": "9b7f84318224be43b1f93495175b6bcb5586776cd517047c72f0302b5fc26f1f",
       "executable": false
     },
     "src/ui/app.tsx": {
@@ -6096,7 +6096,7 @@
       "executable": false
     },
     "tests/browser/offline-capture.spec.ts": {
-      "sha256": "bab58eafff1bb0c2da30805c18e4233b3e10bd7ceab55af5fb51254c9f93a5ea",
+      "sha256": "229fb498969313baa5a22e045e54e35661cdaba4f4233f18218a87c2c0a8afc7",
       "executable": false
     },
     "tests/browser/phone-desk.ts": {

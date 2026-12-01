@@ -16,9 +16,10 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
     let cookie = b.priyaPerson.cookie
     let allowState = true
     let loseReply = false
+    let holdNextState: (() => Promise<void>) | undefined
     const attempts: { id: string; status: number }[] = []
     const readQueue = (): Promise<Queued[]> => phone.evaluate(() => JSON.parse(localStorage.getItem('glove.outbox') ?? '[]'))
-    const freshSignIn = async (person: { session: { operator: { email: string } } }) => {
+    const renewSession = async (person: { session: { operator: { email: string } } }) => {
       const email = person.session.operator.email
       const issued = await h.request('/auth/magic-link', { method: 'POST', as: '', body: { email, returnTo: '/app' } })
       expect(issued.status).toBe(202)
@@ -27,12 +28,17 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
       const confirmed = await h.request('/auth/confirm', { method: 'POST', as: '', body: { token: decodeURIComponent(link[1]) } })
       expect(confirmed.status).toBe(303)
       cookie = confirmed.headers.getSetCookie().map((value: string) => value.split(';')[0]).join('; ')
+    }
+    const freshSignIn = async (person: Parameters<typeof renewSession>[0]) => {
+      await renewSession(person)
       await gotoHarness(phone, `${origin}/app`)
     }
     await harnessRoute(phone, `${origin}/api/glove/**`, async route => {
       const req = route.request(), url = new URL(req.url())
       // Let the command 401 reach the phone before the parallel state refresh.
       if (!allowState && url.pathname === '/api/glove/state') { await route.abort('internetdisconnected'); return }
+      const hold = url.pathname === '/api/glove/state' ? holdNextState : undefined
+      if (hold) holdNextState = undefined
       const command = req.postDataJSON()
       const response = await h.request(url.pathname + url.search, { method: req.method(), as: cookie, ...(command ? { body: command } : {}) })
       if (command?.type === 'visit.capture' || command?.type === 'visit.arrive') {
@@ -44,7 +50,12 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
           return
         }
       }
-      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+      const headers = Object.fromEntries(response.headers)
+      if (hold) {
+        await hold()
+        headers['x-glove-test-delayed-state'] = '1'
+      }
+      await route.fulfill({ status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) })
     })
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     await gotoHarness(phone, process.env.GLOVE_OPEN)
@@ -152,6 +163,29 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
         expect((await h.request(path, { as: b.tomPerson.cookie })).status).toBe(404)
       }
     }
+
+    await test.step('a delayed state response cannot restore the previous technician after a sign-in change', async () => {
+      const held = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      holdNextState = () => { held.resolve(); return release.promise }
+      let oldRequest: ReturnType<typeof phone.waitForResponse>
+      try {
+        await phone.evaluate(() => { location.hash = 'before-switch' })
+        await held.promise
+        // A sign-in in another tab changes the credentials of subsequent requests.
+        await renewSession(b.tomPerson)
+        await phone.evaluate(() => { location.hash = 'after-switch' })
+        await expect(phone.getByText('Tom Brooks', { exact: true })).toBeVisible()
+        oldRequest = phone.waitForResponse(response => response.headers()['x-glove-test-delayed-state'] === '1')
+      } finally { release.resolve() }
+      const oldResponse = await oldRequest
+      await oldResponse.finished()
+      expect((await oldResponse.json()).actor.id).toBe(b.priyaPerson.id)
+      await phone.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      expect(await phone.getByText('Tom Brooks', { exact: true }).isVisible()).toBe(true)
+      await expect(phone.getByText(job.title)).toHaveCount(0)
+      expect(await phone.evaluate(() => JSON.parse(localStorage.getItem('glove.day') ?? 'null')?.actorId)).toBe(b.tomPerson.id)
+    })
   } finally {
     await context.setOffline(false)
     try { await closeHarnessContext(context) } finally { await h.close() }
