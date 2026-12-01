@@ -19,8 +19,9 @@ export function CustomerHubAccess({ s, customer, run }: { s: Glove; customer: Re
     if (token) setIssued({ id, url: `${location.origin}/customer-hub#token=${token}` })
     else setNotice('Create a new link to get a shareable address.')
   }
-  return <section className="panel" aria-label="Customer hub access">
+  return <section className="panel" aria-label={`Customer hub access for ${customer.name}`}>
     <h2>Customer hub access</h2>
+    <p>{customer.name}</p>
     <p>Share this seven-day link privately with the customer. Anyone who opens it can read their quotes, upcoming visits, invoices and receipts.</p>
     <div className="actions">
       <button type="button" onClick={() => void create()}>{link ? 'Replace hub link' : 'Create hub link'}</button>

@@ -592,6 +592,24 @@ payment credentials and execution reservations, and never resume collection.
 Reconnecting Stripe requires a newly verified card and fresh permission;
 each invoice still requires its own explicit confirmation.
 
+### Customer hub links (COMM-006)
+
+From Customers, an unscoped Owner can give a customer a seven-day read link.
+Use `customer.hubLink` with `customerId` to issue it. Issuing again replaces the
+previous link. The first response contains the bearer. A retry of the same
+command returns the link reference and expiry. Share the link privately through
+an existing customer channel. Use `customer.hubLinkRevoke` with `customerId`
+and the current `linkId` to withdraw it. The owner state response provides
+references and expiration times in `customerHubLinks`.
+
+The customer opens `/customer-hub#token=<bearer>`. The page sends an
+`Authorization: Bearer <bearer>` header to `GET /api/glove/public/customer-hub`.
+The installation and link determine the customer. The response contains their
+sent or decided quotes, future booked visits, approved invoices and confirmed
+payment receipts. Inactive links return the same 404. Activity and the business
+export keep issuance, access and revocation facts. Installation archives
+exclude the link credentials.
+
 
 ## Invoice collection groundwork
 

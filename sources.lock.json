@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "9fdc22402987465616413a019fe35238c057730550827b9944bcc3073d76aa5b",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "20754c41700ee2a2bdcfed96e0019ef4a1db81d469ebe486f317aa6ec1d15179",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "3954450f205334deb79bc718e0e7044347a604335ef4d2edc95e4e5e33afa4ed",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "839030484d418dfec764b3fcc25e29b1ecc690041f54a682aff4d0ee015e0483",
       "executable": false
     },
     "docs/site.json": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "e8f90967e29563b559740a9ebaf00c048c6477b5c0eaea9170239333c54f581b",
+      "sha256": "25c5b9c2c4f99ecd0a67f789144f8a3443b4228c38ed96d5fcfb1fa30c70a87c",
       "executable": false
     },
     "docs/voice.md": {
@@ -5232,7 +5232,7 @@
       "executable": false
     },
     "src/ui/customer-hub-access.tsx": {
-      "sha256": "88e3f0becae0197502f58c68e46a16157ec929184d7036aa928d6be4eadd2724",
+      "sha256": "1ba233d024ed5ae9e7c1de0aeb5a3bbcb390573cebada75a45896bbd8485610a",
       "executable": false
     },
     "src/ui/customer-hub-documents.tsx": {
@@ -5260,7 +5260,7 @@
       "executable": false
     },
     "src/ui/customers.tsx": {
-      "sha256": "019bb9df08e8cf70377de25f0b75233c4f28294a09870d23fce37d146452f503",
+      "sha256": "94062bb2ce920e1721144d995942be3f8189716c55cf9e19644ea8850ec77ecc",
       "executable": false
     },
     "src/ui/decline-visit.tsx": {
@@ -6056,7 +6056,7 @@
       "executable": false
     },
     "tests/browser/customer-hub.spec.ts": {
-      "sha256": "c118ad1f39cb7caf91b8af2373a4d0ced8ff485fe24eb3f3192957a02150586d",
+      "sha256": "45105ff8749515904efd48afa28930fceeb01e6b98d0f606634166bd3b2c8fd7",
       "executable": false
     },
     "tests/browser/customer-quotes.spec.ts": {

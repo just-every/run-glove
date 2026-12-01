@@ -1005,7 +1005,9 @@ The trusted later erasure journal prevents an older backup from reviving erased 
 
 Preserve the complete customer-hub target and every original acceptance point.
 
-Gaps include customer sign-in and credential issuance, expiry and revocation; customer-facing screens and cross-customer isolation; quote approval and signing; invoice payment and receipts; work requests; visit confirmation and policy-bound rescheduling; report discovery, reading and original-file isolation; agreement renewal and card updates; and COMM-007 portal communications.
+An unscoped Owner can create one seven-day read link per customer from Customers and share it privately. The link holder can view that customer's sent or decided quotes, upcoming booked visits, approved invoices and confirmed payment receipts. Replacing or revoking the link ends its access. Merges, contact email changes and erasure withdraw the affected links. The bearer authenticates possession of a link. Activity and business export retain the owner’s issuance and revocation and attribute access to the link holder.
+
+Glove delivery of hub links, quote approval and signing, invoice payment, work requests, visit confirmation and policy-bound rescheduling, report discovery and original-file isolation, agreement renewal, card updates and COMM-007 portal communications remain open.
 
 Existing staff send, receive, delivery-outcome and conversation-history targets remain with their owning communication clauses.
 

@@ -39,20 +39,30 @@ for (const width of [1440, 390]) {
         })
       }
       await gotoHarness(owner, `${origin}/app#customers`)
-      const controls = owner.getByRole('region', { name: 'Customer hub access' })
-      async function create(name: string) {
+      const access = (name: string) => owner.getByRole('region', { name: `Customer hub access for ${name}`, exact: true })
+      async function create({ id, name }: { id: string; name: string }) {
         await owner.getByRole('button', { name, exact: true }).click()
+        const controls = access(name)
+        const response = owner.waitForResponse(response => new URL(response.url()).pathname === '/api/glove/commands' && response.request().postDataJSON()?.type === 'customer.hubLink')
         await controls.getByRole('button', { name: 'Create hub link' }).click()
+        const issued = await (await response).json()
+        expect(issued.ok).toBe(true)
+        expect(issued.result.customerId).toBe(id)
         const address = controls.getByLabel('Customer hub link (shown once)')
         await expect(address).toBeVisible()
-        return address.inputValue()
+        const link = await address.inputValue()
+        expect(new URLSearchParams(new URL(link).hash.slice(1)).get('token') === issued.result.token).toBe(true)
+        return link
       }
-      const firstLink = await create(first.customer.name), secondLink = await create(second.customer.name)
+      const firstLink = await create(first.customer), secondLink = await create(second.customer)
+      expect(firstLink !== secondLink).toBe(true)
       const a = await firstCustomer.newPage(), z = await secondCustomer.newPage()
       for (const [page, link, own, other] of [[a, firstLink, first, second], [z, secondLink, second, first]] as const) {
         const response = page.waitForResponse(response => new URL(response.url()).pathname === hubPath)
         await gotoHarness(page, link)
-        expect((await response).status()).toBe(200)
+        const loaded = await response
+        expect(loaded.status()).toBe(200)
+        expect((await loaded.json()).customer.id).toBe(own.customer.id)
         await expect(page.getByRole('heading', { name: 'Your customer hub' })).toBeVisible()
         await expect(page.getByText(own.customer.name, { exact: true })).toBeVisible()
         await expect(page.getByRole('region', { name: 'Quotes' })).toContainText(own.quote.title)
@@ -73,6 +83,7 @@ for (const width of [1440, 390]) {
         for (const section of ['Quotes', 'Upcoming visits', 'Invoices', 'Receipts']) await expect(page.getByRole('region', { name: section })).toHaveCount(0)
       }
       await owner.getByRole('button', { name: first.customer.name, exact: true }).click()
+      const controls = access(first.customer.name)
       await controls.getByRole('button', { name: 'Revoke hub link' }).click()
       await expect(controls.getByRole('status')).toHaveText('Hub link revoked.')
       await expectUnavailable(a, first.customer.name)
