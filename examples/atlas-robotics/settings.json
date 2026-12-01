@@ -1,0 +1,34 @@
+{
+  "business": {
+    "name": "Atlas Robotics",
+    "timezone": "Europe/Berlin",
+    "email": "service@atlas-robotics.test",
+    "eligibility": {
+      "skills": "refuse",
+      "availability": "refuse",
+      "area": "refuse"
+    }
+  },
+  "quote": {
+    "kind": "quote",
+    "heading": "Warehouse robot service proposal",
+    "terms": "Please confirm the warehouse access window and a site contact before the service visit.",
+    "footer": "Atlas Robotics Field Service · Berlin"
+  },
+  "field": {
+    "record": "customers",
+    "label": "Fleet support tier",
+    "type": "choice",
+    "choices": ["Standard", "Priority", "Launch support"]
+  },
+  "customer": {
+    "name": "Spree Fulfilment",
+    "kind": "business",
+    "supportTier": "Launch support",
+    "site": "Rotherstraße 8, 10245 Berlin"
+  },
+  "technician": {
+    "name": "Mara Klein",
+    "zips": ["10115"]
+  }
+}

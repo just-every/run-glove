@@ -85,6 +85,7 @@ export function readCsv(s: State, batch: Row) {
   const mapping: ColumnMapping = batch.mapping
   const at = Object.fromEntries(Object.entries(mapping).map(([f, h]) => [f, headers.indexOf(h!)])) as Record<CsvField, number>
   const mappedContactFields = Object.entries(contactKeys).filter(([field]) => field in mapping).map(([, field]) => field)
+  const usedColumns = new Set(Object.values(at))
   const artifactHash = sha256(bytes)
   const source = (kind: string, sourceId: string, payload: any, row: number): SourceRecord => ({ namespace: CSV_NAMESPACE, kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash, location: { artifact: name, row } })
   const stamp = { createdAt: batch.stagedAt, createdBy: batch.stagedBy.id }
@@ -152,7 +153,7 @@ export function readCsv(s: State, batch: Row) {
 
   const flagged = batchDuplicates(s, fresh.map(x => ({ customer: x.value, addresses: x.sites.map(y => y.address) })))
   const review = {
-    file: name, headers, mapping, unusedColumns: headers.filter(h => !Object.values(mapping).includes(h)),
+    file: name, headers, mapping, unusedColumns: headers.filter((_, index) => !usedColumns.has(index)),
     rows: { total: body.length, new: fresh.reduce((n, x) => n + x.group.rows.length, 0), matched: matched.reduce((n, x) => n + x.rows.length, 0), rejected: rejected.length },
     new: fresh.map(x => ({ rows: x.group.rows, customerId: x.value.id, name: x.value.name, sites: x.sites.length, contacts: x.group.contacts.length })),
     matched, rejected: rejected.sort((a, b) => a.row - b.row),

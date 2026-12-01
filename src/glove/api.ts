@@ -613,6 +613,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
   // An agent books or moves visits only under the owner's grant (AGENT-009), checked against the records below.
   const granted = actor.role === 'agent' && (agentActions as readonly string[]).includes(type)
   if (!granted) allow(actor, type)
+  if (type === 'customer.save' && payload.custom !== undefined) allow(actor, 'record.custom')
   const digest = sha256(canonicalJson({ type, payload }))
   if (type === 'agreement.prepare') {
     await current(env.DB, actor)

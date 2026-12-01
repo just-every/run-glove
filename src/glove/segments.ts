@@ -1,6 +1,6 @@
 import { fail, type Row, type State } from './model'
 import { localParts } from './time'
-import { formatCsv } from './csv-format'
+import { columns, formatCsv } from './csv-format'
 import { activeAgreement } from './agreements'
 
 // Customer segments (CUST-004, CUST-006): live customers (never merged-away ones) that
@@ -47,5 +47,13 @@ export const segmentOf = (s: State, id: string) => s.segments.find(x => x.id ===
 /** The segment's members as CSV: name, email, phone, tags and each customer custom field. */
 export function segmentCsv(s: State, segment: Row) {
   const fields = s.customFields.filter(x => x.record === 'customers' && !x.archived)
-  return formatCsv([['Name', 'Email', 'Phone', 'Tags', ...fields.map(x => x.label)], ...members(s, segment).map(c => [c.name, c.email ?? '', c.phone ?? '', (c.tags ?? []).join('; '), ...fields.map(x => c.custom?.[x.id] === undefined || c.custom?.[x.id] === null ? '' : String(c.custom[x.id]))])])
+  const used = new Set(Object.values(columns).map(norm).concat('tags'))
+  const headings = fields.map(field => {
+    const base = used.has(norm(field.label)) ? `Custom field: ${field.label}` : field.label
+    let heading = base
+    for (let n = 2; used.has(norm(heading)); n++) heading = `${base} (${n})`
+    used.add(norm(heading))
+    return heading
+  })
+  return formatCsv([['Name', 'Email', 'Phone', 'Tags', ...headings], ...members(s, segment).map(c => [c.name, c.email ?? '', c.phone ?? '', (c.tags ?? []).join('; '), ...fields.map(x => c.custom?.[x.id] === undefined || c.custom?.[x.id] === null ? '' : String(c.custom[x.id]))])])
 }

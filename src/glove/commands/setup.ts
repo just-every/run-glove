@@ -12,6 +12,7 @@ import { availability, rules, siteZip, skills } from '../eligibility'
 import { duplicatesOf } from '../duplicates'
 import { itemFields, reprice } from '../pricebook'
 import { image } from './field'
+import { customValues } from './segments'
 import { watchSettings } from '../margins'
 import type { Handler } from './types'
 
@@ -148,10 +149,15 @@ export const setup: Handler = async (c, type, p, db) => {
         // Certificate metadata is written only by the private upload command.
         certificate: existing?.taxExemption?.certificate ?? null,
       }
-      const row = save(c, 'customers', p, { ...customerFields(p), ...(exemption !== undefined ? { taxExemption: exemption } : {}) })
+      let custom
+      if (p.custom !== undefined) {
+        if (p.id !== undefined) fail('INPUT', 'Use record.custom to change an existing customer’s custom fields.', { field: 'custom' }, 400)
+        custom = customValues(c, 'customers', p.custom, 'custom')
+      }
+      const row = save(c, 'customers', p, { ...customerFields(p), ...(custom ? { custom } : {}), ...(exemption !== undefined ? { taxExemption: exemption } : {}) })
       // CUST-005: entry flags customers that share a phone, email or address.
       const duplicates = duplicatesOf(c.s, row)
-      event(c, { jobId: null, subjectKind: 'customer', subjectId: row.id, kind: 'customer.saved', summary: `Customer ${row.name}${duplicates.length ? ` (possible duplicate of ${duplicates.map(d => d.name).join(', ')})` : ''}`, data: null })
+      event(c, { jobId: null, subjectKind: 'customer', subjectId: row.id, kind: 'customer.saved', summary: `Customer ${row.name}${duplicates.length ? ` (possible duplicate of ${duplicates.map(d => d.name).join(', ')})` : ''}`, data: custom ? { fieldIds: Object.keys(custom) } : null })
       return { ...row, duplicates }
     }
     case 'site.save': {

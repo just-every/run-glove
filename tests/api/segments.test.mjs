@@ -21,6 +21,33 @@ async function unchanged(h, action) {
   assert.deepEqual(await download(h), before, 'refusal or inspection changes no retained record or audit event')
 }
 
+test('customer creation validates and saves active custom fields in the same command', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const field = await h.command('field.save', { record: 'customers', label: 'Service tier', type: 'choice', choices: ['Standard', 'Priority'] })
+  const other = await h.command('field.save', { record: 'sites', label: 'Entry instructions', type: 'text' })
+  const role = await h.command('role.save', { name: 'Customer entry', permissions: ['customer.save'] })
+  const limited = await h.person('Customer Clerk', `custom:${role.id}`)
+  const office = await h.person('Service Office', 'office')
+  const payload = { name: 'Fulfilment Centre', custom: { [field.id]: 'Priority' } }
+  await unchanged(h, () => limited.run('customer.save', payload, { error: 'FORBIDDEN' }))
+  await unchanged(h, () => office.run('customer.save', { ...payload, custom: { [field.id]: 'Unknown' } }, { error: 'INPUT' }))
+  await unchanged(h, () => office.run('customer.save', { ...payload, custom: { [other.id]: 'Warehouse door' } }, { error: 'INPUT' }))
+  assert.equal((await limited.run('customer.save', { name: 'Customer without custom fields' })).custom, undefined)
+
+  const commandId = 'customer-create-with-field'
+  const customer = await office.run('customer.save', payload, { commandId })
+  assert.deepEqual(customer.custom, payload.custom)
+  assert.equal(customer.version, 1)
+  await unchanged(h, async () => assert.deepEqual(await office.run('customer.save', payload, { commandId }), customer))
+  await unchanged(h, () => office.run('customer.save', { ...payload, id: customer.id, version: customer.version }, { error: 'INPUT' }))
+  const updated = await office.run('customer.save', { id: customer.id, version: customer.version, name: 'Updated centre' })
+  assert.deepEqual(updated.custom, payload.custom)
+  await h.command('field.save', { ...field, archived: true })
+  await unchanged(h, () => office.run('customer.save', { ...payload, name: 'Another centre' }, { error: 'INPUT' }))
+  assert.deepEqual((await h.state()).customers.find(row => row.id === customer.id).custom, payload.custom)
+})
+
 async function deskValuesAndFieldVisibility() {
   const at = '2026-11-05T00:30:00.000Z'
   const h = await installation({ at })

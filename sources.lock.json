@@ -159,6 +159,10 @@
       "sha256": "5972cc09b9e3bc5ba98740badb0e97929276de0b93ae31d27a2fbd37a3db6858",
       "executable": false
     },
+    "ADAPT.md": {
+      "sha256": "ed59d07a4ab428dfd59a2f439329bd9f9f2d4e526cc56e01ed6c31ba8327371c",
+      "executable": false
+    },
     "agent-surface.json": {
       "sha256": "dfbfaf986474577b627dcab1f1ef7ba0345ab8b67a0faccbce3af9d14ec45e24",
       "executable": false
@@ -168,11 +172,11 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "2accb7c89d9e7b953fb47a7334a9252fb993d482ed4b75ebc421b749f34a7f13",
+      "sha256": "60d5eb31849ec480057fdeec651cdae5e3ab956274146997d473a1b148319588",
       "executable": false
     },
     "API.md": {
-      "sha256": "b8bfadcd0520cae402cfb77231ad804d826c2bc8b430b618ed442ee48156d594",
+      "sha256": "0296a9f0683712e95ab9c40783f5d17018f18d4432592bd0eed65d0fc0f11b7d",
       "executable": false
     },
     "base-copies.json": {
@@ -307,12 +311,28 @@
       "sha256": "50125c8f2015fca29b140c32568a049f5480b6b98b2f1c5c2a8b0a10228e4811",
       "executable": false
     },
+    "examples/atlas-robotics/logo.png": {
+      "sha256": "6f88ab5eec39622d9e8d53c632f3119e0d9b97b7e07450b769b148bc2368088c",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "e7b9c3f046f56790e4a54d1d8b9f1e22b5e8ec46439d60507595a332c0d34878",
+      "executable": false
+    },
+    "examples/atlas-robotics/settings.json": {
+      "sha256": "b8fb22734a078b7fe8f477229995fff1498d33875c350da833dd2022aa139033",
+      "executable": false
+    },
+    "examples/atlas-robotics/setup.answers.json": {
+      "sha256": "435e7039d789e3c750c77d9729cf29155bd2cc6447ec42d4828e38b92692a203",
+      "executable": false
+    },
     "HOMEPAGE-VARIANTS.md": {
       "sha256": "a56008520c90c090c3f53bfaf364201b2b3878cbab20eccb80c9ae3d7ed5cb6a",
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "c29924563143cbb25b86762c3dff68fde32b35a9efdfd14bd558c24c5f849a03",
+      "sha256": "de8dfec91bc7104c07bd730b1e342a7574904c0759093fa047e1197da93a24d2",
       "executable": false
     },
     "LICENSE": {
@@ -564,7 +584,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "96498a6c2cd54c1c35fa67ea13c1300ca5070e4ee88dec067a36bf23caae40c0",
+      "sha256": "0551ee5795b9483b3797d6718c1efdf150707d0d58f0b48fa32c4bd195823ad2",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -892,7 +912,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "0621c447eeb2d7645cb513a2d28b3f6fd974818cea02007c8f74e08a5d2de234",
+      "sha256": "8bc3743972429e05474f897829eba65956e5f8b1b455124c9387bbb9f66cd25d",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -916,7 +936,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "99e8ce044d60e3c4b4cc620f20f628b6b34617944a18efdabaf1a64e27d7b4b6",
+      "sha256": "3b50bddc1e1c92f8a00a1af119ed7af5d1208c9c8ed5695a5e4dfba1ece3d616",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1628,7 +1648,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "c878abbc16b19f1d22449a636ac267bff11f9564e99e4be905cbbfbe36fbdf74",
+      "sha256": "dff59762d97a8aa9d5dc79ac0247b6ce8fdfd415a91dccbc6c955f04470e211c",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1892,7 +1912,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "8e9181b361c8dd886fbab92a1120e8f9eb4f5309d4a033cd4732f2b19282e31b",
+      "sha256": "3e79c53320d70f60e7ad56eac37bd1cf83e779a4fe94fac4fc49bffb4fbf99c5",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -2064,7 +2084,7 @@
       "executable": false
     },
     "src/glove/commands/segments.ts": {
-      "sha256": "71217b4aa16a90bb4002f5b6a9040f14ad59b761e2459dc1aaba63d7b74d763a",
+      "sha256": "6b03de05060cf526a73de1654ddb326eea1ba8135d26b97dd7ee38ba71649952",
       "executable": false
     },
     "src/glove/commands/series.ts": {
@@ -2076,7 +2096,7 @@
       "executable": false
     },
     "src/glove/commands/setup.ts": {
-      "sha256": "0a28a90fe52bb8567c389c0ffdae70a01ecf9243b806f68759faf2459abc3901",
+      "sha256": "1bb3908301691aeae2a3d466ebc68e604eef3e5ebb477c1235d0a362f6953d09",
       "executable": false
     },
     "src/glove/commands/stock.ts": {
@@ -2276,7 +2296,7 @@
       "executable": false
     },
     "src/glove/movein/csv.ts": {
-      "sha256": "09664afedd02ad081af2f168eb3f23ec15dff5debec09923c079cb9e09d4b4d7",
+      "sha256": "966e52693f19126196f060ab14983cecb7d4b78ade814e093148d2a48fb55c68",
       "executable": false
     },
     "src/glove/movein/export-mapping.ts": {
@@ -2500,7 +2520,7 @@
       "executable": false
     },
     "src/glove/segments.ts": {
-      "sha256": "95a9e37d7311cff47f472811bdfe51ba32d45d6dccbc9eeba6749fa31567bb47",
+      "sha256": "3c51fcc61bb2feb85feb2858ee18ddbf35ab658012bce5e5308c8e94b40dd3c2",
       "executable": false
     },
     "src/glove/service-reports.ts": {
@@ -5200,7 +5220,7 @@
       "executable": false
     },
     "src/ui/branches.tsx": {
-      "sha256": "f3273ced5d37752acf4586da13679b47eddc124dca53b5d18385b88b0e1fa3b3",
+      "sha256": "0f488518427c39703f3fef2c302fe714c40e4270320caa3e6d8c9acab492d551",
       "executable": false
     },
     "src/ui/calendar-sync.tsx": {
@@ -5228,11 +5248,11 @@
       "executable": false
     },
     "src/ui/csv-import.tsx": {
-      "sha256": "e2786898cd0c6bafce1bbd54487f711eeb78028beb8e5e4230ded2b7f9041201",
+      "sha256": "c5a565cdfe3461203c0ed11b6090d18dcb45fa7f0c24dc501e8f203ac6771cbd",
       "executable": false
     },
     "src/ui/custom-fields.tsx": {
-      "sha256": "5deb0c3b7f242b2e5ee714b9159d90485e76fa74e4d19529daf6a6b20acf07e5",
+      "sha256": "f506036aa3c130c0d023196302a94506424cec426f127295e9e1e3e4ee707c4b",
       "executable": false
     },
     "src/ui/custom-roles.tsx": {
@@ -5276,7 +5296,7 @@
       "executable": false
     },
     "src/ui/customers.tsx": {
-      "sha256": "8a70d07972929bec0235b1b8fc5d535c3254d09c5550377b58ccdb281e42fc3f",
+      "sha256": "bccff482c8033c8183811e3bee318c8aa033c3c37c4adc8b71c4cf304cd989e6",
       "executable": false
     },
     "src/ui/decline-visit.tsx": {
@@ -5464,7 +5484,7 @@
       "executable": false
     },
     "src/ui/property-history.tsx": {
-      "sha256": "9db20a7ae9b3664335be6e1d693cba590c13ea4003cb2adeb9c7611c2218a97e",
+      "sha256": "8caddfa15f11253c926b98cae4a06f9fa5db99acd0e3a66cc90b9293b5139482",
       "executable": false
     },
     "src/ui/purchasing.tsx": {
@@ -5624,7 +5644,7 @@
       "executable": false
     },
     "src/ui/team.tsx": {
-      "sha256": "32974b21284ba717740639b9239c24ab46c55c0f2f1cb271d4c80465439b7c1e",
+      "sha256": "c83d441c722e631b88ff94f3c45233f5e1ec9bb80998199f48a137d316b3f626",
       "executable": false
     },
     "src/ui/technician-portrait.tsx": {
@@ -5732,7 +5752,7 @@
       "executable": false
     },
     "tests/api/csv.test.mjs": {
-      "sha256": "da230c4e7481e066d3c02d5c271bd8c50c4f272db6b429846e98479b144b04e6",
+      "sha256": "d5ac51f54d516329ecabdae13b375f500272801be42afe62803b1ce8534e1ac2",
       "executable": false
     },
     "tests/api/customer-booking.test.mjs": {
@@ -5841,6 +5861,10 @@
     },
     "tests/api/live-locations.test.mjs": {
       "sha256": "ce73c44af96a519e40c1d913fc9234179d0b54b5c01f3249889f9be2a251e63d",
+      "executable": false
+    },
+    "tests/api/local-branding.test.mjs": {
+      "sha256": "6c8f153c7cf91c99ab2c18e82ef57e9e0685aee584d0ddf9b4a96e7375f7c660",
       "executable": false
     },
     "tests/api/mail-edge.mjs": {
@@ -5992,7 +6016,7 @@
       "executable": false
     },
     "tests/api/segments.test.mjs": {
-      "sha256": "ffae7e42bf3c3c59630a6ccd75ccdc2f17d79475c832827c90bbe098be0441d6",
+      "sha256": "7423d9f790280b18319adc5f567358d4de932cffd153727358143ea5b9eef1d8",
       "executable": false
     },
     "tests/api/series.test.mjs": {
@@ -6081,6 +6105,10 @@
     },
     "tests/browser/arrival-windows.spec.ts": {
       "sha256": "707c1c7618c6b9033ae9ca523dfa4e9a8adfdbc8fcb87f065de381abba990e23",
+      "executable": false
+    },
+    "tests/browser/atlas-robotics.spec.ts": {
+      "sha256": "0936bc58a6b958a02208ce1303988e5d8982d9f1afeba6c51ea59944589ad545",
       "executable": false
     },
     "tests/browser/backorders.spec.ts": {
@@ -6256,7 +6284,7 @@
       "executable": false
     },
     "tests/browser/run.mjs": {
-      "sha256": "a37e982bc6f03e88812bf5b622beb6921315bb1d916130b4325e9a289571163c",
+      "sha256": "c6df3dd20b9b9752865bf74e2e2d6f59a757f3fd5afb7cdfd5f0e584ce985269",
       "executable": false
     },
     "tests/browser/runtime.mjs": {
@@ -6832,7 +6860,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "c06067efb40b91fe3698fb5d01eb6dac1f08e4f814a18a05013f5b404641ca8d",
+      "sha256": "cf2b40ef825cac5afbb185a90d7fd670bf23bfbd3a839c8c63a5a06e1e496f61",
       "executable": false
     },
     "tests/runtime.mjs": {

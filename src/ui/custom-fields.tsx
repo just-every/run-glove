@@ -15,6 +15,10 @@ function Input({ field, value, set, id }: { field: Rec; value: string; set: (v: 
   return <input id={id} type={field.type === 'date' ? 'date' : 'text'} inputMode={field.type === 'number' ? 'decimal' : undefined} value={value} onChange={e => set(e.target.value)} />
 }
 
+export function CustomFieldInputs({ fields, values, set }: { fields: Rec[]; values: Record<string, string>; set: (id: string, value: string) => void }) {
+  return <>{fields.map(f => <Field key={f.id} label={f.label}>{p => <Input id={p.id} field={f} value={values[f.id] ?? ''} set={value => set(f.id, value)} />}</Field>)}</>
+}
+
 /** The custom values on one record, editable by the desk. */
 export function CustomValues({ s, run, kind, row, title }: { s: Glove; run: Run; kind: Kind; row: Rec; title: string }) {
   const fields = (s.customFields ?? []).filter(f => f.record === kind && !f.archived)
@@ -23,7 +27,8 @@ export function CustomValues({ s, run, kind, row, title }: { s: Glove; run: Run;
   if (!fields.length) return null
   const editable = can(s.actor, 'record.custom')
   return <form className="custom-values" aria-label={title} onSubmit={e => { e.preventDefault(); void act(run('record.custom', { record: kind, id: row.id, version: row.version, values: v })) }}>
-    <div className="form-grid">{fields.map(f => <Field key={f.id} label={f.label}>{p => editable ? <Input id={p.id} field={f} value={v[f.id] ?? ''} set={x => setV({ ...v, [f.id]: x })} /> : <span id={p.id}>{row.custom?.[f.id] ?? '—'}</span>}</Field>)}</div>
+    <div className="form-grid">{editable ? <CustomFieldInputs fields={fields} values={v} set={(id, value) => setV({ ...v, [id]: value })} /> :
+      fields.map(f => <Field key={f.id} label={f.label}>{p => <span id={p.id}>{row.custom?.[f.id] ?? '—'}</span>}</Field>)}</div>
     <Problem error={error} />
     {editable && <div className="actions"><button type="submit">Save {title.toLowerCase()}</button></div>}
   </form>

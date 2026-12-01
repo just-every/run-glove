@@ -32,6 +32,33 @@ function ownersFile() {
 }
 const mapping = { siteZip: 'ZIP', phone: 'Mobile', name: 'Company', siteAddress: 'Street address', kind: 'Type', email: 'E-mail', requirePo: 'PO needed', siteAccessNotes: 'Gate notes' }
 
+test('the CSV review names ignored segment columns, repeated headers and changed contact roles', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await h.command('business.save', { name: 'Service Desk', timezone: 'UTC' })
+  const first = await h.command('field.save', { record: 'customers', label: 'Kind', type: 'text' })
+  const second = await h.command('field.save', { record: 'customers', label: 'kind', type: 'text' })
+  const customer = await h.command('customer.save', {
+    name: 'Example Customer', kind: 'business', contacts: [{ name: 'Morgan', role: 'Billing' }],
+    custom: { [first.id]: 'Enterprise', [second.id]: 'Pilot' },
+  })
+  const segment = await h.command('segment.save', { name: 'All customers', filter: {} })
+  const response = await h.request(`/api/glove/segments/${segment.id}.csv`)
+  assert.equal(response.status, 200)
+  const exported = await response.text()
+  assert.deepEqual(exported.trimEnd().split('\r\n'), [
+    'Name,Email,Phone,Tags,Custom field: Kind,Custom field: kind (2)',
+    'Example Customer,,,,Enterprise,Pilot',
+  ])
+  const preview = async text => (await h.command('import.stage', { format: 'csv', files: [{ name: 'customers.csv', text }] })).preview
+  const segmentPreview = await preview(exported)
+  assert.deepEqual(segmentPreview.unusedColumns, ['Tags', 'Custom field: Kind', 'Custom field: kind (2)'])
+  assert.equal(segmentPreview.rows.rejected, 0)
+  const contactPreview = await preview(`Customer ID,Name,Other contact,Other contact role,Name\n${customer.id},Example Customer,Morgan,Dispatch,Other value`)
+  assert.deepEqual(contactPreview.unusedColumns, ['Name'])
+  assert.deepEqual(contactPreview.matched[0].differs, ['contacts'])
+})
+
 test('CUST-003: a 500-row customer CSV previews, commits, undoes, and the export re-imports unchanged', async (t) => {
   const h = await installation()
   t.after(() => h.close())

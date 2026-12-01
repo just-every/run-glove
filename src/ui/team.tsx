@@ -64,7 +64,7 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
       <Field label="Business name">{p => <input {...p} value={form.name} onChange={set('name')} required />}</Field>
       <Field label="Tax ID (EIN)">{p => <input {...p} value={form.abn} onChange={set('abn')} />}</Field>
       {!b && <Field label="Billing currency">{p => <select {...p} value={form.currency} onChange={set('currency')}><option value="USD">USD · US sales tax</option><option value="AUD">AUD · Australian GST</option></select>}</Field>}
-      <Field label="Timezone for bookings">{p => <select {...p} value={form.timezone} onChange={set('timezone')}>{zones.map(z => <option key={z}>{z}</option>)}</select>}</Field>
+      <Field label="Timezone for bookings">{p => <select {...p} value={form.timezone} onChange={set('timezone')}>{[...new Set([...zones, form.timezone])].map(z => <option key={z}>{z}</option>)}</select>}</Field>
       <Field label="Email">{p => <input {...p} type="email" value={form.email} onChange={set('email')} />}</Field>
       <Field label="Phone">{p => <input {...p} value={form.phone} onChange={set('phone')} />}</Field>
       <Field label="Invoice payment terms (days)">{p => <input {...p} type="number" min="0" max="120" value={form.paymentTermsDays} onChange={set('paymentTermsDays')} />}</Field>
