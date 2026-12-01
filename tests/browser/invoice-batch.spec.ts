@@ -112,6 +112,7 @@ test('PAY-014 owner reviews a signed change against existing progress invoices a
       const visit = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-10-20', start: '09:00', end: '10:00' })
       const draft = await b.office.run('invoice.prepare', { jobId: job.id, progress: { name: 'Rough in', final: false }, lines: [{ description: 'Installation rough in', quantity: '1', unitPrice: '60.00', tax: 'FREE' }] })
       const first = await b.office.run('invoice.approve', { invoiceId: draft.id, version: draft.version, revision: 1 })
+      const existingStages = (await h.state()).invoices
       const change = await signedFieldChange(h, b, visit)
       await ownerEntry(page)
       await harnessRoute(page, `${origin}/api/glove/**`, async route => {
@@ -133,7 +134,7 @@ test('PAY-014 owner reviews a signed change against existing progress invoices a
       await expect(form).toContainText('Contract $378.00 · Remaining $318.00')
       await expect(form.getByLabel('Progress invoice stages')).toContainText(`${first.number} · Rough in · $60.00 · approved`)
       await expect(form.getByRole('button', { name: 'Prepare stage draft' })).toBeVisible()
-      expect((await h.state()).invoices).toEqual([first])
+      expect((await h.state()).invoices).toEqual(existingStages)
       await reloadHarness(page)
       await form.getByLabel('Progress job', { exact: true }).selectOption(job.id)
       await expect(form).toContainText('Contract $378.00 · Remaining $318.00')

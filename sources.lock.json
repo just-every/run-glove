@@ -6076,7 +6076,7 @@
       "executable": false
     },
     "tests/browser/invoice-batch.spec.ts": {
-      "sha256": "6a5c0820ef3ab9ba78b80427286be92640062579dfb06b6c1e5e070ad437ed9d",
+      "sha256": "2e752a7d7d43205c7cb58d7fb5dbbc920bd8ba3737ccba96d5fb622ab5febfd0",
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
