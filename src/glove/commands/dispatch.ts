@@ -408,6 +408,7 @@ function approveMove(c: Context, proposal: Row, job: Row, acknowledge: unknown) 
   const { next, customer } = moveSlot(c, visit, proposal.plan)
   const found = conflicts(c, job, next, visit)
   if (proposal.stock) {
+    if (next.local.timezone !== proposal.plan.timezone) fail('SLOT_UNAVAILABLE', 'The booking time zone changed. Find another stocked slot on Dispatch.')
     const current = backorderParts(c.s, job, openJobOrders(c.s, job.id))
     const need = new Map(Object.entries<number>(proposal.stock.parts))
     for (const [id, q] of partsNeeded(c.s, job)) current.set(id, Math.max(current.get(id) ?? 0, q))

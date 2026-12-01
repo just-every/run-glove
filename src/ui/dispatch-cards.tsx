@@ -1,10 +1,11 @@
 import { IconButton } from './icon-button'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ampm, byId, dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, money, useAction } from './controls'
 import { can } from './roles'
 import { Glyph } from './glyphs'
 import { jobDrag, type Slot } from './dispatch-board'
+import type { Risk } from '../glove/delays'
 
 // The dispatch screen's cards: the agent strip over the board, the waiting
 // queue, the selected technician's stops, a dragged or keyed move's reason,
@@ -27,6 +28,53 @@ export function AgentStrip({ s, proposals, open }: { s: Glove; proposals: Rec[];
     <p>Prepared {plural(proposals.length, 'dispatch proposal')}: {job?.number} → {tech?.name}, {dateLabel(first.plan.date, 'short')} {ampm(first.plan.start)}{proposals.length > 1 ? ` and ${plural(proposals.length - 1, 'more')}` : ''}.</p>
     <button className="approval-pill" onClick={() => open(first.id)}><i aria-hidden="true" />{plural(proposals.length, 'change')} {proposals.length === 1 ? 'needs' : 'need'} your approval<Glyph name="chevronRight" /></button>
   </section>
+}
+
+export function BackorderWatch({ s, run, proposals, open, clock }: { s: Glove; run: Run; proposals: Rec[]; open: (id: string) => void; clock: number }) {
+  const [risks, setRisks] = useState<Risk[]>([])
+  useEffect(() => {
+    const request = new AbortController()
+    fetch('/api/glove/delays', { cache: 'no-store', signal: request.signal })
+      .then(r => r.ok ? r.json() as Promise<{ risks: Risk[] }> : { risks: [] })
+      .then(({ risks }) => { if (!request.signal.aborted) setRisks(risks) })
+      .catch(() => { if (!request.signal.aborted) setRisks([]) })
+    return () => request.abort()
+  }, [s.version, clock])
+  const backorders = risks.filter(r => r.backorder && s.visits.some(v => v.id === r.visitId && v.version === r.version))
+  if (!backorders.length) return null
+  return <section className="notice prepared" aria-labelledby="backorder-title">
+    <h2 id="backorder-title">Visits waiting on parts</h2>
+    {backorders.map(risk => <BackorderOption key={`${risk.visitId}:${risk.version}`} s={s} run={run} risk={risk} open={open} pending={proposals.find(p => p.stock && p.visitId === risk.visitId && p.visitVersion === risk.version)} />)}
+  </section>
+}
+
+function BackorderOption({ s, run, risk, open, pending }: { s: Glove; run: Run; risk: Risk; open: (id: string) => void; pending?: Rec }) {
+  const { error, act } = useAction()
+  const [saving, setSaving] = useState(false)
+  const option = risk.options.find(o => o.stock)
+  const alreadyPrepared = option?.stock && pending && pending.stock.locationId === option.stock.locationId &&
+    pending.plan.technicianId === option.technicianId && pending.plan.date === option.date && pending.plan.start === option.start && pending.plan.end === option.end
+  async function prepare() {
+    if (!option?.stock) return
+    const { technicianId, date, start, end } = option
+    setSaving(true)
+    try {
+      await act(run('proposal.prepare', {
+        kind: 'move', visitId: risk.visitId, visitVersion: risk.version, stockLocationId: option.stock.locationId,
+        plan: { technicianId, date, start, end }, rationale: option.note,
+      }), proposal => open(proposal.id))
+    } finally { setSaving(false) }
+  }
+  return <div>
+    <h3>{risk.number} · {byId(s.jobs, risk.jobId)?.title}</h3>
+    {risk.reasons.map(reason => <p key={reason}>{reason}</p>)}
+    {pending && <button onClick={() => open(pending.id)}>Review stocked proposal</button>}
+    {option && !alreadyPrepared && <>
+      <p>{byId(s.technicians, option.technicianId)?.name} · {dateLabel(option.date, 'short')} · {timeRange(option.start, option.end)}. {option.note}</p>
+      {can(s.actor, 'proposal.prepare') && <button disabled={saving} onClick={prepare}>Prepare stocked move</button>}
+    </>}
+    <Problem error={error} />
+  </div>
 }
 
 /** Accepted quotes and open jobs with no visit yet; jobs drag onto a technician. */
@@ -100,24 +148,30 @@ export function MoveCard({ proposed, attempt, close }: { proposed: Proposed; att
 
 export function Proposal({ s, p, run, attempt, focused }: { s: Glove; p: Rec; run: Run; attempt: Attempt; focused: boolean }) {
   const [reason, setReason] = useState('')
-  const { error, act } = useAction()
+  const { error, setError, act } = useAction()
   const job = byId(s.jobs, p.jobId), tech = byId(s.technicians, p.plan.technicianId)
-  const decide = can(s.actor, 'proposal.approve')
+  const own = p.preparedBy.id === s.actor.id
+  const decide = !own && can(s.actor, 'proposal.approve')
+  async function approve() {
+    const result = await attempt('proposal.approve', { proposalId: p.id, version: p.version }, `Approving ${p.preparedBy.name}'s proposal for ${job?.number}`, () => {})
+    setError(result.ok || result.error.code === 'CONFLICT_REVIEW' ? null : result.error)
+  }
   return <section id={`proposal-${p.id}`} tabIndex={-1} className={`notice prepared${focused ? ' focused' : ''}`} aria-label="Agent-prepared dispatch proposal">
     <p className="notice-kicker"><img src="/brand/mark.svg" alt="" width="18" height="18" />{p.preparedBy.role === 'agent' ? 'Agent prepared' : `Prepared by ${p.preparedBy.name}`}</p>
     <h2>{job?.number} → {tech?.name}</h2>
     <p>{p.kind === 'move' ? 'Move the booked visit to ' : ''}{dateLabel(p.plan.date, 'short')} {timeRange(p.plan.start, p.plan.end)} · {job?.title}. Waiting for your approval.</p>
     {p.kind === 'move' && <p><Badge tone={p.customer === 'unchanged' ? 'green' : 'gold'}>{p.customer === 'unchanged' ? 'Customer\'s window kept' : 'Customer not yet asked'}</Badge></p>}
+    {p.stock && <p>{p.stock.kind === 'van' ? `Stock on ${p.stock.name}` : `Warehouse pickup at ${p.stock.name}`}</p>}
     <p className="muted">{p.rationale}</p>
     {p.evidence.length > 0 && <ul className="evidence">{p.evidence.map((e: string) => <li key={e}>{e}</li>)}</ul>}
     {decide ? <>
       <div className="notice-actions">
-        <button className="primary" onClick={() => attempt('proposal.approve', { proposalId: p.id, version: p.version }, `Approving ${p.preparedBy.name}'s proposal for ${job?.number}`, () => {})}>Approve</button>
+        <button className="primary" onClick={approve}>Approve</button>
         <button onClick={() => act(run('proposal.decline', { proposalId: p.id, version: p.version, reason }))} disabled={!reason.trim()}>Decline</button>
       </div>
       <Field label="Reason to decline">{props => <input {...props} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
       <Problem error={error} />
-    </> : <p className="muted">A dispatcher or the owner decides.</p>}
+    </> : <p className="muted">{own ? 'Another dispatcher or the owner decides.' : 'A dispatcher or the owner decides.'}</p>}
   </section>
 }
 

@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "89afb499dd363b5abc4c0ba5559b67e93875f7c32fa34e2e04a2f8026a189ee3",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "88c38f6d8886db380115618b229435440e17d73ffbd7b514509354d1db714a64",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "743202516f7c750e7e6f724624fe9e4c6b31bc84c3035984c3a7f3a14ea1e067",
       "executable": false
     },
     "DEMO.md": {
@@ -1920,7 +1920,7 @@
       "executable": false
     },
     "src/glove/calendar-sync.ts": {
-      "sha256": "bcdae7e77f861e816e49ee41432a62612a9019a3d380c8f29f3b897567389cbe",
+      "sha256": "fa8fdd6afd5fd838d77685ab84c659b867b9f1591cdc87d05cca832045b6e9b0",
       "executable": false
     },
     "src/glove/calendar.ts": {
@@ -1968,7 +1968,7 @@
       "executable": false
     },
     "src/glove/commands/dispatch.ts": {
-      "sha256": "144c2ffbcaaa333134929cc040ccd3c064a61327691c2794d4d3f4515985c222",
+      "sha256": "254dbbf8b3da35202f00e9871a117fcf99cc9f9a0e1d7d67213962d706fc71c8",
       "executable": false
     },
     "src/glove/commands/equipment.ts": {
@@ -2132,7 +2132,7 @@
       "executable": false
     },
     "src/glove/delays.ts": {
-      "sha256": "fec6418266d608540e05eb22f5e261b267713d69ddf6d42391c5ad5e2fbfe32d",
+      "sha256": "b169efe21d487f3adb2c4414b5d3a524071b6ef96a0bda587d11435da0e854dc",
       "executable": false
     },
     "src/glove/deposits.ts": {
@@ -2208,7 +2208,7 @@
       "executable": false
     },
     "src/glove/locations.ts": {
-      "sha256": "171f73c42bd9be3961b80f83f40ad26eb42219b98e8566d2a0ea764a5db76aec",
+      "sha256": "d9259b1b0c85c96e608180903a73fe7c0bc635211d32170e4db38643154dfeb2",
       "executable": false
     },
     "src/glove/mail-callbacks.ts": {
@@ -2512,7 +2512,7 @@
       "executable": false
     },
     "src/glove/stock.ts": {
-      "sha256": "2d730e898e9fd1a80a7f4a665fce3079123670ad4d3a5c9a1ea6c04d4bbb2ef2",
+      "sha256": "39c56097df8ff7864ac6623d73d0021012a428f4a458117b421ee73640a6facf",
       "executable": false
     },
     "src/glove/storage.ts": {
@@ -5248,7 +5248,7 @@
       "executable": false
     },
     "src/ui/dispatch-cards.tsx": {
-      "sha256": "5b91ce5bdf38096692398140aa204f27da90fa3ea4610f8b49ee8dddc4faefc2",
+      "sha256": "97c77d33f609f06829c4e16cb82337321d26fb7b65ed567a2c6ac10fe74f8d84",
       "executable": false
     },
     "src/ui/dispatch-map.tsx": {
@@ -5256,7 +5256,7 @@
       "executable": false
     },
     "src/ui/dispatch.tsx": {
-      "sha256": "70883b7688c773ecce7e610171bdc48e6fd88d81eee3030d8a638608e37a1c1a",
+      "sha256": "96867c2320c7e47cb9341a199a1cb1d3f069e19fd706f85302fadff4f6baa126",
       "executable": false
     },
     "src/ui/document-email.tsx": {
@@ -5684,7 +5684,7 @@
       "executable": false
     },
     "tests/api/delays.test.mjs": {
-      "sha256": "512fd8e78c5824edde41e268c1f8723d6c850971346ee12564c67c2d3ebaff81",
+      "sha256": "922a981e39e6278e320a3e2c961303c55d322e8be2d96dbb7ca45e0f1bd1df8d",
       "executable": false
     },
     "tests/api/deposit-batches.mjs": {
@@ -5997,6 +5997,10 @@
     },
     "tests/browser/arrival-windows.spec.ts": {
       "sha256": "707c1c7618c6b9033ae9ca523dfa4e9a8adfdbc8fcb87f065de381abba990e23",
+      "executable": false
+    },
+    "tests/browser/backorders.spec.ts": {
+      "sha256": "3c76fbd64a198e4e7d3ff9e6ab581fab20b6e6c6d8c4a84a941e2fa5eaf96548",
       "executable": false
     },
     "tests/browser/branches.spec.ts": {
