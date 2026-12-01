@@ -3,6 +3,7 @@ import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
 import { equipmentAt } from './equipment'
 import { branchIdOf, branchZone, sameBranch } from '../branches'
+import { recordBranch } from '../branch-access'
 import { priceTax } from '../sales-tax'
 import { checkDiscount, givenCents } from '../discounts'
 import { agreementVisits } from '../agreement-due'
@@ -16,6 +17,7 @@ import type { Handler } from './types'
 import { allow } from '../access'
 import { driveTimes, mapsKey, placed } from '../maps'
 import type { LatLng } from '../mercator'
+import { loggedCallCustomer, loggedCallTitle } from '../conversation'
 
 // An accepted quote becomes a job; a dispatcher books visits on it for a
 // technician in the business timezone. Every booking or change that collides
@@ -185,14 +187,20 @@ function callbackEvent(c: Context, job: Row) {
 }
 
 /**
- * BOOK-005: a service call is a job made straight from a request or the
- * customer record, with zero or more lines (a diagnostic or trip fee); none of
+ * BOOK-005: a service call is a job made straight from a request, logged call
+ * or customer record, with zero or more lines (a diagnostic or trip fee); none of
  * its prices counts as approved until its invoice revision is approved.
  */
 function serviceCall(c: Context, p: any) {
   const enquiry = p.enquiryId ? find(c.s, 'enquiries', p.enquiryId) : null
-  const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
+  const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId)
+  if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider)) fail('CALL', 'Choose an inbound call logged in Conversation.')
+  const callCustomer = call ? loggedCallCustomer(c.s, call) : null
+  const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? callCustomer?.id), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
   if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')
+  if (callCustomer && callCustomer.id !== customer.id) fail('CUSTOMER', 'Choose the current customer on the logged call.')
+  if (call && recordBranch(c.s, call) !== branchIdOf(c.s, site)) fail('BRANCH', 'Choose a site in the same branch as the logged call.')
+  if (call?.jobId) fail('DUPLICATE', 'This call is already linked to a job.', { jobId: call.jobId })
   if (enquiry && enquiry.customerId !== customer.id) fail('ENQUIRY', 'That request belongs to another customer.')
   if (enquiry && ['won', 'lost'].includes(enquiry.status)) fail('ENQUIRY_STATE', `This request is already ${enquiry.status}.`)
   // PLAN-002: an included visit under an agreement is booked at $0.00 for the plan's service; any other service call for a member takes the member discount.
@@ -208,9 +216,12 @@ function serviceCall(c: Context, p: any) {
   // AGENT-006: a service call can name the site's equipment the customer is calling about.
   const equipmentIds = Array.isArray(p.equipmentIds) ? [...new Set(p.equipmentIds.map((id: unknown) => equipmentAt(c, { ...site, siteId: site.id }, id).id))] as string[] : []
   const serviceForms = formsFor(c.s, priced.map(l => l.serviceId).filter((id): id is string => !!id), equipmentIds), forms = agreement ? [...serviceForms, ...planForms(c.s, agreement, serviceForms)] : serviceForms
-  const job = put(c.s, 'jobs', withCallback(c, { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'job', branchIdOf(c.s, site)), branchId: branchIdOf(c.s, site), quoteId: null, quoteRevision: null, customerId: customer.id, siteId: site.id, title: text(p.title ?? enquiry?.description?.slice(0, 120), 'title', { max: 200 }), lines: priced, totals, checklist, forms, equipmentIds, status: 'open', source: null, serviceCall: { enquiryId: enquiry?.id ?? null, by: who(c), at: c.now }, discount, agreementId: agreement?.id ?? null, ...(agreement ? { agreementVisitIndex: agreementIndex } : {}) }))
+  const title = text(p.title ?? (call ? loggedCallTitle(call.text) : enquiry?.description?.slice(0, 120)), 'title', { max: 200 })
+  const callSource = call ? { callId: call.id } : {}
+  const job = put(c.s, 'jobs', withCallback(c, { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'job', branchIdOf(c.s, site)), branchId: branchIdOf(c.s, site), quoteId: null, quoteRevision: null, customerId: customer.id, siteId: site.id, title, lines: priced, totals, checklist, forms, equipmentIds, status: 'open', source: null, serviceCall: { enquiryId: enquiry?.id ?? null, ...callSource, by: who(c), at: c.now }, discount, agreementId: agreement?.id ?? null, ...(agreement ? { agreementVisitIndex: agreementIndex } : {}) }))
   if (enquiry) bump(c.s, 'enquiries', enquiry, { status: 'won', stageAt: c.now, wonAt: c.now, wonJobId: job.id })
-  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.created', summary: `${job.number} created as a service call without a quote by ${c.actor.name}${priced.length ? ` with ${priced.map(l => l.description).join(', ')}` : ''}; no price is approved until its invoice is`, data: { serviceCall: true, enquiryId: enquiry?.id ?? null } })
+  if (call) bump(c.s, 'conversations', call, { jobId: job.id })
+  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.created', summary: `${job.number} created as a service call without a quote${call ? ' from a logged inbound call' : ''} by ${c.actor.name}${priced.length ? ` with ${priced.map(l => l.description).join(', ')}` : ''}; no price is approved until its invoice is`, data: { serviceCall: true, enquiryId: enquiry?.id ?? null, ...callSource } })
   callbackEvent(c, job)
   return job
 }
@@ -249,6 +260,7 @@ export const dispatch: Handler = async (c, type, p, db) => {
   } else allow(c.actor, type)
   switch (type) {
     case 'job.create': {
+      if (p.callId !== undefined && (p.enquiryId !== undefined || p.quoteId !== undefined)) fail('INPUT', 'Choose the logged call as the only source for this job.', { field: 'callId' }, 400)
       if (p.quoteId === undefined) return serviceCall(c, p)
       if (c.actor.role === 'office') fail('FORBIDDEN', 'The office makes service calls; a job from an accepted quote is the dispatcher\'s.', { type, role: c.actor.role }, 403)
       const quote = find(c.s, 'quotes', p.quoteId)

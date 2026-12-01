@@ -598,6 +598,12 @@ try {
     await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Private restored draft', lines: [{ description: 'Private restored draft work', quantity: '1', unitPrice: '15.00' }] })
     await owner.cmd('conversation.log', { customerId: customer.id, kind: 'note', text: 'Private restored conversation' })
     await owner.cmd('equipment.save', { siteId: site.id, type: 'Restored heat pump', model: 'Permitted restored model', serial: 'Private restored serial' })
+    // BOOK-005: allocate the job number before route optimization snapshots the business record.
+    const originalCall = await owner.cmd('conversation.log', { customerId: customer.id, kind: 'call', direction: 'inbound', outcome: 'answered', text: 'Portable service call about a leaking tap' })
+    const callJobPayload = { callId: originalCall.id, siteId: site.id }
+    const callJob = await owner.cmd('job.create', callJobPayload)
+    const callStream = await owner.get(`/api/glove/conversation?jobId=${callJob.id}`)
+    assert.equal(callStream.entries.find(entry => entry.callId === originalCall.id).text, originalCall.text)
     // CUST-006 archive custody uses actual provider work and saved command outcomes.
     const audienceCustomer = await owner.cmd('customer.save', { name: 'Portable audience contact', email: ['synthetic-glove-portable', 'example.test'].join('@') })
     await owner.cmd('customer.tags', { customerId: audienceCustomer.id, version: audienceCustomer.version, tags: ['Portable audience'] })
@@ -662,6 +668,8 @@ try {
     const exportedDraft = before.quotes.find(row => row.id === fieldDraft.id)
     assert.deepEqual(exportedDraft.revisions[0].options.map(option => option.lines[0].unitPrice), ['189.00', '230.00'])
     assert.deepEqual(exportedDraft.fieldQuote, { kind: 'changeOrder', technicianId: tech.id, visitId: visit.id, jobId: job.id, outsideRange: true, policy: { minPercent: 90, maxPercent: 110 }, recordedAt: exportedDraft.createdAt })
+    assert.deepEqual(before.conversations.find(row => row.id === originalCall.id), { ...originalCall, version: originalCall.version + 1, jobId: callJob.id })
+    assert.equal(before.jobs.find(row => row.id === callJob.id).serviceCall.callId, originalCall.id)
     assert.deepEqual(before.quoteLinks.map(link => link.id).sort(), sourceQuoteIssues.map(issue => issue.result.id).sort(), 'QUOTE-009 captures every issued source link, including replaced and earlier revisions')
     for (const link of before.quoteLinks) assert.equal(documentHash(link.document), link.documentHash, 'QUOTE-009 source hash independently names the exact stored document')
     for (const issue of sourceQuoteIssues) assert.ok(!JSON.stringify(before).includes(issue.result.token), 'QUOTE-009 no issued bearer enters the business export')
@@ -712,7 +720,7 @@ try {
     assert.equal(oldCapture.status, 401, 'DISP-005 source sign-in cannot write in the restored installation')
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
-    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'templates', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'templates', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes', 'conversations']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
     const restoredAgreement = (await running.owner.get(`/api/glove/agreements?customerId=${customer.id}`)).agreements.find(a => a.id === agreement.id)
     assert.deepEqual(restoredAgreement.renewal, renewal.renewal, 'PLAN-003 all recorded renewal evidence survives the installation archive')
     assert.equal(restoredAgreement.nextTerm.status, 'scheduled', 'PLAN-003 restored evidence still schedules the next term')
@@ -725,6 +733,11 @@ try {
     assert.deepEqual(after.visits.find(v => v.id === accessVisit.id)?.access, recordedAccess.access, 'AGENT-002 recorded access survives the installation archive')
     assert.equal(after.timeline.find(e => e.command_id === accessCommandId)?.kind, 'visit.accessRecorded', 'AGENT-002 access audit survives restore')
     assert.deepEqual(await running.owner.cmd('visit.recordAccess', accessPayload, accessCommandId), recordedAccess, 'AGENT-002 the saved access outcome replays without a second write')
+    assert.deepEqual(await running.owner.get(`/api/glove/conversation?jobId=${callJob.id}`), callStream)
+    const duplicateCall = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'job.create', payload: callJobPayload }, running.owner.cookie)
+    assert.equal(duplicateCall.status, 409)
+    const { error: callError } = await duplicateCall.json()
+    assert.deepEqual([callError.code, callError.details.jobId], ['DUPLICATE', callJob.id])
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')

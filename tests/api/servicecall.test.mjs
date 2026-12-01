@@ -7,6 +7,90 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation, business, acceptedQuote, id } from './harness.mjs'
 
+test('BOOK-005 office creates only one job from an in-scope inbound call under concurrent commands', async t => {
+  const h = await installation({ at: '2026-11-02T12:00:00.000Z' })
+  t.after(() => h.close())
+  const b = await business(h)
+  const incoming = { customerId: b.customer.id, kind: 'call', direction: 'inbound', outcome: 'answered' }
+  const call = await b.office.run('conversation.log', incoming)
+  const pending = await b.office.run('conversation.log', { ...incoming, text: 'Follow-up call about the kitchen sink' })
+  const outbound = await b.office.run('conversation.log', { ...incoming, direction: 'outbound' })
+  const note = await b.office.run('conversation.log', { ...incoming, kind: 'note', text: 'Please call back' })
+  const payload = { callId: call.id, siteId: b.site.id }
+  const branch = await h.command('branch.save', { name: 'North', prefix: 'NTH', timezone: 'UTC', zips: [] })
+  const other = await h.command('customer.save', { name: 'North customer' })
+  const otherSite = await h.command('site.save', { customerId: other.id, address: '4 North St', branchId: branch.id })
+  await b.office.run('job.create', { ...payload, siteId: otherSite.id }, { error: 'SITE' })
+  await b.office.run('job.create', { ...payload, customerId: other.id, siteId: otherSite.id }, { error: 'CUSTOMER' })
+  await b.office.run('job.create', { ...payload, callId: outbound.id }, { error: 'CALL' })
+  await b.office.run('job.create', { ...payload, callId: note.id }, { error: 'CALL' })
+  await b.office.run('job.create', { ...payload, quoteId: 'another-source' }, { error: 'INPUT' })
+  await b.priyaPerson.run('job.create', payload, { error: 'FORBIDDEN' })
+  await h.command('branch.limit', { operatorId: b.office.id, branchId: branch.id })
+  await b.office.run('job.create', payload, { error: 'NOT_FOUND' })
+  await h.command('branch.limit', { operatorId: b.office.id, branchId: 'main' })
+
+  const outcomes = await Promise.all([id(), id()].map(async commandId => {
+    const response = await h.request('/api/glove/commands', { as: b.office.cookie, method: 'POST', body: { commandId, type: 'job.create', payload } })
+    return { commandId, status: response.status, body: await response.json() }
+  }))
+  assert.deepEqual(outcomes.map(outcome => outcome.status).sort(), [200, 409])
+  const created = outcomes.find(outcome => outcome.body.ok), job = created.body.result
+  const refused = outcomes.find(outcome => !outcome.body.ok).body.error
+  assert.deepEqual([refused.code, refused.details.jobId], ['DUPLICATE', job.id])
+  assert.deepEqual([job.customerId, job.title, job.quoteId, job.serviceCall.callId], [b.customer.id, 'Service call', null, call.id])
+  assert.deepEqual(await b.office.run('job.create', payload, { commandId: created.commandId }), job)
+
+  const stream = await h.request(`/api/glove/conversation?jobId=${job.id}`, { as: b.office.cookie })
+  assert.equal(stream.status, 200)
+  assert.deepEqual((await stream.json()).entries.map(entry => [entry.callId, entry.jobId]), [[call.id, job.id]])
+  const state = await h.state()
+  assert.deepEqual(state.jobs.map(row => row.id), [job.id])
+  assert.deepEqual(state.conversations.find(row => row.id === call.id), { ...call, jobId: job.id, version: call.version + 1 })
+
+  const survivor = await h.command('customer.save', { name: 'Harbourview Dental Clinic' })
+  await h.command('customer.merge', {
+    survivorId: survivor.id, mergedIds: [b.customer.id],
+    versions: { [survivor.id]: survivor.version, [b.customer.id]: state.customers.find(row => row.id === b.customer.id).version },
+  })
+  const current = await h.command('customer.save', { name: 'Harbourview Dental Group' })
+  const latestMerge = await h.command('customer.merge', {
+    survivorId: current.id, mergedIds: [survivor.id],
+    versions: { [current.id]: current.version, [survivor.id]: (await h.state()).customers.find(row => row.id === survivor.id).version },
+  })
+  await h.restart()
+  for (const query of [`customerId=${current.id}`, `jobId=${job.id}`]) {
+    const response = await h.request(`/api/glove/conversation?${query}`, { as: b.office.cookie })
+    assert.equal(response.status, 200)
+    const original = (await response.json()).entries.find(entry => entry.id === `call:${call.id}`)
+    assert.deepEqual([original.callId, original.jobId, original.author], [call.id, job.id, current.name])
+  }
+  const duplicate = await b.office.run('job.create', payload, { error: 'DUPLICATE' })
+  assert.equal(duplicate.details.jobId, job.id)
+  const pendingResponse = await h.request(`/api/glove/conversation?customerId=${current.id}`, { as: b.office.cookie })
+  assert.equal(pendingResponse.status, 200)
+  const entry = (await pendingResponse.json()).entries.find(row => row.id === `call:${pending.id}`)
+  assert.deepEqual([entry.callId, entry.jobId, entry.text], [pending.id, null, pending.text])
+  const newJob = await b.office.run('job.create', { ...payload, callId: pending.id })
+  assert.deepEqual([newJob.customerId, newJob.title, newJob.serviceCall.callId], [current.id, pending.text, pending.id])
+  await h.command('customer.unmerge', { mergeId: latestMerge.id, version: latestMerge.version }, { error: 'CHANGED_SINCE' })
+
+  // A call already recorded by a main-branch office must stay in that branch
+  // if the owner later assigns its customer to a different branch.
+  const newCustomer = await h.command('customer.save', { name: 'Unassigned caller' })
+  const mainCall = await b.office.run('conversation.log', { ...incoming, customerId: newCustomer.id, text: 'Main branch call' })
+  const northSite = await h.command('site.save', { customerId: newCustomer.id, address: '5 North St', branchId: branch.id })
+  await h.command('job.create', { callId: mainCall.id, siteId: northSite.id }, { error: 'BRANCH' })
+  const customerStream = await h.request(`/api/glove/conversation?customerId=${newCustomer.id}`)
+  const mainEntry = (await customerStream.json()).entries.find(entry => entry.id === `call:${mainCall.id}`)
+  assert.deepEqual([mainEntry.callId, mainEntry.jobId], [undefined, null])
+  await h.command('branch.limit', { operatorId: b.office.id, branchId: branch.id })
+  const northStream = await h.request(`/api/glove/conversation?customerId=${newCustomer.id}`, { as: b.office.cookie })
+  assert.equal(northStream.status, 200)
+  assert.deepEqual((await northStream.json()).entries, [])
+  await b.office.run('job.create', { callId: mainCall.id, siteId: northSite.id }, { error: 'NOT_FOUND' })
+})
+
 test('BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {
   await scenario(t, 'BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {
   const at = '2026-10-21T12:00:00.000Z'
