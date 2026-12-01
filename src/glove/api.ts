@@ -117,6 +117,7 @@ import { equipmentRecord, warrantyReport, refrigerantReport } from './equipment'
 import { stage, journal, settle, refuseUndoing, moveInFile } from './movein/kit'
 import { customersCsv } from './movein/csv'
 import { tokens, tokenList } from './tokens'
+import { webhookCommands, webhookOwner, webhookState } from './webhooks'
 
 // The public doors: GET /api/glove/state (what this role may see, with the
 // latest 500 events for Activity), GET /api/glove/jobs/<id>/timeline (one
@@ -147,7 +148,7 @@ import { tokens, tokenList } from './tokens'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
+const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, webhookCommands, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
 
 function readRole(actor: Actor, door: Door) {
   if (!mayRead(actor, door)) fail('FORBIDDEN', `Your role (${actor.custom?.name ?? actor.role}) cannot read this.`, null, 403)
@@ -171,6 +172,7 @@ const readable = (actor: Actor, jobs: Set<string>, s: Awaited<ReturnType<typeof 
   if (actor.role === 'technician' && e.subjectKind === 'time' && !s.times.some(entry => entry.id === e.subjectId && s.technicians.some(tech => tech.id === entry.technicianId && tech.operatorId === actor.id))) return false
   if ((e.kind?.startsWith('xero.') || e.kind === 'company.actionPolicy') && !(actor.role === 'owner' && !actor.branch && !actor.token && !actor.custom)) return false
   if ((e.kind?.startsWith('autopay.') || e.kind === 'savedCard.authorized' || e.kind === 'savedCard.revoked') && !(actor.role === 'owner' && !actor.branch && !actor.token && !actor.custom)) return false
+  if (e.subjectKind === 'webhook' && !webhookOwner(actor)) return false
   if (e.kind?.startsWith('voice.') && !(actor.role === 'owner' && !actor.branch && !actor.token && !actor.custom)) return false
   if (e.subjectKind === 'proposal' && e.kind?.startsWith('reconciliation.') && !(actor.role === 'owner' && !actor.branch && !actor.token && !actor.custom)) return !fieldRole(actor) && !!s.proposals.find(p => p.id === e.subjectId && !p.payoutId)
   if ((e.subjectKind === 'payout' || e.kind?.startsWith('payout.')) && !(actor.role === 'owner' && !actor.branch)) return !fieldRole(actor) && !!s.payouts.find(p => p.id === e.subjectId && p.kind === 'depositBatch')
@@ -219,6 +221,7 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const operators = actor.role === 'owner' ? (await db.prepare("SELECT o.id,o.email,o.display_name AS name,o.status,o.role AS nativeRole,r.role FROM oa_operators o LEFT JOIN glove_roles r ON r.operator_id=o.id ORDER BY o.display_name").all()).results : []
     const companycamConfigured = !fieldRole(actor) && !!(await db.prepare("SELECT 1 AS present FROM glove_provider_keys WHERE provider='companycam'").first())
     const integrationTokens = actor.role === 'owner' ? await tokenList(db) : []
+    const webhooks = webhookOwner(actor) ? await webhookState(db) : {}
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: each message's provider-reported state, and customers whose latest email bounced or was marked as spam.
     const states = fieldRole(actor) ? new Map() : await messageStates(db, view.messages)
     const mailState = fieldRole(actor) ? {} : { messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: !!s.business[0]?.mail, smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
@@ -226,7 +229,7 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const subscription = actor.role === 'owner' && s.business[0]?.mail?.provider === 'ses' ? await db.prepare("SELECT kind,summary FROM glove_events WHERE kind LIKE 'mail.subscription.%' ORDER BY sequence DESC LIMIT 1").first<{ kind: string; summary: string }>() : null
     const clientFences = (await db.prepare('SELECT operator_id AS operatorId,visit_id AS visitId,job_id AS jobId FROM glove_privacy_client_fences').all<any>()).results.filter(f => fieldRole(actor) ? f.operatorId === actor.id : view.jobs.some(j => j.id === f.jobId))
     const privacyFences = [...new Set([...clientFences.flatMap(f => [f.visitId, f.jobId]), ...(!fieldRole(actor) ? [...view.customers, ...view.sites, ...view.jobs, ...view.invoices].filter((r: any) => r.erasedAt).map(r => r.id) : [])])]
-    return json({ ...view, privacyFences, ...mailState, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
+    return json({ ...view, privacyFences, ...mailState, ...webhooks, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
   }
   const paymentTimeline = /^\/api\/glove\/payments\/([A-Za-z0-9-]{1,100})\/timeline$/.exec(url.pathname)
   if (paymentTimeline) {

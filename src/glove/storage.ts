@@ -1,5 +1,6 @@
 import { fieldInvoiceVisit } from './field-invoices'
 import { queueCalendarSync } from './calendar-sync'
+import { webhookWrites } from './webhooks'
 import { stopQuoteCallTasks } from './followups'
 import { visitNotices } from './visit-notices'
 import { commitPrivacy } from './privacy'
@@ -74,7 +75,7 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     for (const r of c.s[kind]) if (old.get(r.id) !== JSON.stringify(r)) statements.push(db.prepare('INSERT INTO glove_records(kind,id,version,data) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET version=excluded.version,data=excluded.data,revision=NULL').bind(kind, r.id, r.version, JSON.stringify(r)))
     for (const r of before[kind]) if (!next.has(r.id)) statements.push(db.prepare('DELETE FROM glove_records WHERE kind=? AND id=?').bind(kind, r.id))
   }
-  for (const q of c.sql) statements.push(db.prepare(q.sql).bind(...q.params))
+  for (const q of [...c.sql, ...webhookWrites(c, before, type)]) statements.push(db.prepare(q.sql).bind(...q.params))
   statements.push(db.prepare(`DELETE FROM glove_live_locations WHERE observed_at < ? OR NOT EXISTS (SELECT 1 FROM glove_records tech WHERE tech.kind='technicians' AND tech.id=technician_id AND json_extract(tech.data,'$.active')=1 AND json_extract(tech.data,'$.locationConsent.enabled')=1 AND json_extract(tech.data,'$.locationConsent.by')=json_extract(tech.data,'$.operatorId')) OR NOT EXISTS (SELECT 1 FROM glove_records shift WHERE shift.kind='times' AND json_extract(shift.data,'$.technicianId')=technician_id AND json_extract(shift.data,'$.kind')='shift' AND json_extract(shift.data,'$.endAt') IS NULL) OR NOT EXISTS (SELECT 1 FROM glove_records timer JOIN glove_records visit ON visit.kind='visits' AND visit.id=json_extract(timer.data,'$.visitId') WHERE timer.kind='times' AND json_extract(timer.data,'$.technicianId')=technician_id AND json_extract(timer.data,'$.kind') IN ('job','travel') AND json_extract(timer.data,'$.endAt') IS NULL AND visit.id=visit_id AND json_extract(visit.data,'$.technicianId')=technician_id AND json_extract(visit.data,'$.status') IN ('booked','arrived'))`).bind(new Date(Date.parse(c.now) - 120_000).toISOString()))
   statements.push(db.prepare("DELETE FROM glove_location_delegates WHERE NOT EXISTS (SELECT 1 FROM glove_records WHERE kind='times' AND id=shift_id AND json_extract(data,'$.endAt') IS NULL)"))
   for (const f of c.files) statements.push(db.prepare('INSERT INTO glove_files(id,capture_id,media_type,size,sha256,bytes,created_at) VALUES(?,?,?,?,?,?,?)').bind(f.id, f.captureId, f.mediaType, f.size, f.sha256, f.bytes, c.now))

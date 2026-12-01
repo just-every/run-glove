@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { randomUUID, randomBytes, generateKeyPairSync, sign, createHmac } from 'node:crypto'
 import assert from 'node:assert/strict'
 
-export async function installation({ isolates = 1, at = null, captureLogs = false, workerPlugins = [], mailOff = false } = {}) {
+export async function installation({ isolates = 1, at = null, captureLogs = false, workerPlugins = [], mailOff = false, outboundFetch } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'glove-api-'))
   // The loopback service represents callback errors as HTTP 500. Translate
   // the marketing transport-failure marker and calendar timeout marker at
@@ -75,6 +75,8 @@ globalThis.fetch = async (input, options) => {
       // Test-only provider edge: the Worker's mail facade is unchanged.
       outboundService: async request => {
         outbound.attempts++
+        const routed = await outboundFetch?.(request)
+        if (routed) return routed
         if (request.url === 'https://worker-checkpoint.example.test/qbo-complete') {
           await checkpoints.qboComplete?.()
           return new Response(null, { status: 204 })

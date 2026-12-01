@@ -1620,7 +1620,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "aea54b055fbf4eb92a2dc897a20f5577443cc51980a2a282af59b2722738c2a6",
+      "sha256": "4ad4a61454a1670c8ceceeb7ab8c85545d5f3d9b261b690f831632339776d617",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1848,7 +1848,7 @@
       "executable": false
     },
     "src/glove/access.ts": {
-      "sha256": "729f7c84d55aa07563394a9d6c64f40bcfd5412ed05336632c07d10d6eb04e37",
+      "sha256": "7ca292ea5fee6435ad0c62da2e325753ccfc3449cfc0e61faf02051293119837",
       "executable": false
     },
     "src/glove/activity.ts": {
@@ -1884,7 +1884,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "c2f62b586193960aa055bfba27adc4d8bb6aebfbe02e883e051eab3cf83ed169",
+      "sha256": "7bf8af776632896ba8f829ed5188e43833b6d0869c8f271a6798faf8f3e401d4",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -1896,7 +1896,7 @@
       "executable": false
     },
     "src/glove/background.ts": {
-      "sha256": "461af57899c175bf2ad084d0fd9235cd9c2953e377f283e447cac48bb881c1b5",
+      "sha256": "47b4b2fbc31d77da126fd106c331db1e453d0df97787af7e906d56edcf94dadd",
       "executable": false
     },
     "src/glove/balances.ts": {
@@ -2516,7 +2516,7 @@
       "executable": false
     },
     "src/glove/storage.ts": {
-      "sha256": "6446e749e1dbfbcad1c6899d8aa314d6155a1147becdececcf9f036971f3f6df",
+      "sha256": "9d92bc8f0398b5c2a3a3872540072e1b3f1a294fe57d1d18aaf844f9abf6b2a6",
       "executable": false
     },
     "src/glove/subcontract.ts": {
@@ -2536,7 +2536,7 @@
       "executable": false
     },
     "src/glove/tokens.ts": {
-      "sha256": "e6131ff613be90e4293ccf7c064efa400a8b010ec187f10fceadf3b0a19379e2",
+      "sha256": "9e58d83d208e32bdf0e37094051baf7dc53cc88eb5967e19dd2f2cbba021a3a1",
       "executable": false
     },
     "src/glove/unbilled-reminders.ts": {
@@ -5148,7 +5148,7 @@
       "executable": false
     },
     "src/ui/api.ts": {
-      "sha256": "99897b364944259c3a21acb82b00d958beed4e4ac6f53a3ab4b440e7f7f67276",
+      "sha256": "0d158efe09792697c56860fbad3b873bab1836cc0303ee172a367921e65c3dbf",
       "executable": false
     },
     "src/ui/app.tsx": {
@@ -5324,7 +5324,7 @@
       "executable": false
     },
     "src/ui/integration-tokens.tsx": {
-      "sha256": "f98181fa8f3b7bd0a16361019f8443375eb729038dfce902ecef043da6442e25",
+      "sha256": "567ab9eec71ebda63db4c1725ce44170c06cf284a44f43177cff19356dbc233b",
       "executable": false
     },
     "src/ui/invoice-batch.tsx": {
@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "1989c2356f265bb550218e981681e0fcf89f72a5cf53caa6f010195f230b9d08",
+      "sha256": "f459a1fac2204066826d9fcc092f909fb58c21f2e844f94a3e7d0beaf06f400f",
       "executable": false
     },
     "tests/api/installment-ledger.mjs": {

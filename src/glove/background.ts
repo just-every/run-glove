@@ -4,6 +4,7 @@ import { runReminders } from './reminders'
 import { runRecurringBilling } from './billing-scheduler'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { runRoutingJobs } from './routing'
+import { deliverWebhooks } from './webhooks'
 
 /** Worker's bounded background passes; opening a page never runs them. */
 export async function runBackground(env: Bindings, at: string) {
@@ -13,4 +14,5 @@ export async function runBackground(env: Bindings, at: string) {
   await runRoutingJobs(db, at)
   await runRecurringBilling(db, at, env)
   await runReminders(env, at)
+  await deliverWebhooks(db, at)
 }

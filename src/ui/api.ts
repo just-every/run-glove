@@ -8,6 +8,7 @@ export type Glove = {
   routes: Rec[]; privacyRequests: Rec[]; quoteLinks: Rec[]; bookingOffers: Rec[]; serviceReports: Rec[]; serviceReportLinks: Rec[]; business: Rec[]; branchAccess: Rec[]; branches: Rec[]; customers: Rec[]; sites: Rec[]; services: Rec[]; technicians: Rec[]; enquiries: Rec[]; quotes: Rec[]; jobs: Rec[]; visits: Rec[]
   payouts: Rec[]; financings: Rec[]; payments: Rec[]; captures: Rec[]; equipment: Rec[]; expenses: Rec[]; invoices: Rec[]; exports: Rec[]; proposals: Rec[]; approvals: Rec[]; imports: Rec[]
   roles: Rec[]; grants: Rec[]; merges: Rec[]; times: Rec[]; forms: Rec[]; stock: Rec[]; stockMoves: Rec[]; warnings: Rec[]; purchaseOrders: Rec[]; rules: Rec[]; ruleRuns: Rec[]; notices: Rec[]; customFields: Rec[]; segments: Rec[]; plans?: Rec[]; agreements?: Rec[]; pushes: Rec[]; manuals: Rec[]; crews?: Rec[]; nameplates: Rec[]; diagnoses: Rec[]; templates: Rec[]; events: Rec[]; operators: Rec[]; grantable?: string[]; integrationTokens?: Rec[]
+  webhookSubscriptions?: import('../glove/webhooks').WebhookState['webhookSubscriptions']; webhookDeliveries?: import('../glove/webhooks').WebhookState['webhookDeliveries']
 }
 export type Failure = { code: string; message: string; details?: any }
 export type Outcome = { ok: true; result: any } | { ok: false; error: Failure }
