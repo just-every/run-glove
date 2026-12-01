@@ -19,7 +19,10 @@ test('PLAN-003 Office finds upcoming renewals, records authorization and notice,
     await page.clock.setFixedTime(new Date(at))
     const { GLOVE_OPEN: entry, GLOVE_BASE_URL: origin } = process.env
     if (!entry || !origin) throw new Error('Private rer dev owner entry required.')
-    try { await gotoHarness(page, entry) } catch { throw new Error('Private owner entry failed.') }
+    try {
+      await gotoHarness(page, entry)
+      await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname) && !url.hash.includes('rer-dev'))
+    } catch { throw new Error('Private owner entry failed.') }
     if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
     await harnessRoute(page, `${origin}/api/glove/**`, async route => {
       const req = route.request(), url = new URL(req.url())
