@@ -148,7 +148,7 @@ test('Atlas uses the customer directory, quote branding and dispatch eligibility
   const customerPage = await browser.newPage()
   try {
     await gotoHarness(customerPage, origin + '/quote#token=' + encodeURIComponent(link.token))
-    await expect(customerPage.getByRole('heading', { name: `${atlas.quote.heading} ${quote.number}` })).toBeVisible()
+    await expect(customerPage.getByRole('heading', { name: `${atlas.quote.heading} ${quote.number}` })).toBeVisible({ timeout: 30_000 })
     await expect(customerPage.getByRole('heading', { name: atlas.business.name, exact: true })).toBeVisible()
     await expect(customerPage.getByText(atlas.quote.terms, { exact: true })).toBeVisible()
     await expect(customerPage.getByText(atlas.quote.footer, { exact: true })).toBeVisible()

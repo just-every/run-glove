@@ -6108,7 +6108,7 @@
       "executable": false
     },
     "tests/browser/atlas-robotics.spec.ts": {
-      "sha256": "0936bc58a6b958a02208ce1303988e5d8982d9f1afeba6c51ea59944589ad545",
+      "sha256": "fb6594ee4778dff5f86f3819b44fe6bc7965ad29100aa3a7d159adeeb6417cce",
       "executable": false
     },
     "tests/browser/backorders.spec.ts": {
