@@ -116,7 +116,14 @@ export const bookingOffers: Handler = async (c, type, p, db) => {
     const customer = find(c.s, 'customers', a.customerId)
     const emailTo = p.email === true ? (outboundMailConnection(c), customer.email ? address(customer.email, 'the customer\'s email') : fail('EMAIL', `${customer.name} has no email address; add it on the customer first.`)) : null
     const job = v.jobId ? find(c.s, 'jobs', v.jobId) : (allow(c.actor, 'job.create'), await dispatch(c, 'job.create', { customerId: a.customerId, siteId: ('siteId' in v ? v.siteId : null) ?? a.siteId, agreementId: a.id, agreementVisitIndex: v.index, title: `${a.plan.visitServiceName} (${a.plan.name})` }, db) as Row)
-    const slots = p.slots.map((value: unknown) => ({ id: newId(), ...slot(c, value) }))
+    const slots = p.slots.map((value: { timezone?: unknown } | null) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('INPUT', 'Each offered slot needs a date, times and technician.', null, 400)
+      const next = slot(c, value)
+      if (value.timezone !== undefined && value.timezone !== next.local.timezone) {
+        fail('OFFER_TIMEZONE', 'The booking time zone changed. Suggest available times again.', null, 409)
+      }
+      return { id: newId(), ...next }
+    })
     for (const offer of slots) {
       if (Date.parse(offer.startAt) <= Date.parse(c.now)) fail('TIME', 'Offer a future slot.', null, 400)
       const found = conflicts(c, job, offer, null)

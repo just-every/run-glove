@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "8edf55131cc909cd85822c2d286dd423c9dcb7c915833c23e04a354d3a5abc00",
+      "sha256": "a7ce263308d9f254642f62b236480b4cbd62f846f1af09d426ba129994a7c1b4",
       "executable": false
     },
     "base-copies.json": {
@@ -1908,7 +1908,7 @@
       "executable": false
     },
     "src/glove/booking-offers.ts": {
-      "sha256": "c2cdffa416cef7da4af29cebc0c0cd15a2d28de7b19c0d972894d25b51d5b8a7",
+      "sha256": "11df5ab2bb600acc18103fd69021e98f45d75cec4f595798f15a97f5c1ace2a6",
       "executable": false
     },
     "src/glove/branch-access.ts": {
@@ -5164,7 +5164,7 @@
       "executable": false
     },
     "src/ui/booking-offers.tsx": {
-      "sha256": "899bf0a370f6b078748b6ddcae9bdd5b5e1794e2033534724ecacfbe1597a4ac",
+      "sha256": "b9b950382da2d3bad70fb2e2d6f78e5141cecae0a5df024a7f17742546ccc21a",
       "executable": false
     },
     "src/ui/branches.tsx": {
@@ -5708,7 +5708,7 @@
       "executable": false
     },
     "tests/api/due-visit-offers.test.mjs": {
-      "sha256": "704e7b84eb5f16d88b10667c7c1ecadb1cf7d3cfc2cf40363460b9970089f17a",
+      "sha256": "434e43e395e6c818c301d6bd3e190d52badd06918395396a87e125e34c588852",
       "executable": false
     },
     "tests/api/eligibility.test.mjs": {
@@ -6052,7 +6052,7 @@
       "executable": false
     },
     "tests/browser/due-visit-offers.spec.ts": {
-      "sha256": "9220020edb43b2fc2ad9b0fba6724b758a36816099641b05508df00e6399ebcf",
+      "sha256": "3779636570ce92193b7d57c399c654a5020a0fa950ce6185a1181fad7b2d4f45",
       "executable": false
     },
     "tests/browser/due-visits.spec.ts": {

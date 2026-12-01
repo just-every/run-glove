@@ -110,6 +110,36 @@ test('AGENT-007 dispatch suggests open times, customers book a remaining slot, a
   assert.deepEqual((await h.request('/api/glove/due-visits', { as: dispatch.cookie }).then(r => r.json())).followUps, [])
 })
 
+test('AGENT-007 previews branch-local availability and refuses stale time zones before issuing', async t => {
+  const { h, office, plan, read, publicRequest } = await fixture(t)
+  const branch = await h.command('branch.save', { name: 'East', timezone: 'America/New_York', prefix: 'EAST', zips: [] })
+  const tech = await h.command('technician.save', {
+    name: 'East technician', branchId: branch.id, hours: [{ day: 'tue', start: '10:00', end: '11:00' }],
+  })
+  const customer = await h.command('customer.save', { name: 'East member' })
+  const site = await h.command('site.save', { customerId: customer.id, address: '25 East Street', branchId: branch.id })
+  const agreement = await office.run('agreement.sell', { customerId: customer.id, siteId: site.id, planId: plan.id, via: 'phone', startDate: '2029-06-01' })
+  const dispatcher = await h.person('East dispatcher', 'dispatcher')
+  await h.command('branch.limit', { operatorId: dispatcher.id, branchId: branch.id })
+  const suggest = async () => {
+    const response = await h.request(`/api/glove/due-visits/suggestions?agreementId=${agreement.id}&index=0&date=2030-01-01`, { as: dispatcher.cookie })
+    assert.equal(response.status, 200)
+    return (await response.json()).slots
+  }
+  const choices = await suggest()
+  assert.deepEqual(choices, ['10:00', '10:30'].map((start, i) => ({
+    date: '2030-01-01', start, end: i === 0 ? '10:30' : '11:00', technicianId: tech.id, timezone: 'America/New_York',
+  })))
+  await h.command('branch.save', { ...branch, timezone: 'America/Chicago' })
+  const before = await read('/api/glove/export')
+  await dispatcher.run('agreement.offer', { agreementId: agreement.id, index: 0, slots: choices }, { error: 'OFFER_TIMEZONE' })
+  assert.deepEqual(await read('/api/glove/export'), before)
+  const link = await dispatcher.run('agreement.offer', { agreementId: agreement.id, index: 0, slots: await suggest() })
+  const response = await publicRequest(link, link.slots[0].id)
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).booked.timezone, 'America/Chicago')
+})
+
 test('PLAN-010 desk issuance enforces slot bounds, current permissions and outstanding entitlement state while preserving included ordinals', async t => {
   const { h, office, field, tech, member, payload, slots } = await fixture(t)
   const dispatcher = await h.person('Synthetic Offer Dispatcher', 'dispatcher')
@@ -134,6 +164,7 @@ test('PLAN-010 desk issuance enforces slot bounds, current permissions and outst
     }
     await refuse({ ...input, slots: [] }, 'INPUT')
     await refuse({ ...input, slots: slots(11) }, 'INPUT')
+    await refuse({ ...input, slots: [null] }, 'INPUT')
     await refuse({ ...input, slots: [{ ...slots(1)[0], date: '2029-12-31' }] }, 'TIME')
     const blocked = await h.command('job.create', { customerId: m.customer.id, siteId: m.site.id, title: 'Private competing repair' })
     const booking = await h.command('visit.book', { ...slots(1)[0], jobId: blocked.id })
