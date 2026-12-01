@@ -26,9 +26,32 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
       <td data-label="Inside or checklist">{x.components?.length ? x.components.map((c: Rec) => `${code(c.serviceId)} × ${c.quantity}`).join(', ') : x.checklist.length ? `${x.checklist.length} checklist items` : '—'}</td>
     </tr>)}</tbody></table>}
     {owner && <ItemForm s={s} run={run} categories={categories} />}
+    {can(s.actor, 'service.onlineBooking') && <OnlineBookingSettings services={s.services} run={run} />}
     {owner && <Categories run={run} categories={categories} />}
     {can(s.actor, 'pricebook.import') && <ImportCsv run={run} />}
   </section>
+}
+
+function OnlineBookingSettings({ services, run }: { services: Rec[]; run: Run }) {
+  const [selection, setSelection] = useState('')
+  const { error, act } = useAction()
+  const eligible = services.filter(service => (service.kind ?? 'service') === 'service' && !service.archived && !service.deposit)
+  const service = eligible.find(item => item.id === selection)
+  return <form onSubmit={e => {
+    e.preventDefault()
+    if (service) void act(run('service.onlineBooking', { id: service.id, version: service.version, enabled: !service.onlineBookingBy }))
+  }}>
+    <h3>Online booking</h3>
+    {eligible.some(item => item.onlineBookingBy) && <p><a href="/book">Open customer booking page</a></p>}
+    {eligible.length ? <>
+      <Field label="Service to publish" hint="Customers can book published services without a deposit. Visits use the main Dispatch schedule.">{p => <select {...p} required value={selection} onChange={e => setSelection(e.target.value)}>
+        <option value="">Choose a service</option>
+        {eligible.map(item => <option key={item.id} value={item.id}>{item.name}{item.onlineBookingBy ? ' (published)' : ''}</option>)}
+      </select>}</Field>
+      <Problem error={error} />
+      <div className="actions"><button type="submit" disabled={!service}>{service?.onlineBookingBy ? 'Unpublish service' : 'Publish service'}</button></div>
+    </> : <p>Add a service with no deposit to publish it for online booking.</p>}
+  </form>
 }
 
 function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[] }) {

@@ -115,6 +115,7 @@ export const permissions: Record<string, Role[]> = {
   'grant.revoke': ['owner'],
   'agents.pause': ['owner'],
   'service.save': ['owner'],
+  'service.onlineBooking': ['owner'],
   // FIELD-002: the owner builds forms and attaches them to services and equipment types.
   'form.save': ['owner'],
   // MONEY-003, MONEY-006: category markups, bulk price changes and the price-book CSV.
@@ -287,7 +288,7 @@ export const grantable = [...Object.keys(permissions).filter(t => t !== 'invoice
 
 const branchReadOnly = new Set(['calendar.connect', 'invoice.fieldConfigure', 'booking.offer', 'location.fleetConnect', 'location.fleetRead', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'lead.connect', 'maps.connect', 'document.template', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'payroll.settings', 'plan.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'role.set', 'role.save', 'service.save', 'form.save', 'field.save', 'template.save', 'manual.save', 'pricebook.category', 'pricebook.adjust', 'pricebook.import', 'marketing.connect', 'model.connect', 'push.setup', 'companycam.connect', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo'])
 
-for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
+for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview', 'service.onlineBooking']) {
   ownerOnly.add(type)
   branchReadOnly.add(type)
 }
@@ -354,9 +355,9 @@ export function authority(actor: Actor) {
     params: [actor.id, actor.operatorVersion, actor.id, actor.id, actor.id, actor.branchRevision ?? 0, actor.websiteIntake.configId, actor.id] as unknown[],
   }
   // PLAN-005, PLAN-012, PLAN-013: an explicit owner billing rule delegates only its due draft /
-  // fixed approval pass. The scheduler builds this actor internally and fences
-  // the owner's live role, branch limit and the full installation snapshot.
-  if (actor.billingRun || actor.reminderRun) return {
+  // fixed approval pass. BOOK-002 uses the same owner fence, with the service
+  // publication and schedule checked by the installation snapshot guard.
+  if (actor.billingRun || actor.reminderRun || actor.onlineBooking) return {
     sql: `EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND status='active') AND ${roleSql('?')}='owner' AND COALESCE((SELECT version FROM glove_records WHERE kind='branchAccess' AND id=?),0)=?`,
     params: [actor.id, actor.operatorVersion, actor.id, actor.id, actor.id, actor.branchRevision ?? 0] as unknown[],
   }

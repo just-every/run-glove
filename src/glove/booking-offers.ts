@@ -145,7 +145,7 @@ async function serviceOffer(c: Context, p: any, db: D1Database) {
 
 /** Bounded single-day generation uses the same live capacity door as customer
  * reads and choices. No candidate reserves capacity or grants conflict overrides. */
-function generatedWindows(value: any) {
+export function generatedWindows(value: any) {
   const clock = /^([01]\d|2[0-3]):[0-5]\d$/
   if (!value || typeof value.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.date) || typeof value.start !== 'string' || typeof value.end !== 'string' || !clock.test(value.start) || !clock.test(value.end)) fail('INPUT', 'Choose a date and a same-day start and end as HH:MM.', null, 400)
   const { durationMinutes, stepMinutes } = value

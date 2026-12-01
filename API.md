@@ -492,6 +492,32 @@ adopted policy defaults remain pending ct approval; no live activation is added.
 `review.configure {version, enabled, approved, trigger, periodDays, template, url, postalAddress?}` records the owner’s uniform review request, Google review link and customer-wide period. The optional postalAddress updates the business postal address used in mandatory email footers. Team and settings contains the manual review editor, separate current-email permission and withdrawal, eligible completed-and-paid job selection and explicit send with provider outcomes. Owner state includes reviewJobs with workReady and the current send refusal reason, using the same gates as the command; other roles and scoped credentials receive no such projection. The trigger is `completion` or `payment` for owner review; automatic execution is not implemented. `review.consent {customerId, version, enabled, reference, address?}` records separate consent bound to the current email address; a supplied address must still match when permission is recorded. The browser binds permission confirmation to the displayed customer revision and email; changing customer details requires fresh confirmation even if an earlier email address is restored. It invalidates send confirmation after the customer or saved business settings change. Failed review attempts show that the shared customer period is consumed and that Glove will not retry. `review.request {jobId, confirmation: {businessVersion, customerVersion, address}}` is an explicit owner act and sends only after all noncancelled visits are complete and every approved invoice is paid. The confirmation must match the current business and customer versions and email at the command boundary; a missing or stale confirmation refuses without creating a message or consuming the period. Existing opt-outs win. One attempt consumes the customer’s period even when the provider outcome is uncertain. The existing email-preference door stops the review purpose independently of quote follow-up email. Text requests and Google Business Profile review retrieval are not implemented.
 
 
+### Customer-selected online booking (BOOK-002)
+
+In **Team → Price book**, a signed-in unscoped Owner can publish an active
+service with no deposit. The versioned command is
+`service.onlineBooking {id, version, enabled}`. Owners can share the
+installation's `/book` page with customers.
+
+- `GET /api/glove/public/booking/catalogue` returns the business, booking
+  time zone, date range and published service IDs and names.
+- `POST /api/glove/public/booking/availability` takes
+  `{serviceId, address, zip, date}` and returns available arrival windows.
+  The current schedule offers one-hour windows from 8 a.m. to 5 p.m. on the
+  main branch, starting tomorrow through 14 days ahead. Dispatch checks
+  skills, service areas, working hours, time off, calendar blocks, visits
+  and directed travel.
+- `POST /api/glove/public/booking/reserve` takes the same fields plus
+  `{start, name, email, submissionId}`. Send a new UUID for each choice and
+  reuse it for retries of that exact submission. A taken window receives
+  `409 SLOT_TAKEN`. A successful response returns the booked time and zone.
+
+Both POSTs require the installation's origin and JSON. Availability checks
+create no records. An accepted reservation creates a customer, site, service
+call, Dispatch visit and desk confirmation task together. The contact details
+are supplied for this visit. When the owner has connected Google Maps, Glove
+uses the address and coordinates for the existing travel checks.
+
 ### Preparatory service booking links (BOOK-002)
 
 `booking.offer {jobId, slots: [{date, start, end, window: {start, end}}]}`
