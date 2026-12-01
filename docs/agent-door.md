@@ -54,7 +54,9 @@ completion command retains the original handoff.
 Follow the URI `glove://unbilled-jobs/{id}` with `resources/read` for the current
 `{jobId, version}`. Both doors check the sponsor's current branch and
 `invoice.prepare` permission. A handoff is available while the completed job
-has no invoice or recurring invoicing rule. Erasure withdraws the link.
+has no invoice or recurring invoicing rule. Customer erasure withdraws the link
+from the feed and its retained decision records. An approved read resolves the
+current records again when replayed.
 Use the returned `jobId` with the native `invoice.prepare` command to draft
 the invoice.
 

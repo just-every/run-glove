@@ -643,6 +643,10 @@ try {
     const archive = join(parent, 'installation.rer')
     await command(source, ['export', '--output', archive])
     const archiveBytes = await readFile(archive)
+    const handoffUri = `glove://unbilled-jobs/${job.id}`
+    const completion = before.timeline.find(event => event.kind === 'job.completed' && event.job_id === job.id)
+    assert.ok(completion, 'SURFACE-010 native completion is present in the exported timeline')
+    assert.ok(archiveBytes.includes(Buffer.from(handoffUri)), 'SURFACE-010 the installation archive carries the handoff')
     assert.ok(!archiveBytes.includes(Buffer.from('synthetic-glove-52')), 'COMM-001 point 3: the actual archive excludes the Postmark API key')
     assert.ok(!archiveBytes.includes(Buffer.from(postmark.callbackPassword)) && !archiveBytes.includes(Buffer.from(callbackHash)), 'COMM-001 archive excludes the Postmark callback password and its hash')
     assert.ok(!archiveBytes.includes(Buffer.from(smsFixture.authToken)), 'SMS archive never carries the Twilio auth credential')
@@ -868,11 +872,15 @@ try {
     {
       const { readArchive } = await import('@runeditrun/rer/modules/portability')
       const cells = []
+      const restoredHandoffs = []
       for await (const record of readArchive(Readable.toWeb(createReadStream(latest)))) if (record.kind === 'part') for (const item of record.items) if (item.kind === 'row') {
+        if (item.table === 'agent_door_events' && item.row.id === completion.id) restoredHandoffs.push(JSON.parse(item.row.event))
         for (const value of Object.values(item.row)) cells.push(value && typeof value === 'object' && typeof value.blob === 'string' ? Buffer.from(value.blob, 'base64').toString('utf8') : typeof value === 'string' ? value : JSON.stringify(value))
       }
       const decoded = cells.join('\n')
       for (const value of erasedValues) assert.ok(!decoded.includes(value), 'DATA-001 point 7: decoded original chunks and archived records contain no erased personal values')
+      assert.deepEqual(restoredHandoffs, [{ tombstone: true }], 'SURFACE-010 import preserves the handoff identity and erasure retires it')
+      assert.ok(!decoded.includes(handoffUri), 'SURFACE-010 re-export carries no erased handoff link')
     }
     const offlineTarget = await copy('offline-older-backup')
     await command(offlineTarget, ['import', '--input', archive, '--yes'])

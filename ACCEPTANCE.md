@@ -3966,7 +3966,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-010, BASE
 3. Consent withdrawal and an invoice reaching zero make later purpose-bound outreach ineligible before the next send.
 4. A ledger or payroll handoff carries the owning record and actual outcome without granting authority to unrelated customer records.
 
-**Evidence.** `src/glove/agent-door/completion-event.ts`, `src/glove/agent-door/unbilled-jobs.ts`, `tests/api/completion-handoff.test.mjs` (visit completion and replay leave one exact unbilled-job handoff; current role, scope and branch govern access)
+**Evidence.** `src/glove/agent-door/completion-event.ts`, `src/glove/agent-door/unbilled-jobs.ts`, `tests/api/completion-handoff.test.mjs` (one exact handoff after completion and replay, current sponsor authority, approved reads and erasure), `tests/portable.mjs` (handoff restore and withdrawal)
 **Gap.** Point 2 covers the completed-job handoff. Due entitlements and the quote, payment, outreach, ledger and payroll handoffs remain open.
 
 #### SURFACE-011 — A stranger coordinator runs a seeded service week
