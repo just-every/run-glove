@@ -2128,7 +2128,7 @@
       "executable": false
     },
     "src/glove/dashboard.ts": {
-      "sha256": "4e27dc6602b10dc7ba9ed635384133f5d77f562436b9660d6dd92a64fd255462",
+      "sha256": "cb15889002507da418dc648956cb01760d93cdd6c9cc78c9e876e76ecddc7c40",
       "executable": false
     },
     "src/glove/delays.ts": {
@@ -5580,7 +5580,7 @@
       "executable": false
     },
     "src/ui/today.tsx": {
-      "sha256": "7fa00c338b5df50e3d868e1bddad9c5c109856ad015aef011dfbe34d824d68af",
+      "sha256": "36e2c627877cd2b1157aebeb6909039653a20c6736197fde3f7aae6c37223a92",
       "executable": false
     },
     "src/ui/visit-panel.tsx": {
@@ -5808,7 +5808,7 @@
       "executable": false
     },
     "tests/api/payments.test.mjs": {
-      "sha256": "79251b9711e8f656bf4adbdcc21a30ab04a7e009d79e47c88155ba7bf8818510",
+      "sha256": "40f450d58f79c5c61f02e8e5cf1c149f2203140733c8ca6a7ce34057d17bfe27",
       "executable": false
     },
     "tests/api/payout-reconciliation.test.mjs": {
@@ -6161,6 +6161,10 @@
     },
     "tests/browser/tax-evidence.spec.ts": {
       "sha256": "7f7d198a14456f6fd30504441fb3769e2075b06c75697fb5375b0b33d9b0823c",
+      "executable": false
+    },
+    "tests/browser/today-collections.spec.ts": {
+      "sha256": "60a55f0e6a9b0de6d1152a71d4cf5a62c1f15fb9bbe7ff8543f1b0b1619e3303",
       "executable": false
     },
     "tests/browser/visit-status-journey.ts": {

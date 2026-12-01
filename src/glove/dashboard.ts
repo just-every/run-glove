@@ -15,12 +15,29 @@ import { recurringBillingDue } from './recurring-billing'
 // in and not out (COST-001), with the timer each is running. Agreements due
 // count each included visit due today or earlier and not completed, even
 // after booking or term end, until completed or the customer's
-// recorded decline (PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011). Tiles for payments and
-// receivables arrive with the clauses that keep those records.
+// recorded decline (PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011).
 
 export function dashboard(s: State, now: string) {
-  const zone = business(s).timezone, date = localParts(now, zone).date
+  const company = business(s), zone = company.timezone, date = localParts(now, zone).date
   const today = (iso: unknown) => typeof iso === 'string' && localParts(iso, zone).date === date
+  const collections = new Map<string, { cash: number; check: number }>()
+  const stripe = s.payments.filter(p => p.method !== 'wisetack' && (p.mode === 'test' || p.connectionId))
+  const stripeEffects = stripe.flatMap(p => p.effects ?? []).filter(e => today(e.at))
+  for (const payment of s.payments) {
+    const method: unknown = payment.method
+    if ((method !== 'cash' && method !== 'check') || payment.status !== 'paid' || payment.qboImported || payment.xeroImported) continue
+    for (const effect of (payment.effects ?? []) as Row[]) {
+      if (!today(effect.at)) continue
+      const currency = payment.currency ?? company.currency
+      const totals = collections.get(currency) ?? { cash: 0, check: 0 }
+      totals[method] += effect.amountCents
+      collections.set(currency, totals)
+    }
+  }
+  if (collections.size === 0) collections.set(company.currency, { cash: 0, check: 0 })
+  const cashAndCheckToday = [...collections].sort(([a], [b]) => a.localeCompare(b)).map(([currency, { cash, check }]) => ({
+    currency, cash: dollars(cash), check: dollars(check), total: dollars(cash + check),
+  }))
   const customer = (id: string) => s.customers.find(c => c.id === id)?.name ?? ''
   const technician = (id: string) => s.technicians.find(t => t.id === id)?.name ?? ''
   const visits = s.visits.filter(v => v.status !== 'cancelled' && today(v.startAt)).sort((a, b) => a.startAt < b.startAt ? -1 : a.startAt > b.startAt ? 1 : 0)
@@ -40,7 +57,8 @@ export function dashboard(s: State, now: string) {
   return {
     date, timezone: zone,
     receivables: receivables(s, date).totals,
-    ...((s.payments.length > 0 || s.business[0]?.stripe) ? { paidToday: { mode: 'test', total: dollars(s.payments.filter(p => p.method !== 'wisetack' && (p.mode === 'test' || p.connectionId)).flatMap(p => p.effects ?? []).filter(e => today(e.at)).reduce((n, e) => n + e.amountCents, 0)), tips: dollars(s.payments.filter(p => p.method !== 'wisetack' && (p.mode === 'test' || p.connectionId)).flatMap(p => p.effects ?? []).filter(e => today(e.at)).reduce((n, e) => n + e.tipCents, 0)) } } : {}),
+    cashAndCheckToday,
+    ...(stripe.length || company.stripe ? { paidToday: { mode: 'test', total: dollars(stripeEffects.reduce((n, e) => n + e.amountCents, 0)), tips: dollars(stripeEffects.reduce((n, e) => n + (e.tipCents ?? 0), 0)) } } : {}),
     jobs: { count: jobs.length, states, list: jobs },
     booked: { count: accepted.length, total: dollars(accepted.reduce((n, q) => n + acceptedTotal(q), 0)), quotes: accepted.map(q => ({ id: q.id, number: q.number, customer: customer(q.customerId) })) },
     openQuotes: { count: open.length, total: dollars(open.reduce((n, q) => n + cents(q.revisions[q.revisions.length - 1].totals.total, 'total'), 0)) },
