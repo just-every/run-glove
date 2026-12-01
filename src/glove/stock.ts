@@ -70,7 +70,9 @@ export function stockAtSlot(s: State, location: Row, job: Row, next: { technicia
   const earlier = new Set(s.visits.filter(v => v.technicianId === next.technicianId && v.local.date === next.local.date && v.startAt < next.startAt && ['booked', 'arrived'].includes(v.status) && v.jobId !== job.id).map(v => v.jobId))
   const remaining = new Map([...need].map(([id, q]) => [id, count(location, id) - q]))
   for (const previous of s.jobs.filter(j => earlier.has(j.id))) {
-    for (const [id, q] of partsNeeded(s, previous)) if (remaining.has(id)) remaining.set(id, remaining.get(id)! - q)
+    const orders = openJobOrders(s, previous.id)
+    const parts = orders.length ? backorderParts(s, previous, orders) : partsNeeded(s, previous)
+    for (const [id, q] of parts) if (remaining.has(id)) remaining.set(id, remaining.get(id)! - q)
   }
   return [...remaining.values()].every(q => q >= 0)
 }

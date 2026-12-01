@@ -97,7 +97,7 @@ export const calendarSync: Handler = async (c, type, p, db) => {
 export async function refreshBookingCalendars(c: Context, db: D1Database, type: string, p: any) {
   if (!['visit.book', 'visit.change', 'assessment.book', 'proposal.approve', 'route.accept', 'series.create', 'series.change'].includes(type)) return
   const proposal = type === 'proposal.approve' ? c.s.proposals.find(r => r.id === p.proposalId && r.stock) : null
-  for (const tech of c.s.technicians.filter(t => t.calendarSync)) {
+  for (const tech of c.s.technicians.filter(t => t.calendarSync && (!proposal || t.id === proposal.plan.technicianId))) {
     const secret = await credential(db, tech)
     const visit = p.visitId ? c.s.visits.find(v => v.id === p.visitId) : null
     const route = type === 'route.accept' ? c.s.routes.find(r => r.id === p.routeId) : null

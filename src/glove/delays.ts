@@ -1,4 +1,4 @@
-import { conflicts, delayedSlot, moveSlot, overrunFreeAt, type Slot } from './commands/dispatch'
+import { conflicts, delayedSlot, moveSlot, overrunFreeAt, slotDuration, type Slot } from './commands/dispatch'
 import { branchIdOf } from './branches'
 import { days } from './eligibility'
 import { backorderParts, stockAtSlot, stockSource, stockSources } from './stock'
@@ -27,7 +27,7 @@ export type Risk = { visitId: string; version: number; jobId: string; number: st
 const hhmm = (zone: string, iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
 const minutesAt = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const later = (t: string, minutes: number) => { const m = minutesAt(t) + minutes; return m >= 24 * 60 ? null : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
-const span = (v: Row) => (Date.parse(v.endAt) - Date.parse(v.startAt)) / minute
+const span = (v: Row) => slotDuration(v) / minute
 
 /** Where a visit could go instead, at an instant offset in minutes from its current slot. */
 function candidate(visit: Row, technicianId: string, shift: number): Slot | null {
@@ -48,7 +48,7 @@ function stockedOption(c: Context, job: Row, visit: Row, need: Map<string, numbe
   const at = (date: string, start: string, end: string, { tech, sources }: typeof technicians[number]): Option | undefined => {
     try {
       const { next, customer } = moveSlot(c, visit, { technicianId: tech.id, date, start, end })
-      if (!feasible(c, job, next, visit) || delayedSlot(c, next, visit)) return
+      if (slotDuration(next) !== slotDuration(visit) || !feasible(c, job, next, visit) || delayedSlot(c, next, visit)) return
       const source = sources.find(l => l.kind === 'van' && stockAtSlot(s, l, job, next, need)) ?? sources.find(l => l.kind === 'warehouse')
       if (!source) return
       return { technicianId: tech.id, date, start, end, customer, stock: stockSource(source), note: source.kind === 'van' ? `Parts on ${source.name}.` : `Parts available for pickup at ${source.name}.` }
@@ -116,7 +116,7 @@ export function delayWatch(s: State, actor: Actor, now: string): Risk[] {
     const tech = s.technicians.find(t => t.id === v.technicianId)!
     const approved = s.proposals.find(p => p.kind === 'move' && p.status === 'approved' && p.stock && p.visitId === v.id && p.visitVersion + 1 === v.version)
     const current = { technicianId: v.technicianId, startAt: v.startAt, local: v.local }
-    const covered = approved && !risks.has(v.id) && stockSources(s, tech, need).find(l => l.id === approved.stock.locationId && stockAtSlot(s, l, job, current, need))
+    const covered = approved && !risks.has(v.id) && stockSources(s, tech, need).find(l => l.id === approved.stock.locationId && l.kind === approved.stock.kind && stockAtSlot(s, l, job, current, need))
     const option = !covered && job.status === 'open' && !v.crew && need.size ? stockedOption(c, job, v, need) : undefined
     for (const po of orders) {
       const risk = add(v, `${po.number} from ${po.supplier} is ${po.status}${option || covered ? '.' : "; reschedule once the parts' arrival is known."}`)

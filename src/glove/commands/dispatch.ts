@@ -1,4 +1,4 @@
-import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, type Context, type Row, type State } from '../model'
+import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, Problem, type Context, type Row, type State } from '../model'
 import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
 import { equipmentAt } from './equipment'
@@ -372,12 +372,15 @@ export function moveSlot(c: Context, visit: Row, plan: { technicianId: string; d
   return { next, customer: keeps && sameWindow ? 'unchanged' as const : 'customer not yet asked' as const }
 }
 
-function requireStockedSlot(c: Context, visit: Row, job: Row, next: Slot, found: ReturnType<typeof conflicts>, locationId: string, need: Map<string, number>) {
+export const slotDuration = (visit: Row | Slot) => Date.parse(visit.endAt) - Date.parse(visit.startAt)
+
+function requireStockedSlot(c: Context, visit: Row, job: Row, next: Slot, found: ReturnType<typeof conflicts>, locationId: string, need: Map<string, number>, expectedKind?: 'van' | 'warehouse') {
   if (visit.crew) fail('VISIT_STATE', 'Rebook this crew together on the board.')
   if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
+  if (slotDuration(next) !== slotDuration(visit)) fail('SLOT_UNAVAILABLE', 'The stocked slot must keep the original visit duration.')
   if (found.length || delayedSlot(c, next, visit)) fail('SLOT_UNAVAILABLE', 'That slot is no longer clear. Find another stocked slot on Dispatch.', { conflicts: found })
   const tech = find(c.s, 'technicians', next.technicianId)
-  const source = stockSources(c.s, tech, need).find(l => l.id === locationId && stockAtSlot(c.s, l, job, next, need))
+  const source = stockSources(c.s, tech, need).find(l => l.id === locationId && (!expectedKind || l.kind === expectedKind) && stockAtSlot(c.s, l, job, next, need))
   if (!source) return fail('STOCK', 'The proposed location no longer has enough parts. Find another stocked slot on Dispatch.')
   return { ...stockSource(source), parts: Object.fromEntries(need) }
 }
@@ -405,6 +408,17 @@ function prepareMove(c: Context, p: any) {
 function approveMove(c: Context, proposal: Row, job: Row, acknowledge: unknown) {
   const visit = find(c.s, 'visits', proposal.visitId)
   if (visit.version !== proposal.visitVersion) fail('STALE', 'The visit changed after this proposal was prepared; prepare a new one.', { visit })
+  try {
+    return applyMove(c, proposal, job, visit, acknowledge)
+  } catch (error) {
+    if (proposal.stock && error instanceof Problem && ['TECHNICIAN', 'TIME', 'BRANCH', 'ELIGIBILITY'].includes(error.code)) {
+      fail('SLOT_UNAVAILABLE', error.message, error.details)
+    }
+    throw error
+  }
+}
+
+function applyMove(c: Context, proposal: Row, job: Row, visit: Row, acknowledge: unknown) {
   const { next, customer } = moveSlot(c, visit, proposal.plan)
   const found = conflicts(c, job, next, visit)
   if (proposal.stock) {
@@ -413,7 +427,7 @@ function approveMove(c: Context, proposal: Row, job: Row, acknowledge: unknown) 
     const need = new Map(Object.entries<number>(proposal.stock.parts))
     for (const [id, q] of partsNeeded(c.s, job)) current.set(id, Math.max(current.get(id) ?? 0, q))
     for (const [id, q] of current) need.set(id, Math.max(need.get(id) ?? 0, q))
-    requireStockedSlot(c, visit, job, next, found, proposal.stock.locationId, need)
+    requireStockedSlot(c, visit, job, next, found, proposal.stock.locationId, need, proposal.stock.kind)
   }
   const accepted = reviewed(found, acknowledge)
   const moved = change(c, visit, next, accepted, `Approved delay proposal from ${proposal.preparedBy.name}${customer === 'unchanged' ? '' : '; customer not yet asked'}`)
