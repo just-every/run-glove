@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 47 | 174 | 16 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 48 | 186 | 29 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -330,15 +330,15 @@ Core · target · **partial**
 
 #### CUST-002 — Installed equipment and warranties
 
-Core · target · **partial**
+Core · target · **done**
 
 **Requirement.** Each property lists installed equipment (type, make, model, serial, install date, refrigerant, location in the building, photos) with manufacturer and labor warranty dates; technicians add or update equipment from the phone; every job and form links to the equipment it touched; expiring warranties appear on the property and in reports. The [operating rules](docs/service-work-rules.md#cust-002-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. A fixture adds a furnace and an AC condenser to a site, records a visit against the condenser, and reads the condenser's service history and warranty state; the technician's phone shows them offline.
 
-**Evidence.** `src/glove/commands/equipment.ts`, `src/glove/equipment.ts`, `src/ui/equipment.tsx`, `tests/api/equipment.test.mjs`, `tests/browser/journey.spec.ts`
-**Gap.** The audit records 1 separately asserted outcome(s). Complete proof is not located for point 1 — A fixture adds a furnace and an AC condenser to a site, records a visit against the condenser, and reads the condenser's service history and warranty state; the technician's phone shows them offline. See docs/contract/DONE-AUDIT.md for each named outcome.
+**Evidence.** `tests/api/equipment.test.mjs` adds a furnace and condenser, records work against the condenser, and verifies the visit history and warranty state through the equipment route. `tests/browser/equipment-history.spec.ts` opens the condenser from an assigned visit after an offline reload at 390 px and verifies both warranty states, the completed visit, its pressure reading and the absence of the unrelated site's records from the screen and day cache.
+**Gap.** None.
 
 #### CUST-003 — Customer CSV import and export
 

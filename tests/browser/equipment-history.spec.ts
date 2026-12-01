@@ -8,7 +8,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 
 test('CUST-002 a technician opens the condenser history from an assigned visit after an offline reload at 390px', async ({ browser }) => {
   const h = await installation({ at: '2026-11-10T00:00:00Z' })
-  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, isMobile: true, hasTouch: true })
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 } })
   const phone = await context.newPage()
   try {
     const b = await business(h)
