@@ -46,21 +46,21 @@ export function queueEmail(c: Context, m: Email): Row {
   const mail = outboundMailConnection(c)
   const row = put(c.s, 'messages', { id: newId(), version: 1, createdAt: c.now, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, customerId: m.customerId, jobId: m.jobId, to: m.to, subject: m.subject, provider: mail.provider, from: mail.fromEmail, by: { id: c.actor.id, name: c.actor.name, role: c.actor.role } })
   ;(c.mail ??= []).push({ messageId: row.id, to: m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}) })
-  event(c, { jobId: m.jobId, subjectKind: 'message', subjectId: row.id, kind: 'email.queued', summary: `${c.actor.name} emailed ${m.label} to ${m.to} through ${providerName(mail.provider)}; delivery is not yet reported`, data: { messageId: row.id, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, to: m.to, provider: mail.provider } })
+  event(c, { jobId: m.jobId, subjectKind: 'message', subjectId: row.id, kind: 'email.queued', summary: `${c.actor.name} queued ${m.label} for ${m.to} through ${providerName(mail.provider)}; delivery is not yet reported`, data: { messageId: row.id, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, to: m.to, provider: mail.provider } })
   return row
 }
 
 const sentSummary: Record<string, string> = { accepted: 'accepted the email; delivery is not yet reported', rejected: 'refused the email', rate_limited: 'is limiting sends and did not take the email', uncertain: 'did not confirm the email', development: 'suppressed the email (development mode)' }
 
 /** After the command commits: one attempt per queued email, its answer recorded as a provider fact. No retry. */
-export async function deliverMail(db: D1Database, c: Context, maySend?: () => Promise<boolean>) {
+export async function deliverMail(db: D1Database, c: Context, maySend?: (row: Row) => Promise<boolean>) {
   if (c.mailOff || !c.mail?.length) return
   const mail = c.s.business[0]?.mail
   const key = mail && (await db.prepare("SELECT value FROM glove_provider_keys WHERE provider='mail'").first<{ value: string }>())?.value
   const office = c.s.business[0]?.email
   for (const m of c.mail) {
     const row = c.s.messages.find(x => x.id === m.messageId)
-    if (maySend && !await maySend()) {
+    if (row && maySend && !await maySend(row)) {
       await providerEvent(db, {
         id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: 'Glove', system: true, jobId: row?.jobId,
         subjectKind: 'message', subjectId: m.messageId, recipientGuard: m.to, kind: 'email.suppressed',
@@ -78,7 +78,7 @@ export async function deliverMail(db: D1Database, c: Context, maySend?: () => Pr
         status = result.status; providerMessageId = result.providerMessageId ?? null; code = result.code ?? null
       } catch (error) { code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : 'invalid_message' }
     }
-    await providerEvent(db, { id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: providerName(mail?.provider), jobId: row?.jobId ?? null, subjectKind: 'message', subjectId: m.messageId, ...(c.actor.reminderRun ? { recipientGuard: m.to } : {}), kind: `email.${status}`, summary: `${providerName(mail?.provider)} ${sentSummary[status] ?? 'answered'} (to ${m.to})${providerMessageId ? `. Provider reference: ${providerMessageId}.` : ''}`, data: { messageId: m.messageId, provider: mail?.provider ?? null, providerMessageId, status, code } }).run()
+    await providerEvent(db, { id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: providerName(mail?.provider), jobId: row?.jobId ?? null, subjectKind: 'message', subjectId: m.messageId, ...(c.actor.reminderRun || row?.kind === 'reviewRequest' ? { recipientGuard: m.to } : {}), kind: `email.${status}`, summary: `${providerName(mail?.provider)} ${sentSummary[status] ?? 'answered'} (to ${m.to})${providerMessageId ? `. Provider reference: ${providerMessageId}.` : ''}`, data: { messageId: m.messageId, provider: mail?.provider ?? null, providerMessageId, status, code } }).run()
   }
 }
 

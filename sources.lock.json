@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "123c38c5c1e7b208c88b92049dedda4fb21e9103969bb070618cdcaf933f3f5b",
+      "sha256": "3c2641f7bcb082cb830591d6110bf0c66cbcc5f0aeb9c8455b955bf774fa701a",
       "executable": false
     },
     "ADAPT.md": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e0c7cdf9e37824a7da931b5b2e672e7ea74b8ee4c21614162fdd2dc10a5a315c",
+      "sha256": "fa888a18506745554eb998c396e820448535fd5fa976e7fb32c3275ec5fc4cbf",
       "executable": false
     },
     "DEMO.md": {
@@ -1912,7 +1912,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "e913610328312ac7348bcfaea5000c025eb2b27aa1edbfa7674ec6ece61f856d",
+      "sha256": "c44469d5f9f9ae17d3a7ad5e45e5d9f683ecd0d7b85e77e6697d3a25b13bfe24",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -2264,7 +2264,7 @@
       "executable": false
     },
     "src/glove/mail.ts": {
-      "sha256": "3c5793b0774149427670d09bfb2b87f20f5ce80b7df354a7b939f077c4eca50a",
+      "sha256": "0cfaeae5b4530aa0000662eb2f04eba39158c78d5ac3ca94392761409265f894",
       "executable": false
     },
     "src/glove/maps.ts": {
@@ -2496,7 +2496,7 @@
       "executable": false
     },
     "src/glove/review-requests.ts": {
-      "sha256": "cd79d42a0d29b66bcccc4d4b3c154bcd482b40dfe389c459be36873cdbb3c64e",
+      "sha256": "e74c2590feee3180a3df663a6e6d76990479c561e5d83f18d81fe2bc0060faa8",
       "executable": false
     },
     "src/glove/routing.ts": {
@@ -5544,7 +5544,7 @@
       "executable": false
     },
     "src/ui/review-email.tsx": {
-      "sha256": "b8d9902872144168c2222f7dfb2265d7d0c884c7814e842435bc05c19e34e696",
+      "sha256": "c82e57b367da562805db4fddbef369aa031f454fec039a5981c9af153fee5675",
       "executable": false
     },
     "src/ui/roles.ts": {
@@ -5984,7 +5984,7 @@
       "executable": false
     },
     "tests/api/reminders.test.mjs": {
-      "sha256": "86f26fba15303f584e169fe18a0f87c085b579711d5e1914f7462688b1e5cd81",
+      "sha256": "370fd50e161e974add98de0330a9f76f8b3224fced39f48c9aa7e114fbb475a5",
       "executable": false
     },
     "tests/api/reports.test.mjs": {
@@ -6848,7 +6848,7 @@
       "executable": false
     },
     "tests/INVENTORY.md": {
-      "sha256": "9e5ea1b02e086909f1cb4d0a05c9bb987a0a151c6a2430715549dd9d6a8cc30a",
+      "sha256": "c995ad7ffdcb1f6c83a6cbf8c40ba05273e972204ec694369476958a3ca032de",
       "executable": false
     },
     "tests/inventory.mjs": {

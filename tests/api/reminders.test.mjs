@@ -2,6 +2,8 @@ import { scenario } from '../fixtures/scenario.mjs'
 import { connectMail, textOf } from '../fixtures/mail-providers.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { installation, business, acceptedQuote, assertTrail, mailEvents, postEvents } from './harness.mjs'
 import { paidInvoice } from '../fixtures/payment-journey.mjs'
 import { replayableCallback } from '../fixtures/twilio.mjs'
@@ -414,7 +416,7 @@ test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require compl
 
 async function sendAutomaticReviewRequests(t) {
   const h = await installation(); t.after(() => h.close())
-  const { b } = await setup(h, 'sendgrid', { timezone: 'America/Chicago' })
+  const { b, signer } = await setup(h, 'sendgrid', { timezone: 'America/Chicago' })
   const on = (date, time) => `2026-06-${date}T${time}:00.000Z`
   const config = { enabled: true, approved: true, automatic: true, trigger: 'payment', sendTime: '16:00', periodDays: 2, template: 'Please share your experience with our service.', url: 'https://g.page/r/synthetic-glove-1/review' }
   const save = async (changes, options) => h.command('review.configure', { ...config, ...changes, version: (await h.state()).business[0].version }, options)
@@ -525,7 +527,16 @@ async function sendAutomaticReviewRequests(t) {
 }
 
 async function sendExplicitReviewRequests(t) {
-  const h = await installation(); t.after(() => h.close())
+  const raceCommand = 'synthetic-review-withdrawal-race'
+  const transport = { name: 'review-delivery-checkpoint', setup(build) {
+    build.onLoad({ filter: /\/glove\/api\.ts$/ }, async ({ path }) => {
+      const source = await readFile(path, 'utf8')
+      const marker = 'await deliverMail(env.DB, c,'
+      assert.ok(source.includes(marker))
+      return { loader: 'ts', resolveDir: dirname(path), contents: source.replace(marker, `if (commandId === '${raceCommand}') await fetch('https://worker-checkpoint.example.test/qbo-complete');\n    ${marker}`) }
+    })
+  } }
+  const h = await installation({ workerPlugins: [transport] }); t.after(() => h.close())
   const { b, signer } = await setup(h)
   const fixed = '2025-11-04T12:00:00.000Z'
   await clock(h, fixed)
@@ -697,6 +708,30 @@ async function sendExplicitReviewRequests(t) {
   assert.equal(complaint.status, 'complained')
   assert.match(complaint.next, /Do not email them again until they ask for it/)
   assert.match(complaint.next, /will not retry/)
+
+  const peer = await h.command('customer.save', { name: 'Review withdrawal customer', email: 'withdrawal@example.test' })
+  const site = await h.command('site.save', { customerId: peer.id, address: '20 Review Road' })
+  const permitted = await h.command('review.consent', { customerId: peer.id, version: peer.version, enabled: true, address: peer.email, reference: 'Permission before withdrawal' })
+  const invoice = await paidInvoice(h, { ...b, customer: peer, site }, '2025-11-07')
+  await b.office.run('payment.record', { invoiceId: invoice.id, version: invoice.version, amount: invoice.revisions.at(-1).totals.total, method: 'cash', reference: 'Withdrawal fixture receipt' })
+  const payload = { jobId: invoice.jobId, confirmation: { businessVersion: (await h.state()).business[0].version, customerVersion: permitted.version, address: peer.email } }
+  const pause = Promise.withResolvers(), resume = Promise.withResolvers()
+  h.checkpoints.qboComplete = async () => { pause.resolve(); await resume.promise }
+  const sentBeforeWithdrawal = h.email.sent.length
+  const pending = h.command('review.request', payload, { commandId: raceCommand })
+  try {
+    await Promise.race([pause.promise, pending.then(() => { throw new Error('Review command finished before the delivery checkpoint') })])
+    await h.command('review.consent', { customerId: peer.id, version: permitted.version, enabled: false, reference: 'Customer withdrew permission' })
+  } finally {
+    resume.resolve()
+    h.checkpoints.qboComplete = null
+    await pending
+  }
+  const { messageId } = await pending
+  assert.equal((await h.state()).messageStates[messageId].status, 'suppressed')
+  assert.equal(h.email.sent.length, sentBeforeWithdrawal, 'withdrawal after reservation still stops the provider attempt')
+  assert.deepEqual(await h.command('review.request', payload, { commandId: raceCommand }), await pending)
+  assert.equal(h.email.sent.length, sentBeforeWithdrawal, 'replaying the reservation never sends again')
 }
 
 import { voiceFlow } from './voice-flow.mjs'

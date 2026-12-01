@@ -22,7 +22,7 @@ import { visitResponseCommands } from './visit-responses'
 import { publicVisitResponse } from './public-visit-response'
 import { fieldQuotes, fieldQuoteView } from './field-quotes'
 import { quoteFollowupState } from './followups'
-import { reviewRequests, reviewReason, reviewWorkReady } from './review-requests'
+import { reviewDeliveryCheck, reviewRequests, reviewReason, reviewWorkReady } from './review-requests'
 import { reminderCommands, paymentReminderState, runReminders } from './reminders'
 import { financialReadState } from './view'
 import { financing } from './financing'
@@ -679,7 +679,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     // FIELD-004, FIELD-009, FIELD-010: once committed, each technician whose schedule changed gets one push per phone.
     await notify(env, notificationBefore, c, type === 'import.undo')
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: committed emails go to the owner's provider once; each answer is a provider fact.
-    await deliverMail(env.DB, c)
+    await deliverMail(env.DB, c, type === 'review.request' ? reviewDeliveryCheck(env.DB, c) : undefined)
     await deliverSms(env.DB, c)
     await deliverCalendars(env.DB)
     if (c.reminderInvoiceId) await runReminders(env, c.now, c.reminderInvoiceId)

@@ -34,7 +34,7 @@ export function ReviewEmailSettings({ s, run }: { s: Glove; run: Run }) {
       if (result.ok) {
         if (type === 'review.configure') { setDraft(draftOf(result.result)); setApproved(false) }
         if (type === 'review.consent') { setAcknowledgment(emptyPermission) }
-        setNotice(type === 'review.request' ? result.result.sent ? 'One email attempt recorded. Check the provider outcome below; delivery is not yet confirmed.' : `No email sent: ${result.result.reason}.` : message)
+        setNotice(type === 'review.request' ? result.result.sent ? 'Review request recorded. Check its current status below.' : `No email sent: ${result.result.reason}.` : message)
       }
     } finally { setPending(false) }
   }

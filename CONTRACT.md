@@ -1434,7 +1434,7 @@ Its audience export follows the customer CSV permission boundary.
 
 **Acceptance.**
 1. Review email is off by default.
-2. The unscoped signed-in owner explicitly approves one uniform request and chooses whether it runs automatically. Each manual request requires current owner confirmation. The background worker checks the approving owner’s current installation authority and the current job, branch and recipient before sending.
+2. The unscoped signed-in owner explicitly approves one uniform request and chooses whether it runs automatically. Each manual request requires current owner confirmation. Before either kind of send, Glove rechecks the owner’s authority, the job, the branch email window and the recipient’s current consent. If eligibility changes after reservation, the message is recorded as suppressed without contacting the provider.
 3. Review-email permission is separate from visit notices, quote follow-ups and SMS permission.
 4. The owner records the customer's affirmative permission with its source or reference and time against the current email address; a changed address requires permission for that address.
 5. An address on file or owner configuration approval is not customer consent.

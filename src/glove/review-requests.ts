@@ -41,13 +41,13 @@ function reviewPeriodEnd(s: State, customerId: string, days: number, excluding?:
   return end
 }
 
-export function reviewReason(s: State, job: Row, now: string) {
+export function reviewReason(s: State, job: Row, now: string, excluding?: string) {
   const config = business(s).reviewRequests
   if (!config?.enabled) return 'disabled'
   const reason = contactReason(s.customers.find(customer => customer.id === job.customerId))
   if (reason) return reason
   if (!reviewWorkReady(s, job)) return 'job must be complete and paid'
-  if (Date.parse(now) < reviewPeriodEnd(s, job.customerId, config.periodDays)) return 'period already requested'
+  if (Date.parse(now) < reviewPeriodEnd(s, job.customerId, config.periodDays, excluding)) return 'period already requested'
   return inEmailHours(localParts(now, branchZone(s, job)).time) ? null : 'outside review email hours'
 }
 
@@ -138,6 +138,22 @@ function dueAt(s: State, job: Row, at: string, excluding?: string) {
   return Date.parse(readyAt) < reviewPeriodEnd(s, job.customerId, config.periodDays, excluding) ? null : readyAt
 }
 
+export function reviewDeliveryCheck(db: D1Database, c: Context) {
+  return async (message: Row) => {
+    if (message.kind !== 'reviewRequest') return true
+    const current = await load(db), job = current.jobs.find(j => j.id === message.jobId)
+    if (!job || job.customerId !== message.customerId ||
+        current.business[0]?.version !== c.s.business[0]?.version ||
+        current.customers.find(r => r.id === message.customerId)?.email !== message.to ||
+        !current.messages.some(m => m.id === message.id && m.to === message.to)) return false
+    const now = new Date().toISOString()
+    const eligible = c.actor.reminderRun ? dueAt(current, job, now, message.id) !== null : reviewReason(current, job, now, message.id) === null
+    if (!eligible || !await customerMailConnected(db, current)) return false
+    const a = authority(c.actor)
+    return !!await db.prepare(`SELECT 1 WHERE (${a.sql}) AND (SELECT version FROM glove_meta WHERE id=1)=?`).bind(...a.params, current.version).first()
+  }
+}
+
 /** Reserve through the versioned command store, then send through customer mail once. */
 export async function runReviewRequests(env: Bindings, at: string) {
   if (env.MAIL_PROVIDER === 'none') return
@@ -159,14 +175,6 @@ export async function runReviewRequests(env: Bindings, at: string) {
     event(c, { jobId: job.id, subjectKind: 'message', subjectId: message.id, kind: 'review.automatic', summary: 'Scheduled review email reserved under the owner’s settings', data: { trigger: b.reviewRequests.trigger, sendTime: b.reviewRequests.automatic.sendTime } })
     try { await commit(db, c, before, 'review.automatic', c.commandId, { messageId: message.id }) }
     catch (error) { if ((await load(db)).version !== before.version) continue; throw error }
-    await deliverMail(db, c, async () => {
-      const current = await load(db), liveJob = current.jobs.find(j => j.id === job.id)
-      if (current.business[0]?.version !== b.version || !liveJob || liveJob.customerId !== customer.id ||
-          current.customers.find(r => r.id === customer.id)?.email !== message.to ||
-          !current.messages.some(m => m.id === message.id && m.to === message.to) ||
-          !dueAt(current, liveJob, new Date().toISOString(), message.id)) return false
-      const a = authority(actor)
-      return !!(await db.prepare(`SELECT 1 WHERE (${a.sql}) AND (SELECT version FROM glove_meta WHERE id=1)=?`).bind(...a.params, current.version).first())
-    })
+    await deliverMail(db, c, reviewDeliveryCheck(db, c))
   }
 }

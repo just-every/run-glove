@@ -8,7 +8,7 @@ node tests/inventory.mjs --limit 190
 node tests/inventory.mjs --json
 ```
 
-Glove has 197 counted tests (193 registrations and four assertion scripts).
+Glove has 200 counted tests (196 registrations and four assertion scripts).
 Verify enforces the seed cap of 200. A lower limit can reserve room for
 concurrent changes.
 
