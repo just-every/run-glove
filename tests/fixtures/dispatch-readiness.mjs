@@ -6,6 +6,8 @@ export const readinessDate = '2026-11-02'
 
 export async function readinessFixture(h) {
   const b = await business(h, { currency: 'USD', timezone: 'America/Chicago' })
+  const noticeAt = '2026-11-01T21:00:00.000Z'
+  await h.setTime(noticeAt)
   const { accountSid, authToken, fromNumber } = h.twilio
   const connection = await h.command('sms.connect', { version: (await h.state()).business[0].version, provider: 'twilio', accountSid, authToken, fromNumber, registration: 'a2p10dlc', registered: true, live: true })
   const sms = await h.command('sms.configure', { version: connection.version, enabled: true, approved: true })
@@ -39,8 +41,6 @@ export async function readinessFixture(h) {
   const draft = await b.office.run('po.save', { supplier: 'Supply Co', locationId: warehouse.id, jobId: booked[4].job.id, lines: [{ serviceId: capacitor.id, quantity: '2' }] })
   const order = await b.office.run('po.send', { poId: draft.id, version: draft.version, method: 'portal', reference: 'SUP-5' })
 
-  const noticeAt = '2026-11-01T21:00:00.000Z'
-  await h.setTime(noticeAt)
   await h.scheduled(noticeAt)
   assert.deepEqual([...h.twilio.messages.values()].map(m => m.to).sort(), booked.map(v => v.phone))
   const reply = async (index, text) => {
@@ -48,7 +48,7 @@ export async function readinessFixture(h) {
     const result = await h.mf.dispatchFetch(r.url, { method: r.method, headers: Object.fromEntries(r.headers), body: await r.text() })
     assert.equal(result.status, 200)
   }
-  for (const i of [0, 1, 2, 4]) await reply(i, 'CONFIRM')
+  for (const i of [0, 1, 2]) await reply(i, 'CONFIRM')
   await h.setTime(readinessAt)
   const recordAccess = async (index, status) => {
     const visit = (await h.state()).visits.find(v => v.id === booked[index].visit.id)

@@ -6052,7 +6052,7 @@
       "executable": false
     },
     "tests/browser/dispatch-readiness.spec.ts": {
-      "sha256": "169e007e8900175442b03f97728132b9ab9d3b8f8b052b1ff53b8a45b78210c1",
+      "sha256": "dd84bdbda6511c1d56ab181ceb06aba6de4b8fe7356ddab6674ac864e8d4d442",
       "executable": false
     },
     "tests/browser/document-print.spec.ts": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "tests/fixtures/dispatch-readiness.mjs": {
-      "sha256": "70fddeb60f3247e600fa312e270bfa1c04aa0eea9b1f16b23da4838de9299c7a",
+      "sha256": "d57c58dda99dc6c45ec82faae7159ae7cf7b25a76a2482ad58d8aac417d83fd1",
       "executable": false
     },
     "tests/fixtures/document-images.mjs": {
