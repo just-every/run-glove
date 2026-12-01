@@ -2296,7 +2296,7 @@
       "executable": false
     },
     "src/glove/movein/kit.ts": {
-      "sha256": "f3e00305da9e71c99c05e7ca0b86708cfd2c3440edba55b86e85e9e47bada11b",
+      "sha256": "998baa31fea2cc7b39ca408fca56749c4f68164898e12954623aae5f792a77b1",
       "executable": false
     },
     "src/glove/movein/servicem8.ts": {
@@ -2332,11 +2332,11 @@
       "executable": false
     },
     "src/glove/privacy-imports.ts": {
-      "sha256": "2fb0f289693e6be7b9f53ea8a47f9fc034a686031bf969b01645cda034631a66",
+      "sha256": "fbcfb14eb993c7785e2617a4f0d955df5f5f95a468dc28b82a8cf487cd4a8b40",
       "executable": false
     },
     "src/glove/privacy-preview.ts": {
-      "sha256": "97f35dcc926e7211ab9904075407470b5862438d0db367c4f7660dc70f67fb95",
+      "sha256": "98841183fa440df2189feceedc68f98a07d9a0ee8dcf14d16f62fa2f673c6d4f",
       "executable": false
     },
     "src/glove/privacy-scope.ts": {
@@ -5764,7 +5764,7 @@
       "executable": false
     },
     "tests/api/jobber-clients.test.mjs": {
-      "sha256": "f1222fe4de37301d1f3f3a6a9e00e8635777fcf964e79fb7b328f62e7cc16e28",
+      "sha256": "41f40d9bbb7e04001684acbfb006496cecce8368eeb5464cfbb03ff1ff31689b",
       "executable": false
     },
     "tests/api/lead-matching.test.mjs": {

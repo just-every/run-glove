@@ -6,6 +6,11 @@ import { canonicalJson, sha256, type ImportPlan } from '../modules/import-kit/sr
 import { formatCsv, parseCsv } from './csv-format'
 import type { privacyScope } from './privacy'
 
+export function jobberClientOwner(entry: ImportPlan['entries'][number]) {
+  if (entry.erased || entry.source.namespace !== JOBBER_CLIENTS_NAMESPACE) return undefined
+  return entry.source.kind === 'client' ? entry.source.sourceId : (entry.source.payload as { clientId?: string }).clientId
+}
+
 /** The ServiceM8 companies that own each retained source record, followed only
  * through typed provider relationships (job to company, payment to job,
  * attachment to company, job or payment, and the attachment a payment names),
@@ -44,7 +49,7 @@ export function customerPlanEntries(plan: ImportPlan, scope: ReturnType<typeof p
   return plan.entries.filter(e => {
     if (e.erased) return false
     if (e.effects.some(effect => scope.ids.has(effect.targetId))) return true
-    if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE) return jobberClients.has(e.source.kind === 'client' ? e.source.sourceId : (e.source.payload as { clientId: string }).clientId)
+    if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE) return jobberClients.has(jobberClientOwner(e))
     if (e.source.namespace !== 'servicem8') return scope.matches(e.source.payload)
     return owners(e).some(company => companies.has(company))
   })

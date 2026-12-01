@@ -2,7 +2,7 @@ import { readD1ImportOriginals, planD1Import, createD1ImportJob, applyD1ImportBa
 import { authority } from '../access'
 import { load } from '../storage'
 import { recordChanges, type RecordChange } from '../timeline'
-import { duplicatesOf } from '../duplicates'
+import { batchDuplicates, duplicatesOf } from '../duplicates'
 import { fail, text, find, expectVersion, put, bump, event, newId, business, collections, type Context, type Row, type Collection, type State } from '../model'
 import { readBundle, mapping, MAPPING_VERSION, NAMESPACE, JOB_TARGET } from './servicem8'
 import { readCsv, columnMapping, CSV_NAMESPACE, CSV_MAPPING_VERSION } from './csv'
@@ -157,6 +157,7 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
   const unmappedFields = new Map<string, Set<string>>()
   const missingAttachments: { sourceId: string; name: string }[] = []
   const incoming: Row[] = []
+  const incomingSites = new Map<string, string[]>()
   let alreadyMovedIn = 0
   for (const [index, e] of p.entries.entries()) {
     if (already.has(e.identity)) alreadyMovedIn++
@@ -171,10 +172,18 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
       if (value.importedRecurrence?.unmapped) (unmappedFields.get(e.source.kind) ?? unmappedFields.set(e.source.kind, new Set()).get(e.source.kind)!).add(`recurrence: ${value.importedRecurrence.unmapped}`)
     }
     for (const u of e.unmapped) if (u.field) (unmappedFields.get(e.source.kind) ?? unmappedFields.set(e.source.kind, new Set()).get(e.source.kind)!).add(u.field)
-    if (!already.has(e.identity)) for (const effect of e.effects) if (effect.targetKind === 'customers') incoming.push(effect.value as Row)
+    if (!already.has(e.identity)) for (const effect of e.effects) {
+      const value = effect.value as Row
+      if (effect.targetKind === 'customers') incoming.push(value)
+      if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE && effect.targetKind === 'sites') {
+        const addresses = incomingSites.get(value.customerId) ?? []
+        addresses.push(value.address)
+        incomingSites.set(value.customerId, addresses)
+      }
+    }
     for (const attachment of records[index].missingAttachments) missingAttachments.push({ sourceId: e.source.sourceId, name: attachment.name })
   }
-  return { records, incoming, fingerprint: p.fingerprint, counts: p.counts, alreadyMovedIn, byKind, effects: p.counts.byKind, rejections, unmappedFields: Object.fromEntries([...unmappedFields].map(([k, v]) => [k, [...v].sort()])), missingAttachments, diagnostics: p.diagnostics.map(d => ({ severity: d.severity, code: d.code, message: d.message, sourceId: d.sourceId })) }
+  return { records, incoming, incomingSites, fingerprint: p.fingerprint, counts: p.counts, alreadyMovedIn, byKind, effects: p.counts.byKind, rejections, unmappedFields: Object.fromEntries([...unmappedFields].map(([k, v]) => [k, [...v].sort()])), missingAttachments, diagnostics: p.diagnostics.map(d => ({ severity: d.severity, code: d.code, message: d.message, sourceId: d.sourceId })) }
 }
 
 /** The dry run of a staged batch: what it would write, already moved in, rejected or unmapped. */
@@ -204,9 +213,12 @@ export async function stage(db: D1Database, c: Context, p: any) {
   const system = p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : p.format === 'jobber-clients' ? JOBBER_CLIENTS_SYSTEM : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
   const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system !== JOBBER_CLIENTS_SYSTEM ? { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) } : {}), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
-  const { incoming, ...reviewed } = await previewMoveIn(db, batch, authority(c.actor))
+  const { incoming, incomingSites, ...reviewed } = await previewMoveIn(db, batch, authority(c.actor))
   // CUST-005: incoming customers that share a phone, email or address with a Glove customer, for review before commit.
-  const possibleDuplicates = incoming.map(x => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: duplicatesOf(c.s, x) })).filter(x => x.duplicates.length)
+  const matches = system === JOBBER_CLIENTS_SYSTEM
+    ? batchDuplicates(c.s, incoming.map(customer => ({ customer, addresses: incomingSites.get(customer.id) ?? [] })))
+    : incoming.map(customer => duplicatesOf(c.s, customer))
+  const possibleDuplicates = incoming.map((x, i) => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: matches[i] })).filter(x => x.duplicates.length)
   put(c.s, 'imports', { ...batch, preview: { ...reviewed, possibleDuplicates }, fileSummary: systemOf(batch).read(batch, c.s).bundle.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) })
   event(c, { jobId: null, subjectKind: 'import', subjectId: batch.id, kind: 'import.previewed', summary: `${system} move-in previewed: ${reviewed.counts.input} source records (${reviewed.alreadyMovedIn} already moved in), ${reviewed.counts.effects} Glove records, ${reviewed.rejections.length} rejected, ${reviewed.missingAttachments.length} attachment${reviewed.missingAttachments.length === 1 ? '' : 's'} missing`, data: { fingerprint: reviewed.fingerprint } })
   const { files: _files, ...visible } = c.s.imports.find(i => i.id === batch.id)!
