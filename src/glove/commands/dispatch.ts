@@ -1,8 +1,9 @@
-import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, type Context, type Row } from '../model'
+import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, Problem, type Context, type Row, type State } from '../model'
 import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
 import { equipmentAt } from './equipment'
 import { branchIdOf, branchZone, sameBranch } from '../branches'
+import { recordBranch } from '../branch-access'
 import { priceTax } from '../sales-tax'
 import { checkDiscount, givenCents } from '../discounts'
 import { agreementVisits } from '../agreement-due'
@@ -16,6 +17,8 @@ import type { Handler } from './types'
 import { allow } from '../access'
 import { driveTimes, mapsKey, placed } from '../maps'
 import type { LatLng } from '../mercator'
+import { loggedCallCustomer, loggedCallTitle } from '../conversation'
+import { backorderParts, openJobOrders, partsNeeded, stockAtSlot, stockSource, stockSources } from '../stock'
 
 // An accepted quote becomes a job; a dispatcher books visits on it for a
 // technician in the business timezone. Every booking or change that collides
@@ -58,16 +61,16 @@ export function slot(c: Context, p: any): Slot {
  * ending by the new start; none, no drive) to the job's site joins their
  * booked minutes, and the fewest booked-plus-drive minutes wins.
  */
-export async function autoAssign(c: Context, job: Row, p: any, db: D1Database, travelFeasible = false): Promise<{ p: any; reason: string }> {
+export async function autoAssign(c: Context, job: Row, p: any, db: D1Database, travelFeasible = false, checks?: PublicBookingChecks): Promise<{ p: any; reason: string }> {
   if (p.technicianId !== 'auto') return { p, reason: '' }
   // A customer promise is input validation, independent of candidate availability.
   arrivalWindow(p.window, p.start)
   const booked = (id: string) => c.s.visits.filter(v => v.technicianId === id && v.status !== 'cancelled' && v.local.date === p.date).reduce((n, v) => n + (Date.parse(v.endAt) - Date.parse(v.startAt)) / 60_000, 0)
-  const free = c.s.technicians.filter(t => t.active).flatMap(t => {
+  const free = c.s.technicians.filter(t => t.active && !checks?.calendarUnavailable.has(t.id)).flatMap(t => {
     try { return conflicts(c, job, slot(c, { ...p, technicianId: t.id }), null).length ? [] : [t] } catch { return [] }
   })
   if (!free.length) fail('NO_TECHNICIAN', 'No technician is free without a conflict at that time; choose one and review the conflicts.', null)
-  const drives = travelFeasible ? await bookingTravel(c, db, job, p, free) : await driveFromPrevious(c, db, job, p, free)
+  const drives = travelFeasible ? await bookingTravel(c, db, job, p, free, checks) : await driveFromPrevious(c, db, job, p, free)
   const feasible = travelFeasible ? free.filter(t => drives?.has(t.id)) : free
   if (!feasible.length) fail('NO_TECHNICIAN', 'No technician can reach this visit and the following visit in time with verified travel.', null)
   const ranked = feasible.map(t => ({ t, minutes: booked(t.id), drive: drives?.get(t.id) ?? 0 })).sort((a, b) => a.minutes + a.drive - (b.minutes + b.drive) || a.t.name.localeCompare(b.t.name))
@@ -78,8 +81,15 @@ export async function autoAssign(c: Context, job: Row, p: any, db: D1Database, t
  * No adjacent visit needs no journey; the same site needs no relocation.
  * Unknown locations, missing connection and unavailable routes close that
  * candidate, while another eligible technician may still serve the window. */
-async function bookingTravel(c: Context, db: D1Database, job: Row, p: any, candidates: Row[]) {
-  const key = await mapsKey(db, c.s)
+export type PublicBookingChecks = {
+  calendarUnavailable: ReadonlySet<string>
+  mapsKey: string | null
+  routes: Map<string, Awaited<ReturnType<typeof driveTimes>>>
+}
+
+async function bookingTravel(c: Context, db: D1Database, job: Row, p: any, candidates: Row[], checks?: PublicBookingChecks) {
+  const key = checks ? checks.mapsKey : await mapsKey(db, c.s)
+  const routes = checks?.routes
   const result = new Map<string, number>()
   for (const technician of candidates) {
     const next = slot(c, { ...p, technicianId: technician.id })
@@ -98,7 +108,9 @@ async function bookingTravel(c: Context, db: D1Database, job: Row, p: any, candi
         legs.push({ from: inbound ? there : here, to: inbound ? here : there, inbound,
           available: inbound ? Date.parse(next.startAt) - Date.parse(visit.endAt) : Date.parse(visit.startAt) - Date.parse(next.endAt) })
       }
-      const times = legs.length ? await driveTimes(key!, legs) : []
+      const routeKey = JSON.stringify(legs.map(({ from, to }) => [from, to]))
+      const times = routes?.get(routeKey) ?? (legs.length ? await driveTimes(key!, legs).catch(() => []) : [])
+      routes?.set(routeKey, times)
       if (legs.some((leg, i) => !times[i] || times[i]!.seconds * 1000 > leg.available)) continue
       result.set(technician.id, legs.reduce((n, leg, i) => n + (leg.inbound ? times[i]!.seconds / 60 : 0), 0))
     } catch {
@@ -155,11 +167,27 @@ export function reviewed(found: { code: string; message: string }[], acknowledge
   return found
 }
 
+/** Project when an unfinished visit running past its booking will free its technician. */
+export function overrunFreeAt(s: State, visit: Row, at: number) {
+  const end = Date.parse(visit.endAt)
+  if (visit.status === 'cancelled' || visit.completion || end >= at) return null
+  if (!visit.arrival && !s.times.some(t => t.kind === 'job' && t.visitId === visit.id && !t.endAt)) return null
+  return at + Math.max(15 * 60_000, at - end)
+}
+
+export function delayedSlot(c: Context, next: Slot, visit: Row) {
+  const at = Date.parse(c.now), start = Date.parse(next.startAt)
+  return start < at || c.s.visits.some(v => v.id !== visit.id && v.technicianId === next.technicianId && v.local.date === next.local.date && (overrunFreeAt(c.s, v, at) ?? 0) > start)
+}
+
 export function book(c: Context, job: Row, next: Slot, acknowledge: unknown, reason: string, proposalId: string | null = null) {
   if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
   const found = conflicts(c, job, next, null)
   openSlotOnly(c, found)
-  const accepted = reviewed(found, acknowledge)
+  return recordBooking(c, job, next, reviewed(found, acknowledge), reason, proposalId)
+}
+
+function recordBooking(c: Context, job: Row, next: Slot, accepted: ReturnType<typeof reviewed>, reason: string, proposalId: string | null = null) {
   const tech = find(c.s, 'technicians', next.technicianId), grantId = c.grant?.id ?? null
   const visit = put(c.s, 'visits', { id: newId(), version: 1, createdAt: c.now, jobId: job.id, ...next, status: 'booked', assignments: [{ ...next, by: who(c), at: c.now, reason, reviewedConflicts: accepted, proposalId, grantId }], arrival: null, completion: null, lateEvidence: [] })
   event(c, { jobId: job.id, subjectKind: 'visit', subjectId: visit.id, kind: 'visit.booked', summary: `${job.number} booked for ${tech.name} ${dayLabel(next.local.date)} ${wallRange(next.local.start, next.local.end)}${windowLabel(next)}${reason.startsWith('Assigned automatically') ? `; ${reason.split('; ')[0].toLowerCase()}` : ''}${accepted.length ? ` after reviewing ${accepted.length} conflict${accepted.length === 1 ? '' : 's'}` : ''}${c.grant ? ` by ${c.actor.name} under the owner's grant to ${grantLabel(c.s, c.grant)}` : ''}`, data: { reviewedConflicts: accepted, proposalId, grantId } })
@@ -176,14 +204,20 @@ function callbackEvent(c: Context, job: Row) {
 }
 
 /**
- * BOOK-005: a service call is a job made straight from a request or the
- * customer record, with zero or more lines (a diagnostic or trip fee); none of
+ * BOOK-005: a service call is a job made straight from a request, logged call
+ * or customer record, with zero or more lines (a diagnostic or trip fee); none of
  * its prices counts as approved until its invoice revision is approved.
  */
 function serviceCall(c: Context, p: any) {
   const enquiry = p.enquiryId ? find(c.s, 'enquiries', p.enquiryId) : null
-  const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
+  const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId)
+  if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider)) fail('CALL', 'Choose an inbound call logged in Conversation.')
+  const callCustomer = call ? loggedCallCustomer(c.s, call) : null
+  const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? callCustomer?.id), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
   if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')
+  if (callCustomer && callCustomer.id !== customer.id) fail('CUSTOMER', 'Choose the current customer on the logged call.')
+  if (call && recordBranch(c.s, call) !== branchIdOf(c.s, site)) fail('BRANCH', 'Choose a site in the same branch as the logged call.')
+  if (call?.jobId) fail('DUPLICATE', 'This call is already linked to a job.', { jobId: call.jobId })
   if (enquiry && enquiry.customerId !== customer.id) fail('ENQUIRY', 'That request belongs to another customer.')
   if (enquiry && ['won', 'lost'].includes(enquiry.status)) fail('ENQUIRY_STATE', `This request is already ${enquiry.status}.`)
   // PLAN-002: an included visit under an agreement is booked at $0.00 for the plan's service; any other service call for a member takes the member discount.
@@ -199,9 +233,12 @@ function serviceCall(c: Context, p: any) {
   // AGENT-006: a service call can name the site's equipment the customer is calling about.
   const equipmentIds = Array.isArray(p.equipmentIds) ? [...new Set(p.equipmentIds.map((id: unknown) => equipmentAt(c, { ...site, siteId: site.id }, id).id))] as string[] : []
   const serviceForms = formsFor(c.s, priced.map(l => l.serviceId).filter((id): id is string => !!id), equipmentIds), forms = agreement ? [...serviceForms, ...planForms(c.s, agreement, serviceForms)] : serviceForms
-  const job = put(c.s, 'jobs', withCallback(c, { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'job', branchIdOf(c.s, site)), branchId: branchIdOf(c.s, site), quoteId: null, quoteRevision: null, customerId: customer.id, siteId: site.id, title: text(p.title ?? enquiry?.description?.slice(0, 120), 'title', { max: 200 }), lines: priced, totals, checklist, forms, equipmentIds, status: 'open', source: null, serviceCall: { enquiryId: enquiry?.id ?? null, by: who(c), at: c.now }, discount, agreementId: agreement?.id ?? null, ...(agreement ? { agreementVisitIndex: agreementIndex } : {}) }))
+  const title = text(p.title ?? (call ? loggedCallTitle(call.text) : enquiry?.description?.slice(0, 120)), 'title', { max: 200 })
+  const callSource = call ? { callId: call.id } : {}
+  const job = put(c.s, 'jobs', withCallback(c, { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'job', branchIdOf(c.s, site)), branchId: branchIdOf(c.s, site), quoteId: null, quoteRevision: null, customerId: customer.id, siteId: site.id, title, lines: priced, totals, checklist, forms, equipmentIds, status: 'open', source: null, serviceCall: { enquiryId: enquiry?.id ?? null, ...callSource, by: who(c), at: c.now }, discount, agreementId: agreement?.id ?? null, ...(agreement ? { agreementVisitIndex: agreementIndex } : {}) }))
   if (enquiry) bump(c.s, 'enquiries', enquiry, { status: 'won', stageAt: c.now, wonAt: c.now, wonJobId: job.id })
-  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.created', summary: `${job.number} created as a service call without a quote by ${c.actor.name}${priced.length ? ` with ${priced.map(l => l.description).join(', ')}` : ''}; no price is approved until its invoice is`, data: { serviceCall: true, enquiryId: enquiry?.id ?? null } })
+  if (call) bump(c.s, 'conversations', call, { jobId: job.id })
+  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.created', summary: `${job.number} created as a service call without a quote${call ? ' from a logged inbound call' : ''} by ${c.actor.name}${priced.length ? ` with ${priced.map(l => l.description).join(', ')}` : ''}; no price is approved until its invoice is`, data: { serviceCall: true, enquiryId: enquiry?.id ?? null, ...callSource } })
   callbackEvent(c, job)
   return job
 }
@@ -220,13 +257,23 @@ const uniq = (found: { code: string; message: string }[]) => found.filter((f, i)
 
 /** DISP-007, DISP-013, DISP-014: a crew books one visit per active member at the same time, in one command, after one review of every member's conflicts. */
 function bookCrew(c: Context, job: Row, p: any) {
+  if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
   const crew = find(c.s, 'crews', p.crewId)
-  const slots = crew.memberIds.map((technicianId: string) => slot(c, { ...p, technicianId }))
-  const found = uniq(slots.flatMap((next: Slot) => conflicts(c, job, next, null)))
+  const memberIds: string[] = crew.memberIds
+  const members = memberIds.map(technicianId => {
+    const next = slot(c, { ...p, technicianId })
+    // Overlaps already identify one visit, while a branch warning applies to the whole crew.
+    const warnings = conflicts(c, job, next, null).map(({ code, message }) => ({
+      code: code.startsWith('overlap:') || code.startsWith('branch-area:') ? code : `member:${technicianId}:${code}`,
+      message,
+    }))
+    return { next, warnings }
+  })
+  const found = uniq(members.flatMap(member => member.warnings))
   openSlotOnly(c, found)
   reviewed(found, p.acknowledge)
   const reason = text(p.reason, 'reason', { optional: true, max: 500 }), groupId = newId()
-  const visits = slots.map((next: Slot) => bump(c.s, 'visits', book(c, job, next, p.acknowledge, reason), { crew: { crewId: crew.id, name: crew.name, groupId } }))
+  const visits = members.map(({ next, warnings }) => bump(c.s, 'visits', recordBooking(c, job, next, warnings, reason), { crew: { crewId: crew.id, name: crew.name, groupId } }))
   return { id: groupId, crewId: crew.id, visits }
 }
 
@@ -240,6 +287,7 @@ export const dispatch: Handler = async (c, type, p, db) => {
   } else allow(c.actor, type)
   switch (type) {
     case 'job.create': {
+      if (p.callId !== undefined && (p.enquiryId !== undefined || p.quoteId !== undefined)) fail('INPUT', 'Choose the logged call as the only source for this job.', { field: 'callId' }, 400)
       if (p.quoteId === undefined) return serviceCall(c, p)
       if (c.actor.role === 'office') fail('FORBIDDEN', 'The office makes service calls; a job from an accepted quote is the dispatcher\'s.', { type, role: c.actor.role }, 403)
       const quote = find(c.s, 'quotes', p.quoteId)
@@ -351,11 +399,24 @@ export const dispatch: Handler = async (c, type, p, db) => {
  * (DISP-006), keeps that window; any other move drops it and is labelled
  * "customer not yet asked" until the customer confirms (COMM-002/COMM-005).
  */
-function moveSlot(c: Context, visit: Row, plan: { technicianId: string; date: string; start: string; end: string; window?: { start: string; end: string } | null }) {
+export function moveSlot(c: Context, visit: Row, plan: { technicianId: string; date: string; start: string; end: string; window?: { start: string; end: string } | null }) {
   const keeps = (plan.start === visit.local.start && plan.date === visit.local.date) || (!!visit.arrivalWindow && plan.date === visit.local.date && plan.start >= visit.arrivalWindow.start && plan.start <= visit.arrivalWindow.end)
   const next = slot(c, { technicianId: plan.technicianId, date: plan.date, start: plan.start, end: plan.end, window: plan.window !== undefined ? plan.window : keeps ? visit.arrivalWindow : null })
   const sameWindow = next.arrivalWindow?.start === visit.arrivalWindow?.start && next.arrivalWindow?.end === visit.arrivalWindow?.end
-  return { next, customer: keeps && sameWindow ? 'unchanged' : 'customer not yet asked' }
+  return { next, customer: keeps && sameWindow ? 'unchanged' as const : 'customer not yet asked' as const }
+}
+
+export const slotDuration = (visit: Row | Slot) => Date.parse(visit.endAt) - Date.parse(visit.startAt)
+
+function requireStockedSlot(c: Context, visit: Row, job: Row, next: Slot, found: ReturnType<typeof conflicts>, locationId: string, need: Map<string, number>, expectedKind?: 'van' | 'warehouse') {
+  if (visit.crew) fail('VISIT_STATE', 'Rebook this crew together on the board.')
+  if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
+  if (slotDuration(next) !== slotDuration(visit)) fail('SLOT_UNAVAILABLE', 'The stocked slot must keep the original visit duration.')
+  if (found.length || delayedSlot(c, next, visit)) fail('SLOT_UNAVAILABLE', 'That slot is no longer clear. Find another stocked slot on Dispatch.', { conflicts: found })
+  const tech = find(c.s, 'technicians', next.technicianId)
+  const source = stockSources(c.s, tech, need).find(l => l.id === locationId && (!expectedKind || l.kind === expectedKind) && stockAtSlot(c.s, l, job, next, need))
+  if (!source) return fail('STOCK', 'The proposed location no longer has enough parts. Find another stocked slot on Dispatch.')
+  return { ...stockSource(source), parts: Object.fromEntries(need) }
 }
 
 function prepareMove(c: Context, p: any) {
@@ -363,20 +424,49 @@ function prepareMove(c: Context, p: any) {
   if (visit.status !== 'booked' || visit.arrival) fail('VISIT_STATE', 'Only a booked visit not yet arrived is moved around a delay.')
   const job = find(c.s, 'jobs', visit.jobId), plan = { technicianId: p.plan?.technicianId, date: p.plan?.date ?? visit.local.date, start: p.plan?.start, end: p.plan?.end, ...(p.plan?.window !== undefined ? { window: p.plan.window } : {}) }
   const { next, customer } = moveSlot(c, visit, plan)
+  const found = conflicts(c, job, next, visit)
+  let stock
+  if (p.stockLocationId !== undefined) {
+    expectVersion(visit, p.visitVersion)
+    const need = backorderParts(c.s, job, openJobOrders(c.s, job.id))
+    if (!need.size) fail('PO_STATE', 'This visit no longer has an outstanding parts order.')
+    if (next.technicianId === visit.technicianId && next.startAt === visit.startAt) fail('SLOT_UNAVAILABLE', 'Choose a different slot or technician for this visit.')
+    stock = requireStockedSlot(c, visit, job, next, found, text(p.stockLocationId, 'stockLocationId', { max: 100 }), need)
+  }
   const evidence = Array.isArray(p.evidence) ? p.evidence.slice(0, 20).map((e: unknown, i: number) => text(e, `evidence[${i}]`, { max: 500 })) : []
-  const row = put(c.s, 'proposals', { id: newId(), version: 1, createdAt: c.now, kind: 'move', status: 'pending', jobId: job.id, visitId: visit.id, visitVersion: visit.version, plan: { jobId: job.id, technicianId: next.technicianId, ...next.local, ...(plan.window !== undefined ? { window: next.arrivalWindow ?? null } : {}) }, customer, rationale: text(p.rationale, 'rationale', { max: 2000 }), evidence, preparedBy: who(c), conflictsWhenPrepared: conflicts(c, job, next, visit) })
-  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.prepared', summary: `${c.actor.name} (${c.actor.role}) proposed moving ${job.number} from ${find(c.s, 'technicians', visit.technicianId).name} ${wallTime(visit.local.start)} to ${find(c.s, 'technicians', next.technicianId).name} ${dayLabel(next.local.date)} ${wallRange(next.local.start, next.local.end)}; ${customer === 'unchanged' ? 'the customer\'s window is kept' : 'customer not yet asked'}; waiting for approval`, data: { visitId: visit.id, customer } })
+  const row = put(c.s, 'proposals', { id: newId(), version: 1, createdAt: c.now, kind: 'move', status: 'pending', jobId: job.id, visitId: visit.id, visitVersion: visit.version, plan: { jobId: job.id, technicianId: next.technicianId, ...next.local, ...(plan.window !== undefined ? { window: next.arrivalWindow ?? null } : {}) }, customer, rationale: text(p.rationale, 'rationale', { max: 2000 }), evidence, preparedBy: who(c), conflictsWhenPrepared: found, ...(stock ? { stock } : {}) })
+  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.prepared', summary: `${c.actor.name} (${c.actor.role}) proposed moving ${job.number} from ${find(c.s, 'technicians', visit.technicianId).name} ${wallTime(visit.local.start)} to ${find(c.s, 'technicians', next.technicianId).name} ${dayLabel(next.local.date)} ${wallRange(next.local.start, next.local.end)}; ${customer === 'unchanged' ? 'the customer\'s window is kept' : 'customer not yet asked'}; waiting for approval`, data: { visitId: visit.id, customer, ...(stock ? { stock } : {}) } })
   return row
 }
 
 function approveMove(c: Context, proposal: Row, job: Row, acknowledge: unknown) {
   const visit = find(c.s, 'visits', proposal.visitId)
   if (visit.version !== proposal.visitVersion) fail('STALE', 'The visit changed after this proposal was prepared; prepare a new one.', { visit })
+  try {
+    return applyMove(c, proposal, job, visit, acknowledge)
+  } catch (error) {
+    if (proposal.stock && error instanceof Problem && ['TECHNICIAN', 'TIME', 'BRANCH', 'ELIGIBILITY'].includes(error.code)) {
+      fail('SLOT_UNAVAILABLE', error.message, error.details)
+    }
+    throw error
+  }
+}
+
+function applyMove(c: Context, proposal: Row, job: Row, visit: Row, acknowledge: unknown) {
   const { next, customer } = moveSlot(c, visit, proposal.plan)
-  const accepted = reviewed(conflicts(c, job, next, visit), acknowledge)
+  const found = conflicts(c, job, next, visit)
+  if (proposal.stock) {
+    if (next.local.timezone !== proposal.plan.timezone) fail('SLOT_UNAVAILABLE', 'The booking time zone changed. Find another stocked slot on Dispatch.')
+    const current = backorderParts(c.s, job, openJobOrders(c.s, job.id))
+    const need = new Map(Object.entries<number>(proposal.stock.parts))
+    for (const [id, q] of partsNeeded(c.s, job)) current.set(id, Math.max(current.get(id) ?? 0, q))
+    for (const [id, q] of current) need.set(id, Math.max(need.get(id) ?? 0, q))
+    requireStockedSlot(c, visit, job, next, found, proposal.stock.locationId, need, proposal.stock.kind)
+  }
+  const accepted = reviewed(found, acknowledge)
   const moved = change(c, visit, next, accepted, `Approved delay proposal from ${proposal.preparedBy.name}${customer === 'unchanged' ? '' : '; customer not yet asked'}`)
   const row = bump(c.s, 'proposals', proposal, { status: 'approved', decidedAt: c.now })
   approval(c, 'proposal', row, `Move ${job.number} → ${dayLabel(moved.local.date)} ${moved.local.start}`, proposal.version, proposal.preparedBy, 'approved')
-  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.approved', summary: `${c.actor.name} approved ${proposal.preparedBy.name}'s proposal to move ${job.number}`, data: { visitId: visit.id, customer } })
+  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.approved', summary: `${c.actor.name} approved ${proposal.preparedBy.name}'s proposal to move ${job.number}`, data: { visitId: visit.id, customer, ...(proposal.stock ? { stockLocationId: proposal.stock.locationId } : {}) } })
   return row
 }

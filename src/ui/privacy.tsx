@@ -29,6 +29,7 @@ export function CustomerPrivacy({ s, run, customer }: { s: Glove; run: Run; cust
           <ul>{Object.entries(preview.counts).filter(([, n]) => Number(n) > 0).map(([store, n]) => <li key={store}>{storeLabel[store] ?? store.replace(/([A-Z])/g, ' $1')}: {String(n)} affected records</li>)}</ul>
           <h3>Shared originals withdrawn</h3>
           {preview.sharedOriginals.length ? <ul>{preview.sharedOriginals.map((a: Rec) => <li key={a.jobId + a.sha256}>{a.name}: {a.peers} peer customers affected</li>)}</ul> : <p>No shared originals.</p>}
+          {preview.stagedWorkbooks?.length > 0 && <><h3>Workbook previews withdrawn</h3><ul>{preview.stagedWorkbooks.map((b: Rec) => <li key={b.batchId}>{b.name}</li>)}</ul></>}
           <section aria-label="Shared signed copies withdrawn"><h3>Shared signed copies withdrawn</h3>
             {preview.sharedSignedCopies?.length ? <><p>The peer quotes remain accepted. Their immutable signed copies and signature evidence will be withdrawn because those copies contain personal data covered by this erasure request.</p><ul>{preview.sharedSignedCopies.map((copy: Rec) => <li key={`${copy.quoteId}:${copy.revision}`}><strong>{copy.name}</strong> · {copy.peers} peer customer{copy.peers === 1 ? '' : 's'} affected<p>{copy.reason}</p><small>Signed copy SHA-256: {copy.sha256}</small></li>)}</ul></> : <p>No shared signed copies.</p>}
           </section>

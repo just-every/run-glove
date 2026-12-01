@@ -10,12 +10,44 @@ import { connectMail, receipt, textOf, deliveryIdOf } from '../fixtures/mail-pro
 import { exportedFixture } from '../fixtures/movein.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { installation, assertTrail, mailEvents, postEvents } from './harness.mjs'
+import { installation, assertTrail, business, mailEvents, postEvents } from './harness.mjs'
+import { paidInvoice } from '../fixtures/payment-journey.mjs'
 import { parseCsv } from '../../src/glove/csv-format.ts'
 
 const monthsBefore = (date, n) => { const [y, m, d] = date.split('-').map(Number), t = y * 12 + m - 1 - n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}-${String(Math.min(d, 28)).padStart(2, '0')}` }
 
 test('PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, used, discounted, counted due, reported and segmented', async t => {
+  await scenario(t, 'Checkout requires explicit acceptance, current plan terms and access to the invoice', async t => {
+    const h = await installation({ at: '2026-11-09T20:00:00Z' })
+    t.after(() => h.close())
+    const b = await business(h, { currency: 'USD' })
+    const invoice = await paidInvoice(h, b, '2026-10-20')
+    const terms = { name: 'Comfort Club', price: '228.00', termMonths: 12, includedVisits: 2, visitServiceId: b.service.id }
+    const plan = await h.command('plan.save', terms)
+    const payload = { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted: true }
+    await b.dispatcher.run('agreement.enrollCheckout', payload, { error: 'FORBIDDEN' })
+    const branch = await h.command('branch.save', { name: 'Other branch', prefix: 'OTHER', timezone: 'UTC', zips: [] })
+    const limited = await h.person('Branch Office', 'office')
+    await h.command('branch.limit', { operatorId: limited.id, branchId: branch.id })
+    await limited.run('agreement.enrollCheckout', payload, { error: 'NOT_FOUND' })
+    await b.office.run('agreement.enrollCheckout', { ...payload, accepted: false }, { error: 'INPUT' })
+    const revised = await h.command('plan.save', { ...terms, id: plan.id, version: plan.version, price: '240.00' })
+    await b.office.run('agreement.enrollCheckout', payload, { error: 'STALE' })
+    assert.deepEqual((await b.office.state()).agreements, [])
+    const acceptance = { ...payload, planVersion: revised.version }
+    const enrollment = await b.office.run('agreement.enrollCheckout', acceptance)
+    assert.equal(enrollment.plan.price, '240.00')
+    assert.equal(enrollment.planVersion, revised.version)
+    assert.equal(enrollment.invoiceId, invoice.id)
+    assert.equal(enrollment.siteId, b.site.id)
+    assert.equal(enrollment.startDate, '2026-11-10', 'checkout uses the business date across UTC midnight')
+    const next = await h.command('plan.save', { ...terms, id: plan.id, version: revised.version, price: '252.00' })
+    await b.office.run('agreement.enrollCheckout', { ...acceptance, planVersion: next.version }, { error: 'AGREEMENT' })
+    await limited.run('agreement.enrollCheckout', acceptance, { error: 'NOT_FOUND' })
+    assert.deepEqual(await b.office.run('agreement.enrollCheckout', acceptance), enrollment, 'retry returns the originally accepted terms after a plan edit')
+    assert.deepEqual((await b.office.state()).agreements, [enrollment])
+    assert.deepEqual((await b.office.state()).payments, [])
+  })
   await scenario(t, 'PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, used, discounted, counted due, reported and segmented', async (t) => {
   // UTC is November 6; the business is still on November 5.
   const at = '2026-11-06T00:30:00.000Z'
@@ -539,6 +571,7 @@ test('PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, us
   }
 
 })
+  await scenario(t, 'PLAN-003 office records renewal terms and cron creates one successor, preserving old visits', renewalEvidence)
 })
 
 // Extend the existing included-visit completion flow without another registration.
@@ -857,4 +890,107 @@ async function interruptedBooking() {
     const completeTrail = await assertTrail(h, ['job.completed'])
     assert.equal(completeTrail.activity.filter(e => e.kind === 'visit.booked' && e.commandId === commandId).length, 1)
   } finally { await h.close() }
+}
+
+async function renewalEvidence(t) {
+  const h = await installation({ at: '2030-02-25T18:00:00Z' })
+  t.after(() => h.close())
+  await h.command('business.save', { name: 'Renewal Heating', timezone: 'America/Chicago' })
+  const branch = await h.command('branch.save', { name: 'East', prefix: 'EAS', timezone: 'UTC', zips: [] })
+  const service = await h.command('service.save', { code: 'TUNE', name: 'Tune-up', unitPrice: '120.00', tax: 'FREE' })
+  const plan = await h.command('plan.save', { name: 'Comfort Club', price: '180.00', termMonths: 2, includedVisits: 2, visitServiceId: service.id })
+  const office = await h.person('Renewal Office', 'office'), viewer = await h.person('Renewal Viewer', 'viewer')
+  await h.command('branch.limit', { operatorId: office.id, branchId: 'main' })
+
+  const sell = async (name, branchId) => {
+    const customer = await h.command('customer.save', { name })
+    const site = await h.command('site.save', { customerId: customer.id, address: '10 Service Street', ...(branchId ? { branchId } : {}) })
+    const a = await h.command('agreement.sell', { customerId: customer.id, siteId: site.id, planId: plan.id, via: 'phone', startDate: '2030-01-01' })
+    return { a, customer, site }
+  }
+  const { a, customer, site } = await sell('Renewing Member')
+  const { a: cancelled } = await sell('Cancelling Member')
+  const { a: unconfirmed } = await sell('Unconfirmed Member')
+  const { a: outside } = await sell('Other Branch Member', branch.id)
+  const { a: conflict, customer: conflictCustomer, site: conflictSite } = await sell('Member With Replacement')
+  const { a: ended } = await sell('Ending Member')
+  const read = async (path, as) => {
+    const r = await h.request(`/api/glove/${path}`, { as })
+    assert.equal(r.status, 200, await r.clone().text())
+    return r.json()
+  }
+  const upcoming = () => read('agreements?upcoming=1', office.cookie)
+  const member = () => read(`agreements?customerId=${customer.id}`, office.cookie)
+  const evidence = { authorizedOn: '2030-02-24', authorizationReference: 'Customer approved the same terms by phone', noticeSentOn: '2030-02-20', noticeReference: 'Term and price notice mailed' }
+  const payload = agreement => ({ agreementId: agreement.id, version: agreement.version, ...evidence })
+  assert.deepEqual((await upcoming()).agreements.map(r => r.id).sort(), [a.id, cancelled.id, unconfirmed.id, conflict.id, ended.id].sort())
+  assert.equal((await member()).agreements[0].nextTerm.status, 'needsRecords')
+  await viewer.run('agreement.renewalRecord', payload(a), { error: 'FORBIDDEN' })
+  await office.run('agreement.renewalRecord', payload(outside), { error: 'NOT_FOUND' })
+  const unsigned = await h.request('/api/glove/commands', { method: 'POST', as: '', body: { commandId: crypto.randomUUID(), type: 'agreement.renewalRecord', payload: payload(a) } })
+  assert.equal(unsigned.status, 401)
+  for (const invalid of [{ noticeSentOn: undefined }, { noticeSentOn: '2030-02-30' }, { noticeSentOn: '2030-02-26' }, { authorizationReference: '' }]) {
+    await office.run('agreement.renewalRecord', { ...payload(a), ...invalid }, { error: 'INPUT' })
+  }
+  const record = agreement => office.run('agreement.renewalRecord', payload(agreement))
+  const scheduled = await record(a)
+  assert.equal(scheduled.renewal.recordedBy.id, office.id)
+  assert.equal((await member()).agreements[0].nextTerm.status, 'scheduled')
+  const cancel = { agreementId: cancelled.id, version: cancelled.version, reason: 'Customer declined the next term' }
+  const toCancel = await record(cancelled)
+  await office.run('agreement.renewalCancel', cancel, { error: 'STALE' })
+  const cancelledRow = await office.run('agreement.renewalCancel', { ...cancel, version: toCancel.version })
+  assert.equal(cancelledRow.endedAt, null, 'cancellation leaves the current term in place')
+  await record(conflict)
+  const pendingEnd = await record(ended)
+  await office.run('agreement.end', { agreementId: pendingEnd.id, version: pendingEnd.version, reason: 'Customer requested immediate end' })
+  await h.command('plan.save', { ...plan, price: '240.00', includedVisits: 1 })
+  await h.command('agreement.sell', { customerId: conflictCustomer.id, siteId: conflictSite.id, planId: plan.id, via: 'phone', startDate: '2030-03-01' })
+  const current = await upcoming()
+  assert.equal(current.agreements.find(r => r.id === conflict.id).nextTerm.status, 'blocked')
+  assert.equal(current.agreements.some(r => r.id === cancelled.id), false)
+
+  const early = '2030-03-01T05:59:59Z', boundary = '2030-03-01T06:00:00Z'
+  await h.setTime(early)
+  await office.run('agreement.renewalRecord', { ...payload(unconfirmed), noticeSentOn: '2030-02-28' }, { error: 'INPUT' })
+  await h.scheduled(early)
+  assert.equal((await member()).today, '2030-02-28')
+  assert.equal((await member()).agreements.length, 1, 'UTC midnight is too early in the business time zone')
+  const oldDue = (await read('due-visits')).visits.filter(v => v.agreementId === a.id)
+  assert.deepEqual(oldDue.map(v => v.due), ['2030-01-01', '2030-02-01'])
+  await h.setTime(boundary)
+  await Promise.all([h.scheduled(boundary), h.scheduled(boundary)])
+  await h.restart()
+  await h.scheduled(boundary)
+  await office.run('agreement.renewalRecord', payload(unconfirmed), { error: 'RENEWAL' })
+
+  const rows = (await read('agreements')).agreements
+  const successors = rows.filter(r => r.renewedFromId)
+  assert.equal(successors.length, 1, 'cancellation, lack of evidence, term ending and an overlap create no successor')
+  const [next] = successors
+  assert.deepEqual([next.renewedFromId, next.startDate, next.endDate, next.active, next.plan, next.renewal], [a.id, '2030-03-01', '2030-04-30', true, a.plan, undefined])
+  const previous = rows.find(r => r.id === a.id)
+  assert.deepEqual([previous.active, previous.renewal.successorId, previous.nextTerm.status], [false, next.id, 'renewed'])
+  assert.deepEqual((await member()).agreements.map(r => r.id).sort(), [a.id, next.id].sort())
+  const due = (await read('due-visits')).visits
+  assert.deepEqual(due.filter(v => v.agreementId === a.id), oldDue, 'every outstanding old visit keeps its identity and due date')
+  assert.deepEqual(due.filter(v => v.agreementId === next.id).map(v => v.due), ['2030-03-01'])
+  const oldVisit = oldDue[0]
+  const jobPayload = { customerId: customer.id, siteId: site.id, agreementId: a.id, title: 'Outstanding tune-up' }
+  await office.run('job.create', jobPayload, { error: 'AGREEMENT' })
+  const job = await office.run('job.create', { ...jobPayload, agreementVisitIndex: oldVisit.index })
+  assert.deepEqual([job.agreementId, job.agreementVisitIndex, job.totals.total], [a.id, oldVisit.index, '0.00'])
+  await office.run('job.create', { ...jobPayload, agreementVisitIndex: oldVisit.index }, { error: 'ENTITLEMENT' })
+  const tech = await h.command('technician.save', { name: 'Renewal Technician' })
+  const booking = await office.run('visit.book', { jobId: job.id, technicianId: tech.id, date: '2030-03-01', start: '09:00', end: '09:30' })
+  const afterBooking = (await read('due-visits', office.cookie)).visits
+  assert.deepEqual(afterBooking.find(v => v.id === oldVisit.id), { ...oldVisit, jobId: job.id, visitId: booking.id, booked: true })
+  assert.deepEqual(afterBooking.filter(v => v.agreementId === next.id), due.filter(v => v.agreementId === next.id), 'booking old work leaves the next term untouched')
+  assert.equal((await read(`documents/agreement/${next.id}`)).status, 'renewed')
+  assert.ok((await read(`sites/${site.id}/history`)).entries.some(e => e.id === next.id && e.status === 'renewed'))
+  assert.equal((await read('reports/agreements.json?from=2030-03-01&to=2030-03-01')).sold, 0)
+  const { activity } = await assertTrail(h, ['agreement.renewalRecorded', 'agreement.renewalCancelled', 'agreement.renewed'])
+  assert.deepEqual(activity.filter(e => e.kind === 'agreement.renewed').map(e => [e.subjectId, e.actorRole]), [[next.id, 'system']])
+  const state = await h.state()
+  assert.deepEqual([state.invoices.length, state.payments.length, state.messages.length], [0, 0, 0])
 }

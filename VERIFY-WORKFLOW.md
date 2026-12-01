@@ -7,15 +7,16 @@ preserving product checks, package pins and the stable `verify` aggregate.
 
 | Entry | Coverage |
 | --- | --- |
-| Branch push, pull request, Verify dispatch | Push shards, unless qualified reuse or light coverage applies |
+| Branch push, Verify dispatch | Push shards, unless qualified reuse or light coverage applies |
 | Monday and Thursday schedule | Nightly shards only |
 | Release tag beginning with `v` | Every push and nightly shard, always |
 | Nightly journeys dispatch | Every push and nightly shard |
 
-Verify retains unrestricted branch pushes and pull requests. Main's concurrency
+Branch pushes are Glove's sole automatic Verify trigger for branch commits.
+The release-tag and scheduled workflows remain independent. Main's concurrency
 key contains its run ID, so main runs cannot replace one another. Other refs
-cancel superseded runs. Event names separate PR planning from its branch push
-producer and separate scheduled and manual runs.
+cancel superseded runs. Event names separate push, scheduled and manual runs.
+Full verification checks the test inventory before building the app.
 
 The workflows use Ubuntu 24.04. Keep that image and the edition's exact Node,
 pnpm and frozen lockfile pins. The final aggregate requires successful planning
@@ -57,14 +58,6 @@ Light and reused runs do not produce it. Tags cannot produce it. Reuse requires
 that proof, successful planning, every required push shard and the successful
 aggregate from the latest attempt. A green aggregate with skipped tests alone
 proves nothing. Skipped optional jobs are permitted; required jobs must succeed.
-
-A same-repository PR waits for its head branch's producer for a bounded period
-within the existing planning deadline. Missing or inaccessible evidence, lookup
-errors, a failed or cancelled producer, or an expired wait selects full coverage.
-Fork PRs run fully. The API run identity, PR head SHA and runner's tested merge
-SHA are handled separately. Both commits must be identifiable and have equal
-Git trees before head-push evidence can replace integration testing. A different
-or ambiguous merge tree runs fully.
 
 A child with one direct parent can reuse that parent's newest full push proof
 only when their Git trees match. The planner never searches earlier ancestors.

@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { X509Certificate } from 'node:crypto'
@@ -59,6 +60,12 @@ const rows = async (h, table) => (await h.db.prepare(`SELECT * FROM ${table} ORD
 // Each registration qualifies one clause point through the production commands
 // and callback route; certificates and responses are faked only at the SNS edge.
 test('COMM-017 point 1: owner pins reject malformed sources and reconnect withdraws old pins', async t => {
+  await scenario(t, 'COMM-017 point 1: owner pins reject malformed sources and reconnect withdraws old pins', pinSendingSources)
+  await scenario(t, 'COMM-017 point 2: signatures, certificate URL custody, redirects and bounded cache', verifySignatureAndCertificates)
+  await scenario(t, 'COMM-017 point 3: exact timestamp boundaries accept and one second beyond refuses', boundEventTimestamps)
+})
+
+async function pinSendingSources(t) {
   const f = await fixture(t), { h, now, send, signed } = f
   const m = await send(), payload = outcome(m, iso(now))
   for (const change of [{ region: 'us-east-1.evil' }, { region: 'https://us-east-1' }, { topicArn: pins.topicArn.replace('us-east-1', 'us-west-2') }, { topicArn: 'not-an-arn' }, { configurationSet: 'bad set' }, { configurationSet: ['bad', 'set'].join('/') }]) {
@@ -82,9 +89,9 @@ test('COMM-017 point 1: owner pins reject malformed sources and reconnect withdr
   await refused(f, newSigned(outcome(second, iso(now))))
   await accepted(f, newSigned(outcome(second, iso(now), 'Delivery', {}, next)))
   assert.equal((await h.state()).messageStates[second.id].status, 'delivered')
-})
+}
 
-test('COMM-017 point 2: signatures, certificate URL custody, redirects and bounded cache', async t => {
+async function verifySignatureAndCertificates(t) {
   const f = await fixture(t), { h, signer, now, send, signed } = f
   const payload = outcome(await send(), iso(now))
   const mismatch = signed(payload); mismatch.headers['x-amz-sns-message-type'] = 'SubscriptionConfirmation'
@@ -127,9 +134,9 @@ test('COMM-017 point 2: signatures, certificate URL custody, redirects and bound
   await h.setTime(iso(expires + 1_000))
   await accepted(f, replacement.signed(payload, { SigningCertURL: short.certUrl, Timestamp: iso(expires + 1_000) }))
   assert.equal(h.email.fetches.length, fetched + 1, 'shorter certificate validity ends cache reuse')
-})
+}
 
-test('COMM-017 point 3: exact timestamp boundaries accept and one second beyond refuses', async t => {
+async function boundEventTimestamps(t) {
   const f = await fixture(t)
   for (const offset of [-3_600_000, 300_000]) {
     const message = await f.send(), payload = outcome(message, iso(f.now))
@@ -138,9 +145,15 @@ test('COMM-017 point 3: exact timestamp boundaries accept and one second beyond 
   }
   const payload = outcome(await f.send(), iso(f.now))
   for (const offset of [-3_601_000, 301_000]) await refused(f, f.signed(payload, { Timestamp: iso(f.now + offset) }), { noFetch: true })
-})
+}
 
 test('COMM-017 point 4: signed configuration and delivery tags bind every SES send', async t => {
+  await scenario(t, 'COMM-017 point 4: signed configuration and delivery tags bind every SES send', bindSendingTags)
+  await scenario(t, 'COMM-017 point 5: SNS and SES replays apply once and changed-body reuse refuses', enforceCallbackReplay)
+  await scenario(t, 'COMM-017 point 8: every SES outcome retains exact state and secret-free facts across Worker restart', preserveOutcomesAfterRestart)
+})
+
+async function bindSendingTags(t) {
   const f = await fixture(t), { h, send, now, signed } = f
   const messages = [await send(), await send()]
   assert.equal(h.email.sent.length, 2)
@@ -162,9 +175,9 @@ test('COMM-017 point 4: signed configuration and delivery tags bind every SES se
     await accepted(f, signed(outcome(m, iso(now))))
     assert.equal((await h.state()).messageStates[m.id].status, 'delivered')
   }
-})
+}
 
-test('COMM-017 point 5: SNS and SES replays apply once and changed-body reuse refuses', async t => {
+async function enforceCallbackReplay(t) {
   const f = await fixture(t), m = await f.send(), payload = outcome(m, iso(f.now)), signed = f.signed(payload)
   await accepted(f, signed)
   const inspect = async () => {
@@ -183,9 +196,14 @@ test('COMM-017 point 5: SNS and SES replays apply once and changed-body reuse re
   assert.deepEqual(await inspect(), first)
   await accepted(f, signed)
   assert.deepEqual(await inspect(), first)
-})
+}
 
 test('COMM-017 point 6: confirmation fetch is checked, exact, once and never follows redirects', async t => {
+  await scenario(t, 'COMM-017 point 6: confirmation fetch is checked, exact, once and never follows redirects', confirmSubscriptionOnce)
+  await scenario(t, 'COMM-017 point 7: unsubscribe persists an owner warning in state and Activity without fetching', recordUnsubscribeWarning)
+})
+
+async function confirmSubscriptionOnce(t) {
   const f = await fixture(t), { h, signed, now } = f
   // Warm the certificate so refusals can prove zero confirmation fetches even
   // for a cryptographically invalid signature.
@@ -217,9 +235,9 @@ test('COMM-017 point 6: confirmation fetch is checked, exact, once and never fol
   const state = await h.state()
   assert.match(state.mailCallbacks.warning, /outcome is unknown/)
   await assertTrail(h, ['mail.subscription.confirmationFailed'])
-})
+}
 
-test('COMM-017 point 7: unsubscribe persists an owner warning in state and Activity without fetching', async t => {
+async function recordUnsubscribeWarning(t) {
   const f = await fixture(t), { h, signed, now } = f
   await accepted(f, signed(outcome(await f.send(), iso(now))))
   const input = signed('synthetic-glove-unsubscribe', { Type: 'UnsubscribeConfirmation', Token: token })
@@ -236,9 +254,9 @@ test('COMM-017 point 7: unsubscribe persists an owner warning in state and Activ
   await accepted(f, input)
   assert.deepEqual((await assertTrail(h, ['mail.subscription.unsubscribed'])).activity.filter(e => e.kind === 'mail.subscription.unsubscribed'), warnings)
   assert.deepEqual(h.email.fetches, [...fetches, f.signer.certUrl], 'restart refetches only the signing certificate')
-})
+}
 
-test('COMM-017 point 8: every SES outcome retains exact state and secret-free facts across Worker restart', async t => {
+async function preserveOutcomesAfterRestart(t) {
   const f = await fixture(t), { h, send, now, signed, signer } = f
   const cases = [
     ['Delivery', {}, 'delivered'],
@@ -291,4 +309,4 @@ test('COMM-017 point 8: every SES outcome retains exact state and secret-free fa
   for (const { input } of messages) await accepted(f, input)
   assert.deepEqual(await inspect(), retained)
   assert.equal(h.email.sent.length, 8, 'callbacks, confirmation, restart and replays never resend mail')
-})
+}

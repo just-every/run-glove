@@ -1,10 +1,12 @@
-import { agreementAgent, maintenanceVisits } from './agreement-agent'
+import { agreementAgent, maintenanceFollowUps, maintenanceVisits } from './agreement-agent'
 import { voiceCommands, voiceEvents } from './voice'
 import { xeroAfterCommit } from './xero/outcome'
 import { xero } from './xero/commands'
 import { collectionAgent } from './collection-agent'
 import { customerStatement, statementCsv } from './statements'
 import { customerHub } from './customer-hub'
+import { customerHubLinks } from './customer-hub-links'
+import { publicCustomerHub } from './public-customer-hub'
 import { quickbooks } from './commands/quickbooks'
 import { quickbooksAfterCommit } from './qbo/outcome'
 import { technicianPortraits, publicTechnicianPortrait } from './technician-portraits'
@@ -20,7 +22,7 @@ import { visitResponseCommands } from './visit-responses'
 import { publicVisitResponse } from './public-visit-response'
 import { fieldQuotes, fieldQuoteView } from './field-quotes'
 import { quoteFollowupState } from './followups'
-import { reviewRequests, reviewReason, reviewWorkReady } from './review-requests'
+import { reviewDeliveryCheck, reviewRequests, reviewReason, reviewWorkReady } from './review-requests'
 import { reminderCommands, paymentReminderState, runReminders } from './reminders'
 import { financialReadState } from './view'
 import { financing } from './financing'
@@ -43,10 +45,10 @@ import { publicQuote } from './public-quote'
 import { quoteLinks } from './quote-links'
 import { publicBooking } from './public-booking'
 import { mail } from './commands/mail'
-import { deliverMail, emailWarnings, messageStates } from './mail'
+import { customerMailConnected, deliverMail, emailWarnings, messageStates } from './mail'
 import { mailEvents } from './mail-events'
 import { callbackAuth } from './mail-callbacks'
-import { bookingOffers } from './booking-offers'
+import { bookingOffers, suggestAgreementSlots } from './booking-offers'
 import { publicServiceReport } from './service-reports'
 import { serviceReports } from './commands/service-reports'
 import { receivables, receivablesCsv } from './receivables'
@@ -64,6 +66,7 @@ import { visible, visibleJobIds, visibleOutcome, visibleCosts } from './view'
 import { sourceReport } from './pipeline'
 import { dashboard } from './dashboard'
 import { morningBrief } from './morning-brief'
+import { dispatchReadiness, readinessCommands } from './dispatch-readiness'
 import { emailedBrief } from './morning-email'
 import { propertyHistory } from './history'
 import { branches } from './commands/branches'
@@ -101,7 +104,7 @@ import { subcontract, necTotals, necCsv } from './subcontract'
 import { payroll, week, payrollRun, gustoCsv, adpCsv, quickbooksCsv, missingIds } from './payroll'
 import { conversations, stream } from './conversation'
 import { dueVisits } from './agreement-due'
-import { agreements, entitlements, active, localDate } from './agreements'
+import { agreements, entitlements, active, localDate, renewalPreview } from './agreements'
 import { suggest } from './commands/suggest'
 import { notify, ownDevices } from './push'
 import { callbackPack } from './callbacks'
@@ -147,7 +150,7 @@ import { tokens, tokenList } from './tokens'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, costingCommands, agentGrants, merge, conversations, agreements]
+const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, costingCommands, agentGrants, merge, conversations, agreements]
 
 function readRole(actor: Actor, door: Door) {
   if (!mayRead(actor, door)) fail('FORBIDDEN', `Your role (${actor.custom?.name ?? actor.role}) cannot read this.`, null, 403)
@@ -197,6 +200,9 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
   if (url.pathname === '/api/glove/state') {
     readRole(actor, 'state')
     const view = visible(s, actor)
+    const hubLinks = actor.role === 'owner' && actor.sessionId && !actor.branch && !actor.token && !actor.custom
+      ? { customerHubLinks: (await db.prepare('SELECT customer_id AS customerId,id,expires_at AS expiresAt FROM glove_customer_hub_secrets ORDER BY customer_id').all()).results }
+      : {}
     if (actor.role === 'owner') {
       const work = (await db.prepare("SELECT technician_id,connection_id,visit_id,state,action,at FROM glove_calendar_work ORDER BY sequence").all<any>()).results
       const mappings = (await db.prepare('SELECT connection_id,visit_id,event_id FROM glove_calendar_events').all<any>()).results
@@ -221,12 +227,12 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const integrationTokens = actor.role === 'owner' ? await tokenList(db) : []
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: each message's provider-reported state, and customers whose latest email bounced or was marked as spam.
     const states = fieldRole(actor) ? new Map() : await messageStates(db, view.messages)
-    const mailState = fieldRole(actor) ? {} : { messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: !!s.business[0]?.mail, smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
+    const mailState = fieldRole(actor) ? {} : { messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: await customerMailConnected(db, s), smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
     const callback = actor.role === 'owner' && s.business[0]?.mail ? await callbackAuth(db, s.business[0].mail.namespace) : null
     const subscription = actor.role === 'owner' && s.business[0]?.mail?.provider === 'ses' ? await db.prepare("SELECT kind,summary FROM glove_events WHERE kind LIKE 'mail.subscription.%' ORDER BY sequence DESC LIMIT 1").first<{ kind: string; summary: string }>() : null
     const clientFences = (await db.prepare('SELECT operator_id AS operatorId,visit_id AS visitId,job_id AS jobId FROM glove_privacy_client_fences').all<any>()).results.filter(f => fieldRole(actor) ? f.operatorId === actor.id : view.jobs.some(j => j.id === f.jobId))
     const privacyFences = [...new Set([...clientFences.flatMap(f => [f.visitId, f.jobId]), ...(!fieldRole(actor) ? [...view.customers, ...view.sites, ...view.jobs, ...view.invoices].filter((r: any) => r.erasedAt).map(r => r.id) : [])])]
-    return json({ ...view, privacyFences, ...mailState, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
+    return json({ ...view, ...hubLinks, privacyFences, ...mailState, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
   }
   const paymentTimeline = /^\/api\/glove\/payments\/([A-Za-z0-9-]{1,100})\/timeline$/.exec(url.pathname)
   if (paymentTimeline) {
@@ -428,6 +434,15 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const brief = morningBrief(s, new Date(at).toISOString())
     return json({ ...brief, emailed: await emailedBrief(db, s.business[0]?.mail, brief.date) })
   }
+  if (url.pathname === '/api/glove/dispatch-readiness') {
+    readRole(actor, 'reports')
+    const selected = url.searchParams.get('branch')
+    const id = selected === null ? actor.branch?.id ?? null : selected === 'main' ? null : selected
+    const branch = s.branches.find(b => b.id === id)
+    if ((actor.branch && actor.branch.id !== id) || (id !== null && !branch)) fail('NOT_FOUND', 'No such branch for you.', null, 404)
+    const scoped = actor.branch || !s.branches.length ? s : branchState(s, { ...actor, branch: { id, version: 0 } })
+    return json(dispatchReadiness(scoped, branch?.timezone ?? s.business[0]?.timezone ?? 'America/Chicago', new Date().toISOString()))
+  }
   if (url.pathname === '/api/glove/delays') {
     // AGENT-003, AGENT-010: visits likely to be missed today and feasible moves, as of now or an explicit moment.
     readRole(actor, 'state')
@@ -501,21 +516,36 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const v = visible(s, actor) as typeof s
     return json({ entries: stream(v, events, jobId ? { jobId } : { customerId: customerId! }, await messageStates(db, v.messages)) })
   }
+  if (url.pathname === '/api/glove/due-visits/suggestions') {
+    readRole(actor, 'state')
+    if (fieldRole(actor)) fail('FORBIDDEN', 'Agreement scheduling is the desk’s.', null, 403)
+    const index = url.searchParams.get('index')
+    if (index === null || !/^\d+$/.test(index)) fail('INPUT', 'Choose an included visit ordinal.', null, 400)
+    const c: Context = { s, actor, now: new Date().toISOString(), commandId: '', events: [], files: [], sql: [] }
+    return json({ slots: suggestAgreementSlots(c, url.searchParams.get('agreementId'), Number(index), url.searchParams.get('date')) })
+  }
   // PLAN-002: agreements with their included visits used and left and the next due date, for the desk roles that read records.
   if (url.pathname === '/api/glove/due-visits') {
     readRole(actor, 'state')
     if (fieldRole(actor)) fail('FORBIDDEN', 'Agreement scheduling is the desk’s.', null, 403)
     const view = visible(s, actor) as typeof s
-    const through = url.searchParams.get('through') ?? localDate(s, new Date().toISOString()), from = url.searchParams.get('from') ?? undefined
+    const now = new Date().toISOString()
+    const through = url.searchParams.get('through') ?? localDate(s, now), from = url.searchParams.get('from') ?? undefined
     for (const d of [through, from].filter(Boolean)) if (!/^\d{4}-\d{2}-\d{2}$/.test(d!) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)) || new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) !== d) fail('INPUT', 'Give real YYYY-MM-DD dates.', null, 400)
     if (from && from > through) fail('INPUT', 'from is on or before through.', null, 400)
-    return json({ through, visits: dueVisits(view, through, from, url.searchParams.get('area') ?? undefined), maintenance: maintenanceVisits(view) })
+    const visits = dueVisits(view, through, from, url.searchParams.get('area') ?? undefined)
+    return json({ through, visits, maintenance: maintenanceVisits(view), followUps: maintenanceFollowUps(view, visits, now) })
   }
   if (url.pathname === '/api/glove/agreements') {
     readRole(actor, 'state')
     if (fieldRole(actor)) fail('FORBIDDEN', 'Agreements are the desk\'s.', null, 403)
     const view = visible(s, actor) as typeof s, customerId = url.searchParams.get('customerId'), today = localDate(s, new Date().toISOString())
-    return json({ today, agreements: view.agreements.filter(a => !customerId || a.customerId === customerId).map(a => ({ ...a, active: active(a, today), entitlements: entitlements(view, a) })) })
+    const agreements = view.agreements.filter(a => !customerId || a.customerId === customerId)
+      .map(a => ({ ...a, active: active(a, today), entitlements: entitlements(view, a), nextTerm: renewalPreview(view, a, today) }))
+    if (url.searchParams.get('upcoming') === '1') {
+      return json({ today, agreements: agreements.filter(a => a.nextTerm?.upcoming).sort((a, b) => a.nextTerm!.startDate.localeCompare(b.nextTerm!.startDate)) })
+    }
+    return json({ today, agreements })
   }
   if (url.pathname === '/api/glove/timesheets') {
     readRole(actor, 'state')
@@ -583,6 +613,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
   // An agent books or moves visits only under the owner's grant (AGENT-009), checked against the records below.
   const granted = actor.role === 'agent' && (agentActions as readonly string[]).includes(type)
   if (!granted) allow(actor, type)
+  if (type === 'customer.save' && payload.custom !== undefined) allow(actor, 'record.custom')
   const digest = sha256(canonicalJson({ type, payload }))
   if (type === 'agreement.prepare') {
     await current(env.DB, actor)
@@ -648,7 +679,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     // FIELD-004, FIELD-009, FIELD-010: once committed, each technician whose schedule changed gets one push per phone.
     await notify(env, notificationBefore, c, type === 'import.undo')
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: committed emails go to the owner's provider once; each answer is a provider fact.
-    await deliverMail(env.DB, c)
+    await deliverMail(env.DB, c, type === 'review.request' ? reviewDeliveryCheck(env.DB, c) : undefined)
     await deliverSms(env.DB, c)
     await deliverCalendars(env.DB)
     if (c.reminderInvoiceId) await runReminders(env, c.now, c.reminderInvoiceId)
@@ -666,6 +697,8 @@ export async function gloveResponse(request: Request, original: Bindings): Promi
   let actor: Actor | undefined
   try {
     const env = runtimeBindings(original)
+    const hub = await publicCustomerHub(request, url, env.DB)
+    if (hub) return hub
     const paymentEvent = await paymentWebhook(request, env.DB)
     if (paymentEvent) return paymentEvent
     const voiceEvent = await voiceEvents(request, env.DB)

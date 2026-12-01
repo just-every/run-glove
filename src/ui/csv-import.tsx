@@ -26,7 +26,7 @@ export function CsvImport({ s, run }: { s: Glove; run: Run }) {
     <Field label="Customer CSV">{p => <input {...p} type="file" accept=".csv,text/csv" onChange={e => void choose(e.target.files?.[0])} />}</Field>
     {file && <fieldset className="field-grid"><legend>Which column holds each field</legend>
       {(Object.keys(columns) as CsvField[]).map(field => <Field key={field} label={columns[field]}>{p => <select {...p} value={mapping[field] ?? ''} onChange={e => setMapping({ ...mapping, [field]: e.target.value || undefined })}>
-        <option value="">Not in this file</option>{headers.map(h => <option key={h} value={h}>{h}</option>)}
+        <option value="">Not in this file</option>{[...new Set(headers)].map(h => <option key={h} value={h}>{h}</option>)}
       </select>}</Field>)}
     </fieldset>}
     <Problem error={error} />

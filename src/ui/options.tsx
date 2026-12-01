@@ -20,19 +20,19 @@ export const optionsPayload = (options: Block[], addOns: Block[]) => options.len
   ? { lines: payloadLines(options[0].lines), discount: discountPayload(options[0].discount) }
   : { options: options.map(o => ({ name: o.name, lines: payloadLines(o.lines), discount: discountPayload(o.discount) })), addOns: addOns.map(a => ({ name: a.name, lines: payloadLines(a.lines) })) }
 
-export function OptionsEditor({ s, options, setOptions, addOns, setAddOns }: { s: Glove; options: Block[]; setOptions: (b: Block[]) => void; addOns: Block[]; setAddOns: (b: Block[]) => void }) {
+export function OptionsEditor({ s, options, setOptions, addOns, setAddOns, template = false }: { s: Glove; options: Block[]; setOptions: (b: Block[]) => void; addOns: Block[]; setAddOns: (b: Block[]) => void; template?: boolean }) {
   const set = (list: Block[], put: (b: Block[]) => void, i: number, change: Partial<Block>) => put(list.map((b, j) => j === i ? { ...b, ...change } : b))
-  const many = options.length > 1 || addOns.length > 0
+  const many = template || options.length > 1 || addOns.length > 0
   return <div className="options-editor">
     {options.map((o, i) => many ? <fieldset key={`o${i}`} className="option"><legend>Option {i + 1}</legend>
       <Field label="Option name">{p => <input {...p} value={o.name} onChange={e => set(options, setOptions, i, { name: e.target.value })} placeholder={['Good', 'Better', 'Best', 'Premium', 'Ultimate'][i]} />}</Field>
-      <LinesEditor s={s} lines={o.lines} setLines={l => set(options, setOptions, i, { lines: l })} />
-      <DiscountFields value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} />
+      <LinesEditor s={s} lines={o.lines} setLines={l => set(options, setOptions, i, { lines: l })} template={template} />
+      {!template && <DiscountFields value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} />}
       {options.length > 1 && <button type="button" className="quiet" onClick={() => setOptions(options.filter((_, j) => j !== i))}>Remove option</button>}
     </fieldset> : <div key={`o${i}`}><LinesEditor s={s} lines={o.lines} setLines={l => set(options, setOptions, i, { lines: l })} /><DiscountFields value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} /></div>)}
     {addOns.map((a, i) => <fieldset key={`a${i}`} className="option"><legend>Add-on {i + 1}</legend>
       <Field label="Add-on name">{p => <input {...p} value={a.name} onChange={e => set(addOns, setAddOns, i, { name: e.target.value })} required />}</Field>
-      <LinesEditor s={s} lines={a.lines} setLines={l => set(addOns, setAddOns, i, { lines: l })} />
+      <LinesEditor s={s} lines={a.lines} setLines={l => set(addOns, setAddOns, i, { lines: l })} template={template} />
       <button type="button" className="quiet" onClick={() => setAddOns(addOns.filter((_, j) => j !== i))}>Remove add-on</button>
     </fieldset>)}
     <div className="actions">

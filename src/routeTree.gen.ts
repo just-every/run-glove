@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as BookRouteImport } from './routes/book'
+import { Route as CustomerHubRouteImport } from './routes/customer-hub'
 import { Route as DocumentRouteImport } from './routes/document'
 import { Route as EmailPreferencesRouteImport } from './routes/email-preferences'
 import { Route as QuoteRouteImport } from './routes/quote'
@@ -27,6 +28,11 @@ const AppRoute = AppRouteImport.update({
 const BookRoute = BookRouteImport.update({
   id: '/book',
   path: '/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerHubRoute = CustomerHubRouteImport.update({
+  id: '/customer-hub',
+  path: '/customer-hub',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentRoute = DocumentRouteImport.update({
@@ -68,6 +74,7 @@ const VisitRoute = VisitRouteImport.update({
 export interface FileRoutesByFullPath {
   '/app': typeof AppRoute
   '/book': typeof BookRoute
+  '/customer-hub': typeof CustomerHubRoute
   '/document': typeof DocumentRoute
   '/email-preferences': typeof EmailPreferencesRoute
   '/quote': typeof QuoteRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/app': typeof AppRoute
   '/book': typeof BookRoute
+  '/customer-hub': typeof CustomerHubRoute
   '/document': typeof DocumentRoute
   '/email-preferences': typeof EmailPreferencesRoute
   '/quote': typeof QuoteRoute
@@ -91,6 +99,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/app': typeof AppRoute
   '/book': typeof BookRoute
+  '/customer-hub': typeof CustomerHubRoute
   '/document': typeof DocumentRoute
   '/email-preferences': typeof EmailPreferencesRoute
   '/quote': typeof QuoteRoute
@@ -104,6 +113,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/app'
     | '/book'
+    | '/customer-hub'
     | '/document'
     | '/email-preferences'
     | '/quote'
@@ -115,6 +125,7 @@ export interface FileRouteTypes {
   to:
     | '/app'
     | '/book'
+    | '/customer-hub'
     | '/document'
     | '/email-preferences'
     | '/quote'
@@ -126,6 +137,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/app'
     | '/book'
+    | '/customer-hub'
     | '/document'
     | '/email-preferences'
     | '/quote'
@@ -138,6 +150,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRoute
   BookRoute: typeof BookRoute
+  CustomerHubRoute: typeof CustomerHubRoute
   DocumentRoute: typeof DocumentRoute
   EmailPreferencesRoute: typeof EmailPreferencesRoute
   QuoteRoute: typeof QuoteRoute
@@ -161,6 +174,13 @@ declare module '@tanstack/react-router' {
       path: '/book'
       fullPath: '/book'
       preLoaderRoute: typeof BookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer-hub': {
+      id: '/customer-hub'
+      path: '/customer-hub'
+      fullPath: '/customer-hub'
+      preLoaderRoute: typeof CustomerHubRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/document': {
@@ -218,6 +238,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRoute,
   BookRoute: BookRoute,
+  CustomerHubRoute: CustomerHubRoute,
   DocumentRoute: DocumentRoute,
   EmailPreferencesRoute: EmailPreferencesRoute,
   QuoteRoute: QuoteRoute,

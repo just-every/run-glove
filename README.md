@@ -25,7 +25,17 @@ rer setup
 rer dev
 ```
 
-Open the local URL printed by `rer dev` on this computer and finish the first-owner claim at `/setup`; Glove lives at `/app` under the installed Lobby at `/`. Keep the printed `RER_OPEN` link private: it carries the development sign-in key. Start under More → Team: your business name and booking timezone, the price book with its checklists, and your team (technicians sign in on their phones; give each person one role). Stop the server with `rer dev --stop`.
+If you already cloned the checkout, run `rer dev` from its root. If the CLI is
+missing, run `npx -y @runeditrun/rer cli install` and add `$HOME/.local/bin`
+to this shell's PATH. If either pinned runtime download fails while npm is
+reachable, follow the [runtime fallback in RUN-LOCALLY.md](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail).
+
+Open the private sign-in URL printed by `rer dev` on this computer and confirm
+first-run setup at `/setup` if prompted. Glove lives at `/app` under the
+installed Lobby at `/`. Both the `RER_OPEN` line and its human-readable
+equivalent carry the development sign-in key. Start under More → Team with
+your business name, booking time zone, price book, and team. Stop the server
+with `rer dev --stop`.
 
 `rer verify` builds, typechecks and runs every flow test, the export/restore proof and the desktop and phone browser journeys. `rer check` checks the declared operations; `rer describe` reports what each command does.
 
@@ -39,6 +49,9 @@ rer import --input exports/glove.rer --yes
 Restore into an empty installation of the same Glove release, then run `rer setup` and sign in again: the archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from ServiceM8 is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first. No hosted deployment is accepted for this seed yet.
 
 Read [the contract](CONTRACT.md), [the API](API.md), [the move-in kit](IMPORT.md) and [operations](OPERATIONS.md) before changing behavior.
+
+To adapt the seed for a business, follow the [adaptation guide](ADAPT.md)
+and run the [Atlas Robotics example](examples/atlas-robotics/README.md).
 
 The source code is public at [just-every/run-glove](https://github.com/just-every/run-glove).
 
@@ -152,9 +165,9 @@ in the adapter. Setup must preserve existing local owner/data and exact private
 settings on reruns. Never create a second owner or rotate secrets implicitly.
 
 Local durable data lives in `.wrangler/state`; private settings default to
-`.dev.vars` with mode 0600. Local export/import covers declared supported
-resources and excludes owner/auth, private settings and transient
-runtime state. Every first-party seed verifies local export/import/export
+`.dev.vars` with mode 0600. Local export/import includes declared business
+records, owner and team identities, and roles. Sessions, private settings and
+transient runtime state are excluded. Every first-party seed verifies local export/import/export
 equivalence across its supported resources. Preserve applied migration history
 and require forward migrations for schema changes. Remote transfer is supported
 only when the adapter covers all required resources.

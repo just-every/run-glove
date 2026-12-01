@@ -2,6 +2,8 @@ import { scenario } from '../fixtures/scenario.mjs'
 import { connectMail, textOf } from '../fixtures/mail-providers.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { installation, business, acceptedQuote, assertTrail, mailEvents, postEvents } from './harness.mjs'
 import { paidInvoice } from '../fixtures/payment-journey.mjs'
 import { replayableCallback } from '../fixtures/twilio.mjs'
@@ -11,8 +13,8 @@ const day = (n = 0) => new Date(Date.now() + n * 86400000).toISOString().slice(0
 const at = (n, time = '10:00') => `${day(n)}T${time}:00.000Z`
 const clock = (h, value) => h.request('/__test/clock', { method: 'POST', body: { at: value } })
 const tick = async (h, value) => { await clock(h, value); await h.scheduled(value) }
-async function setup(h, provider = 'sendgrid') {
-  const b = await business(h, { currency: 'USD', timezone: 'UTC', address: '1400 Synthetic Street, Austin TX 78701' })
+async function setup(h, provider = 'sendgrid', overrides = {}) {
+  const b = await business(h, { currency: 'USD', timezone: 'UTC', address: '1400 Synthetic Street, Austin TX 78701', ...overrides })
   const signer = mailEvents('sendgrid')
   if (provider === 'sendgrid') {
     await h.command('mail.connect', { provider: 'sendgrid', apiKey: 'synthetic-glove-1', eventKey: signer.eventKey, fromEmail: 'office@example.test' })
@@ -407,9 +409,134 @@ test('The desk explicitly retains, assigns and answers a customer text on its jo
 import { visitStatusFlow } from './visit-status-flow.mjs'
 test('COMM-004, COMM-021 owner-approved tap sends first name, photo and live ETA; arrival and completion follow owner settings once', visitStatusFlow)
 
-
 test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require completed paid jobs, current consent and a per-customer period', async t => {
+  await scenario(t, 'COMM-008 automatic review email uses the owner’s trigger and local send time, one request per customer period, with current consent', sendAutomaticReviewRequests)
+  await scenario(t, 'COMM-008, COMM-026, COMM-027 explicit uniform email requests require completed paid jobs, current consent and a per-customer period', sendExplicitReviewRequests)
+})
+
+async function sendAutomaticReviewRequests(t) {
   const h = await installation(); t.after(() => h.close())
+  const { b, signer } = await setup(h, 'sendgrid', { timezone: 'America/Chicago' })
+  const on = (date, time) => `2026-06-${date}T${time}:00.000Z`
+  const config = { enabled: true, approved: true, automatic: true, trigger: 'payment', sendTime: '16:00', periodDays: 2, template: 'Please share your experience with our service.', url: 'https://g.page/r/synthetic-glove-1/review' }
+  const save = async (changes, options) => h.command('review.configure', { ...config, ...changes, version: (await h.state()).business[0].version }, options)
+  const permission = async (customerId, enabled) => {
+    const customer = (await h.state()).customers.find(c => c.id === customerId)
+    await h.command('review.consent', { customerId, version: customer.version, enabled, address: customer.email, reference: enabled ? 'Customer granted permission in person' : 'Customer withdrew permission by phone' })
+  }
+  const pay = async (invoice, amount) => {
+    const current = (await h.state()).invoices.find(i => i.id === invoice.id)
+    await b.office.run('payment.record', { invoiceId: current.id, version: current.version, method: 'cash', amount: amount ?? current.revisions.at(-1).totals.total, reference: 'Synthetic cash receipt' })
+  }
+  const customer = await h.command('customer.save', { name: 'West Street Clinic', email: 'clinic@example.test' })
+  const site = await h.command('site.save', { customerId: customer.id, address: '2 West Street, Austin TX' })
+  const other = { ...b, customer, site, priya: b.tom, priyaPerson: b.tomPerson }
+
+  await clock(h, on('01', '15:00'))
+  const first = await paidInvoice(h, b, '2026-06-01')
+  await permission(b.customer.id, true)
+  await tick(h, on('01', '15:15'))
+  assert.equal(h.email.sent.length, 0, 'automation starts off')
+
+  await clock(h, on('01', '16:00'))
+  await save({ sendTime: '18:00' }, { error: 'INPUT' })
+  await save({})
+  const second = await paidInvoice(h, b, '2026-06-02')
+  const withdrawn = await paidInvoice(h, other, '2026-06-01')
+  await permission(customer.id, true)
+  await pay(first)
+  await pay(second)
+  await pay(withdrawn)
+  await tick(h, on('01', '20:45'))
+  assert.equal(h.email.sent.length, 0, 'both jobs are paid and complete but the branch-local send time has not arrived')
+  await permission(customer.id, false)
+  // An installation archive retains mail settings but excludes provider credentials.
+  await h.db.prepare("DELETE FROM glove_provider_keys WHERE provider IN ('mail', 'mail-events')").run()
+  await tick(h, on('01', '21:00'))
+  assert.equal((await messages(h, 'reviewRequest')).length, 0, 'missing mail credentials leave eligible jobs unreserved')
+  const disconnected = await h.state()
+  assert.equal(disconnected.mailConnected, false)
+  const currentCustomer = disconnected.customers.find(c => c.id === b.customer.id)
+  await h.command('review.request', { jobId: first.jobId, confirmation: { businessVersion: disconnected.business[0].version, customerVersion: currentCustomer.version, address: currentCustomer.email } }, { error: 'MAIL' })
+  assert.equal((await messages(h, 'reviewRequest')).length, 0, 'a manual request also leaves the period available when credentials are absent')
+  await h.command('mail.connect', { provider: 'sendgrid', apiKey: 'synthetic-glove-1', eventKey: signer.eventKey, fromEmail: 'office@example.test' })
+  await Promise.all([h.scheduled(on('01', '21:00')), h.scheduled(on('01', '21:00'))])
+  assert.equal(h.email.sent.length, 1, 'two paid jobs in the period and concurrent worker ticks produce one request')
+  const [sent] = await messages(h, 'reviewRequest')
+  assert.equal(sent.jobId, first.jobId, 'payment after enable qualifies a job completed before enable')
+  assert.equal(sent.to, b.customer.email, 'withdrawal before the send time suppresses the other customer')
+  assert.match(body(h.email.sent[0]), /Stop review requests[\s\S]*1400 Synthetic Street/)
+  assert.equal((await h.state()).messageStates[sent.id].status, 'accepted')
+  const { activity } = await assertTrail(h, ['review.automatic', 'email.accepted'])
+  assert.ok(activity.some(e => e.kind === 'review.automatic' && e.actorRole === 'owner'))
+  await tick(h, on('04', '21:00'))
+  assert.equal(h.email.sent.length, 1, 'the second job is not held until the customer period expires')
+
+  const beforeCompletionTrigger = await paidInvoice(h, other, '2026-06-04')
+  await clock(h, on('05', '15:00'))
+  await save({ trigger: 'completion' })
+  await permission(customer.id, true)
+  await pay(beforeCompletionTrigger)
+  const afterCompletionTrigger = await paidInvoice(h, other, '2026-06-05')
+  await pay(afterCompletionTrigger, '1.00')
+  await tick(h, on('05', '21:00'))
+  assert.equal(h.email.sent.length, 1, 'the completion trigger ignores older completion and waits for the full balance')
+  await clock(h, on('05', '21:15'))
+  const amount = (await h.state()).invoices.find(i => i.id === afterCompletionTrigger.id).revisions.at(-1).totals.total
+  await pay(afterCompletionTrigger, (Number(amount) - 1).toFixed(2))
+  await tick(h, on('05', '21:30'))
+  await tick(h, on('06', '20:45'))
+  assert.equal(h.email.sent.length, 1, 'a job cleared after its slot waits for the next day’s send')
+  await tick(h, on('06', '21:00'))
+  assert.deepEqual((await messages(h, 'reviewRequest')).map(m => m.jobId), [first.jobId, afterCompletionTrigger.jobId])
+  assert.equal(h.email.sent.length, 2)
+
+  const duplicate = await h.command('customer.save', { name: 'West Street Clinic (duplicate)', email: customer.email })
+  const duplicateSite = await h.command('site.save', { customerId: duplicate.id, address: '3 West Street, Austin TX' })
+  await permission(duplicate.id, true)
+  await clock(h, on('07', '15:00'))
+  const duplicateJob = await paidInvoice(h, { ...b, customer: duplicate, site: duplicateSite }, '2026-06-07')
+  await pay(duplicateJob)
+  const previousCustomer = (await h.state()).customers.find(c => c.id === customer.id)
+  const survivor = (await h.state()).customers.find(c => c.id === duplicate.id)
+  await h.command('customer.merge', { survivorId: survivor.id, mergedIds: [previousCustomer.id], versions: { [survivor.id]: survivor.version, [previousCustomer.id]: previousCustomer.version } })
+  await tick(h, on('07', '21:00'))
+  assert.equal(h.email.sent.length, 2, 'merging duplicate customers retains the review period on the survivor')
+  assert.equal((await h.state()).reviewJobs.find(j => j.id === duplicateJob.jobId).reason, 'period already requested')
+
+  await clock(h, on('08', '15:00'))
+  const east = await h.command('branch.save', { name: 'Raleigh', prefix: 'RAL', timezone: 'America/New_York', zips: [] })
+  const eastCustomer = await h.command('customer.save', { name: 'East Street Library', email: 'library@example.test' })
+  const eastSite = await h.command('site.save', { customerId: eastCustomer.id, address: '1 East Street, Raleigh NC', branchId: east.id })
+  const eastPerson = await h.person('Raleigh Technician', 'technician')
+  const eastTech = await h.command('technician.save', { name: eastPerson.name, operatorId: eastPerson.id, branchId: east.id })
+  const approvingOwner = await h.person('Second Review Owner', 'owner')
+  await approvingOwner.run('review.configure', { ...config, trigger: 'completion', version: (await h.state()).business[0].version })
+  await permission(eastCustomer.id, true)
+  const eastInvoice = await paidInvoice(h, { ...b, customer: eastCustomer, site: eastSite, priya: eastTech, priyaPerson: eastPerson }, '2026-06-08')
+  await pay(eastInvoice)
+  await tick(h, on('08', '19:45'))
+  assert.equal(h.email.sent.length, 2, 'the named branch has not reached 16:00')
+  await h.command('role.set', { operatorId: approvingOwner.id, role: 'viewer' })
+  await tick(h, on('08', '20:00'))
+  assert.equal((await messages(h, 'reviewRequest')).length, 2, 'the approving owner must still have authority to reserve a send')
+  await save({ trigger: 'completion' })
+  await h.scheduled(on('08', '20:00'))
+  assert.equal(h.email.sent.length, 3, 'an approved request uses the job branch zone before the business zone reaches its slot')
+  assert.equal((await messages(h, 'reviewRequest')).at(-1).jobId, eastInvoice.jobId)
+}
+
+async function sendExplicitReviewRequests(t) {
+  const raceCommand = 'synthetic-review-withdrawal-race'
+  const transport = { name: 'review-delivery-checkpoint', setup(build) {
+    build.onLoad({ filter: /\/glove\/api\.ts$/ }, async ({ path }) => {
+      const source = await readFile(path, 'utf8')
+      const marker = 'await deliverMail(env.DB, c,'
+      assert.ok(source.includes(marker))
+      return { loader: 'ts', resolveDir: dirname(path), contents: source.replace(marker, `if (commandId === '${raceCommand}') await fetch('https://worker-checkpoint.example.test/qbo-complete');\n    ${marker}`) }
+    })
+  } }
+  const h = await installation({ workerPlugins: [transport] }); t.after(() => h.close())
   const { b, signer } = await setup(h)
   const fixed = '2025-11-04T12:00:00.000Z'
   await clock(h, fixed)
@@ -433,6 +560,10 @@ test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require compl
   }
   assert.equal(h.email.sent.length, 0, 'No automatic outbound action')
   assert.deepEqual((await h.state()).reviewJobs.filter(j => [first.jobId, second.jobId].includes(j.id)).map(j => ({ workReady: j.workReady, reason: j.reason })), [{ workReady: true, reason: null }, { workReady: true, reason: null }])
+  await clock(h, '2025-11-04T18:00:00.000Z')
+  assert.equal((await request(first.jobId)).reason, 'outside review email hours')
+  assert.equal((await messages(h, 'reviewRequest')).length, 0, 'quiet hours do not consume the review period')
+  await clock(h, fixed)
   const unfinished = await h.command('job.create', { quoteId: (await acceptedQuote(h, b, 'Unfinished installation')).id })
   await h.command('visit.book', { jobId: unfinished.id, technicianId: b.priya.id, date: '2025-11-06', start: '09:00', end: '10:00' })
   let progress = await b.office.run('invoice.prepare', { jobId: unfinished.id, progress: { name: 'First stage', final: false }, lines: [{ description: 'First stage', quantity: '1', unitPrice: '60.00', tax: 'FREE' }] })
@@ -577,7 +708,31 @@ test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require compl
   assert.equal(complaint.status, 'complained')
   assert.match(complaint.next, /Do not email them again until they ask for it/)
   assert.match(complaint.next, /will not retry/)
-})
+
+  const peer = await h.command('customer.save', { name: 'Review withdrawal customer', email: 'withdrawal@example.test' })
+  const site = await h.command('site.save', { customerId: peer.id, address: '20 Review Road' })
+  const permitted = await h.command('review.consent', { customerId: peer.id, version: peer.version, enabled: true, address: peer.email, reference: 'Permission before withdrawal' })
+  const invoice = await paidInvoice(h, { ...b, customer: peer, site }, '2025-11-07')
+  await b.office.run('payment.record', { invoiceId: invoice.id, version: invoice.version, amount: invoice.revisions.at(-1).totals.total, method: 'cash', reference: 'Withdrawal fixture receipt' })
+  const payload = { jobId: invoice.jobId, confirmation: { businessVersion: (await h.state()).business[0].version, customerVersion: permitted.version, address: peer.email } }
+  const pause = Promise.withResolvers(), resume = Promise.withResolvers()
+  h.checkpoints.qboComplete = async () => { pause.resolve(); await resume.promise }
+  const sentBeforeWithdrawal = h.email.sent.length
+  const pending = h.command('review.request', payload, { commandId: raceCommand })
+  try {
+    await Promise.race([pause.promise, pending.then(() => { throw new Error('Review command finished before the delivery checkpoint') })])
+    await h.command('review.consent', { customerId: peer.id, version: permitted.version, enabled: false, reference: 'Customer withdrew permission' })
+  } finally {
+    resume.resolve()
+    h.checkpoints.qboComplete = null
+    await pending
+  }
+  const { messageId } = await pending
+  assert.equal((await h.state()).messageStates[messageId].status, 'suppressed')
+  assert.equal(h.email.sent.length, sentBeforeWithdrawal, 'withdrawal after reservation still stops the provider attempt')
+  assert.deepEqual(await h.command('review.request', payload, { commandId: raceCommand }), await pending)
+  assert.equal(h.email.sent.length, sentBeforeWithdrawal, 'replaying the reservation never sends again')
+}
 
 import { voiceFlow } from './voice-flow.mjs'
 test('COMM-009, COMM-028 signed known-customer calls route in order and retain outcomes; Owner explicitly texts one consented booking reply', voiceFlow)

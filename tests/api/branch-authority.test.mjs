@@ -51,6 +51,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
   for (const [branch, name, price, zip, prefix, leadSource] of [[null, 'Main', '31.00', '60601', '', 'phone'], [east.id, 'East', '47.00', '27601', 'EAS-', 'website'], [west.id, 'West', '83.00', '85001', 'WES-', 'referral']]) {
     const person = await h.person(`${name} Field`, 'technician')
     const tech = await h.command('technician.save', { name: `${name} Field`, operatorId: person.id, branchId: branch })
+    const van = await h.command('stock.location', { kind: 'van', name: `${name} van`, technicianId: tech.id })
     const customer = await h.command('customer.save', { name: `${name} independent customer` })
     const site = await h.command('site.save', { customerId: customer.id, address: `10 ${name} Street ${zip}`, branchId: branch })
     const enquiry = await h.command('enquiry.create', { customerId: customer.id, siteId: site.id, description: `${name} independent request`, source: leadSource })
@@ -71,7 +72,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
     const conversation = await h.command('conversation.log', { customerId: customer.id, jobId: job.id, kind: 'note', text: `${name} private desk note` })
     const rootPlan = await h.command('plan.save', { name: `${name} annual care`, price, termMonths: 12, includedVisits: 2, visitServiceId: service.id })
     const agreement = await h.command('agreement.sell', { customerId: customer.id, siteId: site.id, planId: rootPlan.id, startDate: '2026-01-01', via: 'phone' })
-    roots.push({ branch, name, price, prefix, leadSource, person, tech, customer, site, enquiry, quote, job, visit, invoice, equipment, conversation, agreement, exportFile, rootPlan, segment })
+    roots.push({ branch, name, price, prefix, leadSource, person, tech, van, customer, site, enquiry, quote, job, visit, invoice, equipment, conversation, agreement, exportFile, rootPlan, segment })
   }
 
   await scenario(t, 'TEAM-005 point 1: only the unscoped Owner limits named and main branches and removes limits with exact versions and attributable facts', async () => {
@@ -128,7 +129,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
     await h.command('branch.limit', { operatorId: office.id, branchId: 'main' })
     await h.command('branch.limit', { operatorId: mainOwner.id, branchId: 'main' })
     const cases = [[null, roots], [dispatcher, [roots[1]]], [office, [roots[0]]], [second, [roots[1]]], [mainOwner, [roots[0]]]]
-    const mappings = { customers: 'customer', sites: 'site', enquiries: 'enquiry', quotes: 'quote', jobs: 'job', visits: 'visit', invoices: 'invoice', technicians: 'tech', equipment: 'equipment', agreements: 'agreement', conversations: 'conversation', exports: 'exportFile', segments: 'segment' }
+    const mappings = { customers: 'customer', sites: 'site', enquiries: 'enquiry', quotes: 'quote', jobs: 'job', visits: 'visit', invoices: 'invoice', technicians: 'tech', stock: 'van', equipment: 'equipment', agreements: 'agreement', conversations: 'conversation', exports: 'exportFile', segments: 'segment' }
     for (const [who, expected] of cases) {
       const selected = new Set(expected), hidden = roots.filter(root => !selected.has(root))
       const view = await (who ? who.state() : h.state())
@@ -159,7 +160,10 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
           [`/documents/invoice/${root.invoice.id}`, result => assert.ok(JSON.stringify(result).includes(root.invoice.number))],
           [`/documents/agreement/${root.agreement.id}`, result => assert.equal(result.customer.name, root.customer.name)],
           [`/segments/${root.segment.id}`, result => assert.deepEqual(ids(result.members), ids(expected.map(r => r.customer)))],
-          [`/parts?date=2026-11-05&technicianId=${root.tech.id}`, result => assert.deepEqual(result.jobs.map(j => j.jobId), [root.job.id])],
+          [`/parts?date=2026-11-05&technicianId=${root.tech.id}`, result => {
+            assert.deepEqual(result.van, { id: root.van.id, name: root.van.name })
+            assert.deepEqual(result.jobs, [], 'the completed inspection has no remaining demand')
+          }],
         ]
         if (!who || who !== dispatcher) doors.push([
           `/invoices/${root.invoice.id}/quickbooks.json?customerRef=1&itemRef=2&taxCodeRef=3`,
@@ -354,6 +358,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
   })
 
   await scenario(t, 'TEAM-005 point 5: scoped operational creations inherit their branch and matching numbers and survive actual Worker restart and replay', async () => {
+    const material = await h.command('service.save', { code: 'FILTER', name: 'Shared filter', kind: 'material', unitPrice: '19.00', tax: 'FREE' })
     const recorded = []
     const run = async (who, type, payload) => {
       const commandId = `synthetic-glove-scoped-create-${recorded.length + 1}`
@@ -367,11 +372,18 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
       const site = await run(who, 'site.save', { customerId: customer.id, address: `20 ${root.name} Street`, ...(root.branch ? { branchId: root.branch } : {}) })
       const enquiry = await run(who, 'enquiry.create', { customerId: customer.id, siteId: site.id, description: 'Scoped new request', source: 'phone' })
       const quote = await run(who, 'quote.draft', { customerId: customer.id, siteId: site.id, enquiryId: enquiry.id, title: 'Scoped new quote', lines: [line('19.00')] })
-      const job = await run(who, 'job.create', { customerId: customer.id, siteId: site.id, title: 'Scoped new job', lines: [line('19.00')] })
+      const job = await run(who, 'job.create', { customerId: customer.id, siteId: site.id, title: 'Scoped new job', lines: [{ ...line('19.00'), serviceId: material.id }] })
       const visit = await run(who, 'visit.book', { jobId: job.id, technicianId: root.tech.id, date: '2026-11-06', start: '11:00', end: '12:00' })
       const equipment = await run(who, 'equipment.save', { siteId: site.id, type: 'Scoped new equipment', photo })
       for (const row of [customer, site, enquiry, quote, job, visit, equipment]) assert.equal(row.branchId, root.branch)
       assert.deepEqual([quote.number, job.number], [`${root.prefix}Q-102`, `${root.prefix}J-1002`])
+    }
+    for (const [who, own, other] of [[second, roots[1], roots[0]], [mainOwner, roots[0], roots[1]]]) {
+      const date = '2026-11-06'
+      const parts = await read(h, `/parts?date=${date}&technicianId=${own.tech.id}`, who)
+      const job = recorded.find(entry => entry.who === who && entry.type === 'job.create').result
+      assert.deepEqual(parts.jobs.map(j => [j.jobId, j.ready, j.parts.map(p => p.serviceId)]), [[job.id, false, [material.id]]])
+      assert.equal((await h.request(`/api/glove/parts?date=${date}&technicianId=${other.tech.id}`, { as: who.cookie })).status, 404)
     }
     const after = await h.state()
     assert.deepEqual(after.branches.find(b => b.id === west.id).counters, before.branches.find(b => b.id === west.id).counters)
