@@ -6184,7 +6184,7 @@
       "executable": false
     },
     "tests/browser/due-visit-offers.spec.ts": {
-      "sha256": "3779636570ce92193b7d57c399c654a5020a0fa950ce6185a1181fad7b2d4f45",
+      "sha256": "bedaffcd1c6c96a258a41f189579ad679930eac86c3883848c3e1682feecd649",
       "executable": false
     },
     "tests/browser/due-visits.spec.ts": {

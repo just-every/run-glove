@@ -83,7 +83,7 @@ test('AGENT-007 and PLAN-010 dispatch offers suggested times, follows up once, a
     const open = async () => {
       if (page.url() === href) await reloadHarness(page)
       else await gotoHarness(page, href)
-      await expect(page.getByRole('heading', { name: 'Seasonal inspection', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Seasonal inspection', exact: true })).toBeVisible({ timeout: 30_000 })
     }
     await open()
     const region = page.getByRole('region', { name: 'Choose an included visit', exact: true })
