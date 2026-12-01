@@ -29,16 +29,10 @@ Open the local URL printed by `rer dev` on this computer and finish the first-ow
 
 `rer verify` builds, typechecks and runs every flow test, the export/restore proof and the desktop and phone browser journeys. `rer check` checks the declared operations; `rer describe` reports what each command does.
 
-The full installation moves as one archive:
-
-```sh
-rer export --output exports/glove.rer
-rer import --input exports/glove.rer --yes
-```
-
-Restore into an empty installation of the same Glove release, then run `rer setup` and sign in again: the archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from ServiceM8 is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first. No hosted deployment is accepted for this seed yet.
-
-[Upgrade an adapted copy](UPGRADING.md) for the source merge, backup and rollback procedure.
+Use the [backup and restore guide](docs/backup-and-restore.md) to download
+business records or restore the full installation on a fresh checkout.
+[Upgrade an adapted copy](UPGRADING.md) covers the source merge, rehearsal and
+rollback. Read [the team guide](docs/team.md) to try a narrower role locally.
 
 Read [the contract](CONTRACT.md), [the API](API.md), [the move-in kit](IMPORT.md) and [operations](OPERATIONS.md) before changing behavior.
 
@@ -154,12 +148,10 @@ in the adapter. Setup must preserve existing local owner/data and exact private
 settings on reruns. Never create a second owner or rotate secrets implicitly.
 
 Local durable data lives in `.wrangler/state`; private settings default to
-`.dev.vars` with mode 0600. Local export/import covers declared supported
-resources and excludes owner/auth, private settings and transient
-runtime state. Every first-party seed verifies local export/import/export
-equivalence across its supported resources. Preserve applied migration history
-and require forward migrations for schema changes. Remote transfer is supported
-only when the adapter covers all required resources.
+`.dev.vars` with mode 0600. See the [backup guide](docs/backup-and-restore.md)
+for local export and restore. Preserve applied migration history and require
+forward migrations for schema changes. Remote transfer is supported only
+when the adapter covers all required resources.
 
 `deploy --dry-run` builds and validates locally without provider requests. Real
 deployment uses the owner-account procedure and requires its private account

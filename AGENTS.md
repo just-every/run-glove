@@ -150,6 +150,11 @@ release with restored data, before applying new migrations to the business copy.
 
 ## Contract documents
 
+Pages listed in `docs/site.json` get their title from that file. Start their
+Markdown with prose or a level-two heading. Use `/docs/<slug>` for links
+between published pages. Run `GLOVE_VERIFY_SHARD=foundation rer verify`
+to check the site output with the pinned toolchain.
+
 CONTRACT.md is the source for generated acceptance and homepage claim documents.
 Run the generator after edits, then regenerate the edition source lock last.
 The scripts entry point delegates to the shared cleanup-format generator; pass

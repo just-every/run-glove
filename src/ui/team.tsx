@@ -122,6 +122,7 @@ function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
 function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise<void> }) {
   const { error, setError, act } = useAction()
   const [invite, setInvite] = useState({ displayName: '', email: '', role: 'technician' })
+  const [reactivating, setReactivating] = useState<string | null>(null)
   async function send() {
     const response = await fetch('/auth/invite', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: invite.email, displayName: invite.displayName, role: 'member' }) })
     if (response.status !== 202) { const body: any = await response.json().catch(() => ({})); setError({ code: 'INVITE', message: body.message ?? body.error ?? 'The invitation could not be sent.' }); return }
@@ -131,8 +132,37 @@ function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise
     else await refresh()
     setInvite({ displayName: '', email: '', role: invite.role })
   }
+  async function reactivate(operatorId: string) {
+    setReactivating(operatorId)
+    setError(null)
+    try {
+      const response = await fetch('/auth/operator/status', {
+        method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ operatorId, status: 'active' }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null
+        const message = body?.error === 'invitation_required'
+          ? 'This invitation was canceled. Send a new invitation to restore access.'
+          : 'Access could not be restored. Refresh Team and try again.'
+        setError({ code: 'REACTIVATION', message })
+        return
+      }
+      await refresh()
+    } catch {
+      setError({ code: 'REACTIVATION', message: 'The result could not be confirmed. Refresh Team to check the person’s status.' })
+    } finally {
+      setReactivating(null)
+    }
+  }
   return <section className="panel"><h2>People and roles</h2>
-    <table className="table"><thead><tr><th>Person</th><th>Role</th><th>Branch access</th></tr></thead><tbody>{s.operators.map(o => <tr key={o.id}><td>{o.name}{o.status === 'invited' && <> <Badge tone="gold">Invited</Badge></>}<br /><span className="muted">{o.email}</span></td><td>{o.nativeRole === 'owner' ? 'Owner' : <select aria-label={`Role for ${o.name}`} value={o.role ?? 'viewer'} onChange={e => act(run('role.set', { operatorId: o.id, role: e.target.value }))}>{roleOptions(s)}</select>}</td><td>{o.nativeRole === 'owner' ? 'All branches' : <select aria-label={`Branch access for ${o.name}`} value={s.branchAccess.find(b => b.id === o.id && b.limited !== false)?.branchId ?? (s.branchAccess.some(b => b.id === o.id && b.limited !== false) ? 'main' : '')} onChange={e => act(run('branch.limit', { operatorId: o.id, branchId: e.target.value || null }))}><option value="">All branches</option><option value="main">Main business</option>{s.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}</td></tr>)}</tbody></table>
+    <table className="table"><thead><tr><th>Person</th><th>Role</th><th>Branch access</th></tr></thead><tbody>{s.operators.map(o => <tr key={o.id}>
+      <td>{o.name}{o.status === 'invited' && <> <Badge tone="gold">Invited</Badge></>}{o.status === 'inactive' && <> <Badge tone="grey">Inactive</Badge></>}<br /><span className="muted">{o.email}</span>
+        {o.status === 'inactive' && o.nativeRole === 'member' && !s.actor.branch && <div><button type="button" aria-label={`Restore access for ${o.name}`} disabled={reactivating !== null} onClick={() => void reactivate(o.id)}>{reactivating === o.id ? 'Restoring access…' : 'Restore access'}</button></div>}
+      </td>
+      <td>{o.nativeRole === 'owner' ? 'Owner' : <select aria-label={`Role for ${o.name}`} value={o.role ?? 'viewer'} onChange={e => act(run('role.set', { operatorId: o.id, role: e.target.value }))}>{roleOptions(s)}</select>}</td>
+      <td>{o.nativeRole === 'owner' ? 'All branches' : <select aria-label={`Branch access for ${o.name}`} value={s.branchAccess.find(b => b.id === o.id && b.limited !== false)?.branchId ?? (s.branchAccess.some(b => b.id === o.id && b.limited !== false) ? 'main' : '')} onChange={e => act(run('branch.limit', { operatorId: o.id, branchId: e.target.value || null }))}><option value="">All branches</option><option value="main">Main business</option>{s.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}</td>
+    </tr>)}</tbody></table>
     <form onSubmit={e => { e.preventDefault(); void send() }}>
       <h3>Invite someone</h3>
       <div className="form-grid">
@@ -140,7 +170,7 @@ function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise
         <Field label="Email">{p => <input {...p} type="email" value={invite.email} onChange={e => setInvite({ ...invite, email: e.target.value })} required />}</Field>
         <Field label="Role">{p => <select {...p} value={invite.role} onChange={e => setInvite({ ...invite, role: e.target.value })}>{roleOptions(s)}</select>}</Field>
       </div>
-      <p className="muted">They get a sign-in link by email. An agent signs in the same way and can only prepare work for a person to approve.</p>
+      <p className="muted">During local development, the person can choose their account on the sign-in page. With sign-in mail configured, they receive an invitation by email.</p>
       <div className="actions"><button className="primary" type="submit">Send invitation</button></div>
     </form>
     <Problem error={error} />

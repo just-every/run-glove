@@ -2,10 +2,10 @@
 
 Record the Glove release your business started from and keep your business
 commits on a branch that shares that history. Put site-specific source and
-setup notes in one directory, such as `examples/<business>/`. Keep real
-business settings and examples with synthetic data separate. Glove settings
-saved in the app live in D1. App branding set by the installer is written to
-`src/branding.json`, so review it with the source diff.
+setup notes in one directory, such as `examples/<business>/`. See how the
+[Northwind Freight example](examples/northwind-freight/README.md) keeps the
+recipe in Git and the applied settings in D1. App branding set by the
+installer is written to `src/branding.json`, so review it with the source diff.
 
 ## Rehearse the upgrade
 
@@ -19,13 +19,14 @@ saved in the app live in D1. App branding set by the installer is written to
    migrations, inspect the new SQL and compare the bytes and names of
    migrations you already applied.
 3. Make the merge on a separate local branch in the rehearsal checkout after
-   restoring and checking the old version. For example, with the upstream
-   remote named `glove` and a copy based on `v0.1.1`:
+   restoring and checking the old version. The commands below use `glove` for
+   the upstream remote and `v0.1.1` for the starting release.
 
    ```sh
    git fetch glove --tags
    git log --oneline v0.1.1..v0.1.2
    git diff --stat v0.1.1..v0.1.2
+   git diff v0.1.1..v0.1.2 -- migrations
    git switch -c rehearsal/glove-v0.1.2
    git merge --no-commit --no-ff v0.1.2
    git status --short
@@ -48,12 +49,17 @@ saved in the app live in D1. App branding set by the installer is written to
    changes invalidate the lock, then run `node scripts/edition-authoring/cli.mjs check`.
    Commit the resolved merge in the rehearsal checkout.
 
-5. With the rehearsal server stopped, run `rer install`, then `rer setup`
-   with the rehearsal installation's saved owner and origin. Setup applies
-   the pending local migrations. Start with `rer dev` and check the owner's
+5. With the rehearsal server stopped, run `rer setup` with the rehearsal
+   installation's saved owner and origin. Setup installs dependencies and
+   applies pending local migrations. Start with `rer dev` and check the owner's
    business settings, a customer-facing document, a saved field and its
    export, and a narrower team member's allowed and refused actions. Stop
    the server and run `rer verify`. Take a new archive on the upgraded release.
+
+The `v0.1.1` to `v0.1.2` rehearsal merges Northwind's example files cleanly.
+That release changed metadata and the source lock. A fork that also edits the
+version in `package.json` gets a conflict there. The two tags have identical
+product source and migration files.
 
 ## Apply and recover
 

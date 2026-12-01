@@ -168,7 +168,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "2accb7c89d9e7b953fb47a7334a9252fb993d482ed4b75ebc421b749f34a7f13",
+      "sha256": "7ca3857e1ae29d5ade88e7069b0f30b01501c339e9b586d0fe73655960792ccf",
       "executable": false
     },
     "API.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "93c8ed9078dcf7a3e78b60114aa3b3a46a0bc004731225300ca31867b87f4a7b",
+      "sha256": "9c058d806e23679423627b28de760a25d3d29983b9b7bb1d1b3a8f2efa2a24db",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -292,7 +292,7 @@
       "executable": false
     },
     "docs/team.md": {
-      "sha256": "1edad6e489f13bc788f0d26a241a7f083e4643c278024157ee2d19a7f5543f33",
+      "sha256": "06d44963dfab74674a6b70c41bef07dab78898b9c2372aeeee040a8dc4f7fcaa",
       "executable": false
     },
     "docs/verify.md": {
@@ -305,6 +305,14 @@
     },
     "edition.json": {
       "sha256": "50125c8f2015fca29b140c32568a049f5480b6b98b2f1c5c2a8b0a10228e4811",
+      "executable": false
+    },
+    "examples/northwind-freight/logo.png": {
+      "sha256": "237d9148e10f0e98791f8ad5f4d3e7c4fddd9e3ca4f8b395779bf0f2a0a94328",
+      "executable": false
+    },
+    "examples/northwind-freight/README.md": {
+      "sha256": "4dbe199534e4b79e67e0f5fc091f541b7c8851d21b12453d6dd4b63122323f5c",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -564,7 +572,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "cf5022d2c9b2d54233dcf36c2604f7cb7cd160affcd4ce5c3e9f4dc7ca291373",
+      "sha256": "eaf03b14e7fbb86bb6a2a05d5d6137913619f2c81d6a926c0681a2cb9a46fa88",
       "executable": false
     },
     "package.json": {
@@ -884,7 +892,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "0621c447eeb2d7645cb513a2d28b3f6fd974818cea02007c8f74e08a5d2de234",
+      "sha256": "2fa89af600b31235f1c0a28eaff6755550f68fed4d735d84b42cdbd99b86621b",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -908,7 +916,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "99e8ce044d60e3c4b4cc620f20f628b6b34617944a18efdabaf1a64e27d7b4b6",
+      "sha256": "3dbfc2ea91a9863ef6b4e355ea628fd99508c135f646557b958d22a5a160ce33",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -5564,7 +5572,7 @@
       "executable": false
     },
     "src/ui/team.tsx": {
-      "sha256": "63a994c9797e03afd64ae3dd220b815e957261b33e8acc55b1354f686726c1cc",
+      "sha256": "b028d62030c96b37f598cd79402478cf4650bed51258a0ced05e45960ea1d6c8",
       "executable": false
     },
     "src/ui/technician-portrait.tsx": {
@@ -6020,7 +6028,7 @@
       "executable": false
     },
     "tests/browser/custom-roles.spec.ts": {
-      "sha256": "15face9e84bb557c382aff5918bf750f6f69815250be9d9917e5dee3f479a824",
+      "sha256": "7405c2d92e1964682d182c32f26f55b9599354bd8a1de86819e9214cb1e4f55d",
       "executable": false
     },
     "tests/browser/customer-quotes.spec.ts": {
@@ -6705,6 +6713,10 @@
     },
     "tsconfig.json": {
       "sha256": "855b81c3b2f32ff0b42337dfcdab4a9e63e72cf723e5a92ccc8379cb60e1dfe0",
+      "executable": false
+    },
+    "UPGRADING.md": {
+      "sha256": "6ee66b02d7c70b77df5641865fee26e9e537e372566194d7ad6f13ec4fec4807",
       "executable": false
     },
     "verification.json": {

@@ -1,4 +1,4 @@
-import { closeHarnessContext, gotoHarness, reloadHarness, restartHarness, unrouteHarness } from './harness-route'
+import { closeHarnessContext, gotoHarness, harnessRoute, reloadHarness, restartHarness, unrouteHarness } from './harness-route'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 // @ts-expect-error Production Worker doors, native sessions and persistent D1.
 import { installation } from '../api/harness.mjs'
@@ -157,6 +157,25 @@ test('TEAM-001 Owner builds and assigns a narrow CSR role, then withdraws its ex
         actor_id: wanted.actorId, actor_name: wanted.actorName, actor_role: wanted.actorRole, command_id: event.commandId })
     }
     expect(h.mails).toHaveLength(fixtureMailCount)
+
+    const statusPath = '/auth/operator/status'
+    expect((await h.request(statusPath, { as: person.cookie, method: 'POST', body: { operatorId: person.id, status: 'active' } })).status).toBe(403)
+    expect((await h.request(statusPath, { method: 'POST', body: { operatorId: person.id, status: 'inactive' } })).status).toBe(200)
+    expect((await h.request('/api/glove/state', { as: person.cookie })).status).toBe(401)
+    await reloadHarness(page)
+    await harnessRoute(page, `${origin}${statusPath}`, async route => {
+      const response = await h.request(statusPath, { method: 'POST', body: route.request().postDataJSON() })
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })
+    })
+    const clerkRow = page.getByRole('row').filter({ has: page.getByLabel(`Role for ${person.name}`, { exact: true }) })
+    await expect(clerkRow.getByText('Inactive', { exact: true })).toBeVisible()
+    const restored = page.waitForResponse(r => r.url() === `${origin}${statusPath}` && r.request().method() === 'POST')
+    await clerkRow.getByRole('button', { name: `Restore access for ${person.name}` }).click()
+    expect((await restored).status()).toBe(200)
+    await expect(clerkRow.getByText('Inactive', { exact: true })).toHaveCount(0)
+    await expect(assignment).toHaveValue(`custom:${role.id}`)
+    expect((await h.state()).operators.find((o: any) => o.id === person.id)).toMatchObject({ status: 'active', role: `custom:${role.id}` })
+    expect((await h.request('/api/glove/state', { as: person.cookie })).status).toBe(401)
   } finally {
     for (const { page, context } of contexts) { await unrouteHarness(page); await closeHarnessContext(context) }
     await h.close()

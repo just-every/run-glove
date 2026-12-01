@@ -26,3 +26,30 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 | Viewer | Reads the desk's records |
 
 A role change applies to that person's very next action.
+
+## Try a narrower role locally
+
+1. Sign in as Owner and open **Team → Custom roles**. Give the new role the
+   actions it needs. The role editor lists permissions by command name
+   (see `API.md` in the checkout). A custom role has desk reads. Control exports
+   and reports with `export.read` and `reports.read`, and restrict a person's
+   operational records under **Branch access** when using branches.
+2. In **People and roles**, invite someone with that role. Glove local
+   development suppresses email. Once the invitation appears in Team,
+   open the private local entry link in a separate browser profile you
+   control. Use **Sign out** in that profile and select the invited person
+   on the local sign-in page. Your original Owner session stays open in its
+   own profile. This procedure rehearses staff access on the owner’s computer.
+   The built-in CLI personas such as `member` are separate test accounts.
+   Assign a Glove role in Team if you use one for a role check.
+3. As the new person, complete one permitted action and check one refusal.
+   For a clerk with only `enquiry.contact`, open **Quotes → Request pipeline**,
+   mark an open request **Contacted**, and confirm the export door
+   `GET /api/glove/export` returns HTTP 403. A role edit takes effect on the
+   next request, including when the person still has an open session.
+
+On a restored copy, review each person's assigned role and status in
+**Team → People and roles**. When a staff member you want to admit is marked
+**Inactive**, choose **Restore access** for that person. This preserves their
+existing Glove role and branch assignment. Ask them to sign in again with
+the restored installation. A canceled invitation needs a new invitation.
