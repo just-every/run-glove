@@ -159,7 +159,10 @@ export function book(c: Context, job: Row, next: Slot, acknowledge: unknown, rea
   if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
   const found = conflicts(c, job, next, null)
   openSlotOnly(c, found)
-  const accepted = reviewed(found, acknowledge)
+  return recordBooking(c, job, next, reviewed(found, acknowledge), reason, proposalId)
+}
+
+function recordBooking(c: Context, job: Row, next: Slot, accepted: ReturnType<typeof reviewed>, reason: string, proposalId: string | null = null) {
   const tech = find(c.s, 'technicians', next.technicianId), grantId = c.grant?.id ?? null
   const visit = put(c.s, 'visits', { id: newId(), version: 1, createdAt: c.now, jobId: job.id, ...next, status: 'booked', assignments: [{ ...next, by: who(c), at: c.now, reason, reviewedConflicts: accepted, proposalId, grantId }], arrival: null, completion: null, lateEvidence: [] })
   event(c, { jobId: job.id, subjectKind: 'visit', subjectId: visit.id, kind: 'visit.booked', summary: `${job.number} booked for ${tech.name} ${dayLabel(next.local.date)} ${wallRange(next.local.start, next.local.end)}${windowLabel(next)}${reason.startsWith('Assigned automatically') ? `; ${reason.split('; ')[0].toLowerCase()}` : ''}${accepted.length ? ` after reviewing ${accepted.length} conflict${accepted.length === 1 ? '' : 's'}` : ''}${c.grant ? ` by ${c.actor.name} under the owner's grant to ${grantLabel(c.s, c.grant)}` : ''}`, data: { reviewedConflicts: accepted, proposalId, grantId } })
@@ -220,13 +223,23 @@ const uniq = (found: { code: string; message: string }[]) => found.filter((f, i)
 
 /** DISP-007, DISP-013, DISP-014: a crew books one visit per active member at the same time, in one command, after one review of every member's conflicts. */
 function bookCrew(c: Context, job: Row, p: any) {
+  if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
   const crew = find(c.s, 'crews', p.crewId)
-  const slots = crew.memberIds.map((technicianId: string) => slot(c, { ...p, technicianId }))
-  const found = uniq(slots.flatMap((next: Slot) => conflicts(c, job, next, null)))
+  const memberIds: string[] = crew.memberIds
+  const members = memberIds.map(technicianId => {
+    const next = slot(c, { ...p, technicianId })
+    // Overlaps already identify one visit, while a branch warning applies to the whole crew.
+    const warnings = conflicts(c, job, next, null).map(({ code, message }) => ({
+      code: code.startsWith('overlap:') || code.startsWith('branch-area:') ? code : `member:${technicianId}:${code}`,
+      message,
+    }))
+    return { next, warnings }
+  })
+  const found = uniq(members.flatMap(member => member.warnings))
   openSlotOnly(c, found)
   reviewed(found, p.acknowledge)
   const reason = text(p.reason, 'reason', { optional: true, max: 500 }), groupId = newId()
-  const visits = slots.map((next: Slot) => bump(c.s, 'visits', book(c, job, next, p.acknowledge, reason), { crew: { crewId: crew.id, name: crew.name, groupId } }))
+  const visits = members.map(({ next, warnings }) => bump(c.s, 'visits', recordBooking(c, job, next, warnings, reason), { crew: { crewId: crew.id, name: crew.name, groupId } }))
   return { id: groupId, crewId: crew.id, visits }
 }
 
