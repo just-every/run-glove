@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
@@ -52,6 +53,11 @@ async function privateSurfaces(h, links, read) {
 }
 
 test('AGENT-007 dispatch suggests open times, customers book a remaining slot, and unanswered outreach flags once', async t => {
+  await scenario(t, 'AGENT-007 dispatch suggests open times, customers book a remaining slot, and unanswered outreach flags once', suggestAndBookDueVisit)
+  await scenario(t, 'AGENT-007 previews branch-local availability and refuses stale time zones before issuing', reviewBranchTimeZone)
+})
+
+async function suggestAndBookDueVisit(t) {
   const { h, field, tech, member, read, publicRequest, slots } = await fixture(t)
   const dispatch = await h.person('Maintenance Dispatcher', 'dispatcher')
   const waiting = await member(), choosing = await member(), draft = await member()
@@ -108,9 +114,9 @@ test('AGENT-007 dispatch suggests open times, customers book a remaining slot, a
   await h.command('branch.limit', { operatorId: dispatch.id, branchId: branch.id })
   assert.equal((await h.request(suggestPath(waiting), { as: dispatch.cookie })).status, 404)
   assert.deepEqual((await h.request('/api/glove/due-visits', { as: dispatch.cookie }).then(r => r.json())).followUps, [])
-})
+}
 
-test('AGENT-007 previews branch-local availability and refuses stale time zones before issuing', async t => {
+async function reviewBranchTimeZone(t) {
   const { h, office, plan, read, publicRequest } = await fixture(t)
   const branch = await h.command('branch.save', { name: 'East', timezone: 'America/New_York', prefix: 'EAST', zips: [] })
   const tech = await h.command('technician.save', {
@@ -138,9 +144,16 @@ test('AGENT-007 previews branch-local availability and refuses stale time zones 
   const response = await publicRequest(link, link.slots[0].id)
   assert.equal(response.status, 200)
   assert.equal((await response.json()).booked.timezone, 'America/Chicago')
-})
+}
 
 test('PLAN-010 desk issuance enforces slot bounds, current permissions and outstanding entitlement state while preserving included ordinals', async t => {
+  await scenario(t, 'PLAN-010 desk issuance enforces slot bounds, current permissions and outstanding entitlement state while preserving included ordinals', enforceIssuanceBounds)
+  await scenario(t, 'PLAN-010 bearer custody survives restart, expires at the runtime boundary and ends atomically on use or staff revocation', preserveBearerCustody)
+  await scenario(t, 'PLAN-010 customer choices use live offering authority and refuse deactivation, role withdrawal, branch exclusion and erased replay', checkCurrentOfferingAuthority)
+  await scenario(t, 'PLAN-010 public reads and choices repeat conflicts, disclose only remaining offers and keep exhausted visits due', repeatConflictsOnPublicChoice)
+})
+
+async function enforceIssuanceBounds(t) {
   const { h, office, field, tech, member, payload, slots } = await fixture(t)
   const dispatcher = await h.person('Synthetic Offer Dispatcher', 'dispatcher')
   const actors = [{ name: 'Olivia Owner', run: h.command }, dispatcher, office]
@@ -215,9 +228,9 @@ test('PLAN-010 desk issuance enforces slot bounds, current permissions and outst
   }
   await h.restart()
   for (const denied of inputs) await office.run('agreement.offer', denied, { error: 'ENTITLEMENT' })
-})
+}
 
-test('PLAN-010 bearer custody survives restart, expires at the runtime boundary and ends atomically on use or staff revocation', async t => {
+async function preserveBearerCustody(t) {
   const { h, office, member, payload, read, publicRequest, noVisit } = await fixture(t)
   const m = await member(), commandId = randomUUID(), input = payload(m, 2)
   const link = await office.run('agreement.offer', input, { commandId })
@@ -266,9 +279,9 @@ test('PLAN-010 bearer custody survives restart, expires at the runtime boundary 
   }
   assert.deepEqual((await h.state()).visits, state.visits)
   await privateSurfaces(h, [link, revoked, used], read)
-})
+}
 
-test('PLAN-010 customer choices use live offering authority and refuse deactivation, role withdrawal, branch exclusion and erased replay', async t => {
+async function checkCurrentOfferingAuthority(t) {
   const { h, office, member, payload, read, publicRequest, noVisit } = await fixture(t)
   const links = []
   const denied = async link => {
@@ -316,9 +329,9 @@ test('PLAN-010 customer choices use live offering authority and refuse deactivat
   assert.equal(exported.bookingOffers.some(o => o.id === link.id), false)
   assert.equal(JSON.stringify(exported).includes(link.token), false)
   await privateSurfaces(h, [...links, live], read)
-})
+}
 
-test('PLAN-010 public reads and choices repeat conflicts, disclose only remaining offers and keep exhausted visits due', async t => {
+async function repeatConflictsOnPublicChoice(t) {
   const { h, office, tech, member, payload, slots, read, publicRequest, noVisit } = await fixture(t)
   const m = await member(), other = await member()
   const link = await office.run('agreement.offer', payload(m, 2))
@@ -370,4 +383,4 @@ test('PLAN-010 public reads and choices repeat conflicts, disclose only remainin
   await noVisit(link)
   assert.deepEqual((await read('/api/glove/due-visits?through=2030-01-31')).visits.find(v => v.id === due.id), due)
   await privateSurfaces(h, [link], read)
-})
+}

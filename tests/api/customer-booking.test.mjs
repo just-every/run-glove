@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
@@ -13,7 +14,12 @@ const errorCode = async (response, status, code) => {
   assert.equal((await response.json()).error.code, code)
 }
 
-test('BOOK-002 checks tax, verified address and fresh calendar capacity before booking', async () => {
+test('BOOK-002 checks tax, verified address and fresh calendar capacity before booking', async t => {
+  await scenario(t, 'BOOK-002 checks tax, verified address and fresh calendar capacity before booking', bookCurrentCapacity)
+  await scenario(t, 'BOOK-002 bounds anonymous provider requests and isolates installations', boundPublicProviderRequests)
+})
+
+async function bookCurrentCapacity() {
   const h = await installation({ at })
   try {
     await h.command('business.save', {
@@ -61,9 +67,9 @@ test('BOOK-002 checks tax, verified address and fresh calendar capacity before b
     assert.deepEqual(after.payments, before.payments)
     assert.equal(after.jobs[0].totals.gst, '8.25')
   } finally { await h.close() }
-})
+}
 
-test('BOOK-002 bounds anonymous provider requests and isolates installations', async () => {
+async function boundPublicProviderRequests() {
   const h = await installation({ at })
   const other = await installation({ at })
   try {
@@ -85,4 +91,4 @@ test('BOOK-002 bounds anonymous provider requests and isolates installations', a
     assert.deepEqual((await (await other.request(`${path}/catalogue`, { as: '' })).json()).services, [])
     assert.equal((await post(h, 'availability', body, { 'cf-connecting-ip': '192.0.2.4' })).status, 200)
   } finally { await Promise.all([h.close(), other.close()]) }
-})
+}

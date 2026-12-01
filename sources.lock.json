@@ -5712,7 +5712,7 @@
       "executable": false
     },
     "tests/api/booking-offer-history.test.mjs": {
-      "sha256": "bde04bf7a40a73c0aa44bd6439f95f4022cebf4443b3b95cd8da7e469785b7f2",
+      "sha256": "e7acc22b4e0bff5d7968b5fcb6cf429a0eaf9379a46ce3b4c04f518fbda65cd9",
       "executable": false
     },
     "tests/api/branch-authority.test.mjs": {
@@ -5728,7 +5728,7 @@
       "executable": false
     },
     "tests/api/calendar-sync.test.mjs": {
-      "sha256": "6711c2ff3dc1392b3ed38709ebbd5698e36afcb12102d24d1ee3312bb3cf793a",
+      "sha256": "c7270be51f58fa89733cd65667d69abd925a4cde20ebc656888d8595ae76f608",
       "executable": false
     },
     "tests/api/callbacks.test.mjs": {
@@ -5756,11 +5756,11 @@
       "executable": false
     },
     "tests/api/customer-booking.test.mjs": {
-      "sha256": "d48197c128b327405014d9691fbf160bf81d48c604a346b9827a8d039addd076",
+      "sha256": "1fa7df303d98b677d411194eb9c2d8238b86cc1b3b407c199b93443908eb4d2f",
       "executable": false
     },
     "tests/api/customer-hub.test.mjs": {
-      "sha256": "5388a22caf345b0c498dedd775ab3308de4636c89b663b7c20474667b9605c40",
+      "sha256": "9780e26e5218477cf09005b8f7827f76eea12827f3ea1b983aa6e396582ac4b5",
       "executable": false
     },
     "tests/api/customer-quotes.test.mjs": {
@@ -5772,7 +5772,7 @@
       "executable": false
     },
     "tests/api/delays.test.mjs": {
-      "sha256": "44ab7c9f148819352cda099e31f0f4ca3e400eebad5b3cdad8570fdd2dbcc8ea",
+      "sha256": "b63120b3d04f32c1d109fb8c71e1e8282a4c081a6ede24d772737de81f1b26d1",
       "executable": false
     },
     "tests/api/deposit-batches.mjs": {
@@ -5800,7 +5800,7 @@
       "executable": false
     },
     "tests/api/due-visit-offers.test.mjs": {
-      "sha256": "434e43e395e6c818c301d6bd3e190d52badd06918395396a87e125e34c588852",
+      "sha256": "01b9f90f5370b707558cd065a4d6123efdfa678b0a60f50189bd2b6be97b3f2f",
       "executable": false
     },
     "tests/api/eligibility.test.mjs": {
@@ -5852,7 +5852,7 @@
       "executable": false
     },
     "tests/api/jobber-clients.test.mjs": {
-      "sha256": "5d0909080729c1123fcb270f9e6b66f47b4c1bd0350ad5b1638fd41b6713f1ee",
+      "sha256": "ee0900bda77f42966b3488b4a46acf66cbab350eb4c930388aaeafaa0909639d",
       "executable": false
     },
     "tests/api/lead-matching.test.mjs": {
@@ -5860,7 +5860,7 @@
       "executable": false
     },
     "tests/api/live-locations.test.mjs": {
-      "sha256": "ce73c44af96a519e40c1d913fc9234179d0b54b5c01f3249889f9be2a251e63d",
+      "sha256": "d8fbf7ed7ce8b4c8c9389cee6c980db018b057c1a5bdd5ac183ad51fba84ee7c",
       "executable": false
     },
     "tests/api/local-branding.test.mjs": {
@@ -5984,7 +5984,7 @@
       "executable": false
     },
     "tests/api/reminders.test.mjs": {
-      "sha256": "9298230e7e5e95acad389ad7620e18b56e702529abae5b99413905e11abc64b0",
+      "sha256": "5e32655cb9135a01abc672e498d86f94fcda745f07afdf9739294d0bbcfee8d6",
       "executable": false
     },
     "tests/api/reports.test.mjs": {
@@ -5992,7 +5992,7 @@
       "executable": false
     },
     "tests/api/route-optimization.test.mjs": {
-      "sha256": "11bf163d1e917ca1fbcfe4978b3c6d60d366f302b205de337d26387f508562b4",
+      "sha256": "1295fdf180be2d4546e7d4d3a3b80d79ed8323da326d2c93e68ddd72440fda6f",
       "executable": false
     },
     "tests/api/routing.test.mjs": {
@@ -6024,7 +6024,7 @@
       "executable": false
     },
     "tests/api/service-fusion-movein.test.mjs": {
-      "sha256": "cd283ed338c556a6ad66f75abb26cbdc61284649c781fccc0f6c9052e67f9519",
+      "sha256": "fe78447f979475c3e54dff39a2bc47d78c1a7684cf8f52dde80ef274de7ba9c2",
       "executable": false
     },
     "tests/api/service-reports.test.mjs": {
@@ -6032,7 +6032,7 @@
       "executable": false
     },
     "tests/api/servicecall.test.mjs": {
-      "sha256": "e7fed7fca5ba0f3ad7da68a6f70b9a5f0f91496e078b8fbe212caa3f4f48519c",
+      "sha256": "ad32a170d1cf01bd15c1721c3e64fcec20a276962b494d659458f2bbc6be6a51",
       "executable": false
     },
     "tests/api/servicetitan-memberships.test.mjs": {
@@ -6040,7 +6040,7 @@
       "executable": false
     },
     "tests/api/ses-sns-custody.test.mjs": {
-      "sha256": "b70624ce6f8acca9b141cd6a8242f857b888bd2cae7ad5b2df22e530d7454887",
+      "sha256": "de639af981ce40e7056ca1f1353b762f2e355e9b229c5d2987ff5b93bccdd741",
       "executable": false
     },
     "tests/api/sms-inbox-flow.mjs": {
@@ -6048,7 +6048,7 @@
       "executable": false
     },
     "tests/api/stock.test.mjs": {
-      "sha256": "c55de75e06429df6b08cd7be79381d0af36f6e9cb5bd73546005d6b18fb1522c",
+      "sha256": "793697531861d59b68e74e5bdd9e79012e05bb7d8bde44f61993eff28ee59af0",
       "executable": false
     },
     "tests/api/subcontract.test.mjs": {
@@ -6848,7 +6848,7 @@
       "executable": false
     },
     "tests/INVENTORY.md": {
-      "sha256": "25601d6cd185763712313439385a41e71d4586b41bab05e69cee86893e5d7658",
+      "sha256": "9e5ea1b02e086909f1cb4d0a05c9bb987a0a151c6a2430715549dd9d6a8cc30a",
       "executable": false
     },
     "tests/inventory.mjs": {

@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
@@ -49,6 +50,11 @@ function feasible(s, original, proposed, seconds = drivingSeconds) {
 }
 
 test('DISP-003 points 1, 6 and 8: a twelve-visit proposal saves only consecutive driving and survives replay and Worker restart without moving visits', async t => {
+  await scenario(t, 'DISP-003 points 1, 6 and 8: a twelve-visit proposal saves only consecutive driving and survives replay and Worker restart without moving visits', retainRouteProposal)
+  await scenario(t, 'DISP-003 point 5: whole proposed schedules preserve eligibility, duration and fixed crew and field-evidence placements', preserveScheduleEligibility)
+})
+
+async function retainRouteProposal(t) {
   const h = await installation({ at }); t.after(() => h.close())
   const { b, visits, day } = await routingDay(h)
   for (const [i, v] of visits.entries()) {
@@ -87,9 +93,15 @@ test('DISP-003 points 1, 6 and 8: a twelve-visit proposal saves only consecutive
   const accepted = await b.dispatcher.run('route.accept', { routeId: ready.id, version: ready.version, reason: 'Keep the promises with less driving' })
   assert.equal(accepted.status, 'accepted')
   assert.deepEqual((await h.state()).visits.map(v => ({ id: v.id, ...placement(v) })).sort((a, b) => a.id.localeCompare(b.id)), proposed.sort((a, b) => a.id.localeCompare(b.id)))
-})
+}
 
 test('DISP-003 point 2: live person authority fences day and technician requests, one cron claim, revocation and expired leases', async t => {
+  await scenario(t, 'DISP-003 point 2: live person authority fences day and technician requests, one cron claim, revocation and expired leases', checkRouteAuthorityAndClaims)
+  await scenario(t, 'DISP-003 point 3: visit and assigned-technician limits accept their endpoints and refuse excess without queuing or moving work', boundVisitAndTechnicianCounts)
+  await scenario(t, 'DISP-003 point 4: coordinate-only Routes requests abort a delayed provider and retain a bounded exchange count', boundProviderRequests)
+})
+
+async function checkRouteAuthorityAndClaims(t) {
   const h = await installation({ at }); t.after(() => h.close())
   const { b, day, visits } = await routingDay(h), before = (await h.state()).visits
   const other = await h.command('branch.save', { name: 'Other routing branch', prefix: 'RT', timezone: 'UTC', zips: ['60602'] })
@@ -159,7 +171,7 @@ test('DISP-003 point 2: live person authority fences day and technician requests
   assert.match((await route(h, expiring.id)).problem, /expired/)
   assert.deepEqual((await h.state()).visits, retained)
   assert.deepEqual(retained.filter(v => v.local.date === day), before)
-})
+}
 
 async function boundedDay(h, count, technicians, date, offset = 0) {
   const customer = (await h.state()).customers[0] ?? await h.command('customer.save', { name: 'Synthetic route customer' })
@@ -183,7 +195,7 @@ async function boundedInstallation(t) {
   return h
 }
 
-test('DISP-003 point 3: visit and assigned-technician limits accept their endpoints and refuse excess without queuing or moving work', async t => {
+async function boundVisitAndTechnicianCounts(t) {
   const h = await boundedInstallation(t), techs = []
   for (let i = 0; i < 9; i++) techs.push(await h.command('technician.save', { name: `Synthetic technician ${i + 1}` }))
   for (const [count, assigned, date, allowed] of [[1, 1, '2026-11-03', false], [2, 1, '2026-11-04', true], [20, 8, '2026-11-05', true], [21, 8, '2026-11-06', false], [9, 9, '2026-11-07', false]]) {
@@ -199,9 +211,9 @@ test('DISP-003 point 3: visit and assigned-technician limits accept their endpoi
     }
     assert.deepEqual((await h.state()).visits, before.visits)
   }
-})
+}
 
-test('DISP-003 point 4: coordinate-only Routes requests abort a delayed provider and retain a bounded exchange count', async t => {
+async function boundProviderRequests(t) {
   const h = await boundedInstallation(t), techs = []
   techs.push(await h.command('technician.save', { name: 'Synthetic bounded technician' }))
   const booked = await boundedDay(h, 20, techs, '2026-11-03')
@@ -248,9 +260,9 @@ test('DISP-003 point 4: coordinate-only Routes requests abort a delayed provider
       assert.ok(coordinates.some(p => JSON.stringify(waypoint) === JSON.stringify({ waypoint: { location: { latLng: p } } })), 'every waypoint contains only registered coordinates')
     }
   }
-})
+}
 
-test('DISP-003 point 5: whole proposed schedules preserve eligibility, duration and fixed crew and field-evidence placements', async t => {
+async function preserveScheduleEligibility(t) {
   const h = await installation({ at }); t.after(() => h.close())
   const { b, day, visits, technicians } = await routingDay(h)
   await b.priyaPerson.run('visit.arrive', { visitId: visits[0].id, deviceTime: visits[0].startAt })
@@ -305,4 +317,4 @@ test('DISP-003 point 5: whole proposed schedules preserve eligibility, duration 
   feasible(snapshot, varied, slots, h.maps.routeSeconds)
   for (const v of varied) assert.deepEqual(guarded.moves.find(m => m.visitId === v.id).after, placement(v))
   assert.deepEqual((await h.state()).visits, snapshot.visits)
-})
+}

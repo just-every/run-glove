@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -9,6 +10,13 @@ const stage = (h, files = [{ name, text }], opts) => h.command('import.stage', {
 const commit = (h, preview, opts) => h.command('import.commit', { batchId: preview.id, version: preview.version, fingerprint: preview.preview.fingerprint }, opts)
 
 test('Jobber Export Clients previews customers and properties, journals exact bytes, repeats safely and supports undo', async t => {
+  await scenario(t, 'Jobber Export Clients previews customers and properties, journals exact bytes, repeats safely and supports undo', reviewAndUndoClients)
+  await scenario(t, 'Jobber client claims and original files are isolated to each Glove company', isolateCompanies)
+  await scenario(t, 'Jobber preview matches by property and privacy erasure accounts for owners of property-only rows', eraseSharedPropertyRows)
+  await scenario(t, 'Jobber source conflicts are visible before committing any new rows', reviewSourceConflicts)
+})
+
+async function reviewAndUndoClients(t) {
   const h = await installation(); t.after(() => h.close())
   const { office } = await business(h)
   const before = await h.state()
@@ -68,9 +76,9 @@ test('Jobber Export Clients previews customers and properties, journals exact by
   await h.command('import.undo', { batchId: batch.id, version: batch.version, reason: 'Undo customer migration test' })
   assert.deepEqual((await h.state()).customers, before.customers)
   assert.deepEqual((await h.state()).sites, before.sites)
-})
+}
 
-test('Jobber client claims and original files are isolated to each Glove company', async t => {
+async function isolateCompanies(t) {
   const [first, second] = await Promise.all([installation(), installation()])
   t.after(() => Promise.all([first.close(), second.close()]))
   await first.command('business.save', { name: 'First Heating', timezone: 'America/Chicago' })
@@ -98,9 +106,9 @@ test('Jobber client claims and original files are isolated to each Glove company
   assert.ok(updated.sites.every(s => s.customerId === updated.customers[0].id))
   assert.equal(updated.sites.find(s => s.address === '11500 Side St').zip, '')
   assert.deepEqual((await second.state()).sites.map(s => s.address), ['20 Second St'])
-})
+}
 
-test('Jobber preview matches by property and privacy erasure accounts for owners of property-only rows', async t => {
+async function eraseSharedPropertyRows(t) {
   const h = await installation(); t.after(() => h.close())
   await h.command('business.save', { name: 'Privacy Test', timezone: 'America/Chicago' })
   const fromCsv = rows => stage(h, [{ name, text: `J_ID,Name,Street,Note\n${rows.join('\n')}\n` }])
@@ -127,9 +135,9 @@ test('Jobber preview matches by property and privacy erasure accounts for owners
   const retainedBatch = (await h.state()).imports.find(i => i.id === batch.id)
   await h.command('import.undo', { batchId: batch.id, version: retainedBatch.version, reason: 'Undo remaining imported property' })
   assert.deepEqual((await h.state()).sites.filter(s => s.customerId === peer.id).map(s => s.address), ['8 First Way'])
-})
+}
 
-test('Jobber source conflicts are visible before committing any new rows', async t => {
+async function reviewSourceConflicts(t) {
   const h = await installation(); t.after(() => h.close())
   await h.command('business.save', { name: 'Conflict Test', timezone: 'America/Chicago' })
   const csv = (filename, rows) => [{ name: filename, text: `J-ID,Display Name,Service Street 1,Service City,Service Province,Service Postal Code\n${rows.join('\n')}\n` }]
@@ -141,4 +149,4 @@ test('Jobber source conflicts are visible before committing any new rows', async
   const { customers, sites } = await h.state()
   assert.deepEqual(customers.map(c => c.name), ['Existing Customer'])
   assert.deepEqual(sites.map(s => s.address), ['20 Second St, Chicago, IL, 60601'])
-})
+}

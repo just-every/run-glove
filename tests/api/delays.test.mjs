@@ -331,6 +331,12 @@ test('AGENT-003, AGENT-010: a job runs long, the agent proposes moving the next 
 })
 
 test('AGENT-003: approve the exact stocked alternative and refuse missing stock or a lost slot', async t => {
+  await scenario(t, 'AGENT-003: approve the exact stocked alternative and refuse missing stock or a lost slot', approveStockedAlternative)
+  await scenario(t, 'AGENT-003: an earlier job takes the van stock, so a later eligible slot uses warehouse pickup', accountForEarlierVanDemand)
+  await scenario(t, 'AGENT-003: a named branch uses its own warehouse on Dispatch and retains the source in export', useBranchWarehouse)
+})
+
+async function approveStockedAlternative(t) {
   const { h, b, book, watch } = await delayFixture(t)
   const part = await h.command('service.save', { code: 'HEATER-50', name: '50-gallon heater', kind: 'material', unitCost: '300.00', unitPrice: '450.00', requiredSkills: ['gas'] })
   for (const tech of [b.priya, b.tom]) await h.command('technician.save', { ...tech, skills: ['gas'] })
@@ -400,9 +406,9 @@ test('AGENT-003: approve the exact stocked alternative and refuse missing stock 
   assert.equal(state.purchaseOrders.find(p => p.id === po.id).status, 'sent')
   assert.equal(state.stock.find(l => l.id === van.id).counts[part.id], 1000)
   assert.deepEqual((await read()).options, [], 'an approved slot still covered by stock needs no second proposal')
-})
+}
 
-test('AGENT-003: an earlier job takes the van stock, so a later eligible slot uses warehouse pickup', async t => {
+async function accountForEarlierVanDemand(t) {
   const { h, b, watch } = await delayFixture(t)
   const part = await h.command('service.save', { code: 'FILTER-X', name: 'Filter', kind: 'material', unitCost: '10.00', unitPrice: '20.00' })
   const warehouse = await b.office.run('stock.location', { kind: 'warehouse', name: 'Pickup warehouse' })
@@ -444,9 +450,9 @@ test('AGENT-003: an earlier job takes the van stock, so a later eligible slot us
   assert.deepEqual(state.visits.find(v => v.id === visit.id).local, { date: tomorrow, start: '09:00', end: '10:00', timezone: 'UTC' })
   assert.equal(state.visits.find(v => v.id === visit.id).arrivalWindow, undefined)
   assert.deepEqual(state.visits.find(v => v.id === blocker.id), blocker)
-})
+}
 
-test('AGENT-003: a named branch uses its own warehouse on Dispatch and retains the source in export', async t => {
+async function useBranchWarehouse(t) {
   const { h, b, watch } = await delayFixture(t)
   const branch = await h.command('branch.save', { name: 'East', prefix: 'EAS', timezone: 'UTC', zips: [] })
   const dispatcher = await h.person('East Dispatcher', 'dispatcher')
@@ -475,4 +481,4 @@ test('AGENT-003: a named branch uses its own warehouse on Dispatch and retains t
   const exported = await h.request('/api/glove/export').then(r => r.json())
   assert.deepEqual(exported.proposals.find(p => p.id === proposal.id), approved)
   assert.equal(exported.stock.find(l => l.id === warehouse.id).branchId, branch.id)
-})
+}

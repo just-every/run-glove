@@ -8,10 +8,15 @@ import { assertTrail, installation, business } from './harness.mjs'
 import { dispatchReadinessFlow } from './dispatch-readiness-flow.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
 
-test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used on two visits, a warehouse transfer, low stock and tomorrow\'s parts check', async (t) => {
+test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used on two visits, a warehouse transfer, low stock and tomorrow\'s parts check', async t => {
+  await scenario(t, 'DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used on two visits, a warehouse transfer, low stock and tomorrow\'s parts check', stockAndReadiness)
+  await scenario(t, 'STOCK-001 a recurring job needs a fresh allocation for its next day', allocateStockForRecurringVisit)
+})
+
+async function stockAndReadiness(t) {
   await scenario(t, 'STOCK-001 checks tomorrow’s parts from van counts, usage and transfers', vanStock)
   await dispatchReadinessFlow(t)
-})
+}
 
 async function vanStock(t) {
   const h = await installation()
@@ -101,7 +106,7 @@ async function vanStock(t) {
   await assertTrail(h, ['stock.location', 'stock.count', 'stock.restock', 'stock.transfer'])
 }
 
-test('STOCK-001 a recurring job needs a fresh allocation for its next day', async t => {
+async function allocateStockForRecurringVisit(t) {
   const h = await installation({ at: '2026-10-21T00:00:00Z' })
   t.after(() => h.close())
   const b = await business(h)
@@ -125,4 +130,4 @@ test('STOCK-001 a recurring job needs a fresh allocation for its next day', asyn
   assert.deepEqual((await parts('2026-10-28')).map(j => [j.jobId, j.ready, j.parts.map(p => [p.serviceId, p.needed, p.availableForJob])]), [
     [job.id, false, [[filter.id, '1', '0']]],
   ])
-})
+}

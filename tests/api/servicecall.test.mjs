@@ -8,6 +8,11 @@ import assert from 'node:assert/strict'
 import { installation, business, acceptedQuote, id } from './harness.mjs'
 
 test('BOOK-005 office creates only one job from an in-scope inbound call under concurrent commands', async t => {
+  await scenario(t, 'BOOK-005 office creates only one job from an in-scope inbound call under concurrent commands', convertInboundCallOnce)
+  await scenario(t, 'BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', preserveServiceCallDetails)
+})
+
+async function convertInboundCallOnce(t) {
   const h = await installation({ at: '2026-11-02T12:00:00.000Z' })
   t.after(() => h.close())
   const b = await business(h)
@@ -89,9 +94,9 @@ test('BOOK-005 office creates only one job from an in-scope inbound call under c
   assert.equal(northStream.status, 200)
   assert.deepEqual((await northStream.json()).entries, [])
   await b.office.run('job.create', { callId: mainCall.id, siteId: northSite.id }, { error: 'NOT_FOUND' })
-})
+}
 
-test('BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {
+async function preserveServiceCallDetails(t) {
   await scenario(t, 'BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {
   const at = '2026-10-21T12:00:00.000Z'
   const h = await installation({ at }); t.after(() => h.close())
@@ -349,4 +354,4 @@ test('BOOK-005 desk creation retains request linkage, exact lines and frozen ser
   await b.office.run('invoice.export', {})
   assert.equal((await h.state()).jobs.find(j => j.id === job.id).status, 'invoiced')
 })
-})
+}

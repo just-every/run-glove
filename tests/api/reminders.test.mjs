@@ -407,7 +407,12 @@ test('The desk explicitly retains, assigns and answers a customer text on its jo
 import { visitStatusFlow } from './visit-status-flow.mjs'
 test('COMM-004, COMM-021 owner-approved tap sends first name, photo and live ETA; arrival and completion follow owner settings once', visitStatusFlow)
 
-test('COMM-008 automatic review email uses the owner’s trigger and local send time, one request per customer period, with current consent', async t => {
+test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require completed paid jobs, current consent and a per-customer period', async t => {
+  await scenario(t, 'COMM-008 automatic review email uses the owner’s trigger and local send time, one request per customer period, with current consent', sendAutomaticReviewRequests)
+  await scenario(t, 'COMM-008, COMM-026, COMM-027 explicit uniform email requests require completed paid jobs, current consent and a per-customer period', sendExplicitReviewRequests)
+})
+
+async function sendAutomaticReviewRequests(t) {
   const h = await installation(); t.after(() => h.close())
   const { b } = await setup(h, 'sendgrid', { timezone: 'America/Chicago' })
   const on = (date, time) => `2026-06-${date}T${time}:00.000Z`
@@ -474,9 +479,9 @@ test('COMM-008 automatic review email uses the owner’s trigger and local send 
   await tick(h, on('06', '21:00'))
   assert.deepEqual((await messages(h, 'reviewRequest')).map(m => m.jobId), [first.jobId, afterCompletionTrigger.jobId])
   assert.equal(h.email.sent.length, 2)
-})
+}
 
-test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require completed paid jobs, current consent and a per-customer period', async t => {
+async function sendExplicitReviewRequests(t) {
   const h = await installation(); t.after(() => h.close())
   const { b, signer } = await setup(h)
   const fixed = '2025-11-04T12:00:00.000Z'
@@ -645,7 +650,7 @@ test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require compl
   assert.equal(complaint.status, 'complained')
   assert.match(complaint.next, /Do not email them again until they ask for it/)
   assert.match(complaint.next, /will not retry/)
-})
+}
 
 import { voiceFlow } from './voice-flow.mjs'
 test('COMM-009, COMM-028 signed known-customer calls route in order and retain outcomes; Owner explicitly texts one consented booking reply', voiceFlow)

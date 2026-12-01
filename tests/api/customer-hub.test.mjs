@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
@@ -5,6 +6,11 @@ import { assertTrail, installation } from './harness.mjs'
 import { hubClock, hubCustomers, hubExpiry, hubPath } from '../fixtures/customer-hub.mjs'
 
 test('COMM-006 customer links admit only their own documents and current visits, and fail after replacement, revocation or expiry', async t => {
+  await scenario(t, 'COMM-006 customer links admit only their own documents and current visits, and fail after replacement, revocation or expiry', limitHubToItsCustomer)
+  await scenario(t, 'COMM-006 removing or changing the customer relationship withdraws its link', withdrawHubOnRelationshipChange)
+})
+
+async function limitHubToItsCustomer(t) {
   const h = await installation({ at: hubClock })
   t.after(() => h.close())
   const { b, service, customers } = await hubCustomers(h)
@@ -99,9 +105,9 @@ test('COMM-006 customer links admit only their own documents and current visits,
   const expired = await open(z.token)
   assert.equal(expired.status, 404)
   assert.deepEqual(await expired.json(), await revoked.json())
-})
+}
 
-test('COMM-006 removing or changing the customer relationship withdraws its link', async t => {
+async function withdrawHubOnRelationshipChange(t) {
   const h = await installation({ at: hubClock })
   t.after(() => h.close())
   const first = await h.command('customer.save', { name: 'First customer', email: 'first@example.test', phone: '+12025550101' })
@@ -131,4 +137,4 @@ test('COMM-006 removing or changing the customer relationship withdraws its link
   await h.command('privacy.erase', { ...subject, fingerprint, confirm: 'ERASE' })
   assert.equal((await open(fresh)).status, 404)
   assert.ok(!(await h.state()).customerHubLinks.some(link => link.customerId === second.id))
-})
+}

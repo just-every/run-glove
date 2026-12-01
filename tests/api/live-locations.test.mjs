@@ -47,6 +47,12 @@ const stripped = risks => risks.map(r => ({ ...r, reasons: r.reasons.slice(0, -1
 const requestFor = (from, to) => ({ origins: [{ waypoint: { location: { latLng: { latitude: from.lat, longitude: from.lng } } } }], destinations: [{ waypoint: { location: { latLng: { latitude: to.lat, longitude: to.lng } } } }], travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE' })
 
 test('DISP-005 point 1: phone and fleet fixes reach the owner board with next-stop ETAs and clock-out stops both sources after Worker restart', async t => {
+  await scenario(t, 'DISP-005 point 1: phone and fleet fixes reach the owner board with next-stop ETAs and clock-out stops both sources after Worker restart', showCurrentOnClockPosition)
+  await scenario(t, 'DISP-005 point 6: stale, premature, future and withdrawn-authority captures refuse without replacing the current fix', refuseStalePositions)
+  await scenario(t, 'DISP-005 point 7: latest-only storage survives restart, older fixes lose and every expiry or work withdrawal removes transient positions', expireLatestPosition)
+})
+
+async function showCurrentOnClockPosition(t) {
   const f = await fixture(t), { h, b } = f
   await f.start()
   await f.start(b.tomPerson, f.visits[1])
@@ -243,9 +249,16 @@ test('DISP-005 point 1: phone and fleet fixes reach the owner board with next-st
     assert.deepEqual(await watchOf(h, at), before, 'the same watch after Worker restart')
     await absent('after restart')
   })
-})
+}
 
 test('DISP-005 point 2: a newly linked technician starts with sharing off and no stored or board position', async t => {
+  await scenario(t, 'DISP-005 point 2: a newly linked technician starts with sharing off and no stored or board position', startWithSharingOff)
+  await scenario(t, 'DISP-005 point 3: only the linked technician current built-in session changes consent and every missing work condition stores nothing', checkTechnicianConsentAuthority)
+  await scenario(t, 'DISP-005 point 5: only unscoped owner connects one numeric Samsara vehicle and explicit fixed-host reads refuse missing work or provider answers', checkFleetReadAuthority)
+  await scenario(t, 'DISP-005 point 8: attributable consent, fleet and capture history survives restart without coordinates or keys in state, outcomes, logs or business export', keepSecretFreeLocationHistory)
+})
+
+async function startWithSharingOff(t) {
   const f = await fixture(t)
   for (const person of [f.b.priyaPerson, f.b.tomPerson]) {
     const response = await f.h.request('/api/glove/location', { as: person.cookie })
@@ -256,9 +269,9 @@ test('DISP-005 point 2: a newly linked technician starts with sharing off and no
   assert.ok((await f.board()).every(t => t.live.position === null))
   await f.h.restart()
   assert.equal((await (await f.h.request('/api/glove/location', { as: f.b.priyaPerson.cookie })).json()).enabled, false)
-})
+}
 
-test('DISP-005 point 3: only the linked technician current built-in session changes consent and every missing work condition stores nothing', async t => {
+async function checkTechnicianConsentAuthority(t) {
   const f = await fixture(t), { h, b } = f
   const customRole = await h.command('role.save', { name: 'Location helper', permissions: ['customer.save'] })
   const custom = await h.person('Synthetic Custom', `custom:${customRole.id}`)
@@ -296,9 +309,9 @@ test('DISP-005 point 3: only the linked technician current built-in session chan
   await b.priyaPerson.run('location.consent', { enabled: false })
   assert.equal((await (await h.request('/api/glove/location', { as: b.priyaPerson.cookie })).json()).enabled, false)
   assert.deepEqual(await f.rows(), [])
-})
+}
 
-test('DISP-005 point 5: only unscoped owner connects one numeric Samsara vehicle and explicit fixed-host reads refuse missing work or provider answers', async t => {
+async function checkFleetReadAuthority(t) {
   const f = await fixture(t), { h, b } = f
   await f.start(b.tomPerson, f.visits[1])
   await connect(f)
@@ -349,9 +362,9 @@ test('DISP-005 point 5: only unscoped owner connects one numeric Samsara vehicle
     await h.command('location.fleetRead', { technicianId: b.tom.id }, { error: 'LOCATION_STOPPED' })
     assert.equal(h.fleet.calls.length, calls)
   }
-})
+}
 
-test('DISP-005 point 6: stale, premature, future and withdrawn-authority captures refuse without replacing the current fix', async t => {
+async function refuseStalePositions(t) {
   const f = await fixture(t), { h, b } = f
   await b.priyaPerson.run('location.consent', { enabled: true })
   await f.tick(10_000)
@@ -385,9 +398,9 @@ test('DISP-005 point 6: stale, premature, future and withdrawn-authority capture
     assert.equal(r.status, 401)
   }
   assert.deepEqual(await f.rows(), before)
-})
+}
 
-test('DISP-005 point 7: latest-only storage survives restart, older fixes lose and every expiry or work withdrawal removes transient positions', async t => {
+async function expireLatestPosition(t) {
   const f = await fixture(t), { h, b } = f
   await f.start()
   const commandId = crypto.randomUUID(), old = f.point()
@@ -428,9 +441,9 @@ test('DISP-005 point 7: latest-only storage survives restart, older fixes lose a
     if (stop === 'clock') await b.priyaPerson.run('clock.in', { deviceTime: f.now() })
     if (stop === 'timer' || stop === 'clock') await b.priyaPerson.run('timer.start', { visitId: f.visits[0].id, kind: 'job', deviceTime: f.now() })
   }
-})
+}
 
-test('DISP-005 point 8: attributable consent, fleet and capture history survives restart without coordinates or keys in state, outcomes, logs or business export', async t => {
+async function keepSecretFreeLocationHistory(t) {
   const f = await fixture(t), { h, b } = f
   await f.start()
   await f.start(b.tomPerson, f.visits[1])
@@ -464,4 +477,4 @@ test('DISP-005 point 8: attributable consent, fleet and capture history survives
   assert.deepEqual(await f.rows(), [])
   assert.deepEqual(await b.priyaPerson.run('location.phone', f.point(), { commandId }), outcome)
   assert.deepEqual(await f.rows(), [])
-})
+}

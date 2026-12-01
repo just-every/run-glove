@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -16,6 +17,12 @@ const imported = state => state.customers.filter(customer => customer.source?.sy
 const workbook = rows => ({ format: 'servicefusion', files: [{ name, base64: Buffer.from(writeTable(rows)).toString('base64') }] })
 
 test('Service Fusion Customer List workbook previews, commits, reuses source identities and undoes', async t => {
+  await scenario(t, 'Service Fusion Customer List workbook previews, commits, reuses source identities and undoes', reviewAndUndoWorkbook)
+  await scenario(t, 'Service Fusion previews source changes and native edits while new rows can still commit', reviewChangedCustomers)
+  await scenario(t, 'Service Fusion erasure withdraws shared bytes and affected staged previews while peer records remain', eraseSharedWorkbook)
+})
+
+async function reviewAndUndoWorkbook(t) {
   const h = await installation()
   t.after(() => h.close())
   const b = await business(h)
@@ -95,9 +102,9 @@ test('Service Fusion Customer List workbook previews, commits, reuses source ide
   assert.deepEqual((await h.state()).customers, before.customers)
   assert.deepEqual((await h.state()).sites, before.sites)
   assert.deepEqual(imported(await other.state()), customers)
-})
+}
 
-test('Service Fusion previews source changes and native edits while new rows can still commit', async t => {
+async function reviewChangedCustomers(t) {
   const h = await installation()
   t.after(() => h.close())
   await business(h)
@@ -126,9 +133,9 @@ test('Service Fusion previews source changes and native edits while new rows can
   await undo(h, second)
   assert.ok(!imported(await h.state()).some(c => c.name === 'New Customer'))
   await h.command('import.undo', { batchId: first.id, version: first.version, reason: 'Preserve native edit' }, { error: 'NATIVE_EDIT_CONFLICT' })
-})
+}
 
-test('Service Fusion erasure withdraws shared bytes and affected staged previews while peer records remain', async t => {
+async function eraseSharedWorkbook(t) {
   const h = await installation()
   t.after(() => h.close())
   await business(h)
@@ -157,4 +164,4 @@ test('Service Fusion erasure withdraws shared bytes and affected staged previews
   assert.equal(JSON.parse(stagedRecord).files, undefined)
   await h.command('import.stage', pending, { commandId, error: 'ERASED' })
   assert.equal((await h.request(`/api/glove/imports/${batch.id}/files/${batch.fileSummary[0].sha256}`)).status, 404)
-})
+}
