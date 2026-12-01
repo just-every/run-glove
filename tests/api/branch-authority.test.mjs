@@ -51,6 +51,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
   for (const [branch, name, price, zip, prefix, leadSource] of [[null, 'Main', '31.00', '60601', '', 'phone'], [east.id, 'East', '47.00', '27601', 'EAS-', 'website'], [west.id, 'West', '83.00', '85001', 'WES-', 'referral']]) {
     const person = await h.person(`${name} Field`, 'technician')
     const tech = await h.command('technician.save', { name: `${name} Field`, operatorId: person.id, branchId: branch })
+    const van = await h.command('stock.location', { kind: 'van', name: `${name} van`, technicianId: tech.id })
     const customer = await h.command('customer.save', { name: `${name} independent customer` })
     const site = await h.command('site.save', { customerId: customer.id, address: `10 ${name} Street ${zip}`, branchId: branch })
     const enquiry = await h.command('enquiry.create', { customerId: customer.id, siteId: site.id, description: `${name} independent request`, source: leadSource })
@@ -71,7 +72,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
     const conversation = await h.command('conversation.log', { customerId: customer.id, jobId: job.id, kind: 'note', text: `${name} private desk note` })
     const rootPlan = await h.command('plan.save', { name: `${name} annual care`, price, termMonths: 12, includedVisits: 2, visitServiceId: service.id })
     const agreement = await h.command('agreement.sell', { customerId: customer.id, siteId: site.id, planId: rootPlan.id, startDate: '2026-01-01', via: 'phone' })
-    roots.push({ branch, name, price, prefix, leadSource, person, tech, customer, site, enquiry, quote, job, visit, invoice, equipment, conversation, agreement, exportFile, rootPlan, segment })
+    roots.push({ branch, name, price, prefix, leadSource, person, tech, van, customer, site, enquiry, quote, job, visit, invoice, equipment, conversation, agreement, exportFile, rootPlan, segment })
   }
 
   await scenario(t, 'TEAM-005 point 1: only the unscoped Owner limits named and main branches and removes limits with exact versions and attributable facts', async () => {
@@ -128,7 +129,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
     await h.command('branch.limit', { operatorId: office.id, branchId: 'main' })
     await h.command('branch.limit', { operatorId: mainOwner.id, branchId: 'main' })
     const cases = [[null, roots], [dispatcher, [roots[1]]], [office, [roots[0]]], [second, [roots[1]]], [mainOwner, [roots[0]]]]
-    const mappings = { customers: 'customer', sites: 'site', enquiries: 'enquiry', quotes: 'quote', jobs: 'job', visits: 'visit', invoices: 'invoice', technicians: 'tech', equipment: 'equipment', agreements: 'agreement', conversations: 'conversation', exports: 'exportFile', segments: 'segment' }
+    const mappings = { customers: 'customer', sites: 'site', enquiries: 'enquiry', quotes: 'quote', jobs: 'job', visits: 'visit', invoices: 'invoice', technicians: 'tech', stock: 'van', equipment: 'equipment', agreements: 'agreement', conversations: 'conversation', exports: 'exportFile', segments: 'segment' }
     for (const [who, expected] of cases) {
       const selected = new Set(expected), hidden = roots.filter(root => !selected.has(root))
       const view = await (who ? who.state() : h.state())
@@ -159,7 +160,10 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
           [`/documents/invoice/${root.invoice.id}`, result => assert.ok(JSON.stringify(result).includes(root.invoice.number))],
           [`/documents/agreement/${root.agreement.id}`, result => assert.equal(result.customer.name, root.customer.name)],
           [`/segments/${root.segment.id}`, result => assert.deepEqual(ids(result.members), ids(expected.map(r => r.customer)))],
-          [`/parts?date=2026-11-05&technicianId=${root.tech.id}`, result => assert.deepEqual(result.jobs.map(j => j.jobId), [root.job.id])],
+          [`/parts?date=2026-11-05&technicianId=${root.tech.id}`, result => {
+            assert.deepEqual(result.van, { id: root.van.id, name: root.van.name })
+            assert.deepEqual(result.jobs, [], 'the completed inspection has no remaining demand')
+          }],
         ]
         if (!who || who !== dispatcher) doors.push([
           `/invoices/${root.invoice.id}/quickbooks.json?customerRef=1&itemRef=2&taxCodeRef=3`,

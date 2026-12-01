@@ -5636,7 +5636,7 @@
       "executable": false
     },
     "tests/api/branch-authority.test.mjs": {
-      "sha256": "6a9b3f5efafcc162398c3b7a0cdc29f3463bdaec940efea9fabcde4931eb25c9",
+      "sha256": "2b3429342442d7c8e0becf580355a39f9bbc8d3690c078eec39daa7e75e25204",
       "executable": false
     },
     "tests/api/branches.test.mjs": {
