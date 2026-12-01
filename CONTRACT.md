@@ -1452,7 +1452,7 @@ Its audience export follows the customer CSV permission boundary.
 4. Queueing, provider acceptance and authenticated delivery are distinct facts.
 5. Configuration, consent and withdrawal, manual and automatic request reservations, and provider outcomes and references retain their attributable Activity, timeline and export custody without credentials or unsubscribe bearers.
 6. Jobs that qualify within a used customer period do not accumulate requests for later automatic sends.
-7. Installation restore retains review settings and consent. Automation pauses without mail credentials and leaves eligible jobs unreserved.
+7. Installation restore retains review settings and consent. Automatic and manual review email leave eligible jobs unreserved until the owner reconnects the mail provider.
 
 #### COMM-009 — Calls on the business number
 

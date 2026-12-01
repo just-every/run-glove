@@ -56,7 +56,7 @@ function queueReview(c: Context, job: Row, customer: Row) {
   return queueEmail(c, { kind: 'reviewRequest', subjectKind: 'job', subjectId: job.id, jobId: job.id, customerId: customer.id, to: customer.email, subject: `${b.name}: review request`, label: 'review request', text: `${config.template}\n${config.url}` + quoteEmailFooter(c, customer.id, customer.email, 'reviews') })
 }
 
-export const reviewRequests: Handler = async (c, type, p) => {
+export const reviewRequests: Handler = async (c, type, p, db) => {
   if (!['review.configure', 'review.consent', 'review.request'].includes(type)) return
   if (c.actor.role !== 'owner' || c.actor.branch || c.actor.token) fail('FORBIDDEN', 'Only the unscoped signed-in owner manages review requests.', null, 403)
   const b = business(c.s)
@@ -107,6 +107,7 @@ export const reviewRequests: Handler = async (c, type, p) => {
     event(c, { jobId: job.id, subjectKind: 'customer', subjectId: customer.id, kind: 'review.skipped', summary: `Review request not sent: ${reason}`, data: { reason } })
     return { sent: false, reason }
   }
+  if (!await customerMailConnected(db, c.s)) fail('MAIL', 'The owner connects customer email before requesting a review.')
   const message = queueReview(c, job, customer)
   return { sent: true, messageId: message.id }
 }

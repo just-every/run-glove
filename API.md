@@ -493,7 +493,7 @@ adopted policy defaults remain pending ct approval; no live activation is added.
 
 `review.consent {customerId, version, enabled, reference, address?}` records separate consent for the current email address. A supplied address must match the current one. The existing email-preference door can withdraw review permission independently of quote follow-up email. Existing opt-outs prevail.
 
-`review.request {jobId, confirmation: {businessVersion, customerVersion, address}}` sends a manual request from Team and settings after the owner confirms the current customer and settings. Owner state includes `reviewJobs` with `workReady` and the current reason a request is unavailable. Manual review email uses the branch’s 08:00–18:00 window. Manual and automatic email share one period per customer, including requests that predate a customer merge. Each reservation consumes the period and Glove makes one provider attempt at most. The product target also includes text requests and Google Business Profile review retrieval.
+`review.request {jobId, confirmation: {businessVersion, customerVersion, address}}` sends a manual request from Team and settings after the owner confirms the current customer and settings. Owner state includes `reviewJobs` with `workReady` and the current reason a request is unavailable. Manual review email requires a connected mail provider and uses the branch’s 08:00–18:00 window. Manual and automatic email share one period per customer, including requests that predate a customer merge. Each reservation consumes the period and Glove makes one provider attempt at most. The product target also includes text requests and Google Business Profile review retrieval.
 
 
 ### Preparatory service booking links (BOOK-002)

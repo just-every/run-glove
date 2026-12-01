@@ -1669,7 +1669,7 @@ Core · target · **partial** · From COMM-008 · Cites BASE-AUDIT-001
 4. Queueing, provider acceptance and authenticated delivery are distinct facts.
 5. Configuration, consent and withdrawal, manual and automatic request reservations, and provider outcomes and references retain their attributable Activity, timeline and export custody without credentials or unsubscribe bearers.
 6. Jobs that qualify within a used customer period do not accumulate requests for later automatic sends.
-7. Installation restore retains review settings and consent. Automation pauses without mail credentials and leaves eligible jobs unreserved.
+7. Installation restore retains review settings and consent. Automatic and manual review email leave eligible jobs unreserved until the owner reconnects the mail provider.
 
 **Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`, `tests/portable.mjs`
 **Gap.** The tests cover shared customer-period reservations across jobs and customer merges, concurrent worker ticks, no automatic replay and distinct provider outcomes in the manual flow. `tests/portable.mjs` checks restored settings and consent, with mail credentials excluded. Text requests and Google Business Profile review retrieval remain open.
