@@ -8,19 +8,11 @@ import { unbilledReminderPoints } from '../fixtures/unbilled-reminders.mjs'
 import test, { after, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { installation, business, acceptedQuote, completedJob, assertTrail, mailEvents } from './harness.mjs'
 import { eventlessCommandRefused, eventsKeepIdentity, firstEventListsChangedRecords } from '../fixtures/audit-trail.mjs'
 
 const jpeg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex').toString('base64')
 const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex').toString('base64')
-const fixture = 'tests/fixtures/servicem8-small-hvac/'
-async function moveInFiles() {
-  const files = []
-  for (const kind of ['company', 'companycontact', 'staff', 'job', 'jobactivity', 'jobmaterial', 'attachment']) files.push({ name: `${kind}.json`, text: await readFile(`${fixture}${kind}.json`, 'utf8') })
-  files.push({ name: 'attachments/8b9c0d1e-0001-4f2a-9b3c-4d5e6f7a8b01', base64: (await readFile(`${fixture}attachment-8b9c0d1e-0001-4f2a-9b3c-4d5e6f7a8b01.jpg`)).toString('base64') })
-  return files
-}
 
 describe('API-001 Glove first release: quote to booked visit to field evidence to invoice export', async (t) => {
   const h = await installation()
@@ -965,42 +957,6 @@ describe('API-001 Glove first release: quote to booked visit to field evidence t
       assert.deepEqual(await b.agent.run('invoice.prepare', { jobId: work.job.id }, { commandId }), draft, 'replay after restart returns the original draft')
       assert.deepEqual(await ledger(), before.ledger)
     })
-  })
-
-  test('11 owner moves in from ServiceM8 with a dry run, a journaled commit and undo', async () => {
-    const files = await moveInFiles()
-    const before = await h.state()
-    const staged = await h.command('import.stage', { label: 'ServiceM8 export 14 Oct', files })
-    assert.equal(staged.status, 'previewed')
-    assert.deepEqual(staged.preview.byKind.job, { input: 4, mapped: 3, merged: 0, rejected: 1 })
-    assert.match(staged.preview.rejections[0].reason, /not in company\.json/)
-    assert.deepEqual(staged.preview.missingAttachments.map(a => a.name), ['Customer signoff.pdf', 'Client terms.pdf'])
-    assert.ok(staged.preview.unmappedFields.company.includes('website'))
-    assert.equal((await h.state()).customers.length, before.customers.length, 'the dry run writes no business records')
-    await h.command('import.commit', { batchId: staged.id, version: staged.version, fingerprint: 'not-what-was-reviewed' }, { error: 'IMPORT_REVIEW' })
-    await b.dispatcher.run('import.commit', { batchId: staged.id, version: staged.version, fingerprint: staged.preview.fingerprint }, { error: 'FORBIDDEN' })
-    const committed = await h.command('import.commit', { batchId: staged.id, version: staged.version, fingerprint: staged.preview.fingerprint })
-    assert.equal(committed.status, 'committed')
-    let s = await h.state()
-    const imported = s.jobs.find(j => j.source?.id === '3e4f5a6b-aaaa-4c7d-8e9f-0a1b2c3d4e01')
-    assert.equal(imported.number, 'SM8-1012')
-    assert.equal(imported.status, 'invoiced')
-    assert.equal(imported.totals.total, '201.85')
-    assert.equal(s.sites.filter(x => x.customerId === 'sm8-6b1f3a52-1c2e-4d8a-9a5e-0d3c2b7f0a11').length, 1, 'two jobs at one address share a site')
-    assert.equal(s.visits.find(v => v.id === 'sm8-5a6b7c8d-0002-4e9f-8a0b-1c2d3e4f5a02').local.start, '09:00')
-    assert.equal(s.quotes.find(q => q.number === 'SM8-1034').status, 'draft')
-    assert.equal(s.customers.find(c => c.name === 'Former Tenant Pty Ltd').archived, true)
-    assert.deepEqual(s.captures.filter(x => x.kind === 'attachment').map(x => x.bytes.status).sort(), ['missing', 'retained'])
-    const journal = await h.db.prepare("SELECT COUNT(*) AS n FROM ik_originals WHERE kind='artifact'").first()
-    assert.equal(journal.n, 8, 'every received file is retained exactly')
-    const undone = await h.command('import.undo', { batchId: staged.id, version: committed.version, reason: 'Wrong export date range' })
-    assert.equal(undone.status, 'undone')
-    s = await h.state()
-    assert.equal(s.customers.length, before.customers.length)
-    assert.equal(s.jobs.length, before.jobs.length)
-    const records = ({ version, imports, events, ...rest }) => rest
-    assert.deepEqual(records(s), records(before), 'undo preserves every pre-existing record exactly')
-    assert.ok(s.events.some(e => e.kind === 'import.committed') && s.events.some(e => e.kind === 'import.undone'), 'the timeline keeps both')
   })
 
   test('12 the job timeline names every step and person, and the business export carries it', async t => {

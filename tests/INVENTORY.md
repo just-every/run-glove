@@ -8,8 +8,9 @@ node tests/inventory.mjs --limit 190
 node tests/inventory.mjs --json
 ```
 
-The seed cap remains 200. The optional lower limit lets consolidation work
-reserve room for concurrent rounds; it cannot raise the cap.
+Glove has 197 counted tests (193 registrations and four assertion scripts).
+Verify enforces the seed cap of 200. A lower limit can reserve room for
+concurrent changes.
 
 The counter parses Node and Playwright registrations under `tests/`, including
 nested `t.test()` registrations. Literal loops around registrations count every

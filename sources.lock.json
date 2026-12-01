@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "33b3400b61f5342a3f91eb88b0a800c0fa0957038b299ae59f2a6cc4fcb246ad",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "0af5080ba37e12bdcf1c98d3aa6d9a88cdeec80fe0357845efb322a383595fb5",
       "executable": false
     },
     "DEMO.md": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "e8f90967e29563b559740a9ebaf00c048c6477b5c0eaea9170239333c54f581b",
+      "sha256": "d63dc1d2c37ecce536107350bd795630deb8ef1a88bcc1506de2a627d8bca76b",
       "executable": false
     },
     "docs/voice.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "38ae9ca8d9099ea465ac8ba8fe7c0529caf1d7d91fe60591bfb02b5c28091365",
+      "sha256": "8f3e0aea549b47a068e7f2096288325ac2417cef5fda5f74a46d186ec737c75c",
       "executable": false
     },
     "LICENSE": {
@@ -5736,7 +5736,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "e29b1807f6639e1d7584da08e5e24df0ab9bf0dd7f1bbf157f0710dc2765072a",
+      "sha256": "e0608cd983f7063e23fdc55de3f4406864586ca74fddf089bdb21c0c807b7999",
       "executable": false
     },
     "tests/api/forms.test.mjs": {
@@ -5796,7 +5796,7 @@
       "executable": false
     },
     "tests/api/movein.test.mjs": {
-      "sha256": "9524b889c6250ee5afc76c00b091ba13c99bc696163a98654d9f8d30e50281e0",
+      "sha256": "617766fb31f5775e4dfe36a8f09f51952c6f2bdc9cc8274b5e58d8016800ff1d",
       "executable": false
     },
     "tests/api/nameplates.test.mjs": {
@@ -5972,7 +5972,7 @@
       "executable": false
     },
     "tests/api/travel-assignment.test.mjs": {
-      "sha256": "71520e3b1ce7311a6925e69e1d3edcd4fd89999979906b7e6e72d82ccc7b96e8",
+      "sha256": "b194ae685dbf402f09ff94d137992ebb71ab401585052c1f0bcb1b3d86fca8db",
       "executable": false
     },
     "tests/api/visit-status-fixture.mjs": {
@@ -6680,7 +6680,7 @@
       "executable": false
     },
     "tests/INVENTORY.md": {
-      "sha256": "375e976c248f450cbedcb32dffcdc4580383c0f17c76aa9e641312b839172b78",
+      "sha256": "25601d6cd185763712313439385a41e71d4586b41bab05e69cee86893e5d7658",
       "executable": false
     },
     "tests/inventory.mjs": {
