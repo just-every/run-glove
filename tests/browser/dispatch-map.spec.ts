@@ -42,7 +42,6 @@ async function signedIn(browser: any, width: number) {
 }
 
 test('DISP-002, DISP-010, DISP-015 the map board shows the day\'s pins and drive times, the owner draws a zone, and the technician\'s phone hands directions to their navigation app, at 1440 and 390', async ({ browser }) => {
-  test.setTimeout(180_000)
   const h = await installation()
   try {
     const b = await business(h)

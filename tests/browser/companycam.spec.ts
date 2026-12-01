@@ -35,7 +35,6 @@ async function shot(page: Page, width: number, name: string) {
 }
 
 test('DATA-002, DATA-009, DATA-010 / API-004, API-008 CompanyCam project linking, photos both ways once and uncertain-upload reconciliation at 1440 and 390', async ({ browser }) => {
-  test.setTimeout(120_000)
   const h = await installation()
   try {
     const b = await business(h), work = await completedJob(h, b)
@@ -107,8 +106,6 @@ test('DATA-002, DATA-009, DATA-010 / API-004, API-008 CompanyCam project linking
       expect(repeat.result.errors).toEqual(expectedErrors.map(([photoId, message]) => ({ photoId, message })))
       await reloadHarness(page)
       await assertErrors()
-      // Finish the reload's image and API requests before disposing their Worker.
-      await page.waitForLoadState('networkidle')
       await restartHarness(h)
       await reloadHarness(page)
       await assertErrors()
@@ -146,7 +143,22 @@ test('DATA-002, DATA-009, DATA-010 / API-004, API-008 CompanyCam project linking
       // DATA-002: provider outcomes and older records remain readable in Activity.
       const reference = (await h.state()).events.find((e: any) => e.kind === 'companycam.uploadOutcome' && e.summary.includes('complete'))
       expect(reference.actorName).toBe('CompanyCam')
-      for (let i = 0; i < 510; i++) await h.command('customer.save', { name: `Activity history customer ${i}` })
+      // Seed unrelated later history in one batch so pagination still has to
+      // reach the real provider outcome beyond the 500-event initial view.
+      const history = await h.db.prepare(`
+        WITH RECURSIVE later(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM later WHERE n < 510),
+          latest(sequence) AS (SELECT MAX(sequence) FROM glove_events),
+          author AS (
+            SELECT actor_id, actor_name, actor_role, subject_id FROM glove_events
+            WHERE kind = 'customer.saved' AND subject_id = ? ORDER BY sequence DESC LIMIT 1
+          )
+        INSERT INTO glove_events (id, sequence, at, actor_id, actor_name, actor_role, command_id,
+          job_id, subject_kind, subject_id, kind, summary, data)
+        SELECT 'activity-fixture-' || n, latest.sequence + n, ?, actor_id, actor_name, actor_role,
+          'activity-fixture-' || n, NULL, 'customer', subject_id, 'customer.saved', 'Customer activity fixture ' || n, 'null'
+        FROM later CROSS JOIN latest CROSS JOIN author
+      `).bind(b.customer.id, new Date().toISOString()).run()
+      expect(history.meta.changes).toBe(510)
       await gotoHarness(page, `${origin}/app#activity`)
       const historical = page.locator('.timeline-list > li').filter({ hasText: reference.summary })
       await expect(historical).toHaveCount(0)
