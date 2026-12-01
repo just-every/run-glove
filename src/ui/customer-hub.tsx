@@ -5,38 +5,53 @@ import { DocumentLines, QuoteOptions } from './customer-hub-documents'
 import type { customerHubProjection } from '../glove/customer-hub'
 import './style'
 
-type Hub = ReturnType<typeof customerHubProjection> & { business: string }
+type Hub = ReturnType<typeof customerHubProjection> & { business: string; expiresInMs: number }
 const unavailable = 'This customer hub link is unavailable. Ask the business for a new link.'
 const loadError = 'Your hub could not load. Reopen your link to try again.'
 
 export function CustomerHub() {
   const [hub, setHub] = useState<Hub | null>(null), [error, setError] = useState('')
   useEffect(() => {
-    let pending: AbortController | undefined
-    const open = async () => {
+    let pending: AbortController | undefined, expiry: number | undefined
+    const clear = () => {
       pending?.abort()
+      window.clearTimeout(expiry)
       setHub(null)
       setError('')
+    }
+    const expire = () => { setHub(null); setError(unavailable) }
+    const open = async () => {
+      clear()
       const token = new URLSearchParams(location.hash.slice(1)).get('token')
       if (!token || !/^glh_[A-Za-z0-9_-]{43}$/.test(token)) { setError(unavailable); return }
       const request = new AbortController()
       pending = request
       try {
+        const started = performance.now()
         const response = await fetch('/api/glove/public/customer-hub', { credentials: 'omit', cache: 'no-store', signal: request.signal, headers: { Authorization: `Bearer ${token}` } })
         if (!response.ok) throw new Error(response.status === 404 ? unavailable : loadError)
         const content: Hub = await response.json()
-        if (!request.signal.aborted) setHub(content)
+        if (request.signal.aborted) return
+        const remaining = content.expiresInMs - (performance.now() - started)
+        if (remaining <= 0) { expire(); return }
+        setHub(content)
+        expiry = window.setTimeout(expire, remaining)
       } catch (cause) {
         if (!request.signal.aborted) setError(cause instanceof Error && cause.message === unavailable ? unavailable : loadError)
       }
     }
     const restore = (event: PageTransitionEvent) => { if (event.persisted) void open() }
     window.addEventListener('hashchange', open)
+    window.addEventListener('focus', open)
+    window.addEventListener('pagehide', clear)
     window.addEventListener('pageshow', restore)
     void open()
     return () => {
       pending?.abort()
+      window.clearTimeout(expiry)
       window.removeEventListener('hashchange', open)
+      window.removeEventListener('focus', open)
+      window.removeEventListener('pagehide', clear)
       window.removeEventListener('pageshow', restore)
     }
   }, [])

@@ -57,9 +57,11 @@ for (const width of [1440, 390]) {
       const firstLink = await create(first.customer), secondLink = await create(second.customer)
       expect(firstLink !== secondLink).toBe(true)
       const a = await firstCustomer.newPage(), z = await secondCustomer.newPage()
+      await z.clock.install()
       for (const [page, link, own, other] of [[a, firstLink, first, second], [z, secondLink, second, first]] as const) {
         const response = page.waitForResponse(response => new URL(response.url()).pathname === hubPath)
-        await gotoHarness(page, link)
+        const document = await gotoHarness(page, link)
+        expect(document?.headers()['cache-control']).toContain('no-store')
         const loaded = await response
         expect(loaded.status()).toBe(200)
         expect((await loaded.json()).customer.id).toBe(own.customer.id)
@@ -77,7 +79,6 @@ for (const width of [1440, 390]) {
       }
 
       async function expectUnavailable(page: Page, name: string) {
-        await page.reload()
         await expect(page.getByRole('alert')).toHaveText('This customer hub link is unavailable. Ask the business for a new link.')
         await expect(page.getByText(name, { exact: true })).toHaveCount(0)
         for (const section of ['Quotes', 'Upcoming visits', 'Invoices', 'Receipts']) await expect(page.getByRole('region', { name: section })).toHaveCount(0)
@@ -86,10 +87,15 @@ for (const width of [1440, 390]) {
       const controls = access(first.customer.name)
       await controls.getByRole('button', { name: 'Revoke hub link' }).click()
       await expect(controls.getByRole('status')).toHaveText('Hub link revoked.')
+      await a.evaluate(() => window.dispatchEvent(new Event('focus')))
       await expectUnavailable(a, first.customer.name)
       await z.reload()
       await expect(z.getByRole('region', { name: 'Invoices' })).toContainText(second.invoice.number)
+      // An already-open tab clears its records when the server-granted lifetime ends.
+      await z.clock.fastForward(Date.parse(hubExpiry) - Date.parse(hubClock))
+      await expectUnavailable(z, second.customer.name)
       await h.setTime(hubExpiry)
+      await z.reload()
       await expectUnavailable(z, second.customer.name)
     } finally {
       try { await Promise.all([desk, firstCustomer, secondCustomer].map(closeHarnessContext)) }
