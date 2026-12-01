@@ -17,7 +17,7 @@ const optionalText = (maxLength: number) => ({ type: 'string', maxLength })
 const object = (properties: JsonSchemaObject['properties'], required: string[]): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
 const list = (items: JsonSchemaObject, maxItems: number) => ({ type: 'array', items, minItems: 1, maxItems })
 const line = object({ description: text(500), quantity: text(11), unitPrice: text(17), serviceId: string, tax: { type: 'string', enum: ['TAXABLE', 'FREE', 'GST'] } }, ['description', 'quantity', 'unitPrice'])
-const discount = object({ kind: { type: 'string', enum: ['percent', 'amount'] }, value: text(16), reason: text(100) }, ['kind', 'value', 'reason'])
+const discount = { anyOf: [object({ kind: { type: 'string', enum: ['percent', 'amount'] }, value: text(16), reason: text(100) }, ['kind', 'value', 'reason']), { type: 'null' }] }
 const input = object({
   enquiryId: string, siteId: string, title: text(200), lines: list(line, 100), discount,
   options: list(object({ name: optionalText(100), lines: list(line, 100), discount }, ['lines']), 5),
@@ -48,10 +48,16 @@ async function requestSnapshot(env: Bindings, args: Record<string, unknown>, ctx
     allow(actor, command)
     const before = await load(env.DB), scoped = branchState(before, actor)
     const request = find(scoped, 'enquiries', args.enquiryId)
-    find(scoped, 'customers', request.customerId)
+    const customer = find(scoped, 'customers', request.customerId)
+    return { actor, before, scoped, request, customer }
+  } catch (cause) { refuseNative(cause) }
+}
+
+function requestSite(args: Record<string, unknown>, { scoped, request }: Awaited<ReturnType<typeof requestSnapshot>>) {
+  try {
     const site = find(scoped, 'sites', args.siteId ?? request.siteId)
     if (site.customerId !== request.customerId) fail('SITE', 'That site belongs to another customer.')
-    return { actor, before, request }
+    return site
   } catch (cause) { refuseNative(cause) }
 }
 
@@ -63,13 +69,16 @@ async function propose(env: Bindings, args: Record<string, unknown>, ctx: ToolCo
     const c: Context = { s: structuredClone(before), actor, commandId, now: new Date(ctx.now()).toISOString(), events: [], files: [], sql: [], origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true' }
     const quote = await inBranch(c, async () => (await quotes(c, command, args, env.DB)) as Row)
     await refuseUndoing(env.DB, before, c)
-    prepareCommit(c, before)
+    prepareCommit(c, before, quote.id)
     // A quote draft can update its request and allocate a number. Keep native
     // housekeeping for other customer records outside this scoped tool call.
     for (const kind of collections) {
-      if (['business', 'branches', 'enquiries', 'quotes'].includes(kind)) continue
+      if (['business', 'branches'].includes(kind)) continue
       const previous = new Map(before[kind].map(row => [row.id, JSON.stringify(row)]))
-      if (previous.size !== c.s[kind].length || c.s[kind].some(row => previous.get(row.id) !== JSON.stringify(row))) throw new ToolRefusal('native_housekeeping_required')
+      const ownId = kind === 'quotes' ? quote.id : kind === 'enquiries' ? snapshot.request.id : undefined
+      previous.delete(ownId ?? '')
+      const peers = c.s[kind].filter(row => row.id !== ownId)
+      if (previous.size !== peers.length || peers.some(row => previous.get(row.id) !== JSON.stringify(row))) throw new ToolRefusal('native_housekeeping_required')
     }
     return { before, c, quote, digest }
   } catch (cause) { refuseNative(cause) }
@@ -77,7 +86,7 @@ async function propose(env: Bindings, args: Record<string, unknown>, ctx: ToolCo
 
 export function prepareQuoteTool(env: Bindings): ToolDefinition {
   const snapshots = new WeakMap<ToolContext, ReturnType<typeof requestSnapshot>>()
-  const proposals = new Map<string, Awaited<ReturnType<typeof propose>>>()
+  const proposals = new Map<string, Awaited<ReturnType<typeof propose>> & { request: Row; customer: Row; site: Row }>()
   const snapshot = (args: Record<string, unknown>, ctx: ToolContext) => {
     const current = snapshots.get(ctx) ?? requestSnapshot(env, args, ctx)
     snapshots.set(ctx, current)
@@ -91,8 +100,9 @@ export function prepareQuoteTool(env: Bindings): ToolDefinition {
     async revision(args, ctx) { return (await snapshot(args, ctx)).request.version },
     async classify(args, ctx, completed) {
       const current = await snapshot(args, ctx)
+      const site = requestSite(args, current)
       if (completed) return [...completed]
-      proposals.set(ctx.operationId, await propose(env, args, ctx, current))
+      proposals.set(ctx.operationId, { ...await propose(env, args, ctx, current), request: current.request, customer: current.customer, site })
       return [{ class: 'standard', facts: { measure: 1 } }]
     },
     async summary(_args, ctx) {
@@ -100,10 +110,16 @@ export function prepareQuoteTool(env: Bindings): ToolDefinition {
       if (!proposal) throw new ToolRefusal('revision_conflict')
       const revision = proposal.quote.revisions[0], currency = revision.totals.currency ?? 'AUD'
       const options = [...revision.options, ...revision.addOns] as Row[]
-      return { items: [proposal.quote.title, ...options.flatMap(option => [
-        `${option.name || 'Quote'} (${currency} ${option.totals.total}, tax ${option.totals.gst})`,
-        ...option.lines.map((line: Row) => `${line.description} · ${line.quantity} × ${line.unitPrice} = ${line.total}`),
-      ])] }
+      return { target: { id: proposal.site.id, name: proposal.customer.name }, items: [proposal.quote.title,
+        `Request revision ${proposal.request.version} · ${proposal.site.address} (site revision ${proposal.site.version})`,
+        `Valid through ${revision.validUntil} (${revision.validityZone})`,
+        ...(revision.notes ? [`Notes: ${revision.notes}`] : []),
+        ...(revision.terms ? [`Terms: ${revision.terms}`] : []),
+        ...options.flatMap(option => [
+          `${option.name || 'Quote'} (${currency} ${option.totals.total}, tax ${option.totals.gst})`,
+          ...option.lines.map((line: Row) => `${line.description} · ${line.quantity} × ${line.unitPrice} = ${line.total}`),
+          ...(option.discount ? [`Discount: ${option.discount.value} ${option.discount.kind} · ${option.discount.reason}`] : []),
+        ])] }
     },
     async run(_args, ctx) {
       const proposal = proposals.get(ctx.operationId)

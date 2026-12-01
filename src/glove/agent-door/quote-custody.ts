@@ -19,6 +19,30 @@ const map: AgentArtifactMap = { artifacts: [
   { table: 'agent_door_retired_refs', columns: ['digest', 'marker'], unrelated: 'Only retired operator policy references.' },
 ] }
 
+export async function exportQuoteCustody(db: D1Database, enquiries: string[]) {
+  if (!enquiries.length) return { decisions: [], approvals: [], reviews: [] }
+  const ids = JSON.stringify(enquiries)
+  const [decisions, approvals, reviews] = await db.batch<{ id: string; state: string; data: string }>([
+    db.prepare(`SELECT id,row AS data FROM agent_door_audit WHERE id IN (${matchingAudit}) ORDER BY sequence`).bind(ids),
+    db.prepare(`SELECT id,state,saved AS data FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id') IN (${matchingAudit}) ORDER BY rowid`).bind(ids),
+    db.prepare(`SELECT id,state,saved AS data FROM agent_door_reviews WHERE json_extract(saved,'$.decision_id') IN (${matchingAudit}) ORDER BY rowid`).bind(ids),
+  ])
+  return {
+    decisions: decisions.results.map(({ id, data }) => {
+      const { at, agent, sponsor, resource, classes, decision, outcome, code } = JSON.parse(data)
+      return { id, at, agent, sponsor, resource, classes, decision, outcome, code }
+    }),
+    approvals: approvals.results.map(({ id, state, data }) => {
+      const { decision_id, summary, args } = JSON.parse(data)
+      return { id, state, decisionId: decision_id, summary, arguments: args }
+    }),
+    reviews: reviews.results.map(({ id, state, data }) => {
+      const { decision_id, summary } = JSON.parse(data)
+      return { id, state, decisionId: decision_id, summary }
+    }),
+  }
+}
+
 export function quoteErasureStatements(db: D1Database, enquiries: string[], secret: string, tombstone: Tombstone) {
   if (!enquiries.length) return []
   // Native privacy.erase already includes the portability checkpoint once.

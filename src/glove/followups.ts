@@ -40,8 +40,9 @@ export function quoteFollowupState(s: State, quote: Row, at: string) {
 
 /** Internal call tasks never place calls. Answered or expired work stays visible
  * as stopped history instead of inviting a late call. */
-export function stopQuoteCallTasks(c: Context) {
+export function stopQuoteCallTasks(c: Context, quoteId?: string) {
   for (const quote of c.s.quotes) {
+    if (quoteId !== undefined && quote.id !== quoteId) continue
     const revision = quote.revisions.at(-1)
     if (c.s.business[0]?.messageAutomation?.enabled && quote.status === 'sent' && revision?.validTo > c.now && !(quote.customerRequests ?? []).some((r: Row) => r.revision === revision.n)) continue
     if ((quote.followupTasks ?? []).some((t: Row) => t.status === 'open')) {

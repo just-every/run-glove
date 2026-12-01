@@ -11,7 +11,7 @@ import { Buffer } from 'node:buffer'
 import { redactionStatements, invalidateTransfersStatements } from '@runeditrun/rer/modules/portability/journal'
 import { retireD1ImportCustody, canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { authority } from './access'
-import { quoteErasureStatements } from './agent-door/quote-custody'
+import { exportQuoteCustody, quoteErasureStatements } from './agent-door/quote-custody'
 import { collections, event, expectVersion, fail, newId, put, type Context, type Row } from './model'
 import { parseCsv } from './csv-format'
 import type { Handler } from './commands/types'
@@ -43,6 +43,7 @@ export const privacy: Handler = async (c, type, p, db) => {
   // scope before erasure removes visits, and fence their saved outcomes too.
   const routeReferences = c.s.routes.filter(r => routeVisits(c.s, r as unknown as RoutingScope).some(v => owned.ids.has(v.id))).map(r => r.id)
   const scope = privacyScope(c.s, customer.id, [...xeroReferences, ...routeReferences])
+  const enquiries = scope.records.enquiries.map(row => row.id)
   // A shared bank reference can quote a receipt or check reference. Redact
   // those payment details only in affected shared payout notes, preserving
   // numeric bank amounts even when a receipt reference has the same text.
@@ -87,7 +88,8 @@ export const privacy: Handler = async (c, type, p, db) => {
       return { ...r, invoices, total: dollars(invoices.reduce((n: number, i: Row) => n + cents(i.total, 'total'), 0)), csv: formatCsv([csv[0], ...csv.slice(1).filter(row => numbers.has(row[column]))]) }
     })
     if (imported.omissions.length) receipt.outcome = 'partial'
-    c.reveal = { download: JSON.stringify({ format: 'glove-customer-v1', exportedAt: c.now, customerIds, records, timeline: events, files: [...files.map(f => ({ ...f, bytes: binary(f.bytes) })), ...originals, ...signedCopies], importCustody: imported.custody, importOriginals: imported.originals, omissions: imported.omissions }) }
+    const agentQuotes = await exportQuoteCustody(db, enquiries)
+    c.reveal = { download: JSON.stringify({ format: 'glove-customer-v1', exportedAt: c.now, customerIds, records, timeline: events, files: [...files.map(f => ({ ...f, bytes: binary(f.bytes) })), ...originals, ...signedCopies], importCustody: imported.custody, importOriginals: imported.originals, agentQuotes, omissions: imported.omissions }) }
   } else {
     if (p.confirm !== 'ERASE') fail('CONSENT', 'Confirm ERASE to permanently erase this merged customer group.', null, 400)
     if (p.fingerprint !== preview.fingerprint) fail('STALE_PREVIEW', 'Prepare and review a current erasure preview before confirming.', null, 409)
@@ -154,7 +156,7 @@ export const privacy: Handler = async (c, type, p, db) => {
     const anonymousId = (value: string) => !scope.mentionsPersonal(value) ? value : renamed.get(value) ?? (renamed.set(value, `privacy-${newId()}`), renamed.get(value)!)
     for (const e of erasedEvents) c.sql.push(sql("UPDATE glove_events SET id=?,command_id=?,summary='Customer personal data erased',data='{}',actor_name=CASE WHEN actor_role IN ('customer','quote-link') THEN 'Customer' ELSE actor_name END WHERE id=?", anonymousId(e.id), anonymousId(e.command_id), e.id))
     for (const row of erasedCommands) c.sql.push(sql('UPDATE glove_commands SET id=?,result=? WHERE id=?', anonymousId(row.id), JSON.stringify({ ok: false, error: { code: 'ERASED', message: 'This earlier outcome was erased for customer privacy.' } }), row.id))
-    const agentCustody = await quoteErasureStatements(db, scope.records.enquiries.map(row => row.id), c.agentErasureSecret ?? '', { erasure_id: receiptId, at: c.now })
+    const agentCustody = await quoteErasureStatements(db, enquiries, c.agentErasureSecret ?? '', { erasure_id: receiptId, at: c.now })
     c.sql.push(...agentCustody.map(statement => {
       const prepared = statement as unknown as { statement: string; params: unknown[] }
       return sql(prepared.statement, ...prepared.params)

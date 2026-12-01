@@ -49,11 +49,11 @@ export async function saved(db: D1Database, commandId: string, digest: string, a
 }
 
 /** Prepare native write intents once for this operation and record snapshot. */
-export function prepareCommit(c: Context, before: State) {
+export function prepareCommit(c: Context, before: State, followupQuoteId?: string) {
   if (c.commitPrepared?.version === before.version && c.commitPrepared.commandId === c.commandId && c.commitPrepared.at === c.now) return
   queueCalendarSync(c, before)
   visitNotices(c, before)
-  stopQuoteCallTasks(c)
+  stopQuoteCallTasks(c, followupQuoteId)
   c.commitPrepared = { version: before.version, commandId: c.commandId, at: c.now }
 }
 

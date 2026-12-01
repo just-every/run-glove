@@ -52,6 +52,10 @@ Pass `siteId` to choose a site for a request that needs one.
 company's tax settings and discount rules. The result includes the draft ID,
 revision and totals per option and add-on. The desk can open the draft and
 approve its price. Company policy decides whether the agent can prepare it.
+When policy requires approval, the approver sees the request revision, site
+and draft details. Glove checks that evidence again before saving the draft.
+Customer exports include that customer's quote decisions, approval inputs and
+review summaries in `agentQuotes`.
 Customer erasure redacts shared quote decisions and receipts in the native
 privacy transaction. Erased calls replay as tombstones during the replay window.
 

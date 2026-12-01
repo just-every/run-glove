@@ -25,9 +25,9 @@ test('SURFACE-001 quote drafting respects company policy, scope and native custo
     const { policy } = await policyEnvelope(context, document, { revision, seq: revision })
     assert.equal((await post('/api/rer/agent-policy', { policy })).status, 200)
   }
-  const call = async (args, scopes = scope) => {
+  const call = async (args, claims = {}) => {
     const response = await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, {
-      Authorization: `Bearer ${await accessToken(context, { scope: scopes })}`, 'MCP-Protocol-Version': '2025-11-25', 'Mcp-Method': 'tools/call', 'Mcp-Name': name,
+      Authorization: `Bearer ${await accessToken(context, { scope, ...claims })}`, 'MCP-Protocol-Version': '2025-11-25', 'Mcp-Method': 'tools/call', 'Mcp-Name': name,
     })
     return { status: response.status, ...await response.json() }
   }
@@ -41,9 +41,10 @@ test('SURFACE-001 quote drafting respects company policy, scope and native custo
   await adopt(blocked, 1)
   assert.equal(error(await call(args)).code, 'policy_blocked')
   await adopt(autonomousPolicy(), 2)
-  const unscoped = await call(args, 'pricebook:read')
+  const unscoped = await call(args, { scope: 'pricebook:read' })
   assert.equal(unscoped.status, 403)
   assert.equal(error(unscoped).code, 'insufficient_scope')
+  assert.equal((await call(args, { business: 'another-company' })).status, 401)
   assert.equal(error(await call({ ...args, enquiryId: crypto.randomUUID() })).code, 'not_found')
   assert.deepEqual((await h.state()).quotes, [])
 
@@ -71,7 +72,7 @@ test('SURFACE-001 quote drafting respects company policy, scope and native custo
   held.rules[0] = { id: 'all', class: '*', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }
   await adopt(held, 3)
   const reviewed = await quoteRequest(h.command, 'Synthetic Approval Customer')
-  const heldArgs = { ...args, enquiryId: reviewed.enquiry.id, idempotency_key: crypto.randomUUID() }
+  const heldArgs = { ...args, enquiryId: reviewed.enquiry.id, notes: 'Private pending approval note', idempotency_key: crypto.randomUUID() }
   const pending = error(await call(heldArgs))
   assert.equal(pending.code, 'approval_required')
   assert.deepEqual((await h.state()).quotes.map(row => row.id), [peer.quoteId])
@@ -79,10 +80,50 @@ test('SURFACE-001 quote drafting respects company policy, scope and native custo
   const { approval } = await (await h.request(approvalPath)).json()
   assert.equal(approval.state, 'pending')
   assert.ok(approval.summary.items.includes('Quote (USD 25.00, tax 0.00)'))
-  const approved = await h.request(`${approvalPath}/approve`, { method: 'POST', body: { revision: approval.revision, summary_sha256: approval.summary_sha256 } })
-  const completed = (await approved.json()).approval
+  assert.equal(approval.summary.target.id, reviewed.site.id)
+  const customerExport = async customer => JSON.parse((await h.command('privacy.export', { customerId: customer.id, version: customer.version })).download)
+  const exported = (await customerExport(reviewed.customer)).agentQuotes
+  assert.deepEqual(exported.approvals.map(row => [row.id, row.state, row.arguments.notes]), [[approval.id, 'pending', heldArgs.notes]])
+  assert.ok(exported.decisions.every(row => row.resource.id === reviewed.enquiry.id))
+  assert.ok(!JSON.stringify(exported).includes(heldArgs.idempotency_key))
+  assert.deepEqual((await customerExport(other.customer)).agentQuotes.approvals, [])
+
+  const approve = async (path, item) => {
+    const response = await h.request(`${path}/approve`, { method: 'POST', body: { revision: item.revision, summary_sha256: item.summary_sha256 } })
+    return (await response.json()).approval
+  }
+  await h.command('enquiry.contact', { enquiryId: reviewed.enquiry.id, version: reviewed.enquiry.version, note: 'Request updated while held' })
+  const stale = await approve(approvalPath, approval)
+  assert.deepEqual([stale.state, stale.code], ['refused', 'approval_evidence_changed'])
+  assert.deepEqual((await h.state()).quotes.map(row => row.id), [peer.quoteId])
+
+  // Start the agent call with an unrelated quote's expired task still open.
+  const readPeer = () => h.db.prepare("SELECT data FROM glove_records WHERE kind='quotes' AND id=?").bind(peer.quoteId).first('data')
+  const peerQuote = JSON.parse(await readPeer())
+  const sent = { ...peerQuote, status: 'sent', followupTasks: [{ key: 'peer-call', status: 'open' }],
+    revisions: peerQuote.revisions.map(revision => ({ ...revision, validTo: '2020-01-01T00:00:00.000Z' })) }
+  await h.db.prepare("UPDATE glove_records SET data=? WHERE kind='quotes' AND id=?").bind(JSON.stringify(sent), sent.id).run()
+
+  const freshArgs = { ...heldArgs, idempotency_key: crypto.randomUUID() }
+  const fresh = error(await call(freshArgs))
+  const freshPath = `/agents/api/approvals/${fresh.approval.id}`
+  const freshApproval = (await (await h.request(freshPath)).json()).approval
+  const completed = await approve(freshPath, freshApproval)
   assert.equal(completed.state, 'executed', completed.code)
-  const heldDraft = (await call(heldArgs)).result.structuredContent
+  const heldDraft = (await call(freshArgs)).result.structuredContent
+  assert.equal(await readPeer(), JSON.stringify(sent))
   const saved = (await h.state()).quotes.filter(row => row.enquiryId === reviewed.enquiry.id)
   assert.deepEqual(saved.map(row => [row.id, row.status, row.revisions[0].approval]), [[heldDraft.quoteId, 'draft', null]])
+  const toErase = await quoteRequest(h.command, 'Synthetic Pending Erasure Customer')
+  const pendingArgs = { ...freshArgs, enquiryId: toErase.enquiry.id, notes: 'Remove this pending quote note', idempotency_key: crypto.randomUUID() }
+  const pendingErasure = error(await call(pendingArgs))
+  const pendingPath = `/agents/api/approvals/${pendingErasure.approval.id}`
+  const pendingItem = (await (await h.request(pendingPath)).json()).approval
+  const erasure = await h.command('privacy.preview', { customerId: toErase.customer.id, version: toErase.customer.version })
+  await h.command('privacy.erase', { customerId: toErase.customer.id, version: toErase.customer.version, fingerprint: erasure.fingerprint, confirm: 'ERASE' })
+  assert.equal(error(await call(pendingArgs)).code, 'subject_erased')
+  assert.equal((await (await h.request(pendingPath)).json()).approval.code, 'subject_erased')
+  assert.equal((await h.request(`${pendingPath}/approve`, { method: 'POST', body: { revision: pendingItem.revision, summary_sha256: pendingItem.summary_sha256 } })).status, 409)
+  const retained = await h.db.prepare('SELECT saved,result FROM agent_door_approvals WHERE id=?').bind(pendingItem.id).first()
+  assert.ok(!JSON.stringify(retained).includes(pendingArgs.notes))
 })

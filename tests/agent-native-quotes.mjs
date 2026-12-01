@@ -13,7 +13,7 @@ export async function quoteParity({ request, origin, cookie, tool }) {
   const agent = await quoteRequest(command, 'Agent quote customer', { linkSite: false })
   const { services } = await state()
   const filter = services.find(row => row.code === 'FILTER')
-  const payload = { title: 'Replace air filter', lines: [
+  const payload = { title: 'Replace air filter', discount: null, lines: [
     { description: filter.name, quantity: '1.5', unitPrice: '25.01', serviceId: filter.id },
     { description: 'Intake inspection', quantity: '2', unitPrice: '13.05', tax: 'FREE' },
   ] }
@@ -48,4 +48,12 @@ export async function quoteParity({ request, origin, cookie, tool }) {
   const drafted = events.filter(event => event.subjectId === saved.id && event.kind === 'quote.drafted')
   assert.equal(drafted.length, 1)
   assert.equal(drafted[0].actorRole, 'agent')
+  assert.equal(drafted[0].data.preparedBy.agent.id, saved.revisions[0].preparedBy.id)
+  assert.notEqual(drafted[0].data.preparedBy.for.id, drafted[0].data.preparedBy.agent.id)
+
+  const approved = await command('quote.approve', { quoteId: saved.id, version: saved.version, revision: draft.revision })
+  assert.equal(approved.status, 'approved')
+  assert.deepEqual(approved.revisions[0].preparedBy, saved.revisions[0].preparedBy)
+  assert.equal(approved.revisions[0].approval.id, drafted[0].data.preparedBy.for.id)
+  assert.equal(approved.revisions[0].approval.role, 'owner')
 }
