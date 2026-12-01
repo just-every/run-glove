@@ -58,16 +58,16 @@ export function slot(c: Context, p: any): Slot {
  * ending by the new start; none, no drive) to the job's site joins their
  * booked minutes, and the fewest booked-plus-drive minutes wins.
  */
-export async function autoAssign(c: Context, job: Row, p: any, db: D1Database, travelFeasible = false, routes?: BookingRoutes): Promise<{ p: any; reason: string }> {
+export async function autoAssign(c: Context, job: Row, p: any, db: D1Database, travelFeasible = false, checks?: PublicBookingChecks): Promise<{ p: any; reason: string }> {
   if (p.technicianId !== 'auto') return { p, reason: '' }
   // A customer promise is input validation, independent of candidate availability.
   arrivalWindow(p.window, p.start)
   const booked = (id: string) => c.s.visits.filter(v => v.technicianId === id && v.status !== 'cancelled' && v.local.date === p.date).reduce((n, v) => n + (Date.parse(v.endAt) - Date.parse(v.startAt)) / 60_000, 0)
-  const free = c.s.technicians.filter(t => t.active).flatMap(t => {
+  const free = c.s.technicians.filter(t => t.active && !checks?.calendarUnavailable.has(t.id)).flatMap(t => {
     try { return conflicts(c, job, slot(c, { ...p, technicianId: t.id }), null).length ? [] : [t] } catch { return [] }
   })
   if (!free.length) fail('NO_TECHNICIAN', 'No technician is free without a conflict at that time; choose one and review the conflicts.', null)
-  const drives = travelFeasible ? await bookingTravel(c, db, job, p, free, routes) : await driveFromPrevious(c, db, job, p, free)
+  const drives = travelFeasible ? await bookingTravel(c, db, job, p, free, checks) : await driveFromPrevious(c, db, job, p, free)
   const feasible = travelFeasible ? free.filter(t => drives?.has(t.id)) : free
   if (!feasible.length) fail('NO_TECHNICIAN', 'No technician can reach this visit and the following visit in time with verified travel.', null)
   const ranked = feasible.map(t => ({ t, minutes: booked(t.id), drive: drives?.get(t.id) ?? 0 })).sort((a, b) => a.minutes + a.drive - (b.minutes + b.drive) || a.t.name.localeCompare(b.t.name))
@@ -78,10 +78,15 @@ export async function autoAssign(c: Context, job: Row, p: any, db: D1Database, t
  * No adjacent visit needs no journey; the same site needs no relocation.
  * Unknown locations, missing connection and unavailable routes close that
  * candidate, while another eligible technician may still serve the window. */
-export type BookingRoutes = Map<string, Awaited<ReturnType<typeof driveTimes>>>
+export type PublicBookingChecks = {
+  calendarUnavailable: ReadonlySet<string>
+  mapsKey: string | null
+  routes: Map<string, Awaited<ReturnType<typeof driveTimes>>>
+}
 
-async function bookingTravel(c: Context, db: D1Database, job: Row, p: any, candidates: Row[], routes?: BookingRoutes) {
-  const key = await mapsKey(db, c.s)
+async function bookingTravel(c: Context, db: D1Database, job: Row, p: any, candidates: Row[], checks?: PublicBookingChecks) {
+  const key = checks ? checks.mapsKey : await mapsKey(db, c.s)
+  const routes = checks?.routes
   const result = new Map<string, number>()
   for (const technician of candidates) {
     const next = slot(c, { ...p, technicianId: technician.id })

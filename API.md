@@ -509,14 +509,18 @@ A deposit configured with `service.deposit` excludes the service. The owner can 
   separately. Dates run from tomorrow to 14 days ahead in the business zone.
   With a configured duration, windows start every 30 minutes from 8 AM and
   must end by 6 PM. Published services without a duration keep their hourly
-  windows from 8 AM to 5 PM. The original branch's skills, service area, hours, time off, calendar, visits and verified travel
-  can narrow those windows. When connected, Google Maps checks the address
-  and travel.
+  windows from 8 AM to 5 PM. The original branch's skills, service area, hours,
+  time off, current calendar busy time, visits and verified travel can narrow
+  those windows. If Google Maps is connected, the address must resolve.
+  The ZIP must also resolve to an applicable tax jurisdiction when the
+  business configures jurisdiction rules.
 - Same-origin `POST /api/glove/public/booking/reserve` takes the same fields
   plus `{slotId, name, email, submissionId}` (a new UUID). For services
   without a configured duration, `start` is also accepted instead of
-  `slotId`. A stale window returns `409 SLOT_TAKEN`. The same submission and details return the original
-  confirmation while a changed submission using the same ID is refused.
+  `slotId`. A stale window returns `409 SLOT_TAKEN`. The same submission and
+  details return the original confirmation while a changed submission using
+  the same ID is refused. Each POST door allows 20 new requests per source
+  address per minute. Replaying a recorded confirmation uses no allowance.
   The native customer, site, service call, visit, activity and desk
   confirmation task commit together. The browser shows the confirmed window.
 

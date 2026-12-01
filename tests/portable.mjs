@@ -448,6 +448,7 @@ try {
     const owner = running.owner
     await owner.cmd('business.save', { name: 'Harbour Air & Electrical', currency: 'AUD', timezone: 'Australia/Sydney' })
     const service = await owner.cmd('service.save', { code: 'SVC', name: 'Split system service', description: 'Customer-facing restored inspection', unitPrice: '189.00', checklist: [{ label: 'Clean filters', required: true }] })
+    await owner.cmd('service.onlineBooking', { id: service.id, version: service.version, enabled: true, durationMinutes: 45 })
     const customer = await owner.cmd('customer.save', { name: 'Harbourview Dental' })
     const site = await owner.cmd('site.save', { customerId: customer.id, address: '14 Harbour St, Balmain NSW 2041' })
     // The local member persona is the technician on the visit.
@@ -679,6 +680,10 @@ try {
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
     for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    const catalogue = await running.request('/api/glove/public/booking/catalogue', 'GET')
+    assert.equal(catalogue.status, 200)
+    assert.deepEqual((await catalogue.json()).services, [{ id: service.id, name: service.name }], 'BOOK-002 the published service and its publishing owner survive restore')
+    assert.equal(after.services.find(item => item.id === service.id).onlineBookingDuration, 45)
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')
