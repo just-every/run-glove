@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { dateLabel, timeRange } from './api'
 import { Field } from './controls'
 import './style'
@@ -21,7 +21,7 @@ function BookingPage({ label, children }: { label: string; children: ReactNode }
 }
 
 class BookingError extends Error {
-  constructor(message: string, readonly code?: string) { super(message) }
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message) }
 }
 
 async function serviceBooking<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
@@ -30,7 +30,7 @@ async function serviceBooking<T>(path: string, body?: object, signal?: AbortSign
     ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
   })
   const result = await response.json<T & { error?: { message?: string; code?: string } }>()
-  if (!response.ok) throw new BookingError(result.error?.message ?? 'Online booking is temporarily unavailable.', result.error?.code)
+  if (!response.ok) throw new BookingError(result.error?.message ?? 'Online booking is temporarily unavailable.', response.status, result.error?.code)
   return result
 }
 
@@ -43,7 +43,7 @@ function ServiceCatalogue() {
   const [booked, setBooked] = useState<{ service: string; booked: BookingTime } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const submissionId = useRef('')
+  const [pendingSubmissionId, setPendingSubmissionId] = useState('')
   useEffect(() => {
     const controller = new AbortController()
     serviceBooking<Catalogue>('catalogue', undefined, controller.signal).then(data => {
@@ -75,13 +75,19 @@ function ServiceCatalogue() {
   const confirm = async () => {
     setBusy(true)
     setError('')
-    submissionId.current ||= crypto.randomUUID()
+    const submissionId = pendingSubmissionId || crypto.randomUUID()
     try {
-      setBooked(await serviceBooking('reserve', { ...search, ...contact, slotId, submissionId: submissionId.current }))
+      setBooked(await serviceBooking('reserve', { ...search, ...contact, slotId, submissionId }))
     } catch (e) {
-      setError(e instanceof BookingError ? e.message : 'The booking response was interrupted. Try the same booking again to check it.')
-      if (e instanceof BookingError && e.code === 'SLOT_TAKEN') {
-        try { await check() } catch { /* The customer can check availability again. */ }
+      if (e instanceof BookingError && e.status < 500 && e.code !== 'BUSY') {
+        setPendingSubmissionId('')
+        setError(e.message)
+        if (e.code === 'SLOT_TAKEN' || e.code === 'BOOKING_SERVICE') {
+          try { await check() } catch { /* The customer can check availability again. */ }
+        }
+      } else {
+        setPendingSubmissionId(submissionId)
+        setError('Glove could not confirm the result. Retry this booking to check whether your visit was booked.')
       }
     } finally { setBusy(false) }
   }
@@ -95,7 +101,7 @@ function ServiceCatalogue() {
     </div> : catalogue ? !catalogue.services.length ? <p>No services are available to book online. Contact the business to arrange a visit.</p> : <>
       <p>No deposit is required to book the services listed here.</p>
       <form onSubmit={e => { e.preventDefault(); void checkAvailability() }}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy || !!pendingSubmissionId}>
           <Field label="Service">{p => <select {...p} required value={search.serviceId} onChange={e => editSearch('serviceId', e.target.value)}>
             <option value="">Choose a service</option>
             {catalogue.services.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
@@ -107,7 +113,7 @@ function ServiceCatalogue() {
       </form>
       {busy && <p role="status">Checking the schedule…</p>}
       {slots && (slots.length ? <form onSubmit={e => { e.preventDefault(); void confirm() }}>
-        <fieldset disabled={busy}><legend>Available arrival windows</legend>
+        <fieldset disabled={busy || !!pendingSubmissionId}><legend>Available arrival windows</legend>
           <p>{dateLabel(search.date)} · {slots[0].timezone}</p>
           {slots.map(time => <label className="check-line" key={time.id}>
             <input type="radio" name="arrival-window" required checked={slotId === time.id} onChange={() => setSlotId(time.id)} />
@@ -115,8 +121,8 @@ function ServiceCatalogue() {
           </label>)}
           <Field label="Name">{p => <input {...p} autoComplete="name" required maxLength={200} value={contact.name} onChange={e => setContact({ ...contact, name: e.target.value })} />}</Field>
           <Field label="Email" hint="The business can use this email to contact you about the visit.">{p => <input {...p} type="email" autoComplete="email" required maxLength={200} value={contact.email} onChange={e => setContact({ ...contact, email: e.target.value })} />}</Field>
-          <button className="primary" type="submit">Book visit</button>
         </fieldset>
+        <button className="primary" type="submit" disabled={busy}>{pendingSubmissionId ? 'Retry booking' : 'Book visit'}</button>
       </form> : <p role="status">No arrival windows are available on this date. Choose another date.</p>)}
     </> : !error && <p role="status">Loading services…</p>}
   </BookingPage>

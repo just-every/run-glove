@@ -5208,7 +5208,7 @@
       "executable": false
     },
     "src/ui/customer-booking.tsx": {
-      "sha256": "40cf27092f911ac966615dcb46ead72e2d461a503f1824323ca06bdc100c345e",
+      "sha256": "f3162a9d95e196c6b5c86fffdd852f5baf9dc381d58ca816d059b49c061d8f3a",
       "executable": false
     },
     "src/ui/customer-email.tsx": {
@@ -6024,7 +6024,7 @@
       "executable": false
     },
     "tests/browser/customer-booking.spec.ts": {
-      "sha256": "00286aaccd2d5c8cd9ab1d7c48e496960e61aef06162f1e5bae9ef475da4cfbe",
+      "sha256": "7e07924e553e58fbfe10ca480cd774aad665812521299ad815d85d671b8eb8d6",
       "executable": false
     },
     "tests/browser/customer-quotes.spec.ts": {

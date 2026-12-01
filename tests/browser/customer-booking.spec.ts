@@ -39,6 +39,7 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
 
     const page = await guest.newPage()
     const reserveStatuses: number[] = []
+    const reserveSubmissions: string[] = []
     let retryTogether = false
     await harnessRoute(page, `${origin}${publicPath}/**`, async route => {
       const req = route.request(), url = new URL(req.url())
@@ -53,7 +54,14 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
       const [response, replay] = responses
       const body = Buffer.from(await response.arrayBuffer())
       expect(body.toString()).not.toMatch(/Luis Ortega|Out-of-area technician|Unqualified technician|Existing customer|Existing repair|technicianId/)
-      if (replay) expect(Buffer.from(await replay.arrayBuffer())).toEqual(body)
+      if (url.pathname.endsWith('/reserve')) reserveSubmissions.push(req.postDataJSON().submissionId)
+      if (replay) {
+        expect(Buffer.from(await replay.arrayBuffer())).toEqual(body)
+        retryTogether = false
+        // Lose the browser response after the real Worker has committed.
+        await route.abort()
+        return
+      }
       await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body })
     })
 
@@ -95,9 +103,16 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
     await booking.getByRole('radio', { name: '10:00 AM – 11:00 AM' }).check()
     retryTogether = true
     await booking.getByRole('button', { name: 'Book visit' }).click()
+    await expect(booking.getByRole('alert')).toContainText('Retry this booking')
+    await expect(booking.getByLabel('Visit date')).toBeDisabled()
+    await expect(booking.getByLabel('Email', { exact: true })).toBeDisabled()
+    await booking.getByRole('button', { name: 'Retry booking' }).click()
     await expect(booking.getByRole('heading', { name: 'Your visit is booked' })).toBeVisible()
     await expect(booking.getByRole('status')).toContainText('Arrival window 10:00 AM – 11:00 AM (America/Chicago)')
-    expect(reserveStatuses.slice(1).sort()).toEqual([200, 201])
+    expect(reserveStatuses.slice(1, 3).sort()).toEqual([200, 201])
+    expect(reserveStatuses[3]).toBe(200)
+    expect(reserveSubmissions[1]).not.toBe(reserveSubmissions[0])
+    expect(reserveSubmissions[2]).toBe(reserveSubmissions[1])
 
     const state = await h.state()
     const jobs = state.jobs.filter((j: any) => j.title === service.name)
