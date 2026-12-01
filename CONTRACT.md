@@ -184,12 +184,13 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 #### GLOVE-06 — Field capture through a connectivity interruption
 
-**Requirement.** On a phone, the assigned technician records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it; resending after a lost signal lands it exactly once. Photos are stored as received and readable only by people allowed to see that job. The [operating rules](docs/service-work-rules.md#glove-06-operating-rules) retain the record formats and calculations.
+**Requirement.** On a phone, the assigned technician records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it. Resending after a lost signal lands it exactly once. If the sign-in expires, sending pauses until the same technician signs in again. Another sign-in cannot see or send the waiting items. Photos are stored as received and readable only by people allowed to see that job. The [operating rules](docs/service-work-rules.md#glove-06-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. The assigned technician captures arrival, checklist results, notes, photos and materials with their capture times.
 2. A resend after a lost response returns the recorded outcome and produces one copy of each capture.
 3. Original photo bytes remain readable by the assigned technician and unavailable to an unrelated technician.
+4. A browser queues checklist results and photos offline, then reconnects after the technician's session expires. The phone asks for a fresh sign-in and keeps the items. A different technician sees none of them and cannot send them. When the original technician signs in again, each item lands once in its original order with its original capture time.
 
 #### GLOVE-07 — Dispatch change with conflict review
 
@@ -3645,9 +3646,9 @@ Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 3 | 10 | 0 | 13 |
+| Published | 4 | 9 | 0 | 13 |
 | Target and push further | 44 | 177 | 29 | 250 |
-| All | 47 | 187 | 29 | 263 |
+| All | 48 | 186 | 29 | 263 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3656,7 +3657,7 @@ Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9
 | `GLOVE-03` | Request to an approved quote | published | done | `tests/api/flows.test.mjs` — 03 an enquiry becomes a quote whose exact revision a person prices and approves (points 1–2: linked request, exact price-book and custom lines, hand-calculated tax, separately retained revisions and attributable approvals, wrong-revision and stale refusals, restart, replay, current authority, Activity and export); `tests/api/money.test.mjs` — DATA-002, DATA-009, DATA-010 / MONEY-001, MONEY-004, MONEY-005 address and branch tax, labor rules and certificate expiry remain exact on approved documents, exports, QuickBooks payloads and tax reports (USD tax custody) | |
 | `GLOVE-04` | The customer's answer, recorded honestly | published | done | `tests/api/flows.test.mjs` — 04 recorded sends and customer answers retain exact provenance and freeze accepted revisions (points 1–3, restart, Activity, export and refusal custody) | |
 | `GLOVE-05` | Book and assign the visit | published | partial | `tests/api/flows.test.mjs`, `tests/browser/journey.spec.ts` | The audit records 2 separately asserted outcome(s). Complete proof is not located for point 1 — An accepted quote creates one job with exactly its accepted lines and service checklist. See docs/contract/DONE-AUDIT.md for each named outcome. |
-| `GLOVE-06` | Field capture through a connectivity interruption | published | partial | `tests/api/flows.test.mjs`, `src/ui/outbox.ts` | The audit records 3 separately asserted outcome(s). Complete proof is not located for point 1 — The assigned technician captures arrival, checklist results, notes, photos and materials with their capture times. See docs/contract/DONE-AUDIT.md for each named outcome. |
+| `GLOVE-06` | Field capture through a connectivity interruption | published | done | `tests/browser/offline-capture.spec.ts` — offline arrival, checklist, notes, photos and materials retain all capture times and order after native session expiry. A different sign-in sees no waiting captures and its stale-tab send is refused. The original technician signs in again, retries a lost response and reads one copy of each capture. The file door returns the uploaded photo bytes to that technician and refuses the peer. `tests/api/flows.test.mjs` — repeated command outcomes, an invalid photo refusal and a not-applicable checklist result with its reason. | |
 | `GLOVE-07` | Dispatch change with conflict review | published | partial | `tests/api/flows.test.mjs` | The audit records 3 separately asserted outcome(s). Complete proof is not located for point 1 — A move retains technician, date, time, reason and before/after assignment history.; point 2 — A stale move is refused; overlapping work or existing field evidence requires review of the exact conflicts. See docs/contract/DONE-AUDIT.md for each named outcome. |
 | `GLOVE-08` | Customer completion evidence | published | partial | `tests/api/flows.test.mjs`, `tests/browser/journey.spec.ts` | The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — Completion refuses a missing arrival or an unanswered required checklist item.; point 2 — A completed job retains its work summary and the customer name and drawn signature, or the recorded reason for a missing signature. See docs/contract/DONE-AUDIT.md for each named outcome. |
 | `GLOVE-09` | Invoice preparation, export and correction trail | published | done | `tests/api/flows.test.mjs` — 09 office prepares the invoice, approves it, exports it once and corrects it with a trail (automatic accepted lines and price-book materials, exact approval and CSV, restart); `tests/api/records.test.mjs` — a correction revised before approval still exports as its own numbered row (explicit unpriced materials, both exports and retained revisions, stale and excluded-role refusals, replay, restart, Activity and business export); `tests/api/recurring-billing.test.mjs` — PLAN-005, PLAN-012, PLAN-013 monthly approval keeps period-end issuance, later approval-based due date and historical corrections across aging, tax, CSV and QuickBooks (point 4: late and on-time approval, frozen dates through correction and export, exact accounting output, refusal custody, restart and attributable history) | |

@@ -19,7 +19,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 11 | 8:05 am · Dispatch: the day board, 6 techs and 31 jobs on an 8 am-2 pm grid | `DISP-001` partial | partial |
 | 12 | The route-map strip over the board | `DISP-002` partial; `DISP-010` done | partial |
 | 13 | 8:05 am · Parts check · Van 3: every part job #4417 needs is on board (drain valve and anode), the shutoff from the 7:42 call is on the job, and the on-my-way text goes when Luis leaves Ortiz | `STOCK-001` partial; `AGENT-001` missing; `COMM-004` partial; `COMM-021` partial | partial |
-| 14 | 10:52 am · Tech app: photos, checklist, options and signature on the tech's phone, with or without signal | `FIELD-001` partial; `FIELD-002` partial; `GLOVE-06` partial; `GLOVE-08` partial | partial |
+| 14 | 10:52 am · Tech app: photos, checklist, options and signature on the tech's phone, with or without signal | `FIELD-001` partial; `FIELD-002` partial; `GLOVE-06` done; `GLOVE-08` partial | partial |
 | 15 | The data plate read as MFG 2014 · 50 GAL · NAT GAS | `FIELD-006` partial; `FIELD-011` partial | partial |
 | 16 | Good, better and best for the replacement; Better accepted | `QUOTE-001` partial; `GLOVE-04` done | partial |
 | 17 | Paid on site · $412.00; $500 deposit paid | `PAY-003` missing; `QUOTE-003` partial; `QUOTE-014` missing | partial |

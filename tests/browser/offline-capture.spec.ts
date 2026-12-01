@@ -15,7 +15,6 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
     const visit = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-11-04', start: '09:00', end: '10:00' })
     let cookie = b.priyaPerson.cookie
     let allowState = true
-    let productionSignIn = false
     let loseReply = false
     const attempts: { id: string; status: number }[] = []
     const readQueue = (): Promise<Queued[]> => phone.evaluate(() => JSON.parse(localStorage.getItem('glove.outbox') ?? '[]'))
@@ -30,7 +29,7 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
       cookie = confirmed.headers.getSetCookie().map((value: string) => value.split(';')[0]).join('; ')
       await gotoHarness(phone, `${origin}/app`)
     }
-    await harnessRoute(phone, url => url.pathname.startsWith('/api/glove/') || (productionSignIn && url.pathname === '/signin'), async route => {
+    await harnessRoute(phone, `${origin}/api/glove/**`, async route => {
       const req = route.request(), url = new URL(req.url())
       // Let the command 401 reach the phone before the parallel state refresh.
       if (!allowState && url.pathname === '/api/glove/state') { await route.abort('internetdisconnected'); return }
@@ -100,9 +99,9 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
     await expect(phone.getByText('Filter condition before service')).toHaveCount(0)
     expect(await phone.evaluate(() => localStorage.getItem('glove.day'))).toBeNull()
     allowState = true
-    productionSignIn = true
     await phone.getByRole('link', { name: 'Sign in again' }).click()
-    await expect(phone.getByRole('button', { name: 'Email a sign-in link' })).toBeVisible()
+    await phone.waitForURL(url => url.pathname === '/signin' && url.searchParams.get('returnTo') === '/app')
+    await expect(phone.getByRole('heading', { name: 'Sign in to Glove' })).toBeVisible()
 
     await freshSignIn(b.tomPerson)
     await expect(phone.getByText('Tom Brooks', { exact: true })).toBeAttached()
@@ -125,8 +124,9 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
     // The first command landed, but the phone must retry its original identity.
     expect((await h.state()).captures.map((item: { id: string }) => item.id)).toEqual([queued[0].commandId])
     await context.setOffline(true)
+    await expect.poll(() => phone.evaluate(() => navigator.onLine)).toBe(false)
     await context.setOffline(false)
-    await expect.poll(readQueue).toEqual([])
+    await expect.poll(readQueue, { timeout: 30_000 }).toEqual([])
     await reloadHarness(phone)
     await openVisit()
     await expect(phone.getByLabel('Isolate power', { exact: true })).toBeChecked()

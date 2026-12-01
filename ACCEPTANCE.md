@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 47 | 174 | 16 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 48 | 186 | 29 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -99,17 +99,18 @@ Core · published · **partial**
 
 #### GLOVE-06 — Field capture through a connectivity interruption
 
-Core · published · **partial** · Cites BASE-INPUT-003
+Core · published · **done** · Cites BASE-INPUT-003
 
-**Requirement.** On a phone, the assigned technician records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it; resending after a lost signal lands it exactly once. Photos are stored as received and readable only by people allowed to see that job. The [operating rules](docs/service-work-rules.md#glove-06-operating-rules) retain the record formats and calculations.
+**Requirement.** On a phone, the assigned technician records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it. Resending after a lost signal lands it exactly once. If the sign-in expires, sending pauses until the same technician signs in again. Another sign-in cannot see or send the waiting items. Photos are stored as received and readable only by people allowed to see that job. The [operating rules](docs/service-work-rules.md#glove-06-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. The assigned technician captures arrival, checklist results, notes, photos and materials with their capture times.
 2. A resend after a lost response returns the recorded outcome and produces one copy of each capture.
 3. Original photo bytes remain readable by the assigned technician and unavailable to an unrelated technician.
+4. A browser queues checklist results and photos offline, then reconnects after the technician's session expires. The phone asks for a fresh sign-in and keeps the items. A different technician sees none of them and cannot send them. When the original technician signs in again, each item lands once in its original order with its original capture time.
 
-**Evidence.** `tests/api/flows.test.mjs`, `src/ui/outbox.ts`
-**Gap.** The audit records 3 separately asserted outcome(s). Complete proof is not located for point 1 — The assigned technician captures arrival, checklist results, notes, photos and materials with their capture times. See docs/contract/DONE-AUDIT.md for each named outcome.
+**Evidence.** `tests/browser/offline-capture.spec.ts` — offline arrival, checklist, notes, photos and materials retain all capture times and order after native session expiry. A different sign-in sees no waiting captures and its stale-tab send is refused. The original technician signs in again, retries a lost response and reads one copy of each capture. The file door returns the uploaded photo bytes to that technician and refuses the peer. `tests/api/flows.test.mjs` — repeated command outcomes, an invalid photo refusal and a not-applicable checklist result with its reason.
+**Gap.** None.
 
 #### GLOVE-07 — Dispatch change with conflict review
 

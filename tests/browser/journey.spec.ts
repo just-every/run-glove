@@ -1158,7 +1158,9 @@ test('COST-001 / COST-002, COST-006, COST-007 a technician clocks their first sh
       await context.setOffline(false)
       await sent()
       await dashboard(false)
-      expect(transmitted.filter(q => q.commandId === queued[0].commandId)).toEqual([queued[0], queued[0]].map(q => ({ commandId: q.commandId, type: q.type, payload: q.payload })))
+      const { commandId, type, payload, actorId } = queued[0]
+      const firstSend = { commandId, type, payload, expectedActorId: actorId }
+      expect(transmitted.filter(q => q.commandId === commandId)).toEqual([firstSend, firstSend])
       const kept = await h.state()
       const second = kept.times.filter((x: any) => x.jobId === jobs[1].job.id)
       expect(second.map((x: any) => [x.id, x.kind, x.startAt, x.endAt, x.startReceivedAt, x.endReceivedAt]).sort()).toEqual([
