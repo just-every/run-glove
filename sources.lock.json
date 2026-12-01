@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "9258d85ad28e3d4115c0eafd6558853baa4f438f13433366c63da571431c7427",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "df15b76b8d16357da9b253b14da0d11dff71d11f7d78c6ae48c5d60ce41891b1",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "786ce3c974c5dfc1273903635e8a9b0978e9be97481bba88030ab6fd36254ebc",
       "executable": false
     },
     "DEMO.md": {
@@ -220,7 +220,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a2b19b3a1c652610dd52ead726373a2439c9412320d4e99b62ab65e31bb4009e",
+      "sha256": "1c2d389cdefd113f5fb05cda7bb1d9d1d6a179cee07a34c003ac439b0bc4a47e",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "120e1948f3f77f6d40f0eb9b5e7073d2bb33b7837b69c63c6404ee2d4704bfe8",
       "executable": false
     },
     "docs/site.json": {
@@ -1896,7 +1896,7 @@
       "executable": false
     },
     "src/glove/background.ts": {
-      "sha256": "461af57899c175bf2ad084d0fd9235cd9c2953e377f283e447cac48bb881c1b5",
+      "sha256": "2884de9ac02f45f2c084e8a3bd30f100aba4f6ed1328782d73dba7441b2a598f",
       "executable": false
     },
     "src/glove/balances.ts": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/glove/mail.ts": {
-      "sha256": "12be41343e20d6b23bdea4604966e60f7c825d178e0db626f4a583900be7e5a6",
+      "sha256": "3aabdfe1e230ce1ce7bf1a3b57101ee03836a98182790f41c0adabbc0363d7e6",
       "executable": false
     },
     "src/glove/maps.ts": {
@@ -2448,7 +2448,7 @@
       "executable": false
     },
     "src/glove/review-requests.ts": {
-      "sha256": "a755230ee6ae0ef88ca8678ddb51b5231c4093426ee1ba3e78d6150de323b700",
+      "sha256": "b1c0e799e5c676d7a5609442cac1678a05606011f8e9024d3127980e923c40ce",
       "executable": false
     },
     "src/glove/routing.ts": {
@@ -2532,7 +2532,7 @@
       "executable": false
     },
     "src/glove/timeline.ts": {
-      "sha256": "4db4340fb38e892ddb6c26777e2e3ed43ee6a719d4f596cbdd516d9e0afb16bd",
+      "sha256": "75890b5c5e783edc350c8f54675193a87095dfa7c58120c191a27823436846aa",
       "executable": false
     },
     "src/glove/tokens.ts": {
@@ -5040,7 +5040,7 @@
       "executable": false
     },
     "src/site/landing/sections/Payments.tsx": {
-      "sha256": "5e68abc2c59b1a6cf426db6c34e228dcf88f35ed15044641a9a913cb2fe07a5c",
+      "sha256": "4400801fff39ca946f815a07a8e07c4ae7fa5c785a4cecaa440736690c29398b",
       "executable": false
     },
     "src/site/landing/sections/Plans.tsx": {
@@ -5464,7 +5464,7 @@
       "executable": false
     },
     "src/ui/review-email.tsx": {
-      "sha256": "48a61082ca6fd867b8089774e46890b282f8441e5e380d1263843fb5110ae129",
+      "sha256": "2a82686e8d313609c7a75ed9244f2208147ed47b3249652847b4b9c33afe5b4e",
       "executable": false
     },
     "src/ui/roles.ts": {
@@ -5884,7 +5884,7 @@
       "executable": false
     },
     "tests/api/reminders.test.mjs": {
-      "sha256": "7fd8fddf7fdb2852a8cc32d6b564c7d4fa9b703993d389b7f9fc9210ae9c6fd1",
+      "sha256": "9298230e7e5e95acad389ad7620e18b56e702529abae5b99413905e11abc64b0",
       "executable": false
     },
     "tests/api/reports.test.mjs": {
@@ -6128,7 +6128,7 @@
       "executable": false
     },
     "tests/browser/reminders.spec.ts": {
-      "sha256": "772dcfe11180abcd2e9802a87e919f7bad11e80d65185054bef9bebe732dd17c",
+      "sha256": "fe91d3364e6b068d3faadd16df772d8dff39ca6aac65c7300e936d783acf039f",
       "executable": false
     },
     "tests/browser/revenue.spec.ts": {
