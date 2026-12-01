@@ -19,8 +19,13 @@ export const callOutcomes = ['answered', 'voicemail', 'no answer'] as const
 
 export type StreamEntry = {
   id: string; at: string; jobId: string | null; kind: string
+  callId?: string
   direction: 'inbound' | 'outbound' | 'internal'; channel: string
   author: string; to: string | null; recordedBy: string | null; text: string; delivery: string
+}
+
+export function loggedCallTitle(summary: string) {
+  return summary.trim().replace(/\s+/g, ' ').slice(0, 200).trimEnd() || 'Service call'
 }
 
 /** A provider-written or agent event the stream reads from the timeline. */
@@ -63,7 +68,7 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
   const technician = (id: string | null) => v.technicians.find(t => t.id === id)?.name ?? 'a technician'
   const entries: StreamEntry[] = [
     ...v.conversations.filter(x => job || site ? x.jobId && jobIds.has(x.jobId) : customerIds.has(x.customerId)).map((x): StreamEntry => x.kind === 'call'
-      ? { id: `call:${x.id}`, at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: x.provider === 'twilio' ? 'business phone' : 'phone call (logged)', author: x.direction === 'inbound' ? customer.name : x.by.name, to: x.direction === 'inbound' ? x.provider === 'twilio' ? v.business[0]?.name ?? null : x.by.name : customer.name, recordedBy: x.by.name, text: x.text, delivery: x.provider === 'twilio' ? `${x.outcome}, ${x.durationSeconds} seconds · ${x.recordingNotice}` : `${x.outcome}${x.minutes !== null ? `, ${x.minutes} min` : ''}` }
+      ? { id: `call:${x.id}`, ...(x.direction === 'inbound' && !x.provider && x.customerId === customer.id ? { callId: x.id } : {}), at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: x.provider === 'twilio' ? 'business phone' : 'phone call (logged)', author: x.direction === 'inbound' ? customer.name : x.by.name, to: x.direction === 'inbound' ? x.provider === 'twilio' ? v.business[0]?.name ?? null : x.by.name : customer.name, recordedBy: x.by.name, text: x.text, delivery: x.provider === 'twilio' ? `${x.outcome}, ${x.durationSeconds} seconds · ${x.recordingNotice}` : `${x.outcome}${x.minutes !== null ? `, ${x.minutes} min` : ''}` }
       : { id: `note:${x.id}`, at: x.createdAt, jobId: x.jobId, kind: 'note', direction: 'internal', channel: 'note', author: x.by.name, to: null, recordedBy: x.by.name, text: x.text, delivery: 'Internal note: not sent to the customer' }),
     ...enquiries.map((e): StreamEntry => ({ id: `request:${e.id}`, at: e.createdAt, jobId: null, kind: 'request', direction: 'inbound', channel: e.source, author: customer.name, to: null, recordedBy: e.createdBy?.name ?? null, text: e.description, delivery: 'Received' })),
     ...enquiries.flatMap(e => (e.contacts ?? []).map((x: Row, i: number): StreamEntry => ({ id: `request-contact:${e.id}:${i}`, at: x.at, jobId: null, kind: 'request follow-up', direction: 'outbound', channel: 'recorded contact', author: x.by.name, to: customer.name, recordedBy: x.by.name, text: x.note ?? 'Contacted about their request', delivery: 'Not confirmed: contact made outside Glove' }))),
