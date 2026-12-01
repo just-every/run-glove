@@ -1,0 +1,22 @@
+{
+  "business": {
+    "name": "Harbour & Vine",
+    "currency": "AUD",
+    "timezone": "Australia/Melbourne",
+    "email": "bookings@harbourandvine.example",
+    "documentAccent": "#70304A",
+    "paymentTermsDays": 7
+  },
+  "quoteTemplate": {
+    "kind": "quote",
+    "heading": "Private tasting proposal",
+    "terms": "Tell us your final guest numbers and any dietary requirements three days before your tasting.",
+    "footer": "Harbour & Vine · Fitzroy and Carlton, Melbourne"
+  },
+  "customerField": {
+    "record": "customers",
+    "label": "Preferred pickup venue",
+    "type": "choice",
+    "choices": ["Fitzroy", "Carlton"]
+  }
+}

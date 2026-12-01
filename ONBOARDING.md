@@ -25,6 +25,12 @@ are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
+Setup branding applies to the installed Lobby and sign-in. Glove's quotes,
+invoices, reports and agreements get their identity and document accent from
+the business record. Set their copy in **Document templates**. See
+[Adapt Glove to your business](README.md#adapt-glove-to-your-business) for
+the owner workflow.
+
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,
 migrations, Vite development, production preview, verification, owner-account

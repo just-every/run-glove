@@ -22,6 +22,26 @@ npm exec --yes --package=node@22.20.0 -- rer dev
 Use the same PATH and `npm exec --yes --package=node@22.20.0 --` prefix for
 other project commands in that environment. These installs are user-local.
 
+## Run in a Linux container
+
+Some containers leave orphaned Worker processes as zombies. With this
+checkout's RER pin, setup can then end with
+`Your application is running locally failed (Error).` after the first owner
+has already been claimed. Retry under the Linux child reaper from the
+checkout root.
+
+```sh
+python3 scripts/with-child-reaper.py rer dev --foreground
+```
+
+If you needed the npm fallback, insert
+`npm exec --yes --package=node@22.20.0 --` before `rer`.
+Keep the wrapped dev process in the foreground and stop it from another shell
+with `rer dev --stop`. Use the same wrapper for setup and verification when
+running in that container. In shared logs, select only the readiness address
+from RER's output. The sign-in URL also appears in human-readable progress
+and grants local owner access.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs

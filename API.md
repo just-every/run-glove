@@ -96,7 +96,7 @@ An Owner explicitly invokes `voice.textBack {callId, version, offerId, token}` f
 | `site.locate` | `{siteIds: [1–50 ids]}`: places each site on the map from its address (`location: {lat, lng, placeId, formatted, at}` or `locateError`) | owner, dispatcher, office |
 | `technician.calendar` | `{technicianId, url: https iCal address \| null}`: connects or disconnects the technician's calendar; the address is stored as a secret (never in state, timeline, results or exports) | owner, or that technician |
 | `technician.calendarRead` | `{technicianId}`: reads the calendar and stores busy spans for the next 90 days (`calendar: {connected, readAt, busy: [{start, end}], unexpanded}`); booking applies the availability rule to them | owner, dispatcher, or that technician |
-| `customer.save` | `{id?, version?, name, kind?: residential\|business, abn?, contact?, email?, phone?, billingAddress?, billingContact?, apEmail?, requirePo?, contacts?: [{name, role?, phone?, email?}]}`. A business customer's billing contact and accounts-payable email stay apart from each site's contact; the invoice CSV goes to `apEmail` when set. `contacts` left out keeps the current list | owner, dispatcher, office |
+| `customer.save` | `{id?, version?, name, kind?: residential\|business, abn?, contact?, email?, phone?, billingAddress?, billingContact?, apEmail?, requirePo?, contacts?: [{name, role?, phone?, email?}], customValues?: {<fieldId>: value}}`. A business customer's billing contact and accounts-payable email stay apart from each site's contact; the invoice CSV goes to `apEmail` when set. Leaving out `contacts` or a custom value keeps its current value. Setting custom values also requires `record.custom` | owner, dispatcher, office |
 | `customer.merge` | `{survivorId, mergedIds: [ids], versions: {customerId: version}, values?: {field: customerId}}`: moves the merged customers' sites, requests, quotes, jobs and invoices to the survivor, takes each named field from the named customer and keeps the merged customers (with `mergedInto`) and their contact people as contacts; one `merges` record keeps what moved | owner, dispatcher, office |
 | `customer.unmerge` | `{mergeId, version}`: puts everything back; refused `CHANGED_SINCE` while a record it touched has changed since | owner, dispatcher, office |
 | `site.save` | `{id?, version?, customerId, address, zip?, accessNotes?, contact?, contactPhone?, contactEmail?}` (`zip` defaults to the last ZIP code in the address) (the site contact) | owner, dispatcher, office |
@@ -144,7 +144,7 @@ An Owner explicitly invokes `voice.textBack {callId, version, offerId, token}` f
 | `field.save` | `{id?, version?, record: customers\|sites\|jobs\|equipment, label, type: text\|number\|date\|yes/no\|choice, choices?, archived?}`: a custom field (CUST-004, CUST-006) | owner |
 | `record.custom` | `{record, id, version, values: {fieldId: value\|null}}` | owner, dispatcher, office |
 | `customer.tags` | `{customerId, version, tags: [≤20]}` | owner, dispatcher, office |
-| `segment.save` | `{id?, version?, name, filter: {tagsAll?, tagsNone?, fields?: [{fieldId, op: is\|over\|under\|set\|unset, value?}], equipmentOlderThanYears?, noAgreement?}}`; members at `GET /api/glove/segments/<id>` (desk) and `.csv` (owner, office) | owner, dispatcher, office |
+| `segment.save` | `{id?, version?, name, filter: {tagsAll?, tagsNone?, fields?: [{fieldId, op: is\|over\|under\|set\|unset, value?}], equipmentOlderThanYears?, noAgreement?}}`; members at `GET /api/glove/segments/<id>` (desk) and `.csv` (owner, office). Segment CSV includes a column per active customer custom field | owner, dispatcher, office |
 | `marketing.connect` | `{provider: mango, url, key}` or `{provider: mailchimp, key, listId}`, or `{provider, key: null}` to disconnect; the key is kept as a secret | owner |
 | `segment.push` | `{segmentId, provider}`: each member with an email to the provider, never subscribed; recorded in `pushes` | owner, office |
 | `template.save` | `{id?, version?, name, options:[{name?, lines:[{serviceId?, description?, quantity?, unitPrice?, tax?}]}], addOns?, notes?, terms?}` (QUOTE-001): a price-book line without `unitPrice` follows the price book | owner |
@@ -295,6 +295,11 @@ against that trusted later journal or an existing destination fence. Value-free 
 ### Branded documents (QUOTE-005)
 
 Commands: `document.template`, `document.photo`.
+
+`business.save {documentAccent?}` accepts a six-digit hex colour, such as
+`"#336699"`, for the header rule on customer documents. Omit it to retain the
+current value or send `null` to use the default. New quote links and completed
+service reports capture it in the business identity snapshot.
 
 `document.template {kind,version,heading,terms,footer}` edits the owner’s plain-text
 quote/invoice/report/agreement template at the business version. `document.photo

@@ -47,7 +47,7 @@ export function Team({ s, run, refresh }: { s: Glove; run: Run; refresh: () => P
 
 function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   const b = s.business[0]
-  const [form, setForm] = useState({ currency: b?.currency ?? 'USD', name: b?.name ?? '', abn: b?.abn ?? '', timezone: b?.timezone ?? 'America/Chicago', email: b?.email ?? '', phone: b?.phone ?? '', address: b?.address ?? '', paymentTermsDays: String(b?.paymentTermsDays ?? 14) })
+  const [form, setForm] = useState({ currency: b?.currency ?? 'USD', name: b?.name ?? '', abn: b?.abn ?? '', timezone: b?.timezone ?? 'America/Chicago', email: b?.email ?? '', phone: b?.phone ?? '', address: b?.address ?? '', paymentTermsDays: String(b?.paymentTermsDays ?? 14), documentAccent: b?.documentAccent ?? '' })
   const [eligibility, setEligibility] = useState<Record<string, string>>({ ...defaultRules, ...(b?.eligibility ?? {}) })
   const [taxSettings, setTaxSettings] = useState(taxSettingsOf(b))
   const [identity, setIdentity] = useState(identityOf(b))
@@ -57,7 +57,7 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   const [watch, setWatch] = useState({ costPercent: b?.marginWatch?.costPercent ?? '', marginFloor: b?.marginWatch?.marginFloor ?? '' })
   const { error, act } = useAction()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
-  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('business.save', { ...form, taxSettings, ...(b ? identityPayload(identity) : {}), eligibility, marginWatch: watch, ...(b ? { discountLimits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '')) } : {}), paymentTermsDays: Number(form.paymentTermsDays), ...(b ? { version: b.version } : {}) })) }}>
+  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('business.save', { ...form, documentAccent: form.documentAccent || null, taxSettings, ...(b ? identityPayload(identity) : {}), eligibility, marginWatch: watch, ...(b ? { discountLimits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '')) } : {}), paymentTermsDays: Number(form.paymentTermsDays), ...(b ? { version: b.version } : {}) })) }}>
     <h2>{b ? 'Business' : 'Set up your business'}</h2>
     {!b && <p className="muted">Start here: your business name and the timezone your visits are booked in.</p>}
     <div className="form-grid two">
@@ -68,6 +68,7 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
       <Field label="Email">{p => <input {...p} type="email" value={form.email} onChange={set('email')} />}</Field>
       <Field label="Phone">{p => <input {...p} value={form.phone} onChange={set('phone')} />}</Field>
       <Field label="Invoice payment terms (days)">{p => <input {...p} type="number" min="0" max="120" value={form.paymentTermsDays} onChange={set('paymentTermsDays')} />}</Field>
+      <Field label="Document accent colour" hint="Six-digit hex colour, for example #336699. Leave blank to use the default.">{p => <input {...p} pattern="#[0-9a-fA-F]{6}" value={form.documentAccent} onChange={set('documentAccent')} />}</Field>
     </div>
     {b && <IdentityFields b={b} value={identity} onChange={setIdentity} />}
     {b && <><h3>Margin warnings on open jobs</h3><p className="muted">Shown to you and your dispatchers in Glove, once per crossing. Leave blank for none.</p><div className="form-grid two">

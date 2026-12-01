@@ -15,6 +15,10 @@ function Input({ field, value, set, id }: { field: Rec; value: string; set: (v: 
   return <input id={id} type={field.type === 'date' ? 'date' : 'text'} inputMode={field.type === 'number' ? 'decimal' : undefined} value={value} onChange={e => set(e.target.value)} />
 }
 
+export function CustomFieldInput({ field, value, set }: { field: Rec; value: string; set: (v: string) => void }) {
+  return <Field label={field.label}>{p => <Input id={p.id} field={field} value={value} set={set} />}</Field>
+}
+
 /** The custom values on one record, editable by the desk. */
 export function CustomValues({ s, run, kind, row, title }: { s: Glove; run: Run; kind: Kind; row: Rec; title: string }) {
   const fields = (s.customFields ?? []).filter(f => f.record === kind && !f.archived)
@@ -23,7 +27,9 @@ export function CustomValues({ s, run, kind, row, title }: { s: Glove; run: Run;
   if (!fields.length) return null
   const editable = can(s.actor, 'record.custom')
   return <form className="custom-values" aria-label={title} onSubmit={e => { e.preventDefault(); void act(run('record.custom', { record: kind, id: row.id, version: row.version, values: v })) }}>
-    <div className="form-grid">{fields.map(f => <Field key={f.id} label={f.label}>{p => editable ? <Input id={p.id} field={f} value={v[f.id] ?? ''} set={x => setV({ ...v, [f.id]: x })} /> : <span id={p.id}>{row.custom?.[f.id] ?? '—'}</span>}</Field>)}</div>
+    <div className="form-grid">{fields.map(f => editable
+      ? <CustomFieldInput key={f.id} field={f} value={v[f.id] ?? ''} set={x => setV({ ...v, [f.id]: x })} />
+      : <Field key={f.id} label={f.label}>{p => <span id={p.id}>{row.custom?.[f.id] ?? '—'}</span>}</Field>)}</div>
     <Problem error={error} />
     {editable && <div className="actions"><button type="submit">Save {title.toLowerCase()}</button></div>}
   </form>
@@ -75,6 +81,7 @@ export function Segments({ s, run }: { s: Glove; run: Run }) {
   const list = (t: string) => t.split(',').map(x => x.trim()).filter(Boolean)
   const filter = { tagsAll: list(v.tagsAll), tagsNone: list(v.tagsNone), fields: v.fieldId ? [{ fieldId: v.fieldId, op: v.value ? 'is' : 'set', value: v.value }] : [], ...(v.years ? { equipmentOlderThanYears: Number(v.years) } : {}), noAgreement: v.noAgreement }
   return <section className="panel" aria-labelledby="segments-title"><h2 id="segments-title">Segments</h2>
+    {(s.segments ?? []).length > 0 && <p className="muted">Segment CSVs include active customer custom fields.</p>}
     <ul className="rows">{(s.segments ?? []).map(x => <SegmentMembers key={x.id + x.version} s={s} run={run} segment={x} />)}</ul>
     {can(s.actor, 'segment.save') && <form aria-label="New segment" onSubmit={e => { e.preventDefault(); void act(run('segment.save', { name: v.name, filter }), () => setV({ name: '', tagsAll: '', tagsNone: '', fieldId: '', value: '', years: '', noAgreement: false })) }}>
       <div className="form-grid">

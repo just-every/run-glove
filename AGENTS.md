@@ -34,6 +34,8 @@ or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
 If the pinned pnpm or Node download fails, follow the
 [npm fallback](RUN-LOCALLY.md#recover-a-pinned-tool-download) and rerun the launch.
+If a Linux container leaves orphaned Worker processes, use the documented
+[child reaper](RUN-LOCALLY.md#run-in-a-linux-container).
 
 ## Run it locally
 
@@ -110,8 +112,10 @@ flags, private state, deployment inputs and remote limitations.
 ## Work on this foundation
 
 Glove's product domain and screens sit on Base owner/operator auth, D1 and
-mail. Start by checking the existing business settings and customer fields
-before changing product code.
+mail. Start with [Adapt Glove to your business](README.md#adapt-glove-to-your-business)
+and the [Harbour & Vine example](examples/harbour-and-vine/README.md). The
+edition authoring lock records the shared source. Installation-specific
+Glove settings live in D1 and travel in the installation archive.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

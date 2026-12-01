@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { assertTrail, installation, business, acceptedQuote } from './harness.mjs'
+import example from '../../examples/harbour-and-vine/settings.json' with { type: 'json' }
 
 // Compare durable business downloads, including the audit, after refused writes
 // and reads. The download's observation time is the only transient field.
@@ -19,6 +20,24 @@ async function unchanged(h, action) {
   const before = await download(h)
   await action()
   assert.deepEqual(await download(h), before, 'refusal or inspection changes no retained record or audit event')
+}
+
+async function customValuesOnCreate(h, office) {
+  const field = await h.command('field.save', example.customerField)
+  const siteField = await h.command('field.save', { record: 'sites', label: 'Access point', type: 'text' })
+  const role = await h.command('role.save', { name: 'Basic customer editor', permissions: ['customer.save'] })
+  const limited = await h.person('Basic customer editor', `custom:${role.id}`)
+  const name = 'Private tasting client'
+  const payload = { name, customValues: { [field.id]: example.customerField.choices[0] } }
+  await unchanged(h, () => limited.run('customer.save', payload, { error: 'FORBIDDEN' }))
+  await unchanged(h, () => office.run('customer.save', { name, customValues: { [field.id]: 'Outside the choices' } }, { error: 'INPUT' }))
+  await unchanged(h, () => office.run('customer.save', { name, customValues: { [siteField.id]: 'Rear' } }, { error: 'INPUT' }))
+  const customer = await office.run('customer.save', payload)
+  assert.deepEqual(customer.custom, payload.customValues)
+  const updated = await limited.run('customer.save', { id: customer.id, version: customer.version, name })
+  assert.deepEqual(updated.custom, payload.customValues)
+  await h.command('field.save', { ...field, archived: true })
+  await unchanged(h, () => office.run('customer.save', payload, { error: 'INPUT' }))
 }
 
 async function deskValuesAndFieldVisibility() {
@@ -141,6 +160,8 @@ async function deskValuesAndFieldVisibility() {
       }
       assert.ok(!JSON.stringify(await download(h)).includes('synthetic-glove-private-note'))
     })
+    await h.command('role.set', { operatorId: b.office.id, role: 'office' })
+    await customValuesOnCreate(h, b.office)
   } finally { await h.close() }
 }
 

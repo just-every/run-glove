@@ -25,7 +25,21 @@ rer setup
 rer dev
 ```
 
-Open the local URL printed by `rer dev` on this computer and finish the first-owner claim at `/setup`; Glove lives at `/app` under the installed Lobby at `/`. Keep the printed `RER_OPEN` link private: it carries the development sign-in key. Start under More → Team: your business name and booking timezone, the price book with its checklists, and your team (technicians sign in on their phones; give each person one role). Stop the server with `rer dev --stop`.
+Open the private owner link printed by `rer dev` on this computer. Complete
+`/setup` if prompted, then open `/app`. The installed Lobby is at `/`.
+In the main navigation, open **Team** to enter your business name and booking
+timezone, build a price book with checklists and invite your staff. Stop
+the server with `rer dev --stop`.
+
+## Adapt Glove to your business
+
+- **Customer documents.** In Team → Business, save the business name and document accent colour. Set headings, terms and footers under **Document templates**. Check your changes on a newly issued customer quote. Existing quote links and completed reports keep their saved snapshots.
+- **Customer fields.** In Customers → Custom fields, add a **Customers** field as the owner. Enter a value when creating a customer or edit it under **Customer fields**. The directory shows and searches active field values. Save a segment and use its **CSV** link to export them. The directory's **Export CSV** is for the customer move-in format.
+- **Business rules.** In Team → Business, choose the billing currency on the first save and set the booking timezone and invoice payment terms. Glove freezes the terms on first approval of each invoice. Open **Rules** in the main navigation to set automated internal actions.
+
+See the [Harbour & Vine example](examples/harbour-and-vine/README.md) for a Melbourne wine bar that uses these settings for its private tastings and case orders.
+
+## Verify and back up
 
 `rer verify` builds, typechecks and runs every flow test, the export/restore proof and the desktop and phone browser journeys. `rer check` checks the declared operations; `rer describe` reports what each command does.
 
@@ -51,6 +65,8 @@ prints `RER_READY` and a sign-in link. If you've already cloned and `rer` is
 missing, run `npx -y @runeditrun/rer cli install` and add
 `$HOME/.local/bin` to PATH. If the pinned pnpm or Node download fails, use
 the [npm fallback](RUN-LOCALLY.md#recover-a-pinned-tool-download) and retry.
+For a Linux container that leaves orphaned Worker processes, use the
+[child reaper](RUN-LOCALLY.md#run-in-a-linux-container).
 To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-glove`, then from the checkout:
 
 ```sh
@@ -113,9 +129,10 @@ rer deploy
 rer describe
 ```
 
-`verify` ends by loading each public page of the production build in Chromium to
-prove its sections hydrate as separate units (`src/base/hydration/README.md`); run
-`pnpm exec playwright install chromium` once on a new machine.
+`rer verify` provisions the pinned headless Chromium on first use. To install
+it separately before running a browser spec, use
+`pnpm exec playwright install chromium --only-shell`. Verification ends by
+checking production page hydration (`src/base/hydration/README.md`).
 
 Reset is destructive local cleanup. Import requires an empty destination and
 explicit confirmation. Use `rer describe` to inspect the
@@ -157,9 +174,9 @@ settings on reruns. Never create a second owner or rotate secrets implicitly.
 
 Local durable data lives in `.wrangler/state`; private settings default to
 `.dev.vars` with mode 0600. Local export/import covers declared supported
-resources and excludes owner/auth, private settings and transient
-runtime state. Every first-party seed verifies local export/import/export
-equivalence across its supported resources. Preserve applied migration history
+resources including Glove's people and roles, and excludes sessions, private
+settings and transient runtime state. Every first-party seed verifies local
+export/import/export equivalence across its supported resources. Preserve applied migration history
 and require forward migrations for schema changes. Remote transfer is supported
 only when the adapter covers all required resources.
 

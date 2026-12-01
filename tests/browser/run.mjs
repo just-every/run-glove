@@ -1,6 +1,6 @@
 // Real setup and dev in a fresh owned copy of this checkout, then the
 // desk and technician journeys at 1440 and 390 px in headless Chromium.
-import { cp, mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, readdir, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -27,12 +27,12 @@ async function runInstallation(selection, name) {
     await command(join(root, 'node_modules/.bin/rer'), ['build', '--site'], root)
     await cp(join(root, 'dist/site'), join(parent, 'site'), { recursive: true })
     runtime = await devInstallation(
-      port => command(join(root, 'node_modules/.bin/rer'), ['setup', '--owner-email', ['owner', 'example.test'].join('@'), '--non-interactive', '--port', String(port)], root),
+      port => command(join(root, 'node_modules/.bin/rer'), ['setup', '--owner-email', ['owner', 'glove-browser.test'].join('@'), '--non-interactive', '--port', String(port)], root),
       port => startDev(root, port),
     )
     const output = await command(join(workspace, 'node_modules/.bin/playwright'), ['test', '--config', join(workspace, 'tests/browser/playwright.config.ts'), '--workers=1', ...selection], workspace, { GLOVE_BASE_URL: runtime.origin, GLOVE_OPEN: runtime.entry, GLOVE_SITE_ROOT: join(parent, 'site'), GLOVE_SCREENSHOTS: screenshots, GLOVE_PRODUCT_HEAD: sourceHead, GLOVE_BROWSER_OUTPUT: join(evidence, 'results', name) })
     console.log(redact(output))
-    console.log(`Real install, setup and dev journeys passed at 1440 and 390. Screenshots: ${screenshots}`)
+    console.log(`Real install, setup and dev journeys passed. Evidence: ${join(evidence, 'results', name)}`)
   } catch (error) {
     failure = error
     // The dev runtime's own output names a reload, restart or server error behind a stalled journey.
@@ -45,12 +45,22 @@ async function runInstallation(selection, name) {
   if (failure) throw failure
 }
 
-// The owned-installation acceptance starts with no business or people. Keep
-// the existing journey's installation independent of this new owner's data.
+// These journeys each require a fresh owner and an unset business currency.
+const isolated = [
+  { file: 'fresh-install.spec.ts', name: 'fresh-install' },
+  { file: 'harbour-and-vine.spec.ts', name: 'harbour-and-vine' },
+]
 const selection = process.argv.slice(2)
-const files = selection.filter(arg => arg.endsWith('.spec.ts'))
-const fresh = arg => /(?:^|\/)fresh-install\.spec\.ts$/.test(arg)
+const requested = selection.filter(arg => arg.endsWith('.spec.ts'))
+const files = requested.length ? requested : (await readdir(join(workspace, 'tests/browser')))
+  .filter(file => file.endsWith('.spec.ts')).sort().map(file => `tests/browser/${file}`)
+const isFile = (arg, file) => arg === file || arg.endsWith('/' + file)
+const isIsolated = arg => isolated.some(({ file }) => isFile(arg, file))
 try {
-  if (!files.length || files.some(fresh)) await runInstallation([...selection.filter(arg => !arg.endsWith('.spec.ts')), 'tests/browser/fresh-install.spec.ts'], 'fresh-install')
-  if (!files.length || files.some(arg => !fresh(arg))) await runInstallation(files.length ? selection.filter(arg => !fresh(arg)) : [...selection, '--grep-invert', '^DATA-004 fresh local installation'], 'journeys')
+  const options = selection.filter(arg => !arg.endsWith('.spec.ts'))
+  for (const { file, name } of isolated) {
+    if (files.some(arg => isFile(arg, file))) await runInstallation([...options, `tests/browser/${file}`], name)
+  }
+  const journeys = files.filter(arg => !isIsolated(arg))
+  if (journeys.length) await runInstallation([...options, ...journeys], 'journeys')
 } catch (error) { console.error(redact(error.message)); process.exitCode = 1 }

@@ -38,12 +38,11 @@ owner. Private settings are
 kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
 Local export creates a private archive with an integrity receipt and explicit
-exclusions. The foundation has no product-domain tables or background jobs; an
-edition's archive contains the supported domain tables and resources that its
-adapter declares. Owner/auth, bookkeeping, private settings and
+exclusions. Glove's archive contains its declared business records, people,
+roles, photos, timeline and move-in journal. Sessions, private settings and
 transient runtime state are excluded. Import validates and restores atomically
 into an empty destination; confirmed reset preserves export archives. Run setup
-after restore to establish a fresh owner. Each first-party seed verifies local
+after restore and sign in again. Each first-party seed verifies local
 export/import/export equivalence across its supported resources. Remote transfer
 is available only when the adapter declares complete resource coverage.
 

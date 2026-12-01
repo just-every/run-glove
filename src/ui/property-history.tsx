@@ -6,12 +6,12 @@ import { Badge, Empty } from './controls'
 
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '')
 
-/** A customer matches by name, email, contact, phone (any fragment of its digits) or any of its addresses. */
-export function matches(s: Glove, c: Rec, query: string) {
+/** Match the customer directory's contact details, addresses and visible custom values. */
+export function matches(s: Glove, c: Rec, query: string, fields: Rec[]) {
   const q = query.trim().toLowerCase()
   if (!q) return true
   const sites = s.sites.filter(x => x.customerId === c.id), others: Rec[] = c.contacts ?? []
-  const texts = [c.name, c.email, c.apEmail, c.contact, c.billingContact, c.billingAddress, ...others.flatMap(x => [x.name, x.email]), ...sites.flatMap(x => [x.address, x.contact, x.contactEmail])]
+  const texts = [c.name, c.email, c.apEmail, c.contact, c.billingContact, c.billingAddress, ...others.flatMap(x => [x.name, x.email]), ...sites.flatMap(x => [x.address, x.contact, x.contactEmail]), ...fields.map(f => c.custom?.[f.id])]
   if (texts.some(t => typeof t === 'string' && t.toLowerCase().includes(q))) return true
   const d = digits(q)
   return /^[\d\s()+.-]+$/.test(q) && d.length >= 3 && [c.phone, ...others.map(x => x.phone), ...sites.map(x => x.contactPhone)].some(p => digits(p).includes(d))

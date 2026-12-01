@@ -20,6 +20,17 @@ function valueOf(field: Row, v: unknown, name: string) {
   }
 }
 
+export function customValues(c: Context, kind: typeof recordKinds[number], values: unknown, existing?: Record<string, unknown>) {
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return fail('INPUT', 'values maps field ids to values.', { field: 'values' }, 400)
+  const custom = { ...existing }
+  for (const [id, value] of Object.entries(values)) {
+    const field = find(c.s, 'customFields', id)
+    if (field.record !== kind || field.archived) fail('INPUT', `${field.label} is not a field of ${kind}.`, { field: id }, 400)
+    custom[id] = valueOf(field, value, `values.${id}`)
+  }
+  return custom
+}
+
 const tagList = (v: unknown) => {
   if (!Array.isArray(v) || v.length > 20) return fail('INPUT', 'tags is a list of at most 20 tags.', { field: 'tags' }, 400)
   const seen = new Map<string, string>()
@@ -58,13 +69,7 @@ export const segments: Handler = async (c, type, p) => {
     }
     case 'record.custom': {
       const kind = oneOf(p.record, recordKinds, 'record'), row = find(c.s, kind, p.id); expectVersion(row, p.version)
-      if (!p.values || typeof p.values !== 'object' || Array.isArray(p.values)) fail('INPUT', 'values maps field ids to values.', { field: 'values' }, 400)
-      const custom: Record<string, unknown> = { ...(row.custom ?? {}) }
-      for (const [id, v] of Object.entries(p.values)) {
-        const field = find(c.s, 'customFields', id)
-        if (field.record !== kind || field.archived) fail('INPUT', `${field.label} is not a field of ${kind}.`, { field: id }, 400)
-        custom[id] = valueOf(field, v, `values.${id}`)
-      }
+      const custom = customValues(c, kind, p.values, row.custom)
       return recorded(c, bump(c.s, kind, row, { custom }), kind === 'jobs' ? 'job' : kind, 'record.custom', `${c.actor.name} changed custom fields on ${kind}`, { fieldIds: Object.keys(p.values) })
     }
     case 'customer.tags': {

@@ -6,7 +6,7 @@ import type { Handler } from './commands/types'
 export const documentKinds = ['quote', 'invoice', 'report', 'agreement'] as const
 export function documentIdentity(s: State) {
   const b = business(s)
-  return { name: b.name, legalName: b.legalName ?? '', dba: b.dba ?? '', ein: b.abn ?? '', address: b.address ?? '', phone: b.phone ?? '', email: b.email ?? '', licenses: structuredClone(b.licenses ?? []), insurance: structuredClone(b.insurance ?? null), logo: structuredClone(b.logo ?? null) }
+  return { name: b.name, legalName: b.legalName ?? '', dba: b.dba ?? '', ein: b.abn ?? '', address: b.address ?? '', phone: b.phone ?? '', email: b.email ?? '', licenses: structuredClone(b.licenses ?? []), insurance: structuredClone(b.insurance ?? null), logo: structuredClone(b.logo ?? null), ...(b.documentAccent ? { documentAccent: b.documentAccent } : {}) }
 }
 export const documentTemplate = (s: State, kind: string) => structuredClone(business(s).documentTemplates?.[kind] ?? { heading: { quote: 'Quote', invoice: 'Invoice', report: 'Service report', agreement: 'Service agreement' }[kind as 'quote'], terms: '', footer: '' })
 

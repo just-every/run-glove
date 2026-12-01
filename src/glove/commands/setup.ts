@@ -7,12 +7,13 @@ import { chosenBranch, siteBranch } from '../branches'
 import { payee } from '../subcontract'
 import { taxCodes, cents, dollars } from '../money'
 import { validZone } from '../time'
-import { grantable } from '../access'
+import { allow, grantable } from '../access'
 import { availability, rules, siteZip, skills } from '../eligibility'
 import { duplicatesOf } from '../duplicates'
 import { itemFields, reprice } from '../pricebook'
 import { image } from './field'
 import { watchSettings } from '../margins'
+import { customValues } from './segments'
 import type { Handler } from './types'
 
 // The business, its people's roles, price book, technicians, customers and sites.
@@ -37,8 +38,13 @@ async function identity(c: Context, p: any, existing: Row | undefined) {
     return p.licenses.map((l: any, i: number) => ({ trade: text(l?.trade, `licenses[${i}].trade`, { max: 60 }), state: /^[A-Z]{2}$/.test(l?.state ?? '') ? l.state : fail('INPUT', `licenses[${i}].state is a two-letter state such as TX.`, { field: `licenses[${i}].state` }, 400), number: text(l?.number, `licenses[${i}].number`, { max: 60 }) }))
   }) ?? []
   const insurance = keep('insurance', () => p.insurance ? { carrier: text(p.insurance.carrier, 'insurance.carrier', { max: 200 }), policy: text(p.insurance.policy, 'insurance.policy', { max: 100 }), expires: /^\d{4}-\d{2}-\d{2}$/.test(p.insurance.expires ?? '') ? p.insurance.expires : fail('INPUT', 'insurance.expires is a date (YYYY-MM-DD).', { field: 'insurance.expires' }, 400) } : null) ?? null
+  const documentAccent = keep('documentAccent', () => {
+    if (p.documentAccent === null) return null
+    if (typeof p.documentAccent !== 'string' || !/^#[0-9a-f]{6}$/i.test(p.documentAccent)) fail('INPUT', 'Document accent is a six-digit hex colour such as #336699.', { field: 'documentAccent' }, 400)
+    return p.documentAccent
+  })
   const logo = p.logo !== undefined ? (p.logo === null ? null : await image(c, p.logo, 'business', 'logo')) : existing?.logo ?? null
-  return { legalName: text(p.legalName ?? existing?.legalName, 'legalName', { optional: true, max: 200 }), dba: text(p.dba ?? existing?.dba, 'dba', { optional: true, max: 200 }), licenses, insurance, logo }
+  return { legalName: text(p.legalName ?? existing?.legalName, 'legalName', { optional: true, max: 200 }), dba: text(p.dba ?? existing?.dba, 'dba', { optional: true, max: 200 }), licenses, insurance, logo, ...(documentAccent !== undefined ? { documentAccent } : {}) }
 }
 
 const checklist = (value: unknown) => {
@@ -129,7 +135,12 @@ export const setup: Handler = async (c, type, p, db) => {
         // Certificate metadata is written only by the private upload command.
         certificate: existing?.taxExemption?.certificate ?? null,
       }
-      const row = save(c, 'customers', p, { ...customerFields(p), ...(exemption !== undefined ? { taxExemption: exemption } : {}) })
+      const fields: Record<string, unknown> = { ...customerFields(p), ...(exemption !== undefined ? { taxExemption: exemption } : {}) }
+      if (p.customValues !== undefined) {
+        allow(c.actor, 'record.custom')
+        fields.custom = customValues(c, 'customers', p.customValues, existing?.custom)
+      }
+      const row = save(c, 'customers', p, fields)
       // CUST-005: entry flags customers that share a phone, email or address.
       const duplicates = duplicatesOf(c.s, row)
       event(c, { jobId: null, subjectKind: 'customer', subjectId: row.id, kind: 'customer.saved', summary: `Customer ${row.name}${duplicates.length ? ` (possible duplicate of ${duplicates.map(d => d.name).join(', ')})` : ''}`, data: null })
