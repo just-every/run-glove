@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "b2e7499393d9e86b81e5c1b1cfdd8429b5c36f8cbb3764a974196be6a38e274c",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "77ed645eb93ab14111353ceb44e3338a3d3cf2fdf13e0502fdcef29fdea66a8e",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "80fb4a1f295f340c0fb2de4d5641c8779f4dc918f9c60a351380defc5dedbc97",
       "executable": false
     },
     "DEMO.md": {
@@ -2068,7 +2068,7 @@
       "executable": false
     },
     "src/glove/commands/setup.ts": {
-      "sha256": "2c498c47afaf9f4baa0d5f0c3b3d27a8b8bc9f3275e3dda42b5a7a5b7667c3a7",
+      "sha256": "fb69ebe622a9df56064d15cb8c594297cf5a024433fff75fca477e1de770cc02",
       "executable": false
     },
     "src/glove/commands/stock.ts": {
@@ -5456,7 +5456,7 @@
       "executable": false
     },
     "src/ui/reports.tsx": {
-      "sha256": "497bfc7833df8be02e09d1c9d6e2a09ecc55993e68d326aacb1cdc6f3ce9aecd",
+      "sha256": "81bb6b7691875c15ac2648d0bdc98c5fd59ee15d342729e784fce1a50a19ed1d",
       "executable": false
     },
     "src/ui/request-form.tsx": {
@@ -5564,7 +5564,7 @@
       "executable": false
     },
     "src/ui/team.tsx": {
-      "sha256": "63a994c9797e03afd64ae3dd220b815e957261b33e8acc55b1354f686726c1cc",
+      "sha256": "926b29f2c025c076a03c34730c0cb5b2609929584d942b2471406b287a676f1d",
       "executable": false
     },
     "src/ui/technician-portrait.tsx": {
@@ -5720,7 +5720,7 @@
       "executable": false
     },
     "tests/api/equipment.test.mjs": {
-      "sha256": "7f871ce41670df16322113abcca9d36362f5e1697d7450e036a56726b9c4fb61",
+      "sha256": "24123d5e72b13f32ad07c2445aef120e73cea1f28de194c6175240027083719d",
       "executable": false
     },
     "tests/api/expenses.test.mjs": {
@@ -6028,7 +6028,7 @@
       "executable": false
     },
     "tests/browser/desk-fixture.ts": {
-      "sha256": "49cede1d166698ba06ff417b0f4ecda77546d7be56d6ecdc458dacef102cea7c",
+      "sha256": "d2269cf0fc9352ba0782c84c0ff56a7b1d3b1a0885d77c807b7350dfd497e6af",
       "executable": false
     },
     "tests/browser/discounts.spec.ts": {
@@ -6121,6 +6121,10 @@
     },
     "tests/browser/recurring-billing.spec.ts": {
       "sha256": "71fdae87729cf70743b40d5892eb98f79beff0714b1e6e834660ac171d308cda",
+      "executable": false
+    },
+    "tests/browser/refrigerant.spec.ts": {
+      "sha256": "c587970f4198f764b7ed51ee2d038002e4a95036ad416b1e856b54f187a27533",
       "executable": false
     },
     "tests/browser/refunds.spec.ts": {

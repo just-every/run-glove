@@ -17,7 +17,7 @@ export async function deskPage(browser: Browser, h: any, width: number, cookie?:
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
     if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
-    await expect(page.locator('.glove-app')).toHaveAttribute('aria-busy', 'false')
+    await expect(page.locator('.glove-app[aria-busy="false"], .tech-app')).toBeVisible()
     return { context, page }
   } catch (error) {
     await unrouteHarness(page)

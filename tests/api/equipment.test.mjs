@@ -29,7 +29,9 @@ describe('CUST-002 and FIELD-007: equipment, warranties and service history at a
   after(() => h.close())
   const b = await business(h)
   const otherSite = await h.command('site.save', { customerId: b.customer.id, address: '2 Other St, Balmain NSW 2041' })
-  await h.command('technician.save', { id: b.priya.id, version: b.priya.version, name: b.priya.name, operatorId: b.priyaPerson.id, epa608: '608-UNIV-0042' })
+  const certified = await h.command('technician.save', { id: b.priya.id, version: b.priya.version, name: b.priya.name, operatorId: b.priyaPerson.id, epa608: '608-UNIV-0042' })
+  const updated = await h.command('technician.save', { id: certified.id, version: certified.version, name: certified.name, operatorId: b.priyaPerson.id, skills: ['hvac'] })
+  assert.equal(updated.epa608, '608-UNIV-0042')
   let condenser, condenserVisit
 
   await test("CUST-002 equipment saved during a condenser visit retains service history, photos and warranty state", async t => {
@@ -102,6 +104,11 @@ describe('CUST-002 and FIELD-007: equipment, warranties and service history at a
     const both = await (await h.request('/api/glove/reports/refrigerant?from=2026-10-01&to=2026-11-30', { as: h.owner() })).json()
     assert.deepEqual(both.byType, [{ type: 'R-410A', added: '3.25', recovered: '1.25' }])
     assert.deepEqual(both.byEquipment.map(e => [e.serial, e.added, e.recovered]), [['C-7788-B', '3.25', '1.25']])
+    assert.equal((await h.request('/api/glove/reports/refrigerant?from=2026-10-01&to=2026-11-30', { as: b.priyaPerson.cookie })).status, 403)
     assert.equal((await h.request('/api/glove/reports/refrigerant?from=2026-11-30&to=2026-10-01', { as: h.owner() })).status, 400)
+    const cleared = await h.command('technician.save', { id: updated.id, version: updated.version, name: updated.name, operatorId: b.priyaPerson.id, epa608: '' })
+    assert.equal(cleared.epa608, '')
+    const after = await (await h.request('/api/glove/reports/refrigerant?from=2026-10-01&to=2026-11-30', { as: h.owner() })).json()
+    assert.deepEqual(after.entries, both.entries, 'recorded certifications stay with their captures')
   })
 })
