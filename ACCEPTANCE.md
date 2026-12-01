@@ -2945,8 +2945,8 @@ Core · target · **partial** · Cites BASE-AUDIT-001
 6. The parts a job needs are its lines' materials and each task line's material contents multiplied by the line quantity. The parts check walks one technician's unfinished visits on a local date in start order and reserves current van stock for each unfinished job once. Recorded material use reduces that job's remaining demand. A part is on board when the van holds enough for the job after reserving the earlier jobs' remaining demand. Completed jobs release any unused allowance.
 7. A technician reads only their own van and their own day.
 
-**Evidence.** `src/glove/stock.ts`, `src/glove/commands/stock.ts`, `src/glove/commands/field.ts`, `src/ui/stock.tsx`, `tests/browser/journey.spec.ts`; `tests/api/stock.test.mjs` proves that two jobs sharing a material stay ready after partial use and completion when stock suffices, and that real shortages are reported.
-**Gap.** Point-by-point proof is still incomplete for the broader stock and movement rules in points 1–5 and for task-component quantities in point 6. See docs/contract/DONE-AUDIT.md for the earlier audit.
+**Evidence.** `src/glove/stock.ts`, `src/glove/commands/stock.ts`, `src/glove/commands/field.ts`, `src/ui/stock.tsx`, `tests/browser/journey.spec.ts`, `tests/browser/stock.spec.ts`; `tests/api/stock.test.mjs` checks task-component quantities, shared parts after use and completion, actual shortages and fresh demand for a recurring job's next day.
+**Gap.** Point-by-point proof is still incomplete for the broader stock and movement rules in points 1–5. See docs/contract/DONE-AUDIT.md for the earlier audit.
 
 #### STOCK-002 — Purchase orders to suppliers
 

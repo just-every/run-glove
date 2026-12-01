@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cfc399ad601ebd924d8b256d6217b302f0e1160ebf06095bdb0e0b7e00e040fa",
+      "sha256": "feca3162fa9531da32a40ef657dd7d4e14b32d023c3ae504eb26f2f0e40aa210",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "492ccebffc2c36d2da17da6eb8bb9476a96e5c800487a583c86d8e4fecea57b3",
+      "sha256": "fd7b8a2abbeaab2f97a584cff19a8033dd45c5c6f09577de47b8aabdcdc22b48",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "8344c6f2353cbf9300c0e4e0c0cba2adadd6afd05ce4986663500cd8662e821e",
+      "sha256": "f6d266e5c1c10501d36bf5c3e747760380ac14a4582d6dcfbc470d23d9c944d8",
       "executable": false
     },
     "docs/site.json": {
@@ -5512,7 +5512,7 @@
       "executable": false
     },
     "src/ui/stock.tsx": {
-      "sha256": "e5b9ab74dbf0786ef768b08ff1f2e4fa24cb5f8975f9a23f8985c26cb3ef86bf",
+      "sha256": "764308104f5a2431779af25fbfbf83c5016679577c6179afa428f6d1e26cafe5",
       "executable": false
     },
     "src/ui/style/controls.css": {
@@ -5572,7 +5572,7 @@
       "executable": false
     },
     "src/ui/technician.tsx": {
-      "sha256": "a1c715c7fe58ce825ff068c1c5ca66923c7e8971e1321d135a6e2119ce49bfbb",
+      "sha256": "394ef16bc0abb12e9e89c47b1c37ecab2fe5ed42927390fc29d5b272b5213a09",
       "executable": false
     },
     "src/ui/timesheets.tsx": {
@@ -5636,7 +5636,7 @@
       "executable": false
     },
     "tests/api/branch-authority.test.mjs": {
-      "sha256": "2b3429342442d7c8e0becf580355a39f9bbc8d3690c078eec39daa7e75e25204",
+      "sha256": "bd9137c089540718d500a24ddfde23dd46d3387af9e9b5b446fdf64046aa604f",
       "executable": false
     },
     "tests/api/branches.test.mjs": {
@@ -5944,7 +5944,7 @@
       "executable": false
     },
     "tests/api/stock.test.mjs": {
-      "sha256": "fd39028714bc62759f4de5307bd7962c0bffcac63f8aa57b2a10be30e5ad806b",
+      "sha256": "4044f4a3b5aca5237b9da228406fecebef1c3246ddb691ce48897f9cb459cda1",
       "executable": false
     },
     "tests/api/subcontract.test.mjs": {
@@ -6153,6 +6153,10 @@
     },
     "tests/browser/service-reports.spec.ts": {
       "sha256": "cba6ab7940fbe1e761109a2657a0bd1f2298866c58a13aeb975c4c9cc7387f05",
+      "executable": false
+    },
+    "tests/browser/stock.spec.ts": {
+      "sha256": "c192c067a64c4126a6504a2551c4a8b2d510824ac35b0392b96df8116af3144c",
       "executable": false
     },
     "tests/browser/subcontractor.spec.ts": {

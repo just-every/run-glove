@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ampm, byId, today, type Glove, type Rec, type Run } from './api'
+import { recordZone } from './branches'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
 import { PurchaseOrders } from './purchasing'
+
+type PartsCheck = ReturnType<typeof import('../glove/stock').partsCheck>
 
 // Van and warehouse stock (STOCK-001): the desk's locations with counts, par
 // levels and low flags, with stocktake, restock and transfer; the phone's van
@@ -68,23 +71,30 @@ export function Stock({ s, run }: { s: Glove; run: Run }) {
 }
 
 /** The phone's van shows low items and parts still needed for today's work. */
-export function PhoneVan({ s }: { s: Glove }) {
+export function PhoneVan({ s, online }: { s: Glove; online: boolean }) {
   const van = s.stock.find(l => l.kind === 'van' && !l.archived)
-  const [check, setCheck] = useState<Rec | null>(null)
-  const date = today(s.business[0]?.timezone ?? 'America/Chicago')
+  const [check, setCheck] = useState<PartsCheck | 'unavailable' | null>(null)
+  const date = today(recordZone(s, byId(s.technicians, van?.technicianId)))
   useEffect(() => {
-    let live = true
-    if (van) fetch(`/api/glove/parts?date=${date}`, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() as Promise<Rec> : null).then(b => { if (live) setCheck(b) }, () => {})
-    return () => { live = false }
-  }, [van?.id, s.version, date])
+    setCheck(null)
+    if (!van || !online) return
+    const request = new AbortController()
+    fetch(`/api/glove/parts?date=${date}`, { credentials: 'same-origin', cache: 'no-store', signal: request.signal })
+      .then<PartsCheck | 'unavailable'>(r => r.ok ? r.json() as Promise<PartsCheck> : 'unavailable')
+      .then(result => { if (!request.signal.aborted) setCheck(result) }, () => { if (!request.signal.aborted) setCheck('unavailable') })
+    return () => request.abort()
+  }, [van?.id, s.version, date, online])
   if (!van) return null
   const low = items(s, van).filter(isLow)
-  const jobs = check?.jobs.filter((j: Rec) => j.parts.length)
+  const unavailable = !online || check === 'unavailable'
+  const jobs = online && check && check !== 'unavailable' ? check.jobs.filter(j => j.parts.length) : undefined
   return <section className="card van" aria-labelledby="van-title">
     <h2 id="van-title" className="section-title">{van.name}</h2>
     {low.length ? <p className="field-error">Low: {low.map(x => `${x.item!.name} (${units(x.count)} ${x.item!.unit})`).join(', ')}</p> : <p className="muted">Nothing below par</p>}
+    {unavailable && <p className="muted" role="status">Parts readiness is unavailable</p>}
+    {!unavailable && !check && <p className="muted" role="status">Checking parts readiness…</p>}
     {jobs?.length === 0 && <p className="muted">No parts still needed for today's jobs</p>}
-    {jobs?.map((j: Rec) => <div key={j.jobId} className="parts"><p><strong>{ampm(j.start)} {j.number}</strong> · {j.ready ? 'All remaining parts on board' : 'Short of parts'}</p>
-      <ul className="answers">{j.parts.map((p: Rec) => <li key={p.serviceId} className={p.onBoard ? undefined : 'flagged'}>{p.name} × {p.needed} — {p.onBoard ? 'on board' : `short (${p.availableForJob} available for this job)`}</li>)}</ul></div>)}
+    {jobs?.map(j => <div key={j.jobId} className="parts"><p><strong>{ampm(j.start)} {j.number}</strong> · {j.ready ? 'All remaining parts on board' : 'Short of parts'}</p>
+      <ul className="answers">{j.parts.map(p => <li key={p.serviceId} className={p.onBoard ? undefined : 'flagged'}>{p.name} × {p.needed} — {p.onBoard ? 'on board' : `short (${p.availableForJob} available for this job)`}</li>)}</ul></div>)}
   </section>
 }

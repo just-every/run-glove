@@ -358,6 +358,7 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
   })
 
   await scenario(t, 'TEAM-005 point 5: scoped operational creations inherit their branch and matching numbers and survive actual Worker restart and replay', async () => {
+    const material = await h.command('service.save', { code: 'FILTER', name: 'Shared filter', kind: 'material', unitPrice: '19.00', tax: 'FREE' })
     const recorded = []
     const run = async (who, type, payload) => {
       const commandId = `synthetic-glove-scoped-create-${recorded.length + 1}`
@@ -371,11 +372,18 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
       const site = await run(who, 'site.save', { customerId: customer.id, address: `20 ${root.name} Street`, ...(root.branch ? { branchId: root.branch } : {}) })
       const enquiry = await run(who, 'enquiry.create', { customerId: customer.id, siteId: site.id, description: 'Scoped new request', source: 'phone' })
       const quote = await run(who, 'quote.draft', { customerId: customer.id, siteId: site.id, enquiryId: enquiry.id, title: 'Scoped new quote', lines: [line('19.00')] })
-      const job = await run(who, 'job.create', { customerId: customer.id, siteId: site.id, title: 'Scoped new job', lines: [line('19.00')] })
+      const job = await run(who, 'job.create', { customerId: customer.id, siteId: site.id, title: 'Scoped new job', lines: [{ ...line('19.00'), serviceId: material.id }] })
       const visit = await run(who, 'visit.book', { jobId: job.id, technicianId: root.tech.id, date: '2026-11-06', start: '11:00', end: '12:00' })
       const equipment = await run(who, 'equipment.save', { siteId: site.id, type: 'Scoped new equipment', photo })
       for (const row of [customer, site, enquiry, quote, job, visit, equipment]) assert.equal(row.branchId, root.branch)
       assert.deepEqual([quote.number, job.number], [`${root.prefix}Q-102`, `${root.prefix}J-1002`])
+    }
+    for (const [who, own, other] of [[second, roots[1], roots[0]], [mainOwner, roots[0], roots[1]]]) {
+      const date = '2026-11-06'
+      const parts = await read(h, `/parts?date=${date}&technicianId=${own.tech.id}`, who)
+      const job = recorded.find(entry => entry.who === who && entry.type === 'job.create').result
+      assert.deepEqual(parts.jobs.map(j => [j.jobId, j.ready, j.parts.map(p => p.serviceId)]), [[job.id, false, [material.id]]])
+      assert.equal((await h.request(`/api/glove/parts?date=${date}&technicianId=${other.tech.id}`, { as: who.cookie })).status, 404)
     }
     const after = await h.state()
     assert.deepEqual(after.branches.find(b => b.id === west.id).counters, before.branches.find(b => b.id === west.id).counters)

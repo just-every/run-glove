@@ -1823,6 +1823,7 @@ An item is low when its count is at or below its par.
 The parts a job needs are its lines' materials and each task line's material contents multiplied by the line quantity. Recorded material use reduces remaining demand for the job, and recurring jobs use the material records from visits on the selected date. The parts check walks one technician's unfinished visits on that date in start order and reserves current van stock for each unfinished job once. Completed jobs release any unused allowance. A part is on board when the van holds enough after reserving the earlier jobs' remaining demand.
 
 A technician reads only their own van and their own day.
+The van card uses today's date in the technician's booking time zone and refreshes after reconnecting.
 
 ## STOCK-002 operating rules
 
