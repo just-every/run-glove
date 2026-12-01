@@ -104,7 +104,7 @@ test('AGENT-007 dispatch suggests open times, customers book a remaining slot, a
   const due = (await read('/api/glove/due-visits')).visits
   assert.equal(due.find(v => v.id === expected[0].entitlementId).booked, false)
   assert.equal(due.find(v => v.id === `${choosing.agreement.id}:0`).booked, true)
-  const branch = await h.command('branch.save', { name: 'Other branch', timezone: 'America/Denver' })
+  const branch = await h.command('branch.save', { name: 'Other branch', timezone: 'America/Denver', prefix: 'OTHER', zips: [] })
   await h.command('branch.limit', { operatorId: dispatch.id, branchId: branch.id })
   assert.equal((await h.request(suggestPath(waiting), { as: dispatch.cookie })).status, 404)
   assert.deepEqual((await h.request('/api/glove/due-visits', { as: dispatch.cookie }).then(r => r.json())).followUps, [])
