@@ -251,6 +251,8 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     expect(reminderAttempts()).toHaveLength(2)
     await gotoHarness(page, `${origin}/app#invoices/${inv.id}`)
     await expect(page.getByRole('region', { name: `Email ${inv.number}`, exact: true })).toContainText('Paused: customer consent required')
+    // The review-email assertions below use the original fixture time.
+    await h.request('/__test/clock', { method: 'POST', body: { at: `${date}T10:00:00Z` } })
     const followupMail = h.email.sent.find((m: any) => m.body.content[0].value.includes('/email-preferences#token='))
     const stopToken = /#token=(gle_[A-Za-z0-9_-]{43})/.exec(followupMail.body.content[0].value)![1]
     const preferencePage = await gotoHarness(page, `${origin}/email-preferences#token=${stopToken}`)

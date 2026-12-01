@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "46bc40f9fed7ee1a3c26787469eb1f27ca3a23e06dfb83a971b0ce9fa9593249",
+      "sha256": "921325218fcb1ee165059d15e85e116221094244b71fd58622f467da44f08b86",
       "executable": false
     },
     "docs/voice.md": {
@@ -6132,7 +6132,7 @@
       "executable": false
     },
     "tests/browser/reminders.spec.ts": {
-      "sha256": "a9c64117628413588579d1093a723605989948496c0b258ec239ac6a4f985c80",
+      "sha256": "776336c62a37f408756f51a03a6053a550930099511d5bac78e2c30e518763fd",
       "executable": false
     },
     "tests/browser/revenue.spec.ts": {
