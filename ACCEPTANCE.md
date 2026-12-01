@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 46 | 176 | 15 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 47 | 188 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -2767,7 +2767,7 @@ Core · target · **done**
 
 #### PLAN-003 — Recurring billing and renewals
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Agreements bill monthly or yearly through saved payment methods (`PAY-008, PAY-027, PAY-028, PAY-029, PAY-030`); renewal notices go out ahead of the term end with the terms state auto-renewal laws require the owner to show; customers can cancel or update their card in the hub; a failed charge follows the dunning schedule and the agreement shows its state. The [operating rules](docs/service-work-rules.md#plan-003-operating-rules) retain the record formats and calculations.
 
@@ -2776,8 +2776,8 @@ Core · target · **missing**
 2. PLAN-005, PLAN-012, PLAN-013 fixed-monthly invoices inherit its ct-approved period-end issue date, separate approval time, later-of-period/approval due-date basis, approval-gated aging and frozen report/export dates; preexisting documents keep their original basis.
 3. When the customer chose autopay, the invoice is charged to the saved method under `PAY-008, PAY-027, PAY-028, PAY-029, PAY-030`, with the receipt sent, and a failed charge follows `PLAN-003`'s dunning. a flow test runs two series for three months (Stripe fake): a per-visit series with one visit in month 1, two in month 2 (a third skipped) and none in month 3, and a quarterly commercial PM job billed $240.00 fixed monthly on autopay; it checks exactly three per-visit invoices with each visit's lines, exactly three $240.00 invoices dated the last day of each month, each charged once, with one failed charge entering dunning and recovered; an on-close series invoices once when the job closes.
 
-**Evidence.** None.
-**Gap.** no recurring billing
+**Evidence.** `tests/api/agreements.test.mjs` (PLAN-003 office renewal scenario) proves signed-in office recording and cancellation, branch scope, one successor on the business-local start date across concurrent passes and restart, and old visits remaining due. `tests/browser/agreement-renewals.spec.ts` exercises the upcoming list and the office forms.
+**Gap.** Agreement autopay, provider-sent renewal notices and delivery receipts, customer hub cancellation and payment-method updates, dunning, and the full billing and renewal acceptance journey remain open.
 
 #### PLAN-004 — Due-visit scheduling until done or declined
 
