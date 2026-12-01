@@ -6,7 +6,7 @@ import { BranchChoice } from './branches'
 import { Empty, Problem, useAction, type Tone } from './controls'
 import { can } from './roles'
 import { Glyph } from './glyphs'
-import { DayBoard, WeekBoard, MonthBoard, jobTypes, minutes, hhmm, moved, monthDays, shiftMonth, weekStart, type BoardProps, type Drag, type Slot, type View } from './dispatch-board'
+import { DayBoard, WeekBoard, MonthBoard, jobTypes, minutes, hhmm, moved, monthDays, shiftMonth, weekStart, type BoardProps, type Drag, type DropTarget, type Slot, type View } from './dispatch-board'
 import { AgentStrip, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed } from './dispatch-cards'
 import { DueVisits } from './due-visits'
 import { VisitPanel } from './visit-panel'
@@ -51,7 +51,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   const [pending, setPending] = useState<Pending | null>(null)
   const [view, setView] = useState<View>('day')
   const [colorBy, setColorBy] = useState<'status' | 'type'>('status')
-  const [monthTech, setMonthTech] = useState('')
+  const [monthRow, setMonthRow] = useState('')
   // DISP-007, DISP-013, DISP-014: the board by crew shows one row per crew and one chip per crew visit, moved as one.
   const [byCrew, setByCrew] = useState(false)
   const [proposed, setProposed] = useState<Proposed | null>(null)
@@ -85,7 +85,8 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     return outcome
   }
 
-  const describe = (x: Slot) => `${byId(s.technicians, x.technicianId)?.name}, ${dateLabel(x.date, 'short')} ${timeRange(x.start, x.end)}`
+  const when = (x: Pick<Slot, 'date' | 'start' | 'end'>) => `${dateLabel(x.date, 'short')} ${timeRange(x.start, x.end)}`
+  const describe = (x: Slot) => `${byId(s.technicians, x.technicianId)?.name}, ${when(x)}`
   /** A dropped or keyed change waits for its reason (GLOVE-07); a dropped job books at once. */
   function propose(shown: Rec, chosen: Slot) {
     const v = byId(s.visits, shown.id) ?? shown, slot = byCrew && v.crew ? { ...chosen, technicianId: v.technicianId } : chosen
@@ -93,13 +94,18 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     setProposed({ visit: v, slot, label: `${byId(s.jobs, v.jobId)?.number}: ${describe({ technicianId: v.technicianId, date: v.local.date, start: v.local.start, end: v.local.end })} → ${describe(slot)}` })
     setSelected(null); setBooking(null)
   }
-  function drop(drag: Drag, at: { technicianId: string | null; date: string; minute: number | null }) {
+  function drop(drag: Drag, at: DropTarget) {
     if (drag.kind === 'job') {
-      const technicianId = at.technicianId ?? s.technicians.find(t => t.active)?.id
-      if (!canBook || !technicianId) return
-      const begin = at.minute ?? 9 * 60, job = byId(s.jobs, drag.id)
-      const slot = { technicianId, date: at.date, start: hhmm(begin), end: hhmm(Math.min(begin + 60, 24 * 60 - 1)) }
-      void attempt('visit.book', { jobId: drag.id, ...slot, reason: 'Booked on the dispatch board' }, `Booking ${job?.number} for ${describe(slot)}`, () => {})
+      const job = byId(unbooked, drag.id)
+      if (!canBook || !job) return
+      const assignee = crewView ? byId(s.crews ?? [], at.rowId)
+        : at.rowId ? byId(s.technicians, at.rowId) : s.technicians.find(t => t.active)
+      if (!assignee) return
+      const assignment = crewView ? { crewId: assignee.id } : { technicianId: assignee.id }
+      const name = crewView ? `crew ${assignee.name}` : assignee.name
+      const begin = at.minute ?? 9 * 60
+      const slot = { date: at.date, start: hhmm(begin), end: hhmm(Math.min(begin + 60, 24 * 60 - 1)) }
+      void attempt('visit.book', { jobId: job.id, ...assignment, ...slot, reason: 'Booked on the dispatch board' }, `Booking ${job.number} for ${name}, ${when(slot)}`, () => {})
       return
     }
     const v = byId(s.visits, drag.id)
@@ -108,7 +114,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     if (drag.kind === 'resize') { if (at.minute !== null && at.minute > minutes(v.local.start)) propose(v, { technicianId: v.technicianId, date: v.local.date, start: v.local.start, end: hhmm(Math.min(at.minute, 24 * 60 - 1)) }); return }
     const begin = at.minute ?? minutes(v.local.start)
     if (begin + length >= 24 * 60) return
-    propose(v, { technicianId: at.technicianId ?? v.technicianId, date: at.date, start: hhmm(begin), end: hhmm(begin + length) })
+    propose(v, { technicianId: at.rowId ?? v.technicianId, date: at.date, start: hhmm(begin), end: hhmm(begin + length) })
   }
   function keyDown(v: Rec, e: KeyboardEvent) {
     if (!canMove || !['booked', 'arrived'].includes(v.status)) return
@@ -160,10 +166,10 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
           <header className="board-head">
             <h2><Glyph name="people" />{board.technicians.length} {board.rowLabel === 'Crew' ? 'crew' : 'technician'}{board.technicians.length === 1 ? '' : 's'}</h2>
             <div className="board-options">
-              <BranchChoice s={full} value={branchId} onChange={id => { setBranchId(id); setSelected(null); setBooking(null); setProposed(null); setKeyed(null); setPending(null) }} />
+              <BranchChoice s={full} value={branchId} onChange={id => { setBranchId(id); setSelected(null); setBooking(null); setProposed(null); setKeyed(null); setPending(null); setMonthRow('') }} />
               <label>Color by <select value={colorBy} onChange={e => setColorBy(e.target.value as 'status' | 'type')}><option value="status">Status</option><option value="type">Job type</option></select></label>
-              {(s.crews ?? []).length > 0 && <label>Rows <select value={byCrew ? 'crews' : 'technicians'} onChange={e => { setByCrew(e.target.value === 'crews'); setMonthTech(''); setKeyed(null) }}><option value="technicians">Technicians</option><option value="crews">Crews</option></select></label>}
-              {view === 'month' && <label>{board.rowLabel} <select value={monthTech} onChange={e => setMonthTech(e.target.value)}><option value="">{crewView ? 'All crews' : 'All technicians'}</option>{board.technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+              {(s.crews ?? []).length > 0 && <label>Rows <select value={byCrew ? 'crews' : 'technicians'} onChange={e => { setByCrew(e.target.value === 'crews'); setMonthRow(''); setKeyed(null) }}><option value="technicians">Technicians</option><option value="crews">Crews</option></select></label>}
+              {view === 'month' && <label>{board.rowLabel} <select value={monthRow} onChange={e => setMonthRow(e.target.value)}><option value="">{crewView ? 'All crews' : 'All technicians'}</option>{board.technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
             </div>
             {colorBy === 'type' && <ul className="type-legend" aria-label="Job types">{types.map((t, i) => <li key={t}><span className={`swatch type-${i % 6}`} aria-hidden="true" />{t}</li>)}</ul>}
           </header>
@@ -174,7 +180,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
             <DayBoard {...board} hours={hours} start={start} end={end} now={isToday && clock >= start && clock <= end ? clock : null} clock={isToday ? clock : null} proposals={planned} openProposal={openProposal} />
           </section>}
           {view === 'week' && <WeekBoard {...board} />}
-          {view === 'month' && <MonthBoard {...board} technicianId={monthTech} />}
+          {view === 'month' && <MonthBoard {...board} rowId={monthRow} />}
         </section>
       </div>
       <aside className="dispatch-side" aria-label="Selected work">

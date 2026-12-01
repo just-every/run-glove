@@ -1168,12 +1168,12 @@ Core · target · **done** · From DISP-007
 1. A fixture books a three-day install for a two-person crew and a subcontractor, checks each sees only their visits, and checks the subcontractor's total in the 1099 export; a browser journey drags the crew's visit to another day on the `DISP-001` week board by crew.
 2. A job holds any number of visits over any days.
 3. The owner (acting for "admin") names crews of 2 to 10 active technicians or subcontractors; changing a crew changes only later bookings.
-4. Booking a crew books one visit per member at the same date and times in one command, after one review of every member's conflicts.
+4. Booking a crew, including by dragging a waiting job onto its dispatch board row, books one visit per member at the same date and times in one command, after one review of every member's conflicts.
 5. Moving any visit of that booking moves every member's visit in it that is not completed or canceled to the same date and times, never to another technician, after one review.
 6. Canceling cancels them all, and is refused while a member has recorded evidence on theirs.
 7. The dispatch board's Rows choice shows crews instead of technicians in the day, week and month, one chip per crew booking, dragged or moved by keyboard as one.
 
-**Evidence.** `src/glove/commands/dispatch.ts`, `src/glove/subcontract.ts`, `src/glove/view.ts`, `src/ui/dispatch.tsx`, `src/ui/subcontract.tsx`, `tests/api/subcontract.test.mjs`, `tests/browser/journey.spec.ts`, `src/glove/commands/field.ts`; `tests/api/crews.test.mjs` (DISP-007 crews retain multi-day work, authority, atomic review and evidence through restart); `tests/browser/crew-board.spec.ts` (DISP-007 points 1 and 7: crew bookings stay single on every board and drag, keyboard move and cancellation retain the human actor)
+**Evidence.** `src/glove/commands/dispatch.ts`, `src/glove/subcontract.ts`, `src/glove/view.ts`, `src/ui/dispatch.tsx`, `src/ui/dispatch-board.tsx`, `src/ui/subcontract.tsx`, `tests/api/subcontract.test.mjs`, `tests/browser/journey.spec.ts`, `src/glove/commands/field.ts`; `tests/api/crews.test.mjs` (DISP-007 crews retain multi-day work, authority, atomic review and evidence through restart); `tests/browser/crew-board.spec.ts` (DISP-007 points 1 and 7: crew bookings stay single on every board and drag, keyboard move and cancellation retain the human actor. Point 4: a job dropped on a crew row saves no visits until the dispatcher confirms a busy member's conflict, then appears as one booking for both members)
 **Gap.** None.
 
 #### DISP-013 — Subcontractor field access

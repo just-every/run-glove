@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "805b785d72f0a32e7f9d5e40e8d3720f626ed80c56b07feb731419cc2b24aaa5",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "de58863563d0e49b139f99318168e83ddaf9ff3bc6fd4f454139a6b40095127d",
       "executable": false
     },
     "DEMO.md": {
@@ -5244,7 +5244,7 @@
       "executable": false
     },
     "src/ui/dispatch-board.tsx": {
-      "sha256": "abdf4b8643d96d0ec1c843fd7622e2edd3ed15ad858847e4d3064f389de28c64",
+      "sha256": "a2a7a271929ffbf4693fa73d3b7206cacdd340cbb7ee712acb61574bfd59278f",
       "executable": false
     },
     "src/ui/dispatch-cards.tsx": {
@@ -5256,7 +5256,7 @@
       "executable": false
     },
     "src/ui/dispatch.tsx": {
-      "sha256": "70883b7688c773ecce7e610171bdc48e6fd88d81eee3030d8a638608e37a1c1a",
+      "sha256": "5400c169f3b081286babd370c5ed25b160e9353a76b70b1ae665a390ded090a4",
       "executable": false
     },
     "src/ui/document-email.tsx": {
@@ -6016,7 +6016,7 @@
       "executable": false
     },
     "tests/browser/crew-board.spec.ts": {
-      "sha256": "3a9fdedb0e9fd5cc30e303cb483ec1095bdc9967a586af94ab0ba571f948b682",
+      "sha256": "b0f52ff99e6306ace098188106b38304bace6438043da6c958da649a8a19f086",
       "executable": false
     },
     "tests/browser/custom-roles.spec.ts": {

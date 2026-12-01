@@ -6,7 +6,7 @@ import { Glyph } from './glyphs'
 // The dispatch board's views (DISP-001): a day by technician across the hours,
 // a week (Sunday to Saturday) by technician, and a month. Visits drag to
 // another time, day or technician, and their right edge drags to a new end;
-// an unscheduled job drags onto a technician to book it. Every drag has a
+// an unscheduled job drags onto a technician or crew row to book it. Every drag has a
 // keyboard path on the focused visit: arrows move it (a quarter hour in the
 // day, a day in the week and month; up and down change technician, or week in
 // the month), Shift with left or right changes its end, Enter reviews the
@@ -15,6 +15,7 @@ import { Glyph } from './glyphs'
 export type View = 'day' | 'week' | 'month'
 export type Slot = { technicianId: string; date: string; start: string; end: string }
 export type Drag = { kind: 'visit' | 'job' | 'resize'; id: string }
+export type DropTarget = { rowId: string | null; date: string; minute: number | null }
 const DRAG = 'application/x-glove-dispatch'
 
 export const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
@@ -60,7 +61,7 @@ export type BoardProps = {
   /** A visit being moved with the keyboard: shown where it would go. */
   keyed: { visitId: string; slot: Slot } | null
   select: (id: string) => void
-  drop: (drag: Drag, at: { technicianId: string | null; date: string; minute: number | null }) => void
+  drop: (drag: Drag, at: DropTarget) => void
   keyDown: (v: Rec, e: KeyboardEvent) => void
   tone: (v: Rec) => [string, Tone]
 }
@@ -144,7 +145,7 @@ export function DayBoard(p: DayProps) {
             <span className="tech-load num">{(booked / 60).toFixed(1)}{work ? ` / ${+(work / 60).toFixed(1)}` : ''} h{work ? <span className="load" aria-hidden="true"><i style={{ width: `${Math.min(100, booked / work * 100)}%` }} /></span> : null}</span>
           </span>
         </header>
-        <div className="timeline" {...target((d, e) => p.drop(d, { technicianId: t.id, date: p.date, minute: minuteAt(e) }))}>
+        <div className="timeline" {...target((d, e) => p.drop(d, { rowId: t.id, date: p.date, minute: minuteAt(e) }))}>
           {!items.length && <p className="free">No visits this day</p>}
           {items.map(({ v, x, start, end, lane }, i) => {
             const nowMark = i === nowAt ? <p key="now" className="now-mark"><span>Now · {ampm(hhmm(p.clock!))}</span></p> : null
@@ -184,20 +185,20 @@ export function WeekBoard(p: BoardProps) {
     <div className="board-head" role="row"><span role="columnheader">{p.rowLabel}</span>{days.map(d => <span key={d} role="columnheader">{dateLabel(d, 'short')}</span>)}</div>
     {p.technicians.map(t => <div key={t.id} className="board-row" role="row">
       <span className="tech-name" role="rowheader">{t.name}</span>
-      {days.map(d => <div key={d} role="gridcell" className="board-cell" aria-label={`${t.name} ${dateLabel(d, 'short')}`} {...target(drag => p.drop(drag, { technicianId: t.id, date: d, minute: null }))}>
+      {days.map(d => <div key={d} role="gridcell" className="board-cell" aria-label={`${t.name} ${dateLabel(d, 'short')}`} {...target(drag => p.drop(drag, { rowId: t.id, date: d, minute: null }))}>
         {visits.filter(v => v.technicianId === t.id && v.local.date === d).map(v => <Chip key={v.id} p={p} v={v} className="chip"><span className="nowrap">{ampm(v.local.start)}</span> · <span className="nowrap">{byId(p.s.jobs, v.jobId)?.number}</span></Chip>)}
       </div>)}
     </div>)}
   </div>
 }
 
-export function MonthBoard(p: BoardProps & { technicianId: string }) {
+export function MonthBoard(p: BoardProps & { rowId: string }) {
   const days = monthDays(p.date), month = p.date.slice(0, 7)
-  const visits = p.s.visits.filter(v => v.status !== 'cancelled' && v.local.date >= days[0] && v.local.date <= days[days.length - 1] && (!p.technicianId || v.technicianId === p.technicianId)).sort((a, b) => a.startAt.localeCompare(b.startAt))
+  const visits = p.s.visits.filter(v => v.status !== 'cancelled' && v.local.date >= days[0] && v.local.date <= days[days.length - 1] && (!p.rowId || v.technicianId === p.rowId)).sort((a, b) => a.startAt.localeCompare(b.startAt))
   return <div className="board-month" role="grid" aria-label={new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${month}-01T00:00:00Z`))}>
     <div className="board-head" role="row">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <span key={d} role="columnheader">{d}</span>)}</div>
     {Array.from({ length: days.length / 7 }, (_, w) => <div key={w} className="board-row" role="row">
-      {days.slice(w * 7, w * 7 + 7).map(d => <div key={d} role="gridcell" className={`board-cell${d.slice(0, 7) === month ? '' : ' other-month'}`} aria-label={dateLabel(d, 'short')} {...target(drag => p.drop(drag, { technicianId: p.technicianId || null, date: d, minute: null }))}>
+      {days.slice(w * 7, w * 7 + 7).map(d => <div key={d} role="gridcell" className={`board-cell${d.slice(0, 7) === month ? '' : ' other-month'}`} aria-label={dateLabel(d, 'short')} {...target(drag => p.drop(drag, { rowId: p.rowId || null, date: d, minute: null }))}>
         <span className="day-number">{Number(d.slice(8))}</span>
         {visits.filter(v => v.local.date === d).map(v => <Chip key={v.id} p={p} v={v} className="chip"><span className="nowrap">{ampm(v.local.start)}</span> · <span className="nowrap">{byId(p.s.jobs, v.jobId)?.number}</span> · {byId(p.s.technicians, v.technicianId)?.name}</Chip>)}
       </div>)}
