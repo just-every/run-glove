@@ -11,6 +11,7 @@ import { AgentStrip, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed
 import { DueVisits } from './due-visits'
 import { VisitPanel } from './visit-panel'
 import { DispatchMap } from './dispatch-map'
+import { ReadyForTomorrow } from './dispatch-readiness'
 
 // The dispatcher's board (dispatch-board.tsx: day, week and month, drag and
 // keyboard moves): the agent's strip across the top, accepted work and
@@ -43,7 +44,8 @@ function useNow(zone: string) {
 }
 
 export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; date: string; setDate: (d: string) => void }) {
-  const [branchId, setBranchId] = useState('')
+  const [chosenBranch, setBranchId] = useState('')
+  const branchId = full.actor.branch ? full.actor.branch.id ?? '' : chosenBranch
   const s = full.branches.length ? { ...full, technicians: full.technicians.filter(t => (t.branchId ?? '') === branchId), visits: full.visits.filter(v => (full.jobs.find(j => j.id === v.jobId)?.branchId ?? '') === branchId), jobs: full.jobs.filter(j => (j.branchId ?? '') === branchId), quotes: full.quotes.filter(q => (q.branchId ?? '') === branchId), crews: (full.crews ?? []).filter(c => c.memberIds.every((id: string) => full.technicians.some(t => t.id === id && (t.branchId ?? '') === branchId))) } : full
   const zone = full.branches.find(b => b.id === branchId)?.timezone ?? s.business[0]?.timezone ?? 'America/Chicago'
   const [selected, setSelected] = useState<string | null>(null)
@@ -58,7 +60,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   const [keyed, setKeyed] = useState<{ visitId: string; slot: Slot } | null>(null)
   const [focusProposal, setFocusProposal] = useState<string | null>(null)
   const review = useAction()
-  const clock = useNow(zone), isToday = date === today(zone)
+  const clock = useNow(zone), localToday = today(zone), isToday = date === localToday
   const day = s.visits.filter(v => v.local.date === date && v.status !== 'cancelled')
   // Inactive technicians still show where they have visits in the shown range.
   const range = view === 'day' ? [date, date] : view === 'week' ? [weekStart(date), shiftDate(weekStart(date), 6)] : [monthDays(date)[0], monthDays(date).at(-1)!]
@@ -160,7 +162,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
           <header className="board-head">
             <h2><Glyph name="people" />{board.technicians.length} {board.rowLabel === 'Crew' ? 'crew' : 'technician'}{board.technicians.length === 1 ? '' : 's'}</h2>
             <div className="board-options">
-              <BranchChoice s={full} value={branchId} onChange={id => { setBranchId(id); setSelected(null); setBooking(null); setProposed(null); setKeyed(null); setPending(null) }} />
+              {!full.actor.branch && <BranchChoice s={full} value={branchId} onChange={id => { setBranchId(id); setSelected(null); setBooking(null); setProposed(null); setKeyed(null); setPending(null) }} />}
               <label>Color by <select value={colorBy} onChange={e => setColorBy(e.target.value as 'status' | 'type')}><option value="status">Status</option><option value="type">Job type</option></select></label>
               {(s.crews ?? []).length > 0 && <label>Rows <select value={byCrew ? 'crews' : 'technicians'} onChange={e => { setByCrew(e.target.value === 'crews'); setMonthTech(''); setKeyed(null) }}><option value="technicians">Technicians</option><option value="crews">Crews</option></select></label>}
               {view === 'month' && <label>{board.rowLabel} <select value={monthTech} onChange={e => setMonthTech(e.target.value)}><option value="">{crewView ? 'All crews' : 'All technicians'}</option>{board.technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
@@ -196,6 +198,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
         {proposals.map(p => <Proposal key={p.id} s={s} p={p} run={run} attempt={attempt} focused={focusProposal === p.id} />)}
       </aside>
     </div>
+    {full.business.length > 0 && <ReadyForTomorrow key={branchId} s={full} run={run} branchId={branchId} day={localToday} open={(id, day) => { setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null) }} />}
     <DueVisits s={full} run={run} />
   </div>
 }
