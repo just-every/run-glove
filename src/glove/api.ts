@@ -430,15 +430,13 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     return json({ ...brief, emailed: await emailedBrief(db, s.business[0]?.mail, brief.date) })
   }
   if (url.pathname === '/api/glove/dispatch-readiness') {
-    readRole(actor, 'state')
-    if (fieldRole(actor)) fail('FORBIDDEN', 'Dispatch readiness is for the desk.', null, 403)
+    readRole(actor, 'reports')
     const selected = url.searchParams.get('branch')
     const id = selected === null ? actor.branch?.id ?? null : selected === 'main' ? null : selected
     const branch = s.branches.find(b => b.id === id)
     if ((actor.branch && actor.branch.id !== id) || (id !== null && !branch)) fail('NOT_FOUND', 'No such branch for you.', null, 404)
     const scoped = actor.branch || !s.branches.length ? s : branchState(s, { ...actor, branch: { id, version: 0 } })
-    const records = mayRead(actor, 'reports') ? scoped : { ...scoped, purchaseOrders: [] }
-    return json(dispatchReadiness(records, branch?.timezone ?? s.business[0]?.timezone ?? 'America/Chicago', new Date().toISOString()))
+    return json(dispatchReadiness(scoped, branch?.timezone ?? s.business[0]?.timezone ?? 'America/Chicago', new Date().toISOString()))
   }
   if (url.pathname === '/api/glove/delays') {
     // AGENT-003, AGENT-010: visits likely to be missed today and feasible moves, as of now or an explicit moment.

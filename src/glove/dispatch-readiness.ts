@@ -24,36 +24,36 @@ export const readinessCommands: Handler = async (c, type, p) => {
   return { id: saved.id, version: saved.version, access }
 }
 
-/** A day-before check of recorded access and parts. An open order is a lead
- * for the dispatcher; only counted stock on the van can cover a shortage. */
+/** A day-before check of recorded access, booking replies and parts. */
 export function dispatchReadiness(s: State, timezone: string, at: string) {
   const date = addDays(localParts(at, timezone).date, 1)
-  const jobs = new Map(s.jobs.map(job => [job.id, job]))
+  const jobs = new Map(s.jobs.filter(job => !job.erasedAt).map(job => [job.id, job]))
   const technicians = new Map(s.technicians.map(tech => [tech.id, tech]))
-  const visits = s.visits.filter(v => v.local?.date === date && ['booked', 'arrived'].includes(v.status) && jobs.has(v.jobId))
+  const visits = s.visits.filter(v => v.local?.date === date && v.status === 'booked' && !v.erasedAt && jobs.has(v.jobId))
     .sort((a, b) => a.startAt.localeCompare(b.startAt) || a.id.localeCompare(b.id))
   const allocations = new Map([...new Set<string>(visits.map(v => v.technicianId).filter(Boolean))].map(id => {
     const check = partsCheck({ ...s, visits }, id, date)
     return [id, new Map(check.jobs.map(job => [job.jobId, job.parts]))]
   }))
+  const orders = s.purchaseOrders.filter(o => ['draft', 'sent', 'partly received'].includes(o.status))
   return {
     date, timezone,
     visits: visits.map(visit => {
       const job = jobs.get(visit.jobId)!
       const technician = technicians.get(visit.technicianId)
-      const parts = (allocations.get(visit.technicianId)?.get(job.id) ?? []).filter(part => !part.onBoard)
-      const short = new Set(parts.map(part => part.serviceId))
-      const orders = s.purchaseOrders.filter(o => o.jobId === job.id && ['draft', 'sent', 'partly received'].includes(o.status)
-        && o.lines.some((line: Row) => short.has(line.serviceId) && Number(line.received) < Number(line.quantity)))
-        .map(o => ({ id: o.id, number: String(o.number), status: String(o.status) }))
-      const access = visit.access
-      const status: typeof accessStates[number] | 'unrecorded' =
-        access?.assignmentCount === (visit.assignments?.length ?? 0) ? access.status : 'unrecorded'
+      const shortParts = (allocations.get(visit.technicianId)?.get(job.id) ?? []).filter(p => !p.onBoard)
+        .map(({ serviceId, name, needed, unit }) => ({ serviceId, name, needed, unit }))
+      const openOrders = orders.filter(o => o.jobId === job.id).map(({ number, status }) => ({ number: String(number), status: String(status) }))
+      const latest = visit.access
+      const access: typeof accessStates[number] | 'unrecorded' =
+        latest?.assignmentCount === (visit.assignments?.length ?? 0) ? latest.status : 'unrecorded'
+      const reply = visit.notice?.key && (visit.customerResponses ?? []).find((r: Row) => r.noticeKey === visit.notice.key)
+      const bookingResponse = reply?.action === 'confirm' ? 'confirmed' : reply?.action === 'reschedule' ? 'reschedule' : null
       return {
         id: visit.id, version: visit.version, jobId: job.id, number: String(job.number), title: String(job.title),
         start: String(visit.local.start), technician: technician ? { name: String(technician.name), active: technician.active === true } : null,
-        access: status, canRecordAccess: visit.status === 'booked' && visit.startAt > at, parts, orders,
-        ready: technician?.active === true && status === 'confirmed' && parts.length === 0,
+        access, bookingResponse, shortParts, openOrders,
+        ready: technician?.active === true && access === 'confirmed' && bookingResponse !== 'reschedule' && !shortParts.length && !openOrders.length,
       }
     }),
   }

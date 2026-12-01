@@ -60,7 +60,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   const [keyed, setKeyed] = useState<{ visitId: string; slot: Slot } | null>(null)
   const [focusProposal, setFocusProposal] = useState<string | null>(null)
   const review = useAction()
-  const clock = useNow(zone), localToday = today(zone), isToday = date === localToday
+  const clock = useNow(zone), isToday = date === today(zone)
   const day = s.visits.filter(v => v.local.date === date && v.status !== 'cancelled')
   // Inactive technicians still show where they have visits in the shown range.
   const range = view === 'day' ? [date, date] : view === 'week' ? [weekStart(date), shiftDate(weekStart(date), 6)] : [monthDays(date)[0], monthDays(date).at(-1)!]
@@ -198,7 +198,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
         {proposals.map(p => <Proposal key={p.id} s={s} p={p} run={run} attempt={attempt} focused={focusProposal === p.id} />)}
       </aside>
     </div>
-    {full.business.length > 0 && <ReadyForTomorrow key={branchId} s={full} run={run} branchId={branchId} day={localToday} open={(id, day) => { setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null) }} />}
+    {full.business.length > 0 && full.actor.reads.includes('reports') && <ReadyForTomorrow key={branchId} s={full} run={run} branchId={branchId} open={(id, day) => { setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null); setProposed(null); setPending(null) }} />}
     <DueVisits s={full} run={run} />
   </div>
 }
