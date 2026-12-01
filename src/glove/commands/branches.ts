@@ -12,6 +12,7 @@ export const branches: Handler = async (c, type, p, db) => {
     const existing = c.s.branchAccess.find(r => r.id === person.id)
     const branchId = p.branchId === 'main' ? null : p.branchId === null ? undefined : find(c.s, 'branches', p.branchId).id
     put(c.s, 'branchAccess', { id: person.id, version: (existing?.version ?? 0) + 1, branchId: branchId ?? null, limited: branchId !== undefined, createdAt: c.now })
+    if (branchId !== undefined) c.sql.push({ sql: 'DELETE FROM glove_customer_hub_secrets WHERE issuer_id=?', params: [person.id] })
     event(c, { jobId: null, subjectKind: 'operator', subjectId: person.id, kind: 'branch.limited', summary: `${person.name}: ${branchId === undefined ? 'all branches' : branchId === null ? 'main business branch' : find(c.s, 'branches', branchId).name}`, data: { branchId: branchId ?? null, limited: branchId !== undefined } })
     return { operatorId: person.id, branchId: branchId ?? null, limited: branchId !== undefined }
   }

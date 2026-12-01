@@ -360,6 +360,12 @@
       "name": "0062_customer_hub.sql",
       "sha256": "bbf82bbd97ce619541a0dc749302a264980354e30724b3d094fab58f531a67b7",
       "sql": "-- One reusable bearer per customer. Only its hash is kept, outside the backup.\nCREATE TABLE glove_customer_hub_secrets (\n  customer_id TEXT PRIMARY KEY,\n  id TEXT NOT NULL UNIQUE,\n  hash TEXT NOT NULL UNIQUE,\n  issuer_id TEXT NOT NULL,\n  expires_at TEXT NOT NULL\n);\n\nCREATE TRIGGER glove_customer_hub_delete AFTER DELETE ON glove_records\nWHEN OLD.kind='customers'\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE customer_id=OLD.id;\nEND;\n\nCREATE TRIGGER glove_customer_hub_withdraw AFTER UPDATE OF data ON glove_records\nWHEN NEW.kind='customers' AND (\n  json_extract(NEW.data,'$.erasedAt') IS NOT NULL OR\n  json_extract(NEW.data,'$.mergedInto') IS NOT NULL OR\n  json_extract(NEW.data,'$.archived')=1 OR\n  json_extract(OLD.data,'$.email') IS NOT json_extract(NEW.data,'$.email')\n)\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE customer_id=NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0063_customer_hub_withdrawal.sql",
+      "sha256": "0a39dd0bd49e1b59bc80ad5f5aaab6d9cd5967d7ee04e78067944d42693c3405",
+      "sql": "-- Contact and issuer changes permanently withdraw links that were already shared.\nDROP TRIGGER glove_customer_hub_withdraw;\n\nCREATE TRIGGER glove_customer_hub_withdraw AFTER UPDATE OF data ON glove_records\nWHEN NEW.kind='customers' AND (\n  json_extract(NEW.data,'$.erasedAt') IS NOT NULL OR\n  json_extract(NEW.data,'$.mergedInto') IS NOT NULL OR\n  json_extract(NEW.data,'$.archived')=1 OR\n  EXISTS (\n    SELECT 1 FROM json_each('[\"email\",\"phone\",\"contact\",\"billingContact\",\"apEmail\",\"contacts\"]') AS field\n    WHERE json_extract(OLD.data,'$.' || field.value) IS NOT json_extract(NEW.data,'$.' || field.value)\n  )\n)\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE customer_id=NEW.id;\nEND;\n\nCREATE INDEX glove_customer_hub_issuer ON glove_customer_hub_secrets(issuer_id);\n\nCREATE TRIGGER glove_customer_hub_issuer_inactive AFTER UPDATE OF status ON oa_operators\nWHEN NEW.status <> 'active'\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE issuer_id=NEW.id;\nEND;\n\nCREATE TRIGGER glove_customer_hub_issuer_deleted AFTER DELETE ON oa_operators\nBEGIN\n  DELETE FROM glove_customer_hub_secrets WHERE issuer_id=OLD.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

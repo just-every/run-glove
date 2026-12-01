@@ -1005,7 +1005,7 @@ The trusted later erasure journal prevents an older backup from reviving erased 
 
 Preserve the complete customer-hub target and every original acceptance point.
 
-An unscoped Owner can create one seven-day read link per customer from Customers and share it privately. The link holder can view that customer's sent or decided quotes, upcoming booked visits, approved invoices and confirmed payment receipts. Replacing or revoking the link ends its access. Merges, contact email changes and erasure withdraw the affected links. The bearer authenticates possession of a link. Activity and business export retain the owner’s issuance and revocation and attribute access to the link holder.
+An unscoped Owner can create one seven-day read link per customer from Customers and share it privately. The link holder can view that customer's sent or decided quotes, upcoming booked visits, approved invoices and confirmed payment receipts. Replacing or revoking the link ends its access. Merges, contact changes and erasure withdraw the affected links. A suspension, demotion or branch restriction permanently withdraws links the affected person issued. The bearer authenticates possession of a link. Activity and business export retain the owner’s issuance and revocation and attribute access to the link holder.
 
 Glove delivery of hub links, quote approval and signing, invoice payment, work requests, visit confirmation and policy-bound rescheduling, report discovery and original-file isolation, agreement renewal, card updates and COMM-007 portal communications remain open.
 
