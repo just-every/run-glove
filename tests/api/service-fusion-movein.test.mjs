@@ -104,7 +104,9 @@ test('Service Fusion previews source changes and native edits while new rows can
   const row = (name, account, email) => ({ 'Customer Name': name, 'Account Number': account, 'Primary Contact Email 1': email })
   const source = row('Original Source', '01', 'original@example.test')
   const native = row('Original Native', '02', 'native@example.test')
+  const stale = await h.command('import.stage', workbook([{ ...source, 'Primary Contact Email 1': 'changed@example.test' }]))
   const first = await commit(h, await h.command('import.stage', workbook([source, native])))
+  await h.command('import.commit', { batchId: stale.id, version: stale.version, fingerprint: stale.preview.fingerprint }, { error: 'IMPORT_STALE' })
   const saved = imported(await h.state()).find(c => c.name === 'Original Native')
   await h.command('customer.save', { ...saved, email: 'edited@example.test' })
 
@@ -131,9 +133,13 @@ test('Service Fusion erasure withdraws shared bytes and affected staged previews
   t.after(() => h.close())
   await business(h)
   const batch = await commit(h, await stage(h))
-  const staged = await h.command('import.stage', workbook([
-    { 'Customer Name': 'Different spelling', 'Account Number': '00027', 'Primary Contact Email 1': 'zoe@example.test' },
-  ]))
+  const commandId = 'staged-erasure-source'
+  const pending = workbook([
+    { 'Customer Name': 'Different spelling', 'Account Number': '00027', 'Primary Contact Email 1': 'zoe@example.test', 'Is Active': 'Undecided' },
+  ])
+  const staged = await h.command('import.stage', pending, { commandId })
+  assert.equal(staged.preview.rejections.length, 1)
+  assert.deepEqual(staged.preview.possibleDuplicates, [])
   const before = await h.state()
   const subject = imported(before).find(c => c.email === 'zoe@example.test')
   const peer = imported(before).find(c => c.name === 'Belltower Storage')
@@ -149,5 +155,6 @@ test('Service Fusion erasure withdraws shared bytes and affected staged previews
   const stagedRecord = await h.db.prepare("SELECT data FROM glove_records WHERE kind='imports' AND id=?").bind(staged.id).first('data')
   assert.equal(JSON.parse(stagedRecord).status, 'privacy-withdrawn')
   assert.equal(JSON.parse(stagedRecord).files, undefined)
+  await h.command('import.stage', pending, { commandId, error: 'ERASED' })
   assert.equal((await h.request(`/api/glove/imports/${batch.id}/files/${batch.fileSummary[0].sha256}`)).status, 404)
 })

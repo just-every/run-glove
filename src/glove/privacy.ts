@@ -52,10 +52,12 @@ export const privacy: Handler = async (c, type, p, db) => {
   const payoutCustody = (value: unknown) => { const body = typeof value === 'string' ? value : JSON.stringify(value); return !!body && [...payoutIds].some(id => body.includes(id)) }
   const allEvents = (await db.prepare('SELECT * FROM glove_events ORDER BY sequence').all<Row>()).results
   const events = allEvents.filter(scope.matches), erasedEvents = allEvents.filter(e => scope.matches(e) || payoutCustody(e))
-  const erasedCommands = (await db.prepare('SELECT id,result FROM glove_commands').all<Row>()).results.filter(r => scope.matches(r.result) || payoutCustody(r.result) || scope.mentionsPersonal(r.id))
   const importedPeers = new Set((await db.prepare('SELECT id FROM glove_records WHERE revision IS NOT NULL').all<{id: string}>()).results.map(r => r.id))
   const preview = await erasurePreview(db, c.s, scope, type === 'privacy.preview' ? c.s.version + 1 : c.s.version)
-  if (payoutIds.size) { preview.counts.payouts = payoutIds.size; preview.counts.glove_events = erasedEvents.length; preview.counts.glove_commands = erasedCommands.length }
+  const stagedIds = new Set(preview.stagedWorkbooks.map(workbook => workbook.batchId))
+  const erasedCommands = (await db.prepare('SELECT id,result FROM glove_commands').all<Row>()).results.filter(r => scope.matches(r.result) || payoutCustody(r.result) || scope.mentionsPersonal(r.id) || (stagedIds.size > 0 && stagedIds.has(JSON.parse(r.result)?.result?.id)))
+  if (payoutIds.size) { preview.counts.payouts = payoutIds.size; preview.counts.glove_events = erasedEvents.length }
+  if (payoutIds.size || stagedIds.size) preview.counts.glove_commands = erasedCommands.length
   if (type === 'privacy.preview') {
     event(c, { jobId: null, subjectKind: 'customer', subjectId: customer.id, kind: 'privacy.preview', summary: 'Customer erasure preview prepared', data: { customerIds: [...scope.customers] } })
     const { fields: _fields, sourceIds: _sourceIds, sourceOriginalHashes: _sourceOriginalHashes, ...visible } = preview
@@ -111,7 +113,7 @@ export const privacy: Handler = async (c, type, p, db) => {
       c.s[kind] = c.s[kind].flatMap(r => {
         // A batch part-way through its first commit has no job id yet, only its operation key.
         const ofBatch = (b: { jobId: string; operationKey: string }) => b.jobId === r.jobId || b.operationKey === `glove-movein:${r.id}`
-        if (kind === 'imports' && preview.stagedWorkbooks.some(b => b.batchId === r.id) && !preview.retiredBatches.some(ofBatch) && !preview.sharedOriginals.some(ofBatch)) {
+        if (kind === 'imports' && stagedIds.has(r.id) && !preview.retiredBatches.some(ofBatch) && !preview.sharedOriginals.some(ofBatch)) {
           return [{ id: r.id, version: r.version + 1, status: 'privacy-withdrawn', system: r.system, createdAt: r.createdAt, label: 'Workbook preview withdrawn for customer privacy' }]
         }
         if (kind === 'imports' && (scope.matches(r) || preview.sharedOriginals.some(ofBatch) || preview.retiredBatches.some(ofBatch))) {

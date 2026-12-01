@@ -187,6 +187,7 @@ choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
 preview exceeds the limit. Review the destinations and rejected rows, then commit. The
 batch retains the original workbook and can be undone from the same screen.
 [Service Fusion export instructions](https://servicefusion.zendesk.com/hc/en-us/articles/360024040191-Creating-a-Customer-List-Report)
+[Service Fusion report columns (Lists tab)](https://servicefusion.zendesk.com/hc/en-us/articles/360026613012-Comprehensive-Reports-Dashboard-Guide)
 
 Glove maps `Customer Name`, `Is Active`, the primary contact's first and last
 names, `Phone 1` and `Email 1`, and the primary service location's two address

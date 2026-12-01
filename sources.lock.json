@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "8d8c5ce25dfd4041e8990cf5d417befec0dffa7db57ba50113823c7ebe383790",
+      "sha256": "9cc3c8a7759e0768a3d5d88fd836b9f4512580d81e044441c17f07bdc5512335",
       "executable": false
     },
     "LICENSE": {
@@ -2348,7 +2348,7 @@
       "executable": false
     },
     "src/glove/privacy.ts": {
-      "sha256": "887c492b32b3a405bcb4b72038d940df1b408522f3b67a6249f7f34a93f08ec7",
+      "sha256": "3ca0e6ce06c9742cd0c6e7b6a716f86322e6e269e00c0a3afce0dd6c5088cf06",
       "executable": false
     },
     "src/glove/progress-invoices.ts": {
@@ -5928,7 +5928,7 @@
       "executable": false
     },
     "tests/api/service-fusion-movein.test.mjs": {
-      "sha256": "47d79efafcb76d602b78ce4e462176a87ef4a5af2467dc12c2886c06496512a1",
+      "sha256": "cd283ed338c556a6ad66f75abb26cbdc61284649c781fccc0f6c9052e67f9519",
       "executable": false
     },
     "tests/api/service-reports.test.mjs": {
