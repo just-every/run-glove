@@ -1,6 +1,7 @@
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, type Context, type Row } from '../model'
 import { thousandths } from '../money'
 import { count, quantity0 } from '../stock'
+import { chosenBranch } from '../branches'
 import type { Handler } from './types'
 
 // Van and warehouse stock (STOCK-001): the desk keeps locations with par
@@ -27,13 +28,22 @@ export const stock: Handler = async (c, type, p) => {
   switch (type) {
     case 'stock.location': {
       const kind = oneOf(p.kind, ['van', 'warehouse'] as const, 'kind')
+      const old = p.id === undefined ? null : find(c.s, 'stock', p.id)
+      if (old) expectVersion(old, p.version)
       const technicianId = kind === 'van' ? find(c.s, 'technicians', p.technicianId).id : null
       if (technicianId && c.s.stock.some(l => l.id !== p.id && !l.archived && l.technicianId === technicianId)) fail('DUPLICATE', 'This technician already has a van.')
       const pars = Object.fromEntries((Array.isArray(p.pars) ? p.pars : []).map((x: any, i: number) => [material(c, x?.serviceId).id, thousandths(x?.par, `pars[${i}].par`, { zero: true })]))
-      const fields = { kind, name: text(p.name, 'name', { max: 100 }), technicianId, pars, archived: p.archived === true }
+      const branchId = kind === 'warehouse'
+        ? { branchId: p.branchId === undefined ? old?.branchId ?? c.actor.branch?.id ?? null : chosenBranch(c.s, p.branchId) }
+        : {}
+      const fields = { kind, name: text(p.name, 'name', { max: 100 }), technicianId, pars, archived: p.archived === true, ...branchId }
       let row: Row
-      if (p.id === undefined) row = put(c.s, 'stock', { id: newId(), version: 1, createdAt: c.now, counts: {}, ...fields })
-      else { const old = find(c.s, 'stock', p.id); expectVersion(old, p.version); row = bump(c.s, 'stock', old, fields) }
+      if (!old) row = put(c.s, 'stock', { id: newId(), version: 1, createdAt: c.now, counts: {}, ...fields })
+      else {
+        // A van follows its technician, even if this record was previously a warehouse.
+        const { branchId: _branch, ...location } = old
+        row = bump(c.s, 'stock', kind === 'van' ? location : old, fields)
+      }
       event(c, { jobId: null, subjectKind: 'stock', subjectId: row.id, kind: 'stock.location', summary: `${c.actor.name} saved stock location ${row.name}`, data: { technicianId: row.technicianId, archived: row.archived } })
       return row
     }

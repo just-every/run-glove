@@ -34,14 +34,50 @@ with exit 3 and a message naming the field.
   activity. Set `--idle-timeout SECONDS` or `RER_SERVER_IDLE_SECONDS=N` to change
   it.
 - **Stopping.** `rer dev --stop` stops the server, and any launch still preparing.
-- **The run site.** A seed that declares a run site also prints `RER_SITE URL`
-  after the ready lines: its static marketing homepage, `/run` and docs, built
-  from edition identity and served on the first free port above the app's. The
-  app itself (`RER_READY`) is the installed instance: its `/` is the Lobby, with
-  Sign in, or Finish setup until the owner confirms first-run setup.
+- **The run site.** When the run site preview builds, `rer dev` prints
+  `RER_SITE URL` for the static marketing homepage, `/run` and docs. It serves
+  that preview on the first free port above the app's. A preview refusal appears
+  as a warning. The installed instance remains available at `RER_READY`. Its
+  `/` is the Lobby, with Sign in or Finish setup until the owner confirms
+  first-run setup.
   `rer build --site` writes the same site to its declared folder and names it;
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
+
+### When automatic runtime downloads fail
+
+If `rer dev` reports a download failure but npm is reachable, install the
+checkout's exact pins into user-owned directories and put them first on PATH.
+The pins below match `package.json`. Run the exports again in each new shell.
+
+```sh
+npm install --prefix "$HOME/.rer/node/manual-22.20.0" --no-save node@22.20.0
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/node/manual-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+This also works when the shell already has newer global versions. Both
+version checks should show the checkout's pins.
+
+### When Linux container setup fails after claiming the owner
+
+If setup reaches `First owner claimed` and then reports
+`Your application is running locally failed (Error)`, check whether the
+container has an init process that reaps orphaned children. RER waits for the
+temporary Worker and its helpers to exit before finishing setup. In a
+container such as Codex Cloud, where PID 1 may leave zombies behind, run the
+same launch beneath the available Tini subreaper:
+
+```sh
+docker-init -s -- rer dev --foreground
+```
+
+If your distribution installs Tini as `tini`, use that name. For explicit
+setup and browser or full verification commands use the same
+`docker-init -s --` prefix. Rerunning setup keeps the owner and local records.
 
 ## Install for a real owner
 
@@ -73,9 +109,11 @@ a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL`
-and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
+and `RER_OPEN URL`. Open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. Legacy `rer dev --login`
-uses the same automatic sign-in. Treat `RER_OPEN` as a credential; do not share it.
+uses the same automatic sign-in. The human-readable line beginning
+“Open your app, already signed in” contains the same credential. Suppress
+both lines in captured output or tooling shared with others.
 Until first-run completion is stored durably, app routes send the signed-in owner
 to `/setup`; signed-out visitors sign in and return there. Once complete,
 `/setup` opens the app or settings.
@@ -199,9 +237,9 @@ rer dev
 
 Stop the running app so no operation can write during the backup. Export saves
 its domain data before reset removes the local installation. Reset makes the
-destination empty, as import requires. Import restores the saved domain data;
-setup then establishes the owner and private local configuration excluded from
-the archive. Start development to use the restored installation.
+destination empty, as import requires. Import restores the saved records and
+operator identities. Setup re-establishes the private local configuration.
+Start development and sign in to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
@@ -214,8 +252,8 @@ operations and ambiguous or linked state.
 
 Local export creates a private archive with an integrity receipt and explicit
 exclusions. Import validates the archive and restores into an empty destination.
-After import, run setup to establish the owner and local configuration. Auth,
-private settings and transient runtime state are excluded. Remote
+After import, run setup with the restored owner's email. Sessions, private
+settings and transient runtime state are excluded. Remote
 transfer is unsupported by the maintained references and fails visibly.
 
 Real deployment uses the owner-account procedure and its private credentials.

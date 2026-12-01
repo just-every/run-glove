@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
@@ -226,8 +227,14 @@ export async function independentCalendars() {
   }
 }
 
-test('DISP-008 lifecycle: both providers receive exact visit times once and busy bookings change nothing', exactCalendarLifecycle)
-test('DISP-008 authority: only a confirmed unscoped Owner connects one calendar with attributable consent', ownerConnectionAuthority)
-test('DISP-008 disclosure: details are opt-in and requests exclude contact channels and attendees', minimalEventDisclosure)
-test('DISP-008 availability: each booking reads bounded provider pages and unreadable busy time fails closed', freshBusyTime)
-test('DISP-008 independence: private iCal and delegated calendars survive restart and disconnect separately', independentCalendars)
+test('DISP-008 lifecycle: both providers receive exact visit times once and busy bookings change nothing', async t => {
+  await scenario(t, 'DISP-008 lifecycle: both providers receive exact visit times once and busy bookings change nothing', exactCalendarLifecycle)
+  await scenario(t, 'DISP-008 availability: each booking reads bounded provider pages and unreadable busy time fails closed', freshBusyTime)
+})
+
+
+test('DISP-008 authority: only a confirmed unscoped Owner connects one calendar with attributable consent', async t => {
+  await scenario(t, 'DISP-008 authority: only a confirmed unscoped Owner connects one calendar with attributable consent', ownerConnectionAuthority)
+  await scenario(t, 'DISP-008 disclosure: details are opt-in and requests exclude contact channels and attendees', minimalEventDisclosure)
+  await scenario(t, 'DISP-008 independence: private iCal and delegated calendars survive restart and disconnect separately', independentCalendars)
+})

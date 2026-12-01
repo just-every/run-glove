@@ -130,10 +130,19 @@ test('DISP-010 point 1: travel ranking and its retained reason cover quoted work
   const d = await desk(h), c = await candidates(h, d)
   // A prior-day visit must never supply Ada with a same-day origin.
   await d.book(await d.job(c.places.early), c.tech.Ada, '2026-11-09', '08:00', '09:00')
-  const kept = []
-  for (const [date, kind] of [['2026-11-10', 'service'], ['2026-11-11', 'quote'], ['2026-11-12', 'assessment']]) {
+  // Run the service-call case with a live phone position. The automatic
+  // booking helper verifies the exact site-only matrix and no route proposal.
+  const serviceDate = '2026-11-10'
+  const previous = await c.seed(serviceDate)
+  await c.person.run('location.consent', { enabled: true })
+  await c.person.run('clock.in', { deviceTime: at })
+  await c.person.run('timer.start', { visitId: previous.id, kind: 'job', deviceTime: at })
+  assert.deepEqual(await c.person.run('location.phone', { lat: 42.123456, lng: -88.654321, observedAt: at }), { accepted: true, source: 'phone' })
+  const kept = [await automatic(h, d, c, serviceDate, 'service', 'synthetic-glove-travel-service')]
+  await c.person.run('location.consent', { enabled: false })
+  for (const [date, kind] of [['2026-11-11', 'quote'], ['2026-11-12', 'assessment']]) {
     await c.seed(date)
-    kept.push(await automatic(h, d, c, date, kind, `synthetic-glove-travel-${kind}`))
+    kept.push(await automatic(h, d, c, date, kind, `synthetic-glove-travel-${date}-${kind}`))
   }
   await h.restart()
   for (const x of kept) {
@@ -192,20 +201,4 @@ test('DISP-010 point 2: disconnected ranking uses booked minutes and unavailable
       assert.equal(h.maps.calls.length, calls, 'explicit dispatcher choice makes no Maps request')
     }
   }
-})
-
-test('DISP-010 point 3: assignment routes from visit sites despite a live phone position and never optimizes the schedule', async t => {
-  const h = await installation({ at }); t.after(() => h.close())
-  const d = await desk(h), c = await candidates(h, d)
-  const active = await c.seed('2026-11-10')
-  await c.person.run('location.consent', { enabled: true })
-  await c.person.run('clock.in', { deviceTime: at })
-  await c.person.run('timer.start', { visitId: active.id, kind: 'job', deviceTime: at })
-  assert.deepEqual(await c.person.run('location.phone', { lat: 42.123456, lng: -88.654321, observedAt: at }), { accepted: true, source: 'phone' })
-  await automatic(h, d, c, '2026-11-10', 'service', 'synthetic-glove-travel-position')
-  assert.equal(routes(h).length, 1, 'assignment alone requested one route matrix')
-  assert.ok(!JSON.stringify(routes(h)[0].body).includes('42.123456'))
-  assert.ok(!JSON.stringify(routes(h)[0].body).includes('-88.654321'))
-  assert.deepEqual((await h.state()).proposals, [])
-  assert.deepEqual((await h.state()).routes, [])
 })

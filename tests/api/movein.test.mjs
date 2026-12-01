@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { installation, business, assertTrail } from './harness.mjs'
 import { serviceM8Balances } from '../fixtures/servicem8-balances.mjs'
+import { paidInvoice } from '../fixtures/payment-journey.mjs'
 
 const fixture = 'tests/fixtures/servicem8-small-hvac/'
 const files = async () => [
@@ -55,15 +56,24 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   await b.office.run('import.stage', { files: input }, { error: 'FORBIDDEN' })
   const stage = () => h.command('import.stage', { files: input, balanceAsOf: '2026-10-22' })
   const staged = await stage()
+  assert.equal(staged.status, 'previewed')
   assert.deepEqual(recordProjection(staged.preview.records), expectedRecords)
+  assert.deepEqual(staged.preview.byKind.job, { input: 4, mapped: 3, merged: 0, rejected: 1 })
   assert.deepEqual(staged.preview.byKind.jobactivity, { input: 3, mapped: 2, merged: 0, rejected: 0, unused: 1 })
   assert.deepEqual(staged.preview.byKind.attachment, { input: 3, mapped: 2, merged: 0, rejected: 0, unused: 1 })
+  assert.deepEqual(staged.preview.missingAttachments.map(attachment => attachment.name), ['Customer signoff.pdf', 'Client terms.pdf'])
+  for (const field of ['website', 'is_individual']) assert.ok(staged.preview.unmappedFields.company.includes(field), `${field} stays in the original company export only`)
+  for (const field of ['date', 'work_order_date']) assert.ok(staged.preview.unmappedFields.job.includes(field), `${field} stays in the original job export only`)
+  for (const field of ['activity_was_scheduled', 'activity_was_automated']) assert.ok(staged.preview.unmappedFields.jobactivity.includes(field), `${field} stays in the original activity export only`)
   assert.deepEqual(businessRecords(await h.state()), businessRecords(before), 'preview changes no business record')
   const commit = (batch, fingerprint = batch.preview.fingerprint, opts = {}) => h.command('import.commit', { batchId: batch.id, version: batch.version, fingerprint }, opts)
   const stagedState = await h.state()
   await commit(staged, 'synthetic-glove-unreviewed', { error: 'IMPORT_REVIEW' })
   assert.deepEqual(await h.state(), stagedState, 'wrong fingerprint changes no record')
+  await b.dispatcher.run('import.commit', { batchId: staged.id, version: staged.version, fingerprint: staged.preview.fingerprint }, { error: 'FORBIDDEN' })
+  assert.deepEqual(await h.state(), stagedState, 'a dispatcher cannot apply the reviewed preview')
   const commitId = randomUUID(), batch = await commit(staged, staged.preview.fingerprint, { commandId: commitId })
+  assert.equal(batch.status, 'committed')
   assert.deepEqual(batch.preview, staged.preview, 'the committed batch retains the exact reviewed projection')
   const committed = await h.state()
   assert.deepEqual(await commit(staged, staged.preview.fingerprint, { commandId: commitId }), batch)
@@ -91,14 +101,20 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
     ['7c8d9e0f-0002-4a1b-8c2d-3e4f5a6b7c02', 'Start capacitor 45uF', '1', '38.50', '38.50', 'GST'],
   ])
   assert.deepEqual(importedJob.totals, { subtotal: '183.50', gst: '18.35', total: '201.85' })
+  assert.equal(committed.jobs.find(j => j.id === `sm8-${openJob}`).siteId, importedJob.siteId, 'both jobs at the same address share a site')
+  assert.equal(committed.customers.find(c => c.name === 'Former Tenant Pty Ltd').archived, true)
+  assert.deepEqual(committed.captures.filter(c => c.kind === 'attachment').map(c => c.bytes.status).sort(), ['missing', 'retained'])
   const quote = committed.quotes.find(q => q.id === `sm8-${sourceQuote}`)
-  assert.deepEqual([quote.status, quote.revisions[0].approval, quote.customerId, quote.siteId], ['draft', null, `sm8-${company2}`, 'sm8-site-509de9a75b649d441a872db0'])
+  assert.deepEqual([quote.number, quote.status, quote.revisions[0].approval, quote.customerId, quote.siteId],
+    ['SM8-1034', 'draft', null, `sm8-${company2}`, 'sm8-site-509de9a75b649d441a872db0'])
   assert.deepEqual(priceLines(quote.revisions[0].lines), [['7c8d9e0f-0004-4a1b-8c2d-3e4f5a6b7c04', 'Zone controller supply and install', '1', '1240.00', '1240.00', 'GST']])
   assert.deepEqual(committed.visits.filter(v => v.source?.system === 'ServiceM8').map(v => [v.id, v.jobId, v.technicianId, v.startAt, v.endAt, v.status, v.arrival]), [
     ['sm8-5a6b7c8d-0001-4e9f-8a0b-1c2d3e4f5a01', `sm8-${completed}`, 'sm8-f0e1d2c3-1111-4a5b-9c8d-7e6f5a4b3c01', '2026-08-14T03:00:00.000Z', '2026-08-14T05:15:00.000Z', 'completed', null],
     ['sm8-5a6b7c8d-0002-4e9f-8a0b-1c2d3e4f5a02', `sm8-${openJob}`, 'sm8-f0e1d2c3-2222-4a5b-9c8d-7e6f5a4b3c02', '2026-10-19T22:00:00.000Z', '2026-10-20T00:00:00.000Z', 'booked', null],
   ])
+  assert.equal(committed.visits.find(v => v.jobId === `sm8-${openJob}`).local.start, '09:00')
   const download = summary => `/api/glove/imports/${batch.id}/files/${summary.sha256}`
+  assert.equal(batch.fileSummary.length, input.length, 'every received file appears in the download list')
   for (const file of input) {
     const summary = batch.fileSummary.find(s => s.name === file.name)
     const response = await h.request(download(summary))
@@ -735,6 +751,14 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   const updated = await h.request('/api/glove/due-visits?through=2026-12-31').then(r => r.json())
   const booked = updated.visits.find(v => v.agreementId === agreement.id && v.index === second.index)
   assert.equal(booked.booked, true); assert.equal(booked.siteId, second.siteId)
+  const customer = state.customers.find(c => c.id === agreement.customerId)
+  const plan = await h.command('plan.save', { name: 'Annual maintenance', price: '120.00', termMonths: 12, includedVisits: 2, visitServiceId: b.service.id })
+  for (const [siteId, date] of [[agreement.siteId, '2026-10-20'], [second.siteId, '2026-10-21']]) {
+    const site = state.sites.find(s => s.id === siteId)
+    const invoice = await paidInvoice(h, { ...b, customer, site }, date)
+    await b.office.run('agreement.enrollCheckout', { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted: true }, { error: 'AGREEMENT' })
+  }
+  assert.deepEqual((await h.state()).agreements, state.agreements, 'checkout cannot create a duplicate term at either site of an ongoing membership')
 })
   await scenario(t, 'MOVE-003, MOVE-009 source recurrence activates only after explicit review, never replays exported events, and unsupported rules are named', async t => {
   const h = await installation(); t.after(() => h.close()); const b = await business(h)

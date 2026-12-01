@@ -8,8 +8,9 @@ node tests/inventory.mjs --limit 190
 node tests/inventory.mjs --json
 ```
 
-The seed cap remains 200. The optional lower limit lets consolidation work
-reserve room for concurrent rounds; it cannot raise the cap.
+Glove has 200 counted tests (196 registrations and four assertion scripts).
+Verify enforces the seed cap of 200. A lower limit can reserve room for
+concurrent changes.
 
 The counter parses Node and Playwright registrations under `tests/`, including
 nested `t.test()` registrations. Literal loops around registrations count every
@@ -25,6 +26,7 @@ scenarios keep their own installation and run their registered cleanup before
 the next scenario starts. Ordered journeys that already share an installation
 keep that shared setup, their original order, and their original test cleanup.
 
-Keep cited test names as registrations. Fold related edge cases into those
-tests, preserving all assertions, refusal expectations and provider cases.
+Keep cited test names visible in Verify output. When several cases exercise one
+behavior, keep their exact titles on the registration or its named scenarios.
+Preserve all assertions, refusal expectations and provider cases.
 Do not combine unrelated behaviors solely to reduce the inventory.

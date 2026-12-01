@@ -4,13 +4,18 @@ import { runReminders } from './reminders'
 import { runRecurringBilling } from './billing-scheduler'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { runRoutingJobs } from './routing'
+import { runAgreementRenewals } from './agreements'
+import { runReviewRequests } from './review-requests'
 
 /** Worker's bounded background passes; opening a page never runs them. */
 export async function runBackground(env: Bindings, at: string) {
-  const db = runtimeBindings(env).DB
+  env = runtimeBindings(env)
+  const db = env.DB
+  await runAgreementRenewals(db, at)
   await remindUnbilled(db, at)
   await deliverCalendars(db)
   await runRoutingJobs(db, at)
   await runRecurringBilling(db, at, env)
   await runReminders(env, at)
+  await runReviewRequests(env, at)
 }

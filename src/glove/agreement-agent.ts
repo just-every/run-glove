@@ -1,8 +1,30 @@
 import { allow } from './access'
-import { agreementVisits } from './agreement-due'
+import { agreementVisits, type dueVisits } from './agreement-due'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { business, bump, event, fail, find, newId, put, type Row, type State } from './model'
 import type { Handler } from './commands/types'
+
+const followUpDelay = 48 * 60 * 60 * 1000
+
+/** One desk flag per unbooked due visit, based on its latest recorded outreach. */
+export function maintenanceFollowUps(s: State, visits: ReturnType<typeof dueVisits>, now: string) {
+  const byVisit = new Map<string, { offerId: string; sentAt: string }>()
+  for (const offer of s.bookingOffers) {
+    if (offer.serviceBooking || offer.revokedAt || offer.usedAt || offer.erasedAt) continue
+    const sentAt = [offer.emailed?.at, offer.sentOutside?.at].filter(Boolean).sort().at(-1)
+    if (!sentAt) continue
+    const visitId = `${offer.agreementId}:${offer.index}`
+    const current = byVisit.get(visitId)
+    if (!current || sentAt > current.sentAt || (sentAt === current.sentAt && offer.id > current.offerId)) {
+      byVisit.set(visitId, { offerId: offer.id, sentAt })
+    }
+  }
+  return visits.flatMap(visit => {
+    const outreach = byVisit.get(visit.id)
+    if (!visit.booked && outreach && Date.parse(now) - Date.parse(outreach.sentAt) >= followUpDelay) return [{ entitlementId: visit.id, ...outreach }]
+    return []
+  })
+}
 
 /** Recorded, attributable evidence only. Late captures count after desk review. */
 function accepted(s: State, visit: Row, jobId: string, capture: Row) {

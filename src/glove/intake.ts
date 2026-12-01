@@ -16,9 +16,9 @@ const maxBody = 4_100_000
 const digits = (v: string) => v.replace(/\D/g, '').slice(-10)
 const privateHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'vary': 'Origin' }
 
-async function bodyOf(request: Request) {
+export async function publicJsonBody(request: Request, limit: number) {
   if (!request.headers.get('content-type')?.includes('application/json')) fail('CONTENT_TYPE', 'Use application/json.', null, 400)
-  if (Number(request.headers.get('content-length')) > maxBody) fail('SIZE', 'The request is too large.', null, 413)
+  if (Number(request.headers.get('content-length')) > limit) fail('SIZE', 'The request is too large.', null, 413)
   const reader = request.body?.getReader() ?? fail('INPUT', 'A request body is required.', null, 400)
   const parts: Uint8Array[] = []
   let length = 0
@@ -26,7 +26,7 @@ async function bodyOf(request: Request) {
     const next = await reader.read()
     if (next.done) break
     length += next.value.length
-    if (length > maxBody) { await reader.cancel(); fail('SIZE', 'The request is too large.', null, 413) }
+    if (length > limit) { await reader.cancel(); fail('SIZE', 'The request is too large.', null, 413) }
     parts.push(next.value)
   }
   const bytes = new Uint8Array(length)
@@ -83,7 +83,7 @@ export async function publicIntake(request: Request, env: Bindings): Promise<Res
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...privateHeaders, ...cors } })
     if (request.method === 'GET') { const photoDisclosure = requestPhotoDisclosure(b); return json({ businessName: b.name, siteKey: settings.siteKey, action, ...(photoDisclosure ? { photoDisclosure } : {}) }) }
     if (request.method !== 'POST') fail('METHOD', 'Use GET or POST.', null, 405)
-    const p = await bodyOf(request), input = fields(p)
+    const p = await publicJsonBody(request, maxBody), input = fields(p)
     const token = text(p.turnstileToken, 'turnstileToken', { max: 2048 })
     const commandId = `intake-${p.submissionId}`, digest = sha256(canonicalJson(input))
     const previous = await env.DB.prepare('SELECT digest,result FROM glove_commands WHERE id=? AND type=?').bind(commandId, 'intake.receive').first<{ digest: string; result: string }>()

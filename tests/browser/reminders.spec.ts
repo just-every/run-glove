@@ -23,27 +23,63 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     q = await h.command('quote.markSent', { quoteId: q.id, version: q.version, revision: 1, channel: 'email' })
     await h.request('/__test/clock', { method: 'POST', body: { at: `${date}T10:00:00Z` } })
     const inv = await paidInvoice(h, b, date)
+    const billingEmail = 'billing@harbourview.example'
+    await h.command('customer.save', { ...b.customer, kind: 'business', apEmail: billingEmail })
     const templates = Object.fromEntries(['confirmation', 'moved', 'cancelled', 'visitReminder', 'paymentReminder', 'quoteFollowup'].map(k => [k, 'Please contact us about {{number}}.']))
-    await h.command('reminder.configure', { version: (await h.state()).business[0].version, enabled: true, approved: true, templates, visitHours: [], paymentDays: [-14], quoteDays: [1] })
-    for (const purpose of ['payments', 'quotes']) {
-      const c = (await h.state()).customers.find((c: any) => c.id === b.customer.id)
-      await h.command('reminder.consent', { customerId: c.id, version: c.version, purpose, enabled: true, reference: 'Customer requested these emails' })
+    await h.command('reminder.configure', { version: (await h.state()).business[0].version, enabled: true, approved: true, templates, visitHours: [], paymentDays: [-14, -13, -12], quoteDays: [1] })
+    const c = (await h.state()).customers.find((c: any) => c.id === b.customer.id)
+    await h.command('reminder.consent', { customerId: c.id, version: c.version, purpose: 'quotes', enabled: true, reference: 'Customer requested these emails' })
+    const tick = async (date: string) => {
+      const at = `${date}T10:00:00Z`
+      await h.request('/__test/clock', { method: 'POST', body: { at } })
+      await h.scheduled(at)
     }
-    await h.scheduled(`${date}T10:00:00Z`)
+    const reminderMessages = async () => (await h.state()).messages.filter((m: any) => m.kind === 'paymentReminder' && m.subjectId === inv.id)
+    const reminderAttempts = () => h.email.sent.filter((m: any) => m.body.subject.endsWith(': payment reminder'))
+    await tick(date)
+    expect(await reminderMessages()).toHaveLength(0)
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
     if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
+    const resaveReview = async () => {
+      const current = (await h.state()).business[0]
+      const { automatic, ...settings } = current.reviewRequests
+      return h.command('review.configure', { ...settings, automatic: !!automatic, sendTime: automatic?.sendTime, version: current.version, approved: true })
+    }
     let changeBeforeReviewSend = false
     await harnessRoute(page, `${origin}/api/glove/**`, async route => {
       const req = route.request(), u = new URL(req.url())
       if (changeBeforeReviewSend && u.pathname === '/api/glove/commands' && req.postDataJSON()?.type === 'review.request') {
         changeBeforeReviewSend = false
-        const current = (await h.state()).business[0]
-        await h.command('review.configure', { ...current.reviewRequests, version: current.version, enabled: true, approved: true })
+        await resaveReview()
       }
       const response = await h.request(u.pathname + u.search, { method: req.method(), ...(u.pathname.startsWith('/api/glove/public/') ? { as: '', headers: { authorization: req.headers().authorization ?? '' } } : {}), ...(req.postData() ? { body: JSON.parse(req.postData()!) } : {}) })
       await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
     })
+    const send = async (button: ReturnType<typeof page.getByRole>, keyboard = false) => {
+      const response = page.waitForResponse(r => r.url() === `${origin}/api/glove/commands` && r.request().method() === 'POST')
+      if (keyboard) { await button.focus(); await expect(button).toBeFocused(); await button.press('Enter') }
+      else await button.click()
+      const body = await (await response).json(); expect(body.ok, JSON.stringify(body.error ?? {})).toBe(true)
+      await expect(page.locator('.glove-app')).toHaveAttribute('aria-busy', 'false')
+      return body.result
+    }
+    await page.setViewportSize({ width: 390, height: 1050 })
+    await gotoHarness(page, `${origin}/app#customers`)
+    await page.getByRole('button', { name: b.customer.name, exact: true }).click()
+    const paymentConsent = page.getByRole('region', { name: 'Payment reminder consent', exact: true })
+    await expect(paymentConsent).toContainText(billingEmail)
+    await expect(paymentConsent.getByRole('status')).toHaveText('No consent recorded.')
+    const recordConsent = paymentConsent.getByRole('button', { name: 'Record consent', exact: true })
+    await expect(recordConsent).toBeDisabled()
+    await paymentConsent.getByLabel('Consent reference', { exact: true }).fill('Customer approved reminders at the billing address')
+    await send(recordConsent)
+    await expect(paymentConsent.getByRole('status')).toHaveText('Consent recorded for the current billing email.')
+    await tick(date)
+    expect(await reminderMessages()).toHaveLength(1)
+    expect(reminderAttempts()).toHaveLength(1)
+    expect(reminderAttempts()[0].body.personalizations[0].to[0].email).toBe(billingEmail)
+    await page.setViewportSize({ width: 1440, height: 1050 })
     const capture = async (width: number, label: string, selector: string) => {
       await page.locator(selector).scrollIntoViewIfNeeded()
       if (process.env.GLOVE_SCREENSHOTS) { await mkdir(process.env.GLOVE_SCREENSHOTS, { recursive: true }); await page.screenshot({ path: join(process.env.GLOVE_SCREENSHOTS, `${width}-reminders-${label}.png`), fullPage: false }) }
@@ -89,14 +125,6 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
       await page.getByLabel('Aging as of', { exact: true }).fill(date)
       await expect(page.getByRole('region', { name: 'Receivables aging', exact: true })).toContainText('1 reminder steps reserved')
       await capture(width, 'aging', '[aria-labelledby="aging-title"]')
-    }
-    const send = async (button: ReturnType<typeof page.getByRole>, keyboard = false) => {
-      const response = page.waitForResponse(r => r.url() === `${origin}/api/glove/commands` && r.request().method() === 'POST')
-      if (keyboard) { await button.focus(); await expect(button).toBeFocused(); await button.press('Enter') }
-      else await button.click()
-      const body = await (await response).json(); expect(body.ok, JSON.stringify(body.error ?? {})).toBe(true)
-      await expect(page.locator('.glove-app')).toHaveAttribute('aria-busy', 'false')
-      return body.result
     }
     const both = async (label: string, selector: string) => {
       await capture(1440, label, selector)
@@ -183,7 +211,17 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     await send(page.getByRole('button', { name: 'Complete call task', exact: true }))
     await expect(page.getByRole('region', { name: `Call tasks for ${q.number}`, exact: true })).toContainText('Task completed')
     await both('quote-call-task-completed', `[aria-label="Call tasks for ${q.number}"]`)
-    await h.command('invoice.dispute', { invoiceId: inv.id, version: (await h.state()).invoices.find((i: any) => i.id === inv.id).version, disputed: true, reason: 'Customer questions the balance' })
+    await gotoHarness(page, `${origin}/app#invoices/${inv.id}`)
+    const dispute = page.getByRole('region', { name: 'Invoice dispute', exact: true })
+    await expect(dispute.getByRole('status')).toHaveText('No active dispute.')
+    const pause = dispute.getByRole('button', { name: 'Record dispute and pause reminders', exact: true })
+    await expect(pause).toBeDisabled()
+    await dispute.getByLabel('Dispute reason').fill('Customer questions the balance')
+    await send(pause)
+    await expect(dispute.getByRole('status')).toHaveText('Payment reminders paused for this dispute.')
+    await tick(tomorrow)
+    expect(await reminderMessages()).toHaveLength(1)
+    expect(reminderAttempts()).toHaveLength(1)
     await h.command('quote.decline', { quoteId: q.id, version: (await h.state()).quotes.find((r: any) => r.id === q.id).version, revision: 1, method: 'phone', customerName: 'Customer', reason: 'Declined' })
     for (const width of [1440]) {
       await page.setViewportSize({ width, height: 1050 })
@@ -195,10 +233,54 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
       await expect(page.getByRole('region', { name: `Email ${q.number}`, exact: true })).toContainText('Stopped: customer answered')
       await capture(width, 'quote-stopped', `[aria-label="Email ${q.number}"]`)
       await gotoHarness(page, `${origin}/app#reports`)
-      await page.getByLabel('Aging as of', { exact: true }).fill(date)
-      await expect(page.getByRole('region', { name: 'Receivables aging', exact: true })).toContainText('Stopped: invoice disputed')
+      await page.getByLabel('Aging as of', { exact: true }).fill(tomorrow)
+      const aging = page.getByRole('region', { name: 'Receivables aging', exact: true })
+      await expect(aging.getByRole('listitem').filter({ has: page.getByRole('link', { name: inv.number, exact: true }) })).toContainText('Stopped: invoice disputed')
       await capture(width, 'aging-stopped', '[aria-labelledby="aging-title"]')
     }
+    await gotoHarness(page, `${origin}/app#invoices/${inv.id}`)
+    await dispute.getByLabel('Resolution reason').fill('Customer confirmed the balance')
+    await send(dispute.getByRole('button', { name: 'Resolve dispute', exact: true }))
+    await expect(dispute.getByRole('status')).toHaveText('Dispute resolved.')
+    await tick(tomorrow)
+    expect(await reminderMessages()).toHaveLength(2)
+    expect(reminderAttempts()).toHaveLength(2)
+    await gotoHarness(page, `${origin}/app#customers`)
+    await page.getByRole('button', { name: b.customer.name, exact: true }).click()
+    const accountsPayableEmail = page.getByLabel('Accounts-payable email', { exact: true })
+    await accountsPayableEmail.clear()
+    await send(accountsPayableEmail.locator('xpath=ancestor::form').getByRole('button', { name: 'Save changes', exact: true }))
+    await expect(paymentConsent).toContainText(b.customer.email)
+    await expect(paymentConsent.getByRole('status')).toHaveText('Consent was recorded for a different billing email.')
+    await tick(later)
+    expect(await reminderMessages()).toHaveLength(2)
+    expect(reminderAttempts()).toHaveLength(2)
+    const withdrawalReference = paymentConsent.getByLabel('Withdrawal reference', { exact: true })
+    await withdrawalReference.fill('Customer asked to stop reminders')
+    await expect(recordConsent).toBeDisabled()
+    const withdrawalResponse = page.waitForResponse(r => r.url() === `${origin}/api/glove/commands` && r.request().method() === 'POST')
+    await withdrawalReference.press('Enter')
+    const withdrawal = await (await withdrawalResponse).json()
+    expect(withdrawal.ok).toBe(true)
+    expect(withdrawal.result.automaticEmail.payments).toMatchObject({ enabled: false, address: null, reference: 'Customer asked to stop reminders' })
+    expect(withdrawal.result.automaticEmail.quotes.enabled).toBe(true)
+    await expect(paymentConsent.getByRole('status')).toHaveText('Consent withdrawn.')
+    await tick(later)
+    expect(await reminderMessages()).toHaveLength(2)
+    expect(reminderAttempts()).toHaveLength(2)
+    await gotoHarness(page, `${origin}/app#invoices/${inv.id}`)
+    await expect(page.getByRole('region', { name: `Email ${inv.number}`, exact: true })).toContainText('Paused: customer consent required')
+    await gotoHarness(page, `${origin}/app#customers`)
+    await page.getByRole('button', { name: b.customer.name, exact: true }).click()
+    await paymentConsent.getByLabel('Consent reference', { exact: true }).fill('Customer approved reminders at the contact address')
+    const renewed = await send(recordConsent)
+    expect(renewed.automaticEmail.payments).toMatchObject({ enabled: true, address: b.customer.email })
+    await tick(later)
+    expect(await reminderMessages()).toHaveLength(3)
+    expect(reminderAttempts()).toHaveLength(3)
+    expect(reminderAttempts()[2].body.personalizations[0].to[0].email).toBe(b.customer.email)
+    // The review-email assertions below use the original fixture time.
+    await h.request('/__test/clock', { method: 'POST', body: { at: `${date}T10:00:00Z` } })
     const followupMail = h.email.sent.find((m: any) => m.body.content[0].value.includes('/email-preferences#token='))
     const stopToken = /#token=(gle_[A-Za-z0-9_-]{43})/.exec(followupMail.body.content[0].value)![1]
     const preferencePage = await gotoHarness(page, `${origin}/email-preferences#token=${stopToken}`)
@@ -224,7 +306,9 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     await review.getByLabel('Google review link', { exact: true }).fill('https://g.page/r/synthetic-glove-1/review')
     await review.getByLabel('Business postal address', { exact: true }).fill('1600 Synthetic Street, Austin TX 78701')
     await review.getByLabel('Customer review period in days', { exact: true }).fill('45')
+    await review.getByRole('checkbox', { name: 'Send review emails automatically', exact: true }).check()
     await review.getByLabel('Owner review trigger', { exact: true }).selectOption('completion')
+    await review.getByLabel('Review send time', { exact: true }).fill('16:15')
     await expect(review.getByRole('region', { name: 'Review email preview' })).toContainText(reviewWording)
     await expect(review.getByRole('region', { name: 'Review email preview' })).toContainText('private unsubscribe link')
     const beforeReview = h.email.sent.length
@@ -233,9 +317,10 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     await expect(reviewApproval).toBeFocused()
     await reviewApproval.press('Space')
     await expect(reviewApproval).toBeChecked()
-    await send(review.getByRole('button', { name: 'Save manual review email', exact: true }))
+    await send(review.getByRole('button', { name: 'Save automatic review email', exact: true }))
     expect(h.email.sent.length).toBe(beforeReview)
-    expect((await h.state()).business[0].reviewRequests).toMatchObject({ periodDays: 45, trigger: 'completion', template: reviewWording })
+    await expect(review).toContainText('Automatic email enabled at 16:15 in each job’s branch time zone')
+    expect((await h.state()).business[0].reviewRequests).toMatchObject({ periodDays: 45, trigger: 'completion', template: reviewWording, automatic: { sendTime: '16:15' } })
     await both('review-settings', '[aria-label="Review email preview"]')
     await page.setViewportSize({ width: 1440, height: 1050 })
     await review.getByLabel('Review customer', { exact: true }).selectOption(b.customer.id)
@@ -276,8 +361,7 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     expect(choices.sort()).toEqual([paid.jobId, secondPaid.jobId].sort())
     await review.getByLabel('Completed and paid job', { exact: true }).selectOption(paid.jobId)
     await review.getByRole('checkbox', { name: `Send the saved uniform request to ${b.customer.email} for this job.` }).check()
-    const configured = (await h.state()).business[0]
-    await h.command('review.configure', { ...configured.reviewRequests, version: configured.version, enabled: true, approved: true })
+    await resaveReview()
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(review.getByRole('checkbox', { name: `Send the saved uniform request to ${b.customer.email} for this job.` })).not.toBeChecked()
     await expect(review.getByRole('button', { name: 'Send one review email', exact: true })).toBeDisabled()

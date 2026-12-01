@@ -39,7 +39,7 @@ Moving in the same unchanged records again writes nothing (the kit reuses the ea
 
 ## Proof and limits
 
-The kit is proven against the authored fixture in `tests/fixtures/servicem8-small-hvac` (documented API field names, not a real export): `tests/api/flows.test.mjs` clause 11 and `tests/api/movein.test.mjs`. A real owner export has not yet been reconciled; until it is, treat the mapping as untested against your account's data, and compare the preview's counts with ServiceM8 before committing.
+The move-in suite uses an authored ServiceM8 fixture based on the documented API fields. It checks that the preview names unmapped fields, including the company’s individual flag, the original work-order date and the activity scheduling flag. The original exports retain those fields for review. See `tests/api/movein.test.mjs` and `tests/fixtures/servicem8-small-hvac`. A real owner export has not yet been reconciled; until it is, treat the mapping as untested against your account's data, and compare the preview's counts with ServiceM8 before committing.
 
 ## Customers from a CSV (CUST-003)
 
@@ -47,7 +47,7 @@ The owner imports customers, their other contacts and their properties from one 
 
 - **Columns.** `mapping` names the file's column for each Glove field (`customerId`, `name`, `kind`, `abn`, `email`, `phone`, `contact`, `billingAddress`, `billingContact`, `apEmail`, `requirePo`, `contactName`, `contactRole`, `contactPhone`, `contactEmail`, `siteAddress`, `siteZip`, `siteAccessNotes`, `siteContact`, `siteContactPhone`, `siteContactEmail`), in any column order. Without one, Glove uses the mapping of the last committed CSV when every column it names is in the file, else columns headed like Glove's own export (`Customer ID`, `Name`, ...). A name column is required (`IMPORT_MAPPING`). Committing a CSV remembers its mapping.
 - **Rows.** Rows sharing a Customer ID, or without one carrying identical customer details, are one customer; each row may add one site and one other contact. `Kind` is residential or business (blank: residential); `Requires PO` is yes/no/true/false/1/0 (blank: no). A cell an earlier spreadsheet guarded with a leading `'` (before `= + - @`) loses exactly that `'`.
-- **Preview.** Every data row is counted once as new, matched or rejected (`preview.rows`), with each rejected row's spreadsheet row number and reason (a field refused as `customer.save` or `site.save` would refuse it, more cells than the header, a row repeating an earlier row exactly, details differing from the first row with the same Customer ID). `new` lists the customers to be created; `possibleDuplicates` flags those sharing a phone, email or address with a Glove customer or another new one (CUST-005), for merge review after commit.
+- **Preview.** Every data row is counted once as new, matched or rejected (`preview.rows`), with each rejected row's spreadsheet row number and reason (a field refused as `customer.save` or `site.save` would refuse it, more cells than the header, a row repeating an earlier row exactly, details differing from the first row with the same Customer ID). `new` lists the customers to be created; `possibleDuplicates` flags those sharing a phone, email or address with a Glove customer or another new one (CUST-005), for merge review after commit. `unusedColumns` names columns the import leaves out. If a mapped header appears twice, the first column supplies the value and the later column appears in that list.
 - **Matched.** A row is matched when its Customer ID is a Glove customer's ID, or it repeats a customer an earlier CSV import created. Glove keeps a matched customer's details and contacts as they are and lists which file values differ (`matched[].differs`); only site addresses the customer lacks are added. A Customer ID of a customer merged into another is rejected.
 - **Export.** `GET /api/glove/customers.csv` (owner, office, or a role with `export.read`) writes every live customer: one row per site or other contact (at least one), the customer's details and ID on each. A cell starting with `= + - @` (or a `'` before one) gets a leading `'` so a spreadsheet does not run it. Re-importing this export matches every row and writes nothing.
 
@@ -103,9 +103,19 @@ does not specify a recurrence export encoding. Workiz future rules remain an
 explicit MOVE-004, MOVE-010 gap pending that source schema; no account, inferred pattern or
 invented export shape is claimed by this implementation.
 
+## Jobber client CSV
+
+In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **More → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. The API equivalent is `import.stage {format: "jobber-clients", files: [{name, text}]}`, followed by the reviewed commit. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
+
+Glove groups rows with the same `J_ID` and imports names, contact details, billing addresses, properties and archive status. Add up to 200 UTF-8 CSV files totaling 1.4 MB per move-in. If the files or the resulting preview exceed the storage limit, preview and commit smaller groups. When splitting an individual file, keep the headers and split between complete CSV records.
+
+The preview names rejected rows and columns kept only in the original files, including any tags, custom fields, notes, account balances and communication preferences. The CSV creates customer and property records. Use **Jobber (saved API responses)** for a move-in that includes job history or invoice balances. Choose one path for a given set of clients, since the two sources use separate identifiers. If an earlier Jobber CSV already moved in the same record with different data, the preview shows its file and row and stops before adding records.
+
+The fixture uses Jobber’s [published CSV headers](https://help.getjobber.com/en/articles/import-clients/) with synthetic client data. A real owner export has yet to be reconciled.
+
 ## Jobber saved responses and product CSV
 
-Choose **Jobber** under **Move-in source**. Using your own Jobber access, save
+Choose **Jobber (saved API responses)** under **Move-in source**. Using your own Jobber access, save
 GraphQL responses for `clients`, `properties`, `users`, `requests`, `jobs`,
 `visits`, `quotes` and `invoices` as correspondingly named JSON files. Each can be an
 array, or the matching `data` root containing `nodes` or `edges` with `node`.
@@ -175,6 +185,36 @@ https://docs.housecallpro.com/ ; fixture field provenance is recorded in
 `tests/fixtures/housecallpro-movein/README.md`. No live account is claimed.
 The same reviewed fingerprint, retry journal and guarded Undo apply.
 
+
+## Service Fusion Customer List
+
+In Service Fusion, open **Reports → Reports Dashboard → Customer List → Custom**.
+Clear the creation-date range for all customers, check **Include Inactive Customers**
+if you need them, select all columns, choose
+**Excel**, and click **Generate Report**. In Glove, open **More → Move in**,
+choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
+(up to 1.4 MB). Use smaller creation-date ranges if the workbook or its
+preview exceeds the limit. Review the destinations and rejected rows, then commit. The
+batch retains the original workbook and can be undone from the same screen.
+[Service Fusion export instructions](https://servicefusion.zendesk.com/hc/en-us/articles/360024040191-Creating-a-Customer-List-Report)
+[Service Fusion report columns (Lists tab)](https://servicefusion.zendesk.com/hc/en-us/articles/360026613012-Comprehensive-Reports-Dashboard-Guide)
+
+Glove maps `Customer Name`, `Is Active`, the primary contact's first and last
+names, `Phone 1` and `Email 1`, and the primary service location's two address
+lines, city, state or province, and postal code. It uses the account number
+and customer name together as the source identity, or the name alone if the
+account number is blank. Matching unchanged rows reuse prior records. Changed
+source rows and rows whose Glove records were edited are flagged by worksheet
+row and leave the current records intact. A changed customer name or account
+number may be reviewed as a new customer.
+
+The preview lists populated columns Glove leaves in the original workbook,
+including report-only fields such as creation dates, tags and custom fields.
+Billing details, secondary contacts and locations, jobs, balances, agreements,
+equipment and payment methods are outside this move-in. The workbook is
+synthetic fixture-tested. Reconciliation with a live export is pending.
+The same import can be staged with `import.stage {format: "servicefusion",
+files: [{name, base64}]}` using the original workbook bytes.
 
 ## Original invoice numbers and accounting links
 

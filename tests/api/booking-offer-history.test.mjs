@@ -1,3 +1,4 @@
+import { scenario } from '../fixtures/scenario.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -49,6 +50,12 @@ async function noSecrets(h, offers, read) {
 }
 
 test('PLAN-011 lifecycle events retain exact historical attribution after Worker restart without replay disclosure', async t => {
+  await scenario(t, 'PLAN-011 lifecycle events retain exact historical attribution after Worker restart without replay disclosure', retainOfferLifecycle)
+  await scenario(t, 'PLAN-011 emails one transactional on-record link, refuses unsafe issuance and retains authenticated provider states', sendOneTransactionalLink)
+  await scenario(t, 'PLAN-011 property histories show exact offer, outside-send, use, revoke and provider message rows only at their own site', scopePropertyOfferHistory)
+})
+
+async function retainOfferLifecycle(t) {
   const { h, office, payload, read, publicRequest } = await fixture(t)
   const offers = [], replay = [], expected = []
   for (let i = 0; i < 4; i++) {
@@ -107,9 +114,9 @@ test('PLAN-011 lifecycle events retain exact historical attribution after Worker
   assert.deepEqual(await inspect(), before, 'actual Worker restart preserves every retained event and record')
   for (const x of replay) assert.deepEqual(await office.run('agreement.offer', x.payload, { commandId: x.commandId }), x.retained)
   assert.deepEqual(await inspect(), before, 'identical command replays reveal no bearer and change nothing')
-})
+}
 
-test('PLAN-011 emails one transactional on-record link, refuses unsafe issuance and retains authenticated provider states', async t => {
+async function sendOneTransactionalLink(t) {
   const { h, office, payload, read } = await fixture(t)
   const edge = await connectMail(h, 'postmark')
   const noEmail = await h.command('customer.save', { name: 'Synthetic No Email' })
@@ -166,9 +173,9 @@ test('PLAN-011 emails one transactional on-record link, refuses unsafe issuance 
   await h.restart()
   await checkState('bounced', /reported by Postmark/)
   await noSecrets(h, [offer], read)
-})
+}
 
-test('PLAN-011 property histories show exact offer, outside-send, use, revoke and provider message rows only at their own site', async t => {
+async function scopePropertyOfferHistory(t) {
   const { h, office, sites, payload, read, publicRequest } = await fixture(t)
   const edge = await connectMail(h, 'postmark')
   const offers = []
@@ -216,4 +223,4 @@ test('PLAN-011 property histories show exact offer, outside-send, use, revoke an
   assert.deepEqual(await inspect(/^Bounced:/), before)
   assert.equal(sent.sentOutside.method, 'phone')
   await noSecrets(h, offers, read)
-})
+}
