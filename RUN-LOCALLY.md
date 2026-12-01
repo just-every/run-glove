@@ -43,6 +43,24 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+### When automatic runtime downloads fail
+
+If `rer dev` reports a download failure but npm is reachable, install the
+checkout's exact pins into user-owned directories and put them first on PATH.
+The pins below match `package.json`. Run the exports again in each new shell.
+
+```sh
+npm install --prefix "$HOME/.rer/node/manual-22.20.0" --no-save node@22.20.0
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/node/manual-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+This also works when the shell already has newer global versions. Both
+version checks should show the checkout's pins.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

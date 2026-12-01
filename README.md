@@ -25,6 +25,11 @@ rer setup
 rer dev
 ```
 
+If you already cloned the checkout, run `rer dev` from its root. If the CLI is
+missing, run `npx -y @runeditrun/rer cli install` and add `$HOME/.local/bin`
+to this shell's PATH. If either pinned runtime download fails while npm is
+reachable, follow the [runtime fallback in RUN-LOCALLY.md](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail).
+
 Open the local URL printed by `rer dev` on this computer and finish the first-owner claim at `/setup`; Glove lives at `/app` under the installed Lobby at `/`. Keep the printed `RER_OPEN` link private: it carries the development sign-in key. Start under More → Team: your business name and booking timezone, the price book with its checklists, and your team (technicians sign in on their phones; give each person one role). Stop the server with `rer dev --stop`.
 
 `rer verify` builds, typechecks and runs every flow test, the export/restore proof and the desktop and phone browser journeys. `rer check` checks the declared operations; `rer describe` reports what each command does.
