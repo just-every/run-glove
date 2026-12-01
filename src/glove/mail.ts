@@ -26,6 +26,10 @@ export function connection(s: State): Row {
   return business(s).mail ?? fail('MAIL', 'The owner connects customer email (SendGrid, Resend, Postmark or Amazon SES) first.')
 }
 
+export async function customerMailConnected(db: D1Database, s: State) {
+  return !!s.business[0]?.mail && !!await db.prepare("SELECT 1 FROM glove_provider_keys WHERE provider='mail'").first()
+}
+
 export function requireOutboundMail(c: Context) {
   if (c.mailOff) fail('mail_off', 'Outbound email is disabled for this installation.', null, 503)
 }

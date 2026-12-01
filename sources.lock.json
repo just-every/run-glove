@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1c935aa252b0b2e85e3765e86eae80265e50eb8f92513f9e9b71d3577cd85882",
+      "sha256": "123c38c5c1e7b208c88b92049dedda4fb21e9103969bb070618cdcaf933f3f5b",
       "executable": false
     },
     "ADAPT.md": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "eb2d949ee1f67b9a6e8b7c5da7d39a607e2b8fd8180ea8008bfdcd2ff0846c66",
+      "sha256": "8703e52db0b0dc7b3ab56cceb054d8055893f813562389d4ea5c42cd335c8ded",
       "executable": false
     },
     "base-copies.json": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cc9ccb094227771a5405874936156e093247eda97f909d93fbe8ec529b0dd7d5",
+      "sha256": "e0c7cdf9e37824a7da931b5b2e672e7ea74b8ee4c21614162fdd2dc10a5a315c",
       "executable": false
     },
     "DEMO.md": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "4c5da1d5a17cf11d8292ad64d85f525260500f25521dc8188a50e11f958c4f39",
+      "sha256": "98aac75e6d2bc42218af397278764bd6364f56e2fe9b6483000b5de055f9ea1a",
       "executable": false
     },
     "docs/site.json": {
@@ -1912,7 +1912,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "3e79c53320d70f60e7ad56eac37bd1cf83e779a4fe94fac4fc49bffb4fbf99c5",
+      "sha256": "e913610328312ac7348bcfaea5000c025eb2b27aa1edbfa7674ec6ece61f856d",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -2264,7 +2264,7 @@
       "executable": false
     },
     "src/glove/mail.ts": {
-      "sha256": "3aabdfe1e230ce1ce7bf1a3b57101ee03836a98182790f41c0adabbc0363d7e6",
+      "sha256": "3c5793b0774149427670d09bfb2b87f20f5ce80b7df354a7b939f077c4eca50a",
       "executable": false
     },
     "src/glove/maps.ts": {
@@ -2496,7 +2496,7 @@
       "executable": false
     },
     "src/glove/review-requests.ts": {
-      "sha256": "b1c0e799e5c676d7a5609442cac1678a05606011f8e9024d3127980e923c40ce",
+      "sha256": "cd79d42a0d29b66bcccc4d4b3c154bcd482b40dfe389c459be36873cdbb3c64e",
       "executable": false
     },
     "src/glove/routing.ts": {
@@ -5544,7 +5544,7 @@
       "executable": false
     },
     "src/ui/review-email.tsx": {
-      "sha256": "2a82686e8d313609c7a75ed9244f2208147ed47b3249652847b4b9c33afe5b4e",
+      "sha256": "b8d9902872144168c2222f7dfb2265d7d0c884c7814e842435bc05c19e34e696",
       "executable": false
     },
     "src/ui/roles.ts": {
@@ -5984,7 +5984,7 @@
       "executable": false
     },
     "tests/api/reminders.test.mjs": {
-      "sha256": "5e32655cb9135a01abc672e498d86f94fcda745f07afdf9739294d0bbcfee8d6",
+      "sha256": "86f26fba15303f584e169fe18a0f87c085b579711d5e1914f7462688b1e5cd81",
       "executable": false
     },
     "tests/api/reports.test.mjs": {
@@ -6860,7 +6860,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "6772b206d2f688d6d2ab6c66e6d6be3d6299f9044d8bf6991aa12252011e6065",
+      "sha256": "198a03c5da2f7f0144fbcea2ff757c17ab3ff94ffab667018486778e08d85dfd",
       "executable": false
     },
     "tests/runtime.mjs": {

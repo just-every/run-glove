@@ -45,7 +45,7 @@ import { publicQuote } from './public-quote'
 import { quoteLinks } from './quote-links'
 import { publicBooking } from './public-booking'
 import { mail } from './commands/mail'
-import { deliverMail, emailWarnings, messageStates } from './mail'
+import { customerMailConnected, deliverMail, emailWarnings, messageStates } from './mail'
 import { mailEvents } from './mail-events'
 import { callbackAuth } from './mail-callbacks'
 import { bookingOffers, suggestAgreementSlots } from './booking-offers'
@@ -227,7 +227,7 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const integrationTokens = actor.role === 'owner' ? await tokenList(db) : []
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: each message's provider-reported state, and customers whose latest email bounced or was marked as spam.
     const states = fieldRole(actor) ? new Map() : await messageStates(db, view.messages)
-    const mailState = fieldRole(actor) ? {} : { messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: !!s.business[0]?.mail, smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
+    const mailState = fieldRole(actor) ? {} : { messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: await customerMailConnected(db, s), smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
     const callback = actor.role === 'owner' && s.business[0]?.mail ? await callbackAuth(db, s.business[0].mail.namespace) : null
     const subscription = actor.role === 'owner' && s.business[0]?.mail?.provider === 'ses' ? await db.prepare("SELECT kind,summary FROM glove_events WHERE kind LIKE 'mail.subscription.%' ORDER BY sequence DESC LIMIT 1").first<{ kind: string; summary: string }>() : null
     const clientFences = (await db.prepare('SELECT operator_id AS operatorId,visit_id AS visitId,job_id AS jobId FROM glove_privacy_client_fences').all<any>()).results.filter(f => fieldRole(actor) ? f.operatorId === actor.id : view.jobs.some(j => j.id === f.jobId))

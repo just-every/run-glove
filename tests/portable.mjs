@@ -341,7 +341,7 @@ async function mailRestore() {
   let counter = 3000
   running = await install(source)
   let owner = running.owner
-  await owner.cmd('business.save', { name: 'Portable mail business', currency: 'AUD', timezone: 'Australia/Sydney', email: mailbox('replies') })
+  await owner.cmd('business.save', { name: 'Portable mail business', currency: 'AUD', timezone: 'Australia/Sydney', email: mailbox('replies'), address: '16 Portable Mail Street' })
   const customer = await owner.cmd('customer.save', { name: 'Portable mail customer', email: mailbox('customer') })
   const site = await owner.cmd('site.save', { customerId: customer.id, address: '16 Portable Mail Street' })
   const draft = await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Portable mail quote', lines: [{ description: 'Portable service', quantity: '1', unitPrice: '100.00' }] })
@@ -385,6 +385,9 @@ async function mailRestore() {
     sourceEdges.push({ edge, sent })
   }
   await owner.cmd('mail.morning', { enabled: true, time: '07:30' })
+  const configured = await owner.get('/api/glove/state')
+  const reviewBusiness = await owner.cmd('review.configure', { version: configured.business[0].version, enabled: true, approved: true, automatic: true, trigger: 'payment', sendTime: '17:00', periodDays: 30, template: 'Please share your service experience.', url: 'https://g.page/r/portable-glove/review' })
+  await owner.cmd('review.consent', { customerId: customer.id, version: configured.customers.find(c => c.id === customer.id).version, address: customer.email, enabled: true, reference: 'Customer gave permission in person' })
   const before = await owner.get('/api/glove/export')
   const secrets = sourceEdges.flatMap(({ edge }) => edge.secrets)
   await running.close(); running = null
@@ -402,6 +405,8 @@ async function mailRestore() {
   owner = running.owner
   const after = await owner.get('/api/glove/export')
   for (const kind of ['customers', 'quotes', 'messages', 'timeline']) assert.deepEqual(after[kind], before[kind], 'COMM-018 email history survives the actual archive')
+  assert.deepEqual(after.business[0].reviewRequests, reviewBusiness.reviewRequests, 'COMM-008 automatic approval, trigger, window and wording survive the archive')
+  assert.equal((await owner.get('/api/glove/state')).mailConnected, false, 'restored settings still require private mail credentials')
   assert.deepEqual(await calls(channel), [], 'COMM-018 import and setup make no provider request')
   // Every provider's source callback finds no connection until the Owner reconnects.
   for (const { edge, sent } of sourceEdges) assert.equal((await running.events(edge.callback(sent))).status, 404, `COMM-018 restored ${edge.provider} callback door is closed`)

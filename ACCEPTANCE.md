@@ -1632,13 +1632,13 @@ Core · target · **partial** · From COMM-008 · Cites BASE-AUDIT-001
 
 **Acceptance.**
 1. With a fake clock and mail provider, two completed and fully paid jobs for one customer produce one automatic request in the configured period. Withdrawing review-email permission before the scheduled send suppresses the request.
-2. Any email that is not strictly transactional also carries the CAN-SPAM unsubscribe link and postal address.
+2. Any email that is not strictly transactional also carries the CAN-SPAM unsubscribe link and postal address. Manual and automatic review emails use the branch-local 08:00–18:00 window.
 3. The owner chooses the completion or payment trigger and a daily branch-local email time. The selected milestone must occur while the trigger is enabled. Both milestones must be reached before the send time. Text requests under COMM-002 and recording reviews reported by Google Business Profile remain part of the target.
 4. Those capabilities inherit the same eligibility, consent, uniform wording, period and outcome controls; COMM-003, COMM-019, COMM-020 retains owner-editable template obligations.
 5. DISP-009 is unchanged.
 
 **Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`
-**Gap.** Fake-clock and fake-provider coverage proves both triggers, branch-local send timing, full payment, once per customer period and suppression on withdrawal. The browser exercises owner configuration of the trigger and send time. Text requests and Google Business Profile review retrieval remain open. The reminders browser journey also exercises separate review withdrawal and changing between private preference links at both widths.
+**Gap.** Fake-clock and fake-provider coverage proves both triggers, named-branch send timing, full payment, once per customer period, quiet hours and suppression on withdrawal. The browser exercises owner configuration of the trigger and send time. Text requests and Google Business Profile review retrieval remain open.
 
 #### COMM-026 — Review-request consent and uniform wording
 
@@ -1656,7 +1656,7 @@ Core · target · **partial** · From COMM-008 · Cites BASE-ROLE-001, BASE-SECR
 7. Every eligible customer receives the same configured request, without sentiment filtering, with the business name, postal address and a purpose-specific unsubscribe.
 
 **Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`
-**Gap.** The owner opts into automatic email and approves uniform wording and the postal footer. Tests cover distinct current-address permission, pre-send withdrawal, the private review unsubscribe and owner-only settings. Text requests and Google Business Profile review retrieval remain open. The reminders browser journey also exercises separate review withdrawal and changing between private preference links at both widths.
+**Gap.** The owner opts into automatic email and approves uniform wording and the postal footer. Tests cover distinct current-address permission, pre-send withdrawal, the private review unsubscribe and owner-only settings. Text requests and Google Business Profile review retrieval remain open.
 
 #### COMM-027 — Review-request period and outcome custody
 
@@ -1665,15 +1665,16 @@ Core · target · **partial** · From COMM-008 · Cites BASE-AUDIT-001
 **Requirement.** Review-request period and outcome custody supports the service business with the outcomes below. The [operating rules](docs/service-work-rules.md#comm-008-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
-1. The period is per customer across jobs.
+1. The period is per customer across jobs, including requests for jobs moved to the survivor of a customer merge.
 2. Every provider attempt consumes it, including refusal, rate limiting, failure and uncertain delivery; changing the job or message identity cannot bypass it.
 3. An uncertain result remains unknown, never presumed unsent and never automatically retried.
 4. Queueing, provider acceptance and authenticated delivery are distinct facts.
 5. Configuration, consent and withdrawal, manual and automatic request reservations, and provider outcomes and references retain their attributable Activity, timeline and export custody without credentials or unsubscribe bearers.
 6. Jobs that qualify within a used customer period do not accumulate requests for later automatic sends.
+7. Installation restore retains review settings and consent. Automatic and manual review email leave eligible jobs unreserved until the owner reconnects the mail provider.
 
-**Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`
-**Gap.** The tests cover shared customer-period reservations across jobs, concurrent worker ticks, no automatic replay and distinct provider outcomes in the manual flow. Text requests and Google Business Profile review retrieval remain open. The reminders browser journey also exercises separate review withdrawal and changing between private preference links at both widths.
+**Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`, `tests/portable.mjs`
+**Gap.** The tests cover shared customer-period reservations across jobs and customer merges, concurrent worker ticks, no automatic replay and distinct provider outcomes in the manual flow. `tests/portable.mjs` checks restored settings and consent, with mail credentials excluded. Text requests and Google Business Profile review retrieval remain open.
 
 #### COMM-009 — Calls on the business number
 
