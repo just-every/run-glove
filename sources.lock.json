@@ -5896,7 +5896,7 @@
       "executable": false
     },
     "tests/api/movein.test.mjs": {
-      "sha256": "c36c0e0dd9894344fb2d3e32be46ee59b58e17100cb2c8a38fc49e39f00c14a3",
+      "sha256": "4c77f90d38bdbe63312534a5acdc9952492b9b9218e6c20ba29d91b3ccfb890d",
       "executable": false
     },
     "tests/api/nameplates.test.mjs": {

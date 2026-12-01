@@ -105,7 +105,8 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   assert.equal(committed.customers.find(c => c.name === 'Former Tenant Pty Ltd').archived, true)
   assert.deepEqual(committed.captures.filter(c => c.kind === 'attachment').map(c => c.bytes.status).sort(), ['missing', 'retained'])
   const quote = committed.quotes.find(q => q.id === `sm8-${sourceQuote}`)
-  assert.deepEqual([quote.status, quote.revisions[0].approval, quote.customerId, quote.siteId], ['draft', null, `sm8-${company2}`, 'sm8-site-509de9a75b649d441a872db0'])
+  assert.deepEqual([quote.number, quote.status, quote.revisions[0].approval, quote.customerId, quote.siteId],
+    ['SM8-1034', 'draft', null, `sm8-${company2}`, 'sm8-site-509de9a75b649d441a872db0'])
   assert.deepEqual(priceLines(quote.revisions[0].lines), [['7c8d9e0f-0004-4a1b-8c2d-3e4f5a6b7c04', 'Zone controller supply and install', '1', '1240.00', '1240.00', 'GST']])
   assert.deepEqual(committed.visits.filter(v => v.source?.system === 'ServiceM8').map(v => [v.id, v.jobId, v.technicianId, v.startAt, v.endAt, v.status, v.arrival]), [
     ['sm8-5a6b7c8d-0001-4e9f-8a0b-1c2d3e4f5a01', `sm8-${completed}`, 'sm8-f0e1d2c3-1111-4a5b-9c8d-7e6f5a4b3c01', '2026-08-14T03:00:00.000Z', '2026-08-14T05:15:00.000Z', 'completed', null],
