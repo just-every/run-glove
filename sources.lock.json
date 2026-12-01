@@ -6016,7 +6016,7 @@
       "executable": false
     },
     "tests/browser/costing.spec.ts": {
-      "sha256": "6101dba7980240343dd0b92368d8449fb184851a06bf5e07ae8731fca8d2dd00",
+      "sha256": "8ed0142f03aba1e4def23915729cd391121bb7dba1a1f60c5a1c211730a98241",
       "executable": false
     },
     "tests/browser/crew-board.spec.ts": {
