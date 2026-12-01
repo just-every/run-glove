@@ -25,9 +25,16 @@ test('QUOTE-006 phone drafts reach the desk for approval and withdrawal closes t
     try {
       const phone = await context.newPage()
       await phone.setViewportSize({ width: 390, height: 844 })
+      let loseDraftReply = false
       await harnessRoute(phone, `${origin}/api/glove/**`, async route => {
         const req = route.request(), url = new URL(req.url())
         const response = await h.request(url.pathname + url.search, { as: b.priyaPerson.cookie, method: req.method(), ...(req.postData() ? { body: req.postDataJSON() } : {}) })
+        if (loseDraftReply && req.postDataJSON()?.type === 'fieldQuote.draft') {
+          loseDraftReply = false
+          expect(response.status).toBe(200)
+          await route.abort('failed')
+          return
+        }
         await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
       })
       await gotoHarness(phone, `${origin}/app?job=${job.id}`)
@@ -66,12 +73,33 @@ test('QUOTE-006 phone drafts reach the desk for approval and withdrawal closes t
       await second.getByLabel('Unit price (optional)').fill('120.00')
       expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
-      const posted = responseFor(phone, 'fieldQuote.draft')
+      loseDraftReply = true
+      const firstSubmission = phone.waitForRequest(req => req.url() === `${origin}/api/glove/commands` && req.postDataJSON()?.type === 'fieldQuote.draft')
       await submit.click()
-      const draft = await (await posted).json()
+      const retry = composer.getByRole('button', { name: 'Retry submission' })
+      await expect(retry).toBeVisible()
+      const [committed] = (await h.state()).quotes
+      expect(committed.title).toBe('Additional cooling work')
+
+      await context.setOffline(true)
+      await expect(composer.getByRole('status')).toHaveText('Field pricing requires a connection.')
+      await expect(composer.getByLabel('Price-book item')).toHaveCount(0)
+      expect(await phone.evaluate(() => {
+        const day = JSON.parse(localStorage.getItem('glove.day') ?? 'null')
+        return day?.state.quotes.length === 0 && day.state.services.every((service: { unitPrice?: string }) => service.unitPrice === undefined)
+          && !(localStorage.getItem('glove.outbox') ?? '').includes('fieldQuote.draft')
+          && sessionStorage.getItem('glove.pending-command') === null
+      })).toBe(true)
+      await context.setOffline(false)
+      await expect(retry).toBeVisible()
+      const posted = responseFor(phone, 'fieldQuote.draft')
+      await retry.click()
+      const replay = await posted
+      expect(replay.request().postDataJSON()).toEqual((await firstSubmission).postDataJSON())
+      const draft = await replay.json()
       expect(draft).toMatchObject({ ok: true, result: { status: 'draft', outsideRange: true, deskApprovalRequired: true } })
+      expect(draft.result.id).toBe(committed.id)
       await expect(composer.getByRole('status')).toContainText(`${draft.result.number} submitted for desk approval`)
-      expect(await phone.evaluate(() => sessionStorage.getItem('glove.pending-command'))).toBeNull()
 
       await gotoHarness(desk, `${origin}/app#quotes`)
       const row = desk.getByRole('row').filter({ hasText: 'Additional cooling work' })

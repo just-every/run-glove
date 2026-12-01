@@ -5304,7 +5304,7 @@
       "executable": false
     },
     "src/ui/field-quotes.tsx": {
-      "sha256": "6c1423ad9534fc1043e1892424aa715d1f016b95fbfc61b5f9054b44f4a31913",
+      "sha256": "8e377909830043df5b06fc4427e0929dd66ce6cb6654bbdd8144e737b09bc90a",
       "executable": false
     },
     "src/ui/financing.tsx": {
@@ -5576,7 +5576,7 @@
       "executable": false
     },
     "src/ui/technician.tsx": {
-      "sha256": "362898797514a1841928f34a9356fb1620f5296d8bbd7d32144fd724e4863b0f",
+      "sha256": "9b22c12479b908b7efcf7483cdc2cb47e5f8a076da8738a5096d6c095744eb30",
       "executable": false
     },
     "src/ui/timesheets.tsx": {
@@ -6068,7 +6068,7 @@
       "executable": false
     },
     "tests/browser/field-quotes.spec.ts": {
-      "sha256": "f7b15b10f9d7fe08923c7fd4ef76f9c44b7020d896ddd6126a983f38371ef898",
+      "sha256": "13fe94b0afa9720ed8a4d1af113fa7238ac7dec66dc427b505bb31cb6ee72c86",
       "executable": false
     },
     "tests/browser/fresh-install.spec.ts": {
@@ -6700,7 +6700,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "0222cdb32802494f0059f0f89b2361e8019152d7c3439400e0988bd1e929a305",
+      "sha256": "ff3235bf6fb5f5b10d29590fa97d0f435bd7df99367b761cc336d912068dbb6a",
       "executable": false
     },
     "tests/runtime.mjs": {

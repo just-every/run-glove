@@ -18,16 +18,17 @@ export function fieldQuoteJob(job: Rec | undefined): job is Rec {
   return !!job && !job.erasedAt && (job.status === 'open' || job.status === 'assessed')
 }
 
-export function PhoneFieldQuotes({ visitId, assessment }: { visitId: string; assessment: boolean }) {
+export function PhoneFieldQuotes({ visitId, assessment, online }: { visitId: string; assessment: boolean; online: boolean }) {
   const [open, setOpen] = useState(false)
+  if (!open && !online) return null
   return <section className="card" aria-labelledby="field-quote-title">
     <h2 className="section-title" id="field-quote-title">Field quotes</h2>
-    {open ? <FieldQuoteComposer visitId={visitId} assessment={assessment} close={() => setOpen(false)} /> :
+    {open ? <FieldQuoteComposer visitId={visitId} assessment={assessment} online={online} close={() => setOpen(false)} /> :
       <button onClick={() => setOpen(true)}>Open field quote composer</button>}
   </section>
 }
 
-function FieldQuoteComposer({ visitId, assessment, close }: { visitId: string; assessment: boolean; close: () => void }) {
+function FieldQuoteComposer({ visitId, assessment, online, close }: { visitId: string; assessment: boolean; online: boolean; close: () => void }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [error, setError] = useState<Failure | null>(null)
   const [title, setTitle] = useState('')
@@ -39,7 +40,12 @@ function FieldQuoteComposer({ visitId, assessment, close }: { visitId: string; a
   const [receipt, setReceipt] = useState<Receipt | null>(null)
 
   useEffect(() => {
+    if (!online) {
+      setCatalog(null)
+      return
+    }
     const request = new AbortController()
+    setError(current => current?.code === 'UNCONFIRMED' ? current : null)
     async function load() {
       try {
         const response = await fetch(`/api/glove/field-quotes?visitId=${encodeURIComponent(visitId)}`, { credentials: 'same-origin', cache: 'no-store', signal: request.signal })
@@ -53,7 +59,7 @@ function FieldQuoteComposer({ visitId, assessment, close }: { visitId: string; a
     }
     void load()
     return () => request.abort()
-  }, [visitId])
+  }, [online, visitId])
 
   function updateOption(id: string, update: (option: Option) => Option) {
     setOptions(current => current.map(option => option.id === id ? update(option) : option))
@@ -64,7 +70,7 @@ function FieldQuoteComposer({ visitId, assessment, close }: { visitId: string; a
   }
 
   async function submit() {
-    if (saving) return
+    if (!online || !catalog || saving) return
     const commandId = unconfirmed ?? crypto.randomUUID()
     setSaving(true)
     setError(null)
@@ -93,10 +99,11 @@ function FieldQuoteComposer({ visitId, assessment, close }: { visitId: string; a
   }
 
   return <>
-    {!catalog && !error && <p role="status">Checking field pricing…</p>}
-    <Problem error={error} />
+    {!online && <p role="status">Field pricing requires a connection.</p>}
+    {online && !catalog && !error && !receipt && <p role="status">Checking field pricing…</p>}
+    {online && <Problem error={error} />}
     {receipt && <p role="status">{receipt.number} submitted for desk approval.{receipt.outsideRange && ' A unit price is outside the allowed range.'}</p>}
-    {catalog && !receipt && <>
+    {online && catalog && !receipt && <>
       {catalog.quotes.length > 0 && <><h3>Your quotes for this visit</h3><ul>{catalog.quotes.map(quote => <li key={quote.id}>{quote.number} · {quote.title} · {quote.status}</li>)}</ul></>}
       {catalog.services.length === 0 ? <p>No active price-book items are available.</p> : <form autoComplete="off" onSubmit={e => { e.preventDefault(); void submit() }}>
         <fieldset className="field-grid" disabled={saving || !!unconfirmed}>

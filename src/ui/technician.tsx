@@ -113,8 +113,8 @@ function Visit({ s, visit, online, queue, queued, all, keptAt, back, refresh }: 
       <p className="arrival-status"><Glyph name={visit.arrival ? 'checkCircle' : 'clock'} />{visit.arrival ? `Arrival recorded at ${new Date(visit.arrival.deviceTime).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })}` : waitingArrival ? 'Arrival recorded on this phone — waiting to send' : 'Arrival not recorded yet'}</p>
     </section>
     {me && can(s.actor, 'timer.start') && <VisitTimers s={s} visit={visit} techId={me.id} queue={queue} queued={all} />}
-    {online && me?.active !== false && visit.technicianId === me?.id && visit.status !== 'cancelled' && can(s.actor, 'fieldQuote.draft') && fieldQuoteJob(job) &&
-      <PhoneFieldQuotes key={s.actor.id} visitId={visit.id} assessment={job.kind === 'assessment'} />}
+    {me && me.active !== false && visit.technicianId === me.id && visit.status !== 'cancelled' && can(s.actor, 'fieldQuote.draft') && fieldQuoteJob(job) &&
+      <PhoneFieldQuotes key={s.actor.id} visitId={visit.id} assessment={job.kind === 'assessment'} online={online} />}
     {job && job.checklist.length > 0 && <section className="card checklist" aria-labelledby="checklist-title">
       <h2 id="checklist-title" className="section-title">Checklist</h2>
       {job.checklist.map((item: Rec) => { const r = result(item.id), pending = queued.some(q => q.payload.itemId === item.id); return <div className="check-row" key={item.id}>
