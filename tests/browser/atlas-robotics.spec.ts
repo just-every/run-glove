@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { closeHarnessContext, finishHarnessSetup, gotoHarness, harnessRoute } from './harness-route'
 // @ts-expect-error The fixture serves the production Worker with native sessions and D1.
 import { installation } from '../api/harness.mjs'
-import atlas from '../../examples/atlas-robotics/settings.json'
+import atlas from '../../examples/atlas-robotics/settings.json' with { type: 'json' }
 
 const origin = process.env.GLOVE_BASE_URL || 'http://127.0.0.1:8787'
 
@@ -37,13 +37,15 @@ test('Atlas uses the customer directory, quote branding and dispatch eligibility
     })
 
     await gotoHarness(page, `${origin}/app#team`)
-    await page.getByLabel('Timezone for bookings').selectOption(atlas.business.timezone)
-    await page.getByLabel('Email', { exact: true }).fill(atlas.business.email)
-    await page.getByLabel('Site is outside the service area').selectOption(atlas.business.eligibility.area)
+    const saveBusiness = page.getByRole('button', { name: 'Save business', exact: true })
+    const businessForm = page.locator('form').filter({ has: saveBusiness })
+    await businessForm.getByLabel('Timezone for bookings').selectOption(atlas.business.timezone)
+    await businessForm.getByLabel('Email', { exact: true }).fill(atlas.business.email)
+    await businessForm.getByLabel('Site is outside the service area').selectOption(atlas.business.eligibility.area)
     const logo = await readFile(new URL('../../examples/atlas-robotics/logo.png', import.meta.url))
-    await page.getByLabel('Logo', { exact: true }).setInputFiles({ name: 'atlas.png', mimeType: 'image/png', buffer: logo })
-    await expect(page.getByAltText('Business logo', { exact: true })).toBeVisible()
-    const business = await save(page, page.getByRole('button', { name: 'Save business', exact: true }))
+    await businessForm.getByLabel('Logo', { exact: true }).setInputFiles({ name: 'atlas.png', mimeType: 'image/png', buffer: logo })
+    await expect(businessForm.getByAltText('Business logo', { exact: true })).toBeVisible()
+    const business = await save(page, saveBusiness)
     expect(business.timezone).toBe(atlas.business.timezone)
     expect(business.eligibility).toEqual(atlas.business.eligibility)
     const templates = page.getByRole('region', { name: 'Document templates' })

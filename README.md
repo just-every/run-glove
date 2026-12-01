@@ -165,9 +165,9 @@ in the adapter. Setup must preserve existing local owner/data and exact private
 settings on reruns. Never create a second owner or rotate secrets implicitly.
 
 Local durable data lives in `.wrangler/state`; private settings default to
-`.dev.vars` with mode 0600. Local export/import covers declared supported
-resources and excludes owner/auth, private settings and transient
-runtime state. Every first-party seed verifies local export/import/export
+`.dev.vars` with mode 0600. Local export/import includes declared business
+records, owner and team identities, and roles. Sessions, private settings and
+transient runtime state are excluded. Every first-party seed verifies local export/import/export
 equivalence across its supported resources. Preserve applied migration history
 and require forward migrations for schema changes. Remote transfer is supported
 only when the adapter covers all required resources.

@@ -160,7 +160,7 @@
       "executable": false
     },
     "ADAPT.md": {
-      "sha256": "03532d5f5bd8a681ca41c8805d07e66774db76b783e793eb2e052370e5a60252",
+      "sha256": "4a6159f868cc8d5cb760ebe99af74a9317223c76228a366c68439945b80db5ca",
       "executable": false
     },
     "agent-surface.json": {
@@ -576,7 +576,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "96498a6c2cd54c1c35fa67ea13c1300ca5070e4ee88dec067a36bf23caae40c0",
+      "sha256": "0551ee5795b9483b3797d6718c1efdf150707d0d58f0b48fa32c4bd195823ad2",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -904,7 +904,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "d64f29980840d60afd4f05a71f89c9013de61ee7386a0019e34b05ee8639e400",
+      "sha256": "8bc3743972429e05474f897829eba65956e5f8b1b455124c9387bbb9f66cd25d",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -928,7 +928,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "47fdf9eb536fa4b03419832ad23651cc43a489f4fb6104248ee4943a491ca27a",
+      "sha256": "3b50bddc1e1c92f8a00a1af119ed7af5d1208c9c8ed5695a5e4dfba1ece3d616",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1640,7 +1640,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "aea54b055fbf4eb92a2dc897a20f5577443cc51980a2a282af59b2722738c2a6",
+      "sha256": "8ae17a7fcb95d6672b735b5796920ae7690d62e16ccd5db614aa36e1186b2890",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -5787,6 +5787,10 @@
       "sha256": "ce73c44af96a519e40c1d913fc9234179d0b54b5c01f3249889f9be2a251e63d",
       "executable": false
     },
+    "tests/api/local-branding.test.mjs": {
+      "sha256": "6c8f153c7cf91c99ab2c18e82ef57e9e0685aee584d0ddf9b4a96e7375f7c660",
+      "executable": false
+    },
     "tests/api/mail-edge.mjs": {
       "sha256": "aba6c69ec3d83ce46a1295e61a51c972638000d83ad7c37ea0677467ad3ed523",
       "executable": false
@@ -6020,7 +6024,7 @@
       "executable": false
     },
     "tests/browser/atlas-robotics.spec.ts": {
-      "sha256": "a019673b7b057f59a1e9267a955e1deb640f12e8cc6125f660b25ffc150d8188",
+      "sha256": "216c646ebe88dcee60a50c1d40463750d0f1af74ac74ae997a0fe0a43d892e81",
       "executable": false
     },
     "tests/browser/branches.spec.ts": {

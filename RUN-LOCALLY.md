@@ -34,11 +34,12 @@ with exit 3 and a message naming the field.
   activity. Set `--idle-timeout SECONDS` or `RER_SERVER_IDLE_SECONDS=N` to change
   it.
 - **Stopping.** `rer dev --stop` stops the server, and any launch still preparing.
-- **The run site.** A seed that declares a run site also prints `RER_SITE URL`
-  after the ready lines: its static marketing homepage, `/run` and docs, built
-  from edition identity and served on the first free port above the app's. The
-  app itself (`RER_READY`) is the installed instance: its `/` is the Lobby, with
-  Sign in, or Finish setup until the owner confirms first-run setup.
+- **The run site.** When the run site preview builds, `rer dev` prints
+  `RER_SITE URL` for the static marketing homepage, `/run` and docs. It serves
+  that preview on the first free port above the app's. A preview refusal appears
+  as a warning. The installed instance remains available at `RER_READY`. Its
+  `/` is the Lobby, with Sign in or Finish setup until the owner confirms
+  first-run setup.
   `rer build --site` writes the same site to its declared folder and names it;
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
@@ -236,9 +237,9 @@ rer dev
 
 Stop the running app so no operation can write during the backup. Export saves
 its domain data before reset removes the local installation. Reset makes the
-destination empty, as import requires. Import restores the saved domain data;
-setup then establishes the owner and private local configuration excluded from
-the archive. Start development to use the restored installation.
+destination empty, as import requires. Import restores the saved records and
+operator identities. Setup re-establishes the private local configuration.
+Start development and sign in to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
@@ -251,8 +252,8 @@ operations and ambiguous or linked state.
 
 Local export creates a private archive with an integrity receipt and explicit
 exclusions. Import validates the archive and restores into an empty destination.
-After import, run setup to establish the owner and local configuration. Auth,
-private settings and transient runtime state are excluded. Remote
+After import, run setup with the restored owner's email. Sessions, private
+settings and transient runtime state are excluded. Remote
 transfer is unsupported by the maintained references and fails visibly.
 
 Real deployment uses the owner-account procedure and its private credentials.

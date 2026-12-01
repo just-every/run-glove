@@ -2,14 +2,15 @@
 
 Run the generic seed first using [Run it locally](RUN-LOCALLY.md). Use a fresh
 checkout or worktree for the adapted installation. Setup writes
-`src/branding.json` in that checkout and saves the local owner and settings.
+`src/branding.json` and applies a custom accent to `public/rer-theme.css`
+in that checkout. It also saves the local owner and settings.
 Keep the business's setup answers, logo and fixture data together. The
 [Atlas Robotics example](examples/atlas-robotics/README.md) has a complete set
 of sample choices.
 
 | Change | Where to make it | What it affects |
 | --- | --- | --- |
-| Installation name and accent | `APP_NAME` and `PRIMARY_COLOR` in a local answers file passed to `rer setup` | The installed Lobby and Base identity via `src/branding.json` |
+| Installation name and accent | `APP_NAME` and `PRIMARY_COLOR` in a local answers file passed to `rer setup` | The installed Lobby and sign-in frames |
 | Business name and customer logo | **More → Team → Business** | The name on customer surfaces and the logo on customer documents |
 | Customer document wording | **More → Team → Document templates** | Plain-text heading, terms and footer by document kind. Quote links and completed reports freeze the wording and identity when created |
 | Customer fields | **Customers → Custom fields** | The owner defines fields. Active customer fields appear on **New customer**, on the customer list, and in customer search. Use **Customer fields** to edit values later |
@@ -31,3 +32,8 @@ for a filtered data export.
 Scheduling uses IANA booking time zones. Check the installation's billing
 currency separately before committing to an adoption. A fresh Glove
 installation offers USD or AUD.
+
+From the seed checkout, run `rer check --profile first-party` and
+`pnpm typecheck` for quick checks. Run `rer verify` for the complete build,
+API, portability, and browser suites. The Atlas journey can run on its own
+with `node tests/browser/run.mjs tests/browser/atlas-robotics.spec.ts`.
