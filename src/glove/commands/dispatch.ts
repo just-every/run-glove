@@ -16,7 +16,7 @@ import type { Handler } from './types'
 import { allow } from '../access'
 import { driveTimes, mapsKey, placed } from '../maps'
 import type { LatLng } from '../mercator'
-import { loggedCallTitle } from '../conversation'
+import { loggedCallCustomer, loggedCallTitle } from '../conversation'
 
 // An accepted quote becomes a job; a dispatcher books visits on it for a
 // technician in the business timezone. Every booking or change that collides
@@ -185,9 +185,10 @@ function serviceCall(c: Context, p: any) {
   const enquiry = p.enquiryId ? find(c.s, 'enquiries', p.enquiryId) : null
   const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId)
   if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider)) fail('CALL', 'Choose an inbound call logged in Conversation.')
-  const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? call?.customerId), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
+  const callCustomer = call ? loggedCallCustomer(c.s, call) : null
+  const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? callCustomer?.id), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
   if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')
-  if (call && (call.customerId !== customer.id || customer.mergedInto)) fail('CUSTOMER', 'Choose the current customer on the logged call.')
+  if (callCustomer && callCustomer.id !== customer.id) fail('CUSTOMER', 'Choose the current customer on the logged call.')
   if (call?.jobId) fail('DUPLICATE', 'This call is already linked to a job.', { jobId: call.jobId })
   if (enquiry && enquiry.customerId !== customer.id) fail('ENQUIRY', 'That request belongs to another customer.')
   if (enquiry && ['won', 'lost'].includes(enquiry.status)) fail('ENQUIRY_STATE', `This request is already ${enquiry.status}.`)

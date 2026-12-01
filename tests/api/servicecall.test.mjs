@@ -13,6 +13,7 @@ test('BOOK-005 office creates only one job from an in-scope inbound call under c
   const b = await business(h)
   const incoming = { customerId: b.customer.id, kind: 'call', direction: 'inbound', outcome: 'answered' }
   const call = await b.office.run('conversation.log', incoming)
+  const pending = await b.office.run('conversation.log', { ...incoming, text: 'Follow-up call about the kitchen sink' })
   const outbound = await b.office.run('conversation.log', { ...incoming, direction: 'outbound' })
   const note = await b.office.run('conversation.log', { ...incoming, kind: 'note', text: 'Please call back' })
   const payload = { callId: call.id, siteId: b.site.id }
@@ -52,13 +53,27 @@ test('BOOK-005 office creates only one job from an in-scope inbound call under c
     survivorId: survivor.id, mergedIds: [b.customer.id],
     versions: { [survivor.id]: survivor.version, [b.customer.id]: state.customers.find(row => row.id === b.customer.id).version },
   })
+  const current = await h.command('customer.save', { name: 'Harbourview Dental Group' })
+  const latestMerge = await h.command('customer.merge', {
+    survivorId: current.id, mergedIds: [survivor.id],
+    versions: { [current.id]: current.version, [survivor.id]: (await h.state()).customers.find(row => row.id === survivor.id).version },
+  })
   await h.restart()
-  for (const query of [`customerId=${survivor.id}`, `jobId=${job.id}`]) {
+  for (const query of [`customerId=${current.id}`, `jobId=${job.id}`]) {
     const response = await h.request(`/api/glove/conversation?${query}`, { as: b.office.cookie })
     assert.equal(response.status, 200)
     const original = (await response.json()).entries.find(entry => entry.id === `call:${call.id}`)
-    assert.deepEqual([original.callId, original.jobId, original.author], [call.id, job.id, survivor.name])
+    assert.deepEqual([original.callId, original.jobId, original.author], [call.id, job.id, current.name])
   }
+  const duplicate = await b.office.run('job.create', payload, { error: 'DUPLICATE' })
+  assert.equal(duplicate.details.jobId, job.id)
+  const pendingResponse = await h.request(`/api/glove/conversation?customerId=${current.id}`, { as: b.office.cookie })
+  assert.equal(pendingResponse.status, 200)
+  const entry = (await pendingResponse.json()).entries.find(row => row.id === `call:${pending.id}`)
+  assert.deepEqual([entry.callId, entry.jobId, entry.text], [pending.id, null, pending.text])
+  const newJob = await b.office.run('job.create', { ...payload, callId: pending.id })
+  assert.deepEqual([newJob.customerId, newJob.title, newJob.serviceCall.callId], [current.id, pending.text, pending.id])
+  await h.command('customer.unmerge', { mergeId: latestMerge.id, version: latestMerge.version }, { error: 'CHANGED_SINCE' })
 })
 
 test('BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', async t => {

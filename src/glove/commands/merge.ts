@@ -1,6 +1,6 @@
 import { recordBranch } from '../branch-access'
 import { fail, find, expectVersion, bump, put, event, newId, type Row } from '../model'
-import { holders } from '../duplicates'
+import { holders, mergedCustomerIds } from '../duplicates'
 import type { Handler } from './types'
 
 // CUST-005: merging duplicate customers is one journaled change. The survivor
@@ -43,6 +43,12 @@ export const merge: Handler = async (c, type, p) => {
       const record = find(c.s, 'merges', p.mergeId)
       expectVersion(record, p.version)
       if (record.status !== 'merged') fail('MERGE_STATE', 'This merge was already undone.')
+      // A job created after the merge cannot be split from its original call or site.
+      const moved = new Set(record.moved.map((row: Row) => row.id))
+      const merged = new Set<string>(record.mergedIds.flatMap((id: string) => [...mergedCustomerIds(c.s, id)]))
+      const calls = new Set(c.s.conversations.filter(call => merged.has(call.customerId)).map(call => call.id))
+      const newJob = c.s.jobs.find(job => job.serviceCall?.callId && !moved.has(job.id) && (calls.has(job.serviceCall.callId) || moved.has(job.siteId)))
+      if (newJob) fail('CHANGED_SINCE', 'A service job created from a call depends on this merge.', { kind: 'jobs', id: newJob.id })
       const touched = Object.entries(record.versions as Record<string, number>).map(([rid, version]) => {
         const kind = rid === record.survivorId || record.mergedIds.includes(rid) ? 'customers' : record.moved.find((m: Row) => m.id === rid).kind
         const row = find(c.s, kind, rid)

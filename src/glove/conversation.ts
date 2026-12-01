@@ -1,4 +1,5 @@
 import { fail, text, oneOf, find, put, newId, event, type Row, type State } from './model'
+import { mergedCustomerIds } from './duplicates'
 import type { Handler } from './commands/types'
 import type { MailState } from './mail'
 
@@ -26,6 +27,18 @@ export type StreamEntry = {
 
 export function loggedCallTitle(summary: string) {
   return summary.trim().replace(/\s+/g, ' ').slice(0, 200).trimEnd() || 'Service call'
+}
+
+/** The call keeps its original customer ID when customer records merge. */
+export function loggedCallCustomer(s: State, call: Row) {
+  let customer = find(s, 'customers', call.customerId)
+  const visited = new Set<string>()
+  while (customer.mergedInto) {
+    if (visited.has(customer.id)) fail('CUSTOMER', 'Choose the current customer on the logged call.')
+    visited.add(customer.id)
+    customer = find(s, 'customers', customer.mergedInto)
+  }
+  return customer
 }
 
 /** A provider-written or agent event the stream reads from the timeline. */
@@ -57,8 +70,8 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
   const job = 'jobId' in scope ? v.jobs.find(j => j.id === scope.jobId) ?? fail('NOT_FOUND', 'No such job for you.', null, 404) : null
   const site = 'site' in scope ? scope.site : null
   const customer = v.customers.find(x => x.id === (job ? job.customerId : site ? site.customerId : (scope as { customerId: string }).customerId)) ?? fail('NOT_FOUND', 'No such customer for you.', null, 404)
-  // A merged-away customer's records keep their own customerId until moved, so the survivor reads them too.
-  const customerIds = new Set([customer.id, ...v.customers.filter(x => x.mergedInto === customer.id).map(x => x.id)])
+  // A merged-away customer's calls and notes keep their original customerId.
+  const customerIds = mergedCustomerIds(v, customer.id)
   const jobs = job ? [job] : v.jobs.filter(j => site ? j.siteId === site.id : customerIds.has(j.customerId)), jobIds = new Set(jobs.map(j => j.id)), number = new Map(jobs.map(j => [j.id, j.number as string]))
   const sourceCalls = new Set(jobs.map(j => j.serviceCall?.callId))
   const quotes = job ? v.quotes.filter(q => q.id === job.quoteId) : v.quotes.filter(q => site ? q.siteId === site.id : customerIds.has(q.customerId))
@@ -71,7 +84,7 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
     ...v.conversations.filter(x => job || site ? x.jobId && jobIds.has(x.jobId) : customerIds.has(x.customerId)).map((x): StreamEntry => {
       if (x.kind !== 'call') return { id: `note:${x.id}`, at: x.createdAt, jobId: x.jobId, kind: 'note', direction: 'internal', channel: 'note', author: x.by.name, to: null, recordedBy: x.by.name, text: x.text, delivery: 'Internal note: not sent to the customer' }
       const inbound = x.direction === 'inbound', provider = x.provider === 'twilio'
-      const canLink = !site && inbound && !x.provider && (sourceCalls.has(x.id) || (!x.jobId && x.customerId === customer.id))
+      const canLink = !site && inbound && !x.provider && (sourceCalls.has(x.id) || (!x.jobId && !customer.mergedInto))
       return {
         id: `call:${x.id}`, ...(canLink ? { callId: x.id } : {}),
         at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: provider ? 'business phone' : 'phone call (logged)',
