@@ -1,0 +1,19 @@
+J_ID,First Name,Last Name,Company Name,Is Company?,Main Phone,Mobile Phone,Email,Street,Street 2,City,Province,Zip Code,Country,Billing Street,Billing City,Billing Province,Billing Zip,Billing Country,Archived,Tags,Last service date
+8401001,Zoë,Márquez,"Café ""Pilot"", LLC",TRUE,608-555-0101,608-555-0102,"zoe@example.test, books@example.test",19 Market St,"Suite ""B"", rear",Madison,WI,53703,United States,PO Box 650,Madison,WI,53701,United States,FALSE,"Commercial, PM",10/23/2026
+8401001,Zoë,Márquez,"Café ""Pilot"", LLC",TRUE,608-555-0101,608-555-0102,"zoe@example.test, books@example.test",42 River Rd,Warehouse,Madison,WI,53703,United States,PO Box 650,Madison,WI,53701,United States,FALSE,"Commercial, PM",10/23/2026
+8401002,Renée,Liu,,FALSE,,,renee@example.test,8 Linden Ave,,Madison,WI,53703,United States,,,,,,FALSE,,9/4/2026
+8401003,Tariq,Osman,,FALSE,608-555-0103,,,,,,,,,,,,,,FALSE,,
+8401004,Amelia,Price,,FALSE,,,,93 Birch St,,Madison,WI,53703,United States,,,,,,TRUE,,
+8401005,Mateo,Ríos,,FALSE,,,,14 Lake Rd,,Madison,WI,53703,United States,,,,,,FALSE,,11/9/2026
+8401006,Min,Park,,FALSE,,,,6 Park Lane,,Madison,WI,53703,United States,,,,,,FALSE,,
+8401007,Asha,Raman,,FALSE,,,,70 Pine St,,Madison,WI,53703,United States,,,,,,FALSE,,
+8401008,Hana,Kovář,,FALSE,,,,2 Center St,,Madison,WI,53703,United States,,,,,,FALSE,Heat pump,
+8401009,Isaac,Green,,FALSE,,,,18 Oak St,,Madison,WI,53703,United States,,,,,,FALSE,,
+8401010,Sofía,Rivera,,FALSE,,,,21 Willow St,,Madison,WI,53703,United States,,,,,,FALSE,,
+8401011,Nico,Brown,,FALSE,,,,5 Smith Ct,,Madison,WI,53703,United States,,,,,,FALSE,,
+8401012,Zoë,Márquez,"Café ""Pilot"", LLC",TRUE,608-555-0101,608-555-0102,"zoe@example.test, books@example.test",98 Private Way,,Madison,WI,53703,United States,PO Box 650,Madison,WI,53701,United States,FALSE,Peer-only marker,10/23/2026
+8401001,Zoë,Márquez,"Café ""Pilot"", LLC",TRUE,608-555-0101,608-555-0102,"zoe@example.test, books@example.test",19 Market St,"Suite ""B"", rear",Madison,WI,53703,United States,PO Box 650,Madison,WI,53701,United States,FALSE,"Commercial, PM",10/23/2026
+8401001,Zoë,Márquez,Conflicting name,TRUE,608-555-0101,608-555-0102,"zoe@example.test, books@example.test",12 Wrong Avenue,"Suite ""B"", rear",Madison,WI,53703,United States,PO Box 650,Madison,WI,53701,United States,FALSE,"Commercial, PM",10/23/2026
+,Missing,Identifier,,FALSE,,,,7 Lost Ln,,Madison,WI,53703,United States,,,,,,FALSE,,
+8401013,,,,FALSE,,,,,,,,,,,,,,,FALSE,,
+8401014,Short,Row

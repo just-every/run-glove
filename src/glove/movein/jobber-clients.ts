@@ -17,7 +17,7 @@ const knownColumns = new Set(['j_id', ...nameColumns, 'is company?', 'archived',
 const headerKey = (name: string) => name.trim().toLowerCase()
   .replace(/^j-id$/, 'j_id')
   .replace(/^(billing )?street 1$/, '$1street')
-  .replace(/^(billing )?state\/province$/, '$1state')
+  .replace(/^(billing )?(province|state\/province)$/, '$1state')
   .replace(/^(billing )?(zip code|zip\/postal code|postal code)$/, '$1zip')
   .replace(/^full name$/, 'name')
 
@@ -47,14 +47,15 @@ function clientRow(row: Record<string, string>) {
     archived: flag(get('archived'), 'Archived'),
   }
   if (!get('street') && place()) fail('IMPORT_FIELD', 'A property with an address needs a Street value.', null, 400)
-  const site = get('street') ? { ...siteFields({ address: place() }), branchId: null } : null
+  const zip = /^(\d{5})(?:-\d{4})?$/.exec(get('zip'))?.[1] ?? ''
+  const site = get('street') ? { ...siteFields({ address: place(), zip }), zip, branchId: null } : null
   return { customer, site }
 }
 
 /** Read the emailed Jobber CSV files. A stable client claim is independent of
  * its property rows, so a later file can add a site without re-creating it. */
 export function readJobberClients(files: unknown) {
-  if (!Array.isArray(files) || !files.length || files.length > 200) fail('IMPORT_FILES', 'Add between 1 and 200 Jobber client CSV files.', null, 400)
+  if (!Array.isArray(files) || !files.length || files.length > 200) return fail('IMPORT_FILES', 'Add between 1 and 200 Jobber client CSV files.', null, 400)
   const bundle: SourceBundle = { records: [], artifacts: [], diagnostics: [] }
   const mappings = new Map<string, MappingResult>(), clients = new Map<string, string>(), properties = new Set<string>(), names = new Set<string>()
   let bytesReceived = 0, inputRows = 0

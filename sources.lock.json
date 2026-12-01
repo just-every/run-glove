@@ -2284,7 +2284,7 @@
       "executable": false
     },
     "src/glove/movein/jobber-clients.ts": {
-      "sha256": "e333b7b270ad81657b4e5f0817afa2b298f87db59b41077a8ef3facec9d78f46",
+      "sha256": "668ddb8636f21902c9eca58ec6f4da854bd632e6798f8ddea823be3a67f89c66",
       "executable": false
     },
     "src/glove/movein/jobber-notes.ts": {
@@ -5763,6 +5763,10 @@
       "sha256": "d9063e6a159303adc31f33bd268e3625d35b20be77538783b563d89523063e05",
       "executable": false
     },
+    "tests/api/jobber-clients.test.mjs": {
+      "sha256": "f1222fe4de37301d1f3f3a6a9e00e8635777fcf964e79fb7b328f62e7cc16e28",
+      "executable": false
+    },
     "tests/api/lead-matching.test.mjs": {
       "sha256": "cabec0cb79f1947e306bd101f1052061f51526fecc823dd1dc3f30aaf5fe5382",
       "executable": false
@@ -6092,7 +6096,7 @@
       "executable": false
     },
     "tests/browser/movein.spec.ts": {
-      "sha256": "409348da47a98be0ea8452ecdd91d2ec86a0a62f6179aaa02b4025f72c928b2e",
+      "sha256": "df21949253564d45d0f36dc7e0a7bb977d8eded1110cbe6d2750d52a53052a62",
       "executable": false
     },
     "tests/browser/native-transport.ts": {
@@ -6289,6 +6293,10 @@
     },
     "tests/fixtures/housecallpro-movein/services.json": {
       "sha256": "d20726cc9485da5ee257a0c162d37a07dd942890f0f54808a9117ee391bcd6b1",
+      "executable": false
+    },
+    "tests/fixtures/jobber-client-export/Client Export.csv": {
+      "sha256": "3b58d850488ebcf6190131290a5e36cba2912db0a0fae8dabbd7399f86685f54",
       "executable": false
     },
     "tests/fixtures/jobber-movein/client-attachment.txt": {
