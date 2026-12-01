@@ -26,7 +26,7 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
       <td data-label="Inside or checklist">{x.components?.length ? x.components.map((c: Rec) => `${code(c.serviceId)} × ${c.quantity}`).join(', ') : x.checklist.length ? `${x.checklist.length} checklist items` : '—'}</td>
     </tr>)}</tbody></table>}
     {owner && <ItemForm s={s} run={run} categories={categories} />}
-    {can(s.actor, 'booking.configure') && <OnlineBooking services={s.services} run={run} />}
+    {can(s.actor, 'service.onlineBooking') && <OnlineBooking services={s.services} run={run} />}
     {owner && <Categories run={run} categories={categories} />}
     {can(s.actor, 'pricebook.import') && <ImportCsv run={run} />}
   </section>
@@ -34,7 +34,7 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
 
 function OnlineBooking({ services, run }: { services: Rec[]; run: Run }) {
   const [id, setId] = useState('')
-  const eligible = services.filter(service => !service.archived && (service.kind ?? 'service') === 'service')
+  const eligible = services.filter(service => !service.deposit && !service.archived && (service.kind ?? 'service') === 'service')
   const selected = eligible.find(service => service.id === id)
   if (!eligible.length) return null
   return <div>
@@ -49,16 +49,12 @@ function OnlineBooking({ services, run }: { services: Rec[]; run: Run }) {
 }
 
 function OnlineBookingSettings({ service, run }: { service: Rec; run: Run }) {
-  const [mode, setMode] = useState(service.onlineBooking?.mode ?? 'off')
-  const [minutes, setMinutes] = useState(String(service.onlineBooking?.durationMinutes ?? 60))
+  const [enabled, setEnabled] = useState(!!service.onlineBookingBy)
+  const [minutes, setMinutes] = useState(String(service.onlineBookingDuration ?? 60))
   const { act, error } = useAction()
-  return <form onSubmit={e => { e.preventDefault(); void act(run('booking.configure', { serviceId: service.id, version: service.version, mode, durationMinutes: Number(minutes) })) }}>
-    <Field label="Online booking mode">{p => <select {...p} value={mode} onChange={e => setMode(e.target.value)}>
-      <option value="off">Off</option>
-      <option value="instant">Instant booking without a deposit</option>
-      <option value="deposit">Requires a deposit (contact the office)</option>
-    </select>}</Field>
-    {mode === 'instant' && <Field label="Visit length in minutes">{p => <input {...p} type="number" min={15} max={480} step={1} required value={minutes} onChange={e => setMinutes(e.target.value)} />}</Field>}
+  return <form onSubmit={e => { e.preventDefault(); void act(run('service.onlineBooking', { id: service.id, version: service.version, enabled, durationMinutes: Number(minutes) })) }}>
+    <label className="check-line"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Publish online without a deposit</label>
+    {enabled && <Field label="Visit length in minutes">{p => <input {...p} type="number" min={15} max={480} step={1} required value={minutes} onChange={e => setMinutes(e.target.value)} />}</Field>}
     <Problem error={error} /><button type="submit">Save online booking settings</button>
   </form>
 }

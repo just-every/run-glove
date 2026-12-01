@@ -1,21 +1,22 @@
 import { expect, test } from '@playwright/test'
-import { closeHarnessContext, finishHarnessSetup, gotoHarness, harnessRoute } from './harness-route'
+import { closeHarnessContext, gotoHarness, harnessRoute } from './harness-route'
+import { action, deskPage, origin } from './desk-fixture'
 // @ts-expect-error Real production Worker, D1, native sessions and public HTTP doors.
 import { installation } from '../api/harness.mjs'
 
-const origin = process.env.GLOVE_BASE_URL || 'http://127.0.0.1:8787'
 const publicPath = '/api/glove/public/booking'
 
 test('BOOK-002 customers choose a no-deposit service and book live capacity exactly once', async ({ browser }) => {
   const at = '2030-01-02T15:00:00Z'
   const h = await installation({ at })
-  const desk = await browser.newContext({ viewport: { width: 1440, height: 1050 } })
+  let desk: Awaited<ReturnType<typeof deskPage>> | undefined
   const guest = await browser.newContext({ viewport: { width: 390, height: 850 } })
   try {
     await h.command('business.save', { name: 'Pacheco HVAC', timezone: 'America/Chicago' })
     const service = await h.command('service.save', { code: 'TUNE', name: 'AC tune-up', unitPrice: '149.00', requiredSkills: ['hvac'] })
     const deposit = await h.command('service.save', { code: 'INSTALL', name: 'New installation', unitPrice: '2800.00' })
-    await h.command('booking.configure', { serviceId: deposit.id, version: deposit.version, mode: 'deposit' })
+    const publishedDeposit = await h.command('service.onlineBooking', { id: deposit.id, version: deposit.version, enabled: true })
+    await h.command('service.deposit', { serviceId: deposit.id, version: publishedDeposit.version, deposit: { kind: 'amount', value: '50.00' } })
     await h.command('service.save', { code: 'PRIVATE', name: 'Desk-only repair', unitPrice: '89.00' })
     const qualified = await h.command('technician.save', { name: 'Luis Ortega', skills: ['hvac'], zips: ['78701'], hours: [
       { day: 'wed', start: '09:00', end: '10:00' }, { day: 'thu', start: '10:00', end: '11:00' },
@@ -26,31 +27,14 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
     const site = await h.command('site.save', { customerId: customer.id, address: '12 Service St, Austin TX 78701' })
     const repair = await h.command('job.create', { customerId: customer.id, siteId: site.id, title: 'Existing repair' })
 
-    const ownerPage = await desk.newPage()
+    desk = await deskPage(browser, h, 1440)
+    const ownerPage = desk.page
     await ownerPage.clock.setFixedTime(new Date(at))
-    if (!process.env.GLOVE_OPEN) throw new Error('Private rer dev owner entry required.')
-    try {
-      await gotoHarness(ownerPage, process.env.GLOVE_OPEN)
-      await ownerPage.waitForURL(url => ['/app', '/setup'].includes(url.pathname) && !url.hash.includes('rer-dev'))
-    } catch { throw new Error('Private owner entry failed.') }
-    if (new URL(ownerPage.url()).pathname === '/setup') {
-      await ownerPage.getByRole('checkbox').check()
-      await finishHarnessSetup(ownerPage)
-    }
-    await harnessRoute(ownerPage, `${origin}/api/glove/**`, async route => {
-      const req = route.request(), url = new URL(req.url())
-      const response = await h.request(url.pathname + url.search, {
-        method: req.method(), ...(req.postData() ? { body: req.postDataJSON() } : {}),
-      })
-      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
-    })
     await gotoHarness(ownerPage, `${origin}/app#team`)
     await ownerPage.getByLabel('Service to configure').selectOption(service.id)
-    await ownerPage.getByLabel('Online booking mode').selectOption('instant')
+    await ownerPage.getByLabel('Publish online without a deposit').check()
     await ownerPage.getByLabel('Visit length in minutes').fill('60')
-    const configured = ownerPage.waitForResponse(r => r.url().endsWith('/api/glove/commands') && r.request().postDataJSON().type === 'booking.configure')
-    await ownerPage.getByRole('button', { name: 'Save online booking settings' }).click()
-    expect((await configured).ok()).toBe(true)
+    await action(ownerPage, ownerPage.getByRole('button', { name: 'Save online booking settings' }))
     await expect(ownerPage.getByRole('link', { name: 'public booking page' })).toHaveAttribute('href', '/book')
 
     const page = await guest.newPage()
@@ -58,6 +42,9 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
     let retryTogether = false
     await harnessRoute(page, `${origin}${publicPath}/**`, async route => {
       const req = route.request(), url = new URL(req.url())
+      expect(req.headers().authorization).toBeUndefined()
+      expect(req.headers().cookie).toBeUndefined()
+      expect(url.search).toBe('')
       const send = () => h.request(url.pathname + url.search, {
         method: req.method(), as: '', ...(req.postData() ? { body: req.postDataJSON(), headers: { origin: req.headers().origin === origin ? h.origin : 'https://wrong.example' } } : {}),
       })
@@ -65,6 +52,7 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
       if (url.pathname.endsWith('/reserve')) reserveStatuses.push(...responses.map(r => r.status))
       const [response, replay] = responses
       const body = Buffer.from(await response.arrayBuffer())
+      expect(body.toString()).not.toMatch(/Luis Ortega|Out-of-area technician|Unqualified technician|Existing customer|Existing repair|technicianId/)
       if (replay) expect(Buffer.from(await replay.arrayBuffer())).toEqual(body)
       await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body })
     })
@@ -128,7 +116,7 @@ test('BOOK-002 customers choose a no-deposit service and book live capacity exac
     await expect(card).toBeVisible()
     await expect(card).toHaveCount(1)
   } finally {
-    try { await Promise.all([closeHarnessContext(guest), closeHarnessContext(desk)]) }
+    try { await Promise.all([closeHarnessContext(guest), ...(desk ? [closeHarnessContext(desk.context)] : [])]) }
     finally { await h.close() }
   }
 })

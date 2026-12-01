@@ -492,6 +492,32 @@ adopted policy defaults remain pending ct approval; no live activation is added.
 `review.configure {version, enabled, approved, trigger, periodDays, template, url, postalAddress?}` records the owner’s uniform review request, Google review link and customer-wide period. The optional postalAddress updates the business postal address used in mandatory email footers. Team and settings contains the manual review editor, separate current-email permission and withdrawal, eligible completed-and-paid job selection and explicit send with provider outcomes. Owner state includes reviewJobs with workReady and the current send refusal reason, using the same gates as the command; other roles and scoped credentials receive no such projection. The trigger is `completion` or `payment` for owner review; automatic execution is not implemented. `review.consent {customerId, version, enabled, reference, address?}` records separate consent bound to the current email address; a supplied address must still match when permission is recorded. The browser binds permission confirmation to the displayed customer revision and email; changing customer details requires fresh confirmation even if an earlier email address is restored. It invalidates send confirmation after the customer or saved business settings change. Failed review attempts show that the shared customer period is consumed and that Glove will not retry. `review.request {jobId, confirmation: {businessVersion, customerVersion, address}}` is an explicit owner act and sends only after all noncancelled visits are complete and every approved invoice is paid. The confirmation must match the current business and customer versions and email at the command boundary; a missing or stale confirmation refuses without creating a message or consuming the period. Existing opt-outs win. One attempt consumes the customer’s period even when the provider outcome is uncertain. The existing email-preference door stops the review purpose independently of quote follow-up email. Text requests and Google Business Profile review retrieval are not implemented.
 
 
+### Customer-selected online booking (BOOK-002)
+
+In **Team → Price book**, a signed-in unscoped Owner can publish an active
+service with no deposit. The versioned command is
+`service.onlineBooking {id, version, enabled}`. Owners can share the
+installation's `/book` page with customers.
+
+- `GET /api/glove/public/booking/catalogue` returns the business, booking
+  time zone, date range and published service IDs and names.
+- `POST /api/glove/public/booking/availability` takes
+  `{serviceId, address, zip, date}` and returns available arrival windows.
+  The current schedule offers one-hour windows from 8 a.m. to 5 p.m. on the
+  main branch, starting tomorrow through 14 days ahead. Dispatch checks
+  skills, service areas, working hours, time off, calendar blocks, visits
+  and directed travel.
+- `POST /api/glove/public/booking/reserve` takes the same fields plus
+  `{start, name, email, submissionId}`. Send a new UUID for each choice and
+  reuse it for retries of that exact submission. A taken window receives
+  `409 SLOT_TAKEN`. A successful response returns the booked time and zone.
+
+Both POSTs require the installation's origin and JSON. Availability checks
+create no records. An accepted reservation creates a customer, site, service
+call, Dispatch visit and desk confirmation task together. The contact details
+are supplied for this visit. When the owner has connected Google Maps, Glove
+uses the address and coordinates for the existing travel checks.
+
 ### Preparatory service booking links (BOOK-002)
 
 `booking.offer {jobId, slots: [{date, start, end, window: {start, end}}]}`
@@ -536,23 +562,27 @@ or send. BOOK-002, BOOK-011, BOOK-012, BOOK-013 stays partial; see its exact rem
 
 From **Team & settings → Price book → Online booking**, an unscoped signed-in
 Owner can publish an active service for instant booking without a deposit.
-`booking.configure {serviceId, version, mode, durationMinutes?}` accepts
-`off`, `instant`, or `deposit`. Only `instant` publishes a service and
-requires a visit length from 15 to 480 whole minutes. The owner can share
+`service.onlineBooking {id, version, enabled, durationMinutes?}` publishes or
+unpublishes the service. If supplied, visit length is 15 to 480 whole minutes.
+A deposit configured with `service.deposit` excludes the service. The owner can share
 `/book` with customers.
 
 - `GET /api/glove/public/booking/catalogue` returns the installation’s published
   service names and IDs, business name and date range.
 - Same-origin `POST /api/glove/public/booking/availability` accepts
-  `{serviceId, address, date}` and returns eligible arrival windows with no
-  technician or competing-job details. Include the ZIP code in the address.
-  Dates run from today to 14 days ahead in the business zone. Windows start
-  every 30 minutes from 8 AM and must end by 6 PM. The original branch's
+  `{serviceId, address, zip?, date}` and returns eligible arrival windows with no
+  technician or competing-job details. Supply a ZIP code in the address or
+  separately. Dates run from tomorrow to 14 days ahead in the business zone.
+  With a configured duration, windows start every 30 minutes from 8 AM and
+  must end by 6 PM. Published services without a duration keep their hourly
+  windows from 8 AM to 5 PM. The original branch's
   skills, service area, hours, time off, calendar, visits and verified travel
   can narrow those windows. When connected, Google Maps checks the address
   and travel.
 - Same-origin `POST /api/glove/public/booking/reserve` takes the same fields
-  plus `{slotId, name, email, submissionId}` (a new UUID). A stale window
+  plus `{slotId, name, email, submissionId}` (a new UUID). For services
+  without a configured duration, `start` is also accepted instead of
+  `slotId`. A stale window
   returns `SLOT_TAKEN`. The same submission and details return the original
   confirmation while a changed submission using the same ID is refused.
   The native customer, site, service call, visit, activity and desk

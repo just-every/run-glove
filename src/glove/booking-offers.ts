@@ -2,7 +2,7 @@ import { allow } from './access'
 import { branchIdOf } from './branches'
 import { agreementVisits } from './agreement-due'
 import { autoAssign, dispatch, slot, conflicts } from './commands/dispatch'
-import { bump, event, expectVersion, fail, find, newId, oneOf, put, text, type Context, type Row } from './model'
+import { bump, event, expectVersion, fail, find, newId, put, text, type Context, type Row } from './model'
 import { sha256 } from '../modules/import-kit/src/d1/index'
 import { address, outboundMailConnection, queueEmail } from './mail'
 import type { Handler } from './commands/types'
@@ -46,19 +46,6 @@ export async function bookingView(c: Context, link: Row, db: D1Database) {
 }
 
 export const bookingOffers: Handler = async (c, type, p, db) => {
-  if (type === 'booking.configure') {
-    allow(c.actor, type)
-    if (c.actor.role !== 'owner' || !c.actor.sessionId || c.actor.token || c.actor.branch) fail('FORBIDDEN', 'Only the signed-in unscoped owner publishes services for online booking.', null, 403)
-    const service = find(c.s, 'services', p.serviceId)
-    expectVersion(service, p.version)
-    if (service.archived || (service.kind ?? 'service') !== 'service') fail('SERVICE', 'Choose an active price-book service.', null, 400)
-    const mode = oneOf(p.mode, ['off', 'instant', 'deposit'] as const, 'mode')
-    const durationMinutes = p.durationMinutes as number
-    if (mode === 'instant' && (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480)) fail('INPUT', 'Visit length is a whole number of minutes from 15 to 480.', null, 400)
-    const row = bump(c.s, 'services', service, { onlineBooking: { mode, durationMinutes: mode === 'instant' ? durationMinutes : null, ownerId: c.actor.id } })
-    event(c, { jobId: null, subjectKind: 'service', subjectId: service.id, kind: 'booking.configured', summary: `Online booking for ${service.name}: ${mode === 'instant' ? 'published without a deposit' : mode === 'deposit' ? 'requires a deposit' : 'off'}`, data: { mode } })
-    return row
-  }
   if (type === 'booking.offer') return serviceOffer(c, p, db)
   if (!['agreement.offer', 'agreement.offerRevoke', 'agreement.offerSent'].includes(type)) return undefined
   allow(c.actor, type)
