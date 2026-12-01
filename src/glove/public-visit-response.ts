@@ -31,15 +31,20 @@ export async function publicVisitResponse(request: Request, env: Bindings): Prom
     const before = await load(env.DB), now = new Date().toISOString()
     if (!key || key.expiresAt <= now) unavailableVisitReply()
     const visit = before.visits.find(v => v.id === key.visitId) ?? unavailableVisitReply()
-    if (!visit || visit.erasedAt || visit.status !== 'booked' || visit.startAt <= now || visit.notice?.key !== key.noticeKey || visit.replyLink?.id !== key.id) unavailableVisitReply()
+    if (visit.erasedAt || visit.status !== 'booked' || visit.startAt <= now || visit.notice?.key !== key.noticeKey) unavailableVisitReply()
     const owner = await env.DB.prepare(`SELECT id,display_name AS name,version,${roleSql('?')} AS role FROM oa_operators WHERE id=? AND status='active'`).bind(key.issuerId, key.issuerId, key.issuerId).first<any>()
     const limit = before.branchAccess.find(r => r.id === key.issuerId)
     if (!owner || owner.role !== 'owner' || limit && limit.limited !== false) unavailableVisitReply()
     const job = before.jobs.find(j => j.id === visit.jobId) ?? unavailableVisitReply(), customer = before.customers.find(c => c.id === job.customerId) ?? unavailableVisitReply()
     const consent = customer?.automaticEmail?.visits
-    if (!job || job.erasedAt || !customer || customer.erasedAt || !consent?.enabled || consent.address !== customer.email || customer.doNotContact || customer.marketingOptOut || (customer.tags ?? []).some((t: string) => t.toLowerCase() === 'do not contact')) unavailableVisitReply()
+    if (job.erasedAt || customer.erasedAt || customer.mergedInto || !consent?.enabled || consent.address !== customer.email || customer.doNotContact || customer.marketingOptOut || (customer.tags ?? []).some((t: string) => t.toLowerCase() === 'do not contact')) unavailableVisitReply()
+    if (visit.replyLink?.id !== key.id) {
+      const message = before.messages.find(m => m.id === key.id)
+      const policy = before.business[0]?.messageAutomation
+      if (!policy?.enabled || !policy.visitReplyGrant || policy.by?.id !== key.issuerId || !message || message.visitReplyGrant !== policy.visitReplyGrant || message.visitReplyConsentAt !== consent.at || message.customerId !== customer.id || message.to !== customer.email) unavailableVisitReply()
+    }
     const c: Context = { s: structuredClone(before), actor: { id: owner.id, name: owner.name, role: 'owner', sessionId: '', operatorVersion: owner.version, branchRevision: limit?.version ?? 0, visitReply: { id: key.id, hash, visitId: visit.id, noticeKey: key.noticeKey } }, commandId: newId(), now, events: [], files: [], sql: [] }
-    const current = find(c.s, 'visits', visit.id), view = visitReplyView(c, current, key.id)
+    const current = find(c.s, 'visits', visit.id), view = visitReplyView(c, current, key.expiresAt)
     if (request.method === 'GET') return json({ visit: view })
     if (view.response) {
       if (view.response.action !== action) fail('ANSWERED', 'A response is already recorded for this visit. Contact the office to change it.', null, 409)
@@ -59,7 +64,7 @@ export async function publicVisitResponse(request: Request, env: Bindings): Prom
       if (/constraint/i.test(String(error)) || (await load(env.DB)).version !== before.version) fail('VISIT_CHANGED', 'The visit changed. Reopen the link to check its current state.', null, 409)
       throw error
     }
-    return json({ visit: visitReplyView(c, find(c.s, 'visits', visit.id), key.id) })
+    return json({ visit: visitReplyView(c, find(c.s, 'visits', visit.id), key.expiresAt) })
   } catch (error) {
     if (error instanceof Problem) return json({ error: { code: error.code, message: error.message } }, error.status)
     throw error

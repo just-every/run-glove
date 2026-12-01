@@ -2364,7 +2364,7 @@
       "executable": false
     },
     "src/glove/public-visit-response.ts": {
-      "sha256": "bf9cf1d2c993a95c2f4575e1d53503386a48c67ef3075882711901a990cd66df",
+      "sha256": "3f13b53f3789deaf949e4a9976c52373172c6d75cba16fc3b706cb975b6f1b21",
       "executable": false
     },
     "src/glove/push.ts": {
@@ -2432,7 +2432,7 @@
       "executable": false
     },
     "src/glove/reminders.ts": {
-      "sha256": "e53594dbb6e7848aa0adb793ab8bd11e564d740f41714824fd795954f8749449",
+      "sha256": "1900538d7af7f7ba0db4a0abf84727141450ba28c9a3fad154b016bcf39ddbd9",
       "executable": false
     },
     "src/glove/reports.ts": {
@@ -2556,7 +2556,7 @@
       "executable": false
     },
     "src/glove/visit-responses.ts": {
-      "sha256": "a427e30a47f049f3eb7b304dbcf49b85305512e78a4c5774e29e6fb6589bd546",
+      "sha256": "3add51b4880205512ebf8175c5d755040dd9e155ecabd5da8d0080f5fc75f988",
       "executable": false
     },
     "src/glove/visit-status-notices.ts": {
@@ -5356,7 +5356,7 @@
       "executable": false
     },
     "src/ui/message-templates.tsx": {
-      "sha256": "22736a037be7b38e7e788e03eeddffda553f9897c0139604791713b8883992d5",
+      "sha256": "04883043679bb794a4d367e32d44e8ab5b937f983a31778df2cdb2c3e7492bdd",
       "executable": false
     },
     "src/ui/morning-brief.tsx": {

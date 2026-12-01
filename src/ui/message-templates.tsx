@@ -26,6 +26,7 @@ function draftOf(b?: Rec) {
   const policy = b?.messageAutomation
   return {
     version: b?.version,
+    visitReplyLinks: !!policy?.visitReplyGrant,
     templates: Object.fromEntries(messageKinds.map(([kind]) => [kind, policy?.templates?.[kind] ?? ''])) as Templates,
     schedules: Object.fromEntries(sequences.map(({ key }) => [key, (policy?.[key] ?? []).join(', ')])) as Record<Sequence, string>,
   }
@@ -55,7 +56,7 @@ export function MessageTemplates({ s, run }: { s: Glove; run: Run }) {
   const action = useAction()
   if (!b || s.actor.role !== 'owner' || !can(s.actor, 'reminder.configure') || !can(s.actor, 'reminder.preview') || s.branchAccess.some(a => a.id === s.actor.id && a.limited !== false)) return null
 
-  const source = JSON.stringify({ templates: draft.templates, name: b.name, address: b.address })
+  const source = JSON.stringify({ templates: draft.templates, visitReplyLinks: draft.visitReplyLinks, name: b.name, address: b.address })
   const currentPreview = preview?.source === source
   const stale = b.version !== draft.version
   const parsed = Object.fromEntries(sequences.map(({ key, min, max }) => [key, offsets(draft.schedules[key], min, max)])) as Record<Sequence, ReturnType<typeof offsets>>
@@ -68,7 +69,7 @@ export function MessageTemplates({ s, run }: { s: Glove; run: Run }) {
     if (invalidTemplates) return
     setPending(true)
     try {
-      const result = await action.act(run('reminder.preview', { templates: draft.templates }))
+      const result = await action.act(run('reminder.preview', { templates: draft.templates, visitReplyLinks: draft.visitReplyLinks }))
       if (result.ok) setPreview({ source, texts: result.result })
     } finally { setPending(false) }
   }
@@ -79,7 +80,7 @@ export function MessageTemplates({ s, run }: { s: Glove; run: Run }) {
     setPending(true); setNotice('')
     try {
       const result = await action.act(run('reminder.configure', {
-        version: draft.version, enabled: true, approved: true, templates: draft.templates,
+        version: draft.version, enabled: true, approved: true, templates: draft.templates, visitReplyLinks: draft.visitReplyLinks,
         ...Object.fromEntries(sequences.map(({ key }) => [key, parsed[key].values])),
       }))
       if (result.ok) {
@@ -94,7 +95,7 @@ export function MessageTemplates({ s, run }: { s: Glove; run: Run }) {
     try {
       const result = await action.act(run('reminder.configure', { version: b.version, enabled: false }))
       if (result.ok) {
-        setDraft(d => ({ ...d, version: stale ? d.version : result.result.version })); setApproved(false)
+        setDraft(d => ({ ...d, version: stale ? d.version : result.result.version, visitReplyLinks: false })); setApproved(false)
         setNotice('Saved. Automatic customer email is off.')
       }
     } finally { setPending(false) }
@@ -116,6 +117,7 @@ export function MessageTemplates({ s, run }: { s: Glove; run: Run }) {
           {sequences.map(({ key, label, hint }) => <Field key={key} label={label} hint={hint} error={parsed[key].error}>{p => <input {...p} type="text" value={draft.schedules[key]} onChange={e => { edited(); setDraft({ ...draft, schedules: { ...draft.schedules, [key]: e.target.value } }) }} />}</Field>)}
           <p className="muted">Quiet hours are 18:00 to 08:00 in the record branch time zone. Payment reminders stop at zero balance or during a dispute. Quote follow-ups stop when the customer answers, the quote closes or it expires.</p>
         </fieldset>
+        <label className="check-line"><input type="checkbox" checked={draft.visitReplyLinks} disabled={pending} onChange={e => { edited(); setDraft({ ...draft, visitReplyLinks: e.target.checked }) }} /> Include a private reply link in booking, move and reminder emails</label>
         <div className="actions"><button type="button" disabled={pending} onClick={() => void showPreview()}>{pending ? 'Working…' : 'Preview all messages'}</button></div>
         {currentPreview && preview && <section aria-label="Automatic email previews"><h3>Message previews</h3><p className="muted">Example field values from Glove. Every message includes the business and office stop instructions below. Previewing sends no email.</p>{messageKinds.map(([kind, label]) => <details className="details" key={kind}><summary>{label} preview</summary><p style={{ whiteSpace: 'pre-wrap' }}>{preview.texts[kind]}</p>{preview.texts.sms?.[kind] && <><h4>Text message preview</h4><p style={{ whiteSpace: 'pre-wrap' }}>{preview.texts.sms[kind]}</p></>}</details>)}</section>}
         {!currentPreview && <p>Preview all messages before approving them.</p>}

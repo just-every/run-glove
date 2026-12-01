@@ -12,6 +12,7 @@ import { dollars } from './money'
 import { load, commit } from './storage'
 import { localParts } from './time'
 import { quoteFollowups, stopQuoteCallTasks } from './followups'
+import { newVisitReply, storeVisitReply, visitReplyText } from './visit-responses'
 import type { Handler } from './commands/types'
 
 const kinds = ['confirmation', 'moved', 'cancelled', 'visitReminder', 'paymentReminder', 'quoteFollowup'] as const
@@ -25,6 +26,7 @@ export const reminderDefaults = {
 }
 const fields = new Set(['customer', 'date', 'time', 'number', 'amount', 'title'])
 const purposeOf = (kind: string) => kind === 'paymentReminder' ? 'payments' : kind === 'quoteFollowup' ? 'quotes' : 'visits'
+const hasVisitReply = (kind: string) => kind === 'confirmation' || kind === 'moved' || kind === 'visitReminder'
 const suppressed = (customer: Row) => customer.erasedAt || customer.mergedInto || customer.doNotContact || customer.marketingOptOut || (customer.tags ?? []).some((tag: string) => tag.toLowerCase() === 'do not contact')
 const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name })
 const ownerOnly = (c: Context, type: string) => {
@@ -46,33 +48,37 @@ export function reminderText(s: State, body: string, values: Record<string, stri
   return `${mergeReminderFields(body, values)}\n\n${b.name}\n${b.address || ''}\nContact the office to confirm, reschedule, or stop automatic emails. Replies are handled by the office.`
 }
 
-function reminderPreviews(s: State, templates: Record<string, string>) {
+function reminderPreviews(s: State, templates: Record<string, string>, visitReplyLinks: boolean) {
   const values = { customer: 'Customer', date: '2026-11-01', time: '10:00', number: 'Example', amount: '$100.00', title: 'Service' }
-  return { ...Object.fromEntries(Object.keys(templates).map(k => [k, reminderText(s, templates[k], values)])), sms: Object.fromEntries(['confirmation', 'moved', 'cancelled', 'visitReminder', 'quoteFollowup'].map(k => [k, smsText(s, mergeReminderFields(templates[k], values), k)])) }
+  return { ...Object.fromEntries(Object.keys(templates).map(k => [k, reminderText(s, templates[k], values) + (visitReplyLinks && hasVisitReply(k) ? `\n\n${visitReplyText('[Private visit response link]')}` : '')])), sms: Object.fromEntries(['confirmation', 'moved', 'cancelled', 'visitReminder', 'quoteFollowup'].map(k => [k, smsText(s, mergeReminderFields(templates[k], values), k)])) }
 }
 
 export const reminderCommands: Handler = async (c, type, p) => {
   if (!['reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute'].includes(type)) return undefined
   ownerOnly(c, type)
+  if ((type === 'reminder.preview' || type === 'reminder.configure') && p.visitReplyLinks !== undefined && typeof p.visitReplyLinks !== 'boolean') fail('INPUT', 'visitReplyLinks is true or false.', null, 400)
   if (type === 'reminder.preview') {
     const templates = { ...Object.fromEntries(kinds.map(k => [k, reminderTemplate(p.templates?.[k])])), ...(p.templates?.reportReady !== undefined ? { reportReady: reminderTemplate(p.templates.reportReady) } : {}) }
     event(c, { jobId: null, subjectKind: 'business', subjectId: business(c.s).id, kind: type, summary: 'Owner previewed automatic email templates; nothing enabled or sent', data: null })
-    return reminderPreviews(c.s, templates)
+    return reminderPreviews(c.s, templates, p.visitReplyLinks === true)
   }
   if (type === 'reminder.configure') {
     const b = business(c.s); expectVersion(b, p.version)
     if (typeof p.enabled !== 'boolean') fail('INPUT', 'enabled is true or false.', null, 400)
     if (!p.enabled) {
       event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: type, summary: 'Owner turned automatic customer email off', data: { enabled: false } })
-      return bump(c.s, 'business', b, { messageAutomation: { ...b.messageAutomation, enabled: false } })
+      return bump(c.s, 'business', b, { messageAutomation: { ...b.messageAutomation, enabled: false, visitReplyGrant: null } })
     }
     if (Array.isArray(p.quoteDays) && p.quoteDays.length && !b.address?.trim()) fail('POSTAL_ADDRESS', 'Record the business postal address before enabling quote follow-up emails.')
     if ((!b.mail && !b.sms?.enabled) || p.approved !== true) fail('CONSENT', 'Connect customer email and explicitly approve every template and schedule first.')
     const templates = { ...Object.fromEntries(kinds.map(k => [k, reminderTemplate(p.templates?.[k])])), ...(p.templates?.reportReady !== undefined ? { reportReady: reminderTemplate(p.templates.reportReady) } : {}) }
-    const policy = { enabled: true, templates, visitHours: offsets(p.visitHours, 'visitHours', 1, 168), paymentDays: offsets(p.paymentDays, 'paymentDays', -30, 90), quoteDays: offsets(p.quoteDays, 'quoteDays', 1, 90), quoteTextDays: offsets(p.quoteTextDays ?? [], 'quoteTextDays', 1, 90), quoteCallDays: offsets(p.quoteCallDays ?? [], 'quoteCallDays', 1, 90), by: who(c), approvedAt: c.now }
+    const previous = b.messageAutomation
+    const currentGrant = previous?.enabled && previous.by?.id === c.actor.id ? previous.visitReplyGrant : null
+    const visitReplyGrant = (p.visitReplyLinks ?? !!currentGrant) ? currentGrant || crypto.randomUUID() : null
+    const policy = { enabled: true, templates, visitHours: offsets(p.visitHours, 'visitHours', 1, 168), paymentDays: offsets(p.paymentDays, 'paymentDays', -30, 90), quoteDays: offsets(p.quoteDays, 'quoteDays', 1, 90), quoteTextDays: offsets(p.quoteTextDays ?? [], 'quoteTextDays', 1, 90), quoteCallDays: offsets(p.quoteCallDays ?? [], 'quoteCallDays', 1, 90), by: who(c), approvedAt: c.now, visitReplyGrant }
     event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: type, summary: 'Owner approved automatic email templates and schedules; quiet hours are 18:00 to 08:00 in the record branch', data: policy })
     const result = bump(c.s, 'business', b, { messageAutomation: policy })
-    return { ...result, preview: reminderPreviews(c.s, templates) }
+    return { ...result, preview: reminderPreviews(c.s, templates, !!visitReplyGrant) }
   }
   if (type === 'reminder.consent') {
     const customer = find(c.s, 'customers', p.customerId); expectVersion(customer, p.version)
@@ -183,7 +189,15 @@ export async function runReminders(env: Bindings, at: string, invoiceId?: string
       await deliverSms(db, c)
       continue
     }
-    const message = queueEmail(c, { kind: candidate.kind, subjectKind: candidate.subjectKind, subjectId: candidate.row.id, customerId: customer.id, jobId: candidate.jobId, to, subject: `${business(c.s).name}: ${candidate.kind === 'paymentReminder' ? 'payment reminder' : candidate.kind === 'quoteFollowup' ? 'quote follow-up' : 'visit update'}`, text: reminderText(c.s, policy.templates[candidate.kind], { ...candidate.values, customer: customer.name }) + (candidate.kind === 'quoteFollowup' ? quoteEmailFooter(c, customer.id, to) : ''), label: candidate.kind })
+    const reply = policy.visitReplyGrant && hasVisitReply(candidate.kind) && candidate.row.status === 'booked' && candidate.row.notice?.key
+      ? newVisitReply(c, candidate.row) : null
+    const footer = reply ? `\n\n${visitReplyText(reply.url)}` : candidate.kind === 'quoteFollowup' ? quoteEmailFooter(c, customer.id, to) : ''
+    const message = queueEmail(c, { kind: candidate.kind, subjectKind: candidate.subjectKind, subjectId: candidate.row.id, customerId: customer.id, jobId: candidate.jobId, to, subject: `${business(c.s).name}: ${candidate.kind === 'paymentReminder' ? 'payment reminder' : candidate.kind === 'quoteFollowup' ? 'quote follow-up' : 'visit update'}`, text: reminderText(c.s, policy.templates[candidate.kind], values) + footer, label: candidate.kind })
+    if (reply) {
+      message.visitReplyGrant = policy.visitReplyGrant
+      message.visitReplyConsentAt = customer.automaticEmail.visits.at
+      storeVisitReply(c, candidate.row, message.id, reply)
+    }
     message.reminderKey = candidate.key
     message.automationApprovedAt = policy.approvedAt
     try { await commit(db, c, before, 'reminder.run', candidate.key, { messageId: message.id }) }
