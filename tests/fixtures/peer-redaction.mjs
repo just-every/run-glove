@@ -31,6 +31,9 @@ const fileBytes = async (h, fileId) => {
 
 /** Seed one installation: the subject group and its history, a peer, and shared rows. */
 export async function peerWorld(h) {
+  // The privacy fixture needs an actual review email and its stop-link digest.
+  const at = '2026-10-22T01:00:00.000Z' // Noon in the installation's Sydney timezone.
+  await h.setTime(at)
   const b = await business(h), v = subjectValues
   const duplicate = await h.command('customer.save', { name: v.duplicateName, email: v.duplicateEmail, phone: v.duplicatePhone })
   let subject = await h.command('customer.save', { ...b.customer, contact: v.contact, email: v.email, apEmail: v.apEmail, phone: v.phone, billingAddress: v.billingAddress, billingContact: v.billingContact, abn: v.abn, kind: 'business',
@@ -69,7 +72,7 @@ export async function peerWorld(h) {
 
   // The subject's own website request: its intake contact name is one more typed value.
   const intake = await h.command('intake.configure', { version: (await h.state()).business[0].version, enabled: true, siteKey: 'synthetic-glove-site', secret: 'synthetic-glove-turnstile', allowedOrigins: [embed] })
-  h.turnstile.answer = () => ({ success: true, action: 'glove-request', hostname: new URL(embed).hostname, challenge_ts: new Date().toISOString() })
+  h.turnstile.answer = () => ({ success: true, action: 'glove-request', hostname: new URL(embed).hostname, challenge_ts: at })
   const received = await h.request('/api/glove/public/intake', { method: 'POST', as: '', headers: { origin: embed }, body: { submissionId: randomUUID(), turnstileToken: 'synthetic-glove-challenge', consent: true, name: v.intakeName, phone: v.phone, email: v.email, address: v.siteAddress, service: 'Heat pump service', description: 'Synthetic website request', photos: [] } })
   assert.equal(received.status, 200, await received.clone().text())
 

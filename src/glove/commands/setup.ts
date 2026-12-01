@@ -7,11 +7,12 @@ import { chosenBranch, siteBranch } from '../branches'
 import { payee } from '../subcontract'
 import { taxCodes, cents, dollars } from '../money'
 import { validZone } from '../time'
-import { grantable } from '../access'
+import { allow, grantable } from '../access'
 import { availability, rules, siteZip, skills } from '../eligibility'
 import { duplicatesOf } from '../duplicates'
 import { itemFields, reprice } from '../pricebook'
 import { image } from './field'
+import { customValues } from './segments'
 import { watchSettings } from '../margins'
 import type { Handler } from './types'
 
@@ -77,7 +78,12 @@ export const setup: Handler = async (c, type, p, db) => {
     }
     case 'role.save': {
       const permissions = Array.isArray(p.permissions) ? [...new Set(p.permissions)] : fail('INPUT', 'permissions is a list of named permissions.', { field: 'permissions' }, 400)
-      for (const name of permissions) oneOf(name, grantable, 'each permission')
+      const previous = p.id === undefined ? undefined : find(c.s, 'roles', p.id)
+      for (const permission of permissions) {
+        // Old role editors may send this retired permission back on an unrelated edit.
+        if (permission === 'template.save' && previous?.permissions.includes(permission)) continue
+        oneOf(permission, grantable, 'each permission')
+      }
       const name = text(p.name, 'name', { max: 60 })
       if ([...roles, 'custom'].includes(name.toLowerCase()) || c.s.roles.some(r => r.name.toLowerCase() === name.toLowerCase() && r.id !== p.id)) fail('DUPLICATE', `A role called ${name} already exists.`)
       const row = save(c, 'roles', p, { name, permissions: grantable.filter(g => permissions.includes(g)) })
@@ -92,6 +98,7 @@ export const setup: Handler = async (c, type, p, db) => {
       if (operator.id === c.actor.id) fail('OWN_ROLE', 'You cannot change your own role.')
       if (operator.role === 'owner' && role !== 'owner') fail('OWNER_ROLE', 'The installation owner keeps owner authority.')
       c.sql.push({ sql: 'INSERT INTO glove_roles(operator_id,role,assigned_by,assigned_at) VALUES(?,?,?,?) ON CONFLICT(operator_id) DO UPDATE SET role=excluded.role,assigned_by=excluded.assigned_by,assigned_at=excluded.assigned_at', params: [operator.id, role, c.actor.id, c.now] })
+      if (role !== 'owner') c.sql.push({ sql: 'DELETE FROM glove_customer_hub_secrets WHERE issuer_id=?', params: [operator.id] })
       // FIELD-004, FIELD-009, FIELD-010: a person who is no longer a Technician loses their phones' push subscriptions.
       if (role !== 'technician') c.sql.push({ sql: 'DELETE FROM glove_push_subscriptions WHERE operator_id=?', params: [operator.id] })
       event(c, { jobId: null, subjectKind: 'operator', subjectId: operator.id, kind: 'role.set', summary: `${operator.name} is now ${custom?.name ?? role}`, data: { role } })
@@ -109,6 +116,19 @@ export const setup: Handler = async (c, type, p, db) => {
       event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.saved', summary: `Price book: ${row.code} ${row.name} at $${row.unitPrice} before tax (cost $${row.unitCost})`, data: null })
       return row
     }
+    case 'service.onlineBooking': {
+      allow(c.actor, type)
+      if (!c.actor.sessionId || c.actor.role !== 'owner' || c.actor.token || c.actor.branch) fail('FORBIDDEN', 'Only the signed-in unscoped owner publishes services for online booking.', null, 403)
+      const service = find(c.s, 'services', p.id)
+      expectVersion(service, p.version)
+      if (typeof p.enabled !== 'boolean') fail('INPUT', 'Choose whether to publish this service.', null, 400)
+      if (p.enabled && (service.archived || (service.kind ?? 'service') !== 'service' || service.deposit)) fail('SERVICE', 'Publish an active service with no deposit.')
+      const duration = p.durationMinutes === undefined ? service.onlineBookingDuration ?? null : p.durationMinutes
+      if (p.enabled && p.durationMinutes !== undefined && (!Number.isInteger(duration) || duration < 15 || duration > 480)) fail('INPUT', 'Visit length is a whole number of minutes from 15 to 480.', null, 400)
+      const row = bump(c.s, 'services', service, { onlineBookingBy: p.enabled ? c.actor.id : null, onlineBookingDuration: p.enabled ? duration : null })
+      event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.onlineBooking', summary: `${p.enabled ? 'Published' : 'Unpublished'} ${row.name} for online booking`, data: null })
+      return row
+    }
     case 'technician.save': {
       const operatorId = p.operatorId ? text(p.operatorId, 'operatorId', { max: 100 }) : null
       if (operatorId && c.s.technicians.some(t => t.operatorId === operatorId && t.id !== p.id)) fail('DUPLICATE', 'That person is already linked to another technician.')
@@ -116,7 +136,7 @@ export const setup: Handler = async (c, type, p, db) => {
       const branchId = p.branchId === undefined && existing ? existing.branchId ?? null : chosenBranch(c.s, p.branchId)
       if (existing && branchId !== (existing.branchId ?? null) && c.s.visits.some(v => v.technicianId === existing.id && ['booked', 'arrived'].includes(v.status))) fail('BRANCH', 'Move or finish this technician’s open visits before changing their branch.')
       if (existing && c.s.crews.some(crew => crew.memberIds.includes(existing.id) && crew.memberIds.some((id: string) => id !== existing.id && (find(c.s, 'technicians', id).branchId ?? null) !== branchId))) fail('BRANCH', 'Remove this technician from their crew before moving branches.')
-      const row = save(c, 'technicians', p, { branchId, name: text(p.name, 'name', { max: 200 }), operatorId, phone: text(p.phone, 'phone', { optional: true, max: 50 }), epa608: text(p.epa608, 'epa608', { optional: true, max: 40 }), ...(p.payrollId !== undefined ? { payrollId: text(p.payrollId, 'payrollId', { optional: true, max: 40 }) } : {}), ...(p.costRate !== undefined && p.costRate !== '' ? { costRate: dollars(cents(p.costRate, 'costRate')) } : {}), active: p.active !== false, ...availability(p, p.id === undefined ? null : find(c.s, 'technicians', p.id)), ...payee(p, p.id === undefined ? null : find(c.s, 'technicians', p.id)) })
+      const row = save(c, 'technicians', p, { branchId, name: text(p.name, 'name', { max: 200 }), operatorId, phone: text(p.phone, 'phone', { optional: true, max: 50 }), epa608: text(p.epa608, 'epa608', { optional: true, max: 40 }), ...(p.payrollId !== undefined ? { payrollId: text(p.payrollId, 'payrollId', { optional: true, max: 40 }) } : {}), ...(p.costRate !== undefined && p.costRate !== '' ? { costRate: dollars(cents(p.costRate, 'costRate')) } : {}), ...(existing?.fieldPricing && existing.operatorId !== operatorId ? { fieldPricing: null } : {}), active: p.active !== false, ...availability(p, existing), ...payee(p, existing) })
       event(c, { jobId: null, subjectKind: 'technician', subjectId: row.id, kind: 'technician.saved', summary: `Technician ${row.name}${row.operatorId ? ' (signs in)' : ''}`, data: null })
       return row
     }
@@ -129,10 +149,15 @@ export const setup: Handler = async (c, type, p, db) => {
         // Certificate metadata is written only by the private upload command.
         certificate: existing?.taxExemption?.certificate ?? null,
       }
-      const row = save(c, 'customers', p, { ...customerFields(p), ...(exemption !== undefined ? { taxExemption: exemption } : {}) })
+      let custom
+      if (p.custom !== undefined) {
+        if (p.id !== undefined) fail('INPUT', 'Use record.custom to change an existing customer’s custom fields.', { field: 'custom' }, 400)
+        custom = customValues(c, 'customers', p.custom, 'custom')
+      }
+      const row = save(c, 'customers', p, { ...customerFields(p), ...(custom ? { custom } : {}), ...(exemption !== undefined ? { taxExemption: exemption } : {}) })
       // CUST-005: entry flags customers that share a phone, email or address.
       const duplicates = duplicatesOf(c.s, row)
-      event(c, { jobId: null, subjectKind: 'customer', subjectId: row.id, kind: 'customer.saved', summary: `Customer ${row.name}${duplicates.length ? ` (possible duplicate of ${duplicates.map(d => d.name).join(', ')})` : ''}`, data: null })
+      event(c, { jobId: null, subjectKind: 'customer', subjectId: row.id, kind: 'customer.saved', summary: `Customer ${row.name}${duplicates.length ? ` (possible duplicate of ${duplicates.map(d => d.name).join(', ')})` : ''}`, data: custom ? { fieldIds: Object.keys(custom) } : null })
       return { ...row, duplicates }
     }
     case 'site.save': {

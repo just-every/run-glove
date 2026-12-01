@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
 import { money, Problem } from './controls'
 import type { Failure } from './api'
+import { DocumentLines, QuoteOptions } from './customer-hub-documents'
+import type { customerHubProjection } from '../glove/customer-hub'
 
 const authorityMessage = 'An Owner without branch limits must sign in to inspect this customer preview'
-type Preview = {
-  customer: { id: string; name: string }
-  quotes: Rec[]; invoices: Rec[]; receipts: Rec[]; visits: Rec[]; reports: Rec[]; equipment: Rec[]; agreements: Rec[]
+type Preview = ReturnType<typeof customerHubProjection> & {
+  reports: Rec[]; equipment: Rec[]; agreements: Rec[]
 }
 
 /** Content comes only from the restricted command, never from the desk's records. */
@@ -53,17 +54,6 @@ export function CustomerHubPreview({ s, run, customer }: { s: Glove; run: Run; c
   </section>
 }
 
-function PreviewRows({ title, rows, children }: { title: string; rows: Rec[]; children: (row: Rec) => ReactNode }) {
+function PreviewRows<T extends { id: string }>({ title, rows, children }: { title: string; rows: T[]; children: (row: T) => ReactNode }) {
   return <section aria-label={title}><h3>{title}</h3>{rows.length ? <ul className="rows">{rows.map(row => <li key={row.id}><div>{children(row)}</div></li>)}</ul> : <p className="muted">None to preview.</p>}</section>
-}
-function DocumentLines({ lines }: { lines: Rec[] }) {
-  return <ul>{lines.map((line, index) => <li key={index}>{line.description}{line.customerDescription && <p>{line.customerDescription}</p>}<p>{line.quantity} × {money(line.unitPrice)} · {money(line.total)}</p></li>)}</ul>
-}
-
-function QuoteOptions({ quote }: { quote: Rec }) {
-  const options = quote.options ?? [{ id: quote.id, lines: quote.lines, totals: quote.totals }]
-  const addOns = quote.addOns ?? []
-  return <>{options.map((option: Rec) => <div key={option.id}><h4>{option.name || 'Quoted work'} · {money(option.totals.total)}</h4><DocumentLines lines={option.lines} /></div>)}
-    {addOns.length > 0 && <div><h4>Optional additions</h4>{addOns.map((addOn: Rec) => <div key={addOn.id}><strong>{addOn.name} · {money(addOn.totals.total)}</strong><DocumentLines lines={addOn.lines} /></div>)}</div>}
-  </>
 }

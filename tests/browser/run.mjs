@@ -1,6 +1,6 @@
 // Real setup and dev in a fresh owned copy of this checkout, then the
 // desk and technician journeys at 1440 and 390 px in headless Chromium.
-import { cp, mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,7 @@ const screenshots = resolve(process.env.GLOVE_SCREENSHOTS || join(evidence, 'scr
 if ([evidence, screenshots].some(path => path === workspace || path.startsWith(workspace + '/'))) throw new Error('Browser evidence must be outside the product checkout.')
 await mkdir(evidence, { recursive: true })
 await mkdir(screenshots, { recursive: true })
-async function runInstallation(selection, name) {
+async function runInstallation(selection, name, answers) {
   const parent = await mkdtemp(join(process.env.GLOVE_WORK_DIR || tmpdir(), 'glove-browser-'))
   const root = join(parent, 'installation')
   let runtime, failure, prepared = false, stopped = true
@@ -26,8 +26,15 @@ async function runInstallation(selection, name) {
     // Keep this output outside dist, which application setup rebuilds.
     await command(join(root, 'node_modules/.bin/rer'), ['build', '--site'], root)
     await cp(join(root, 'dist/site'), join(parent, 'site'), { recursive: true })
+    let owner = ['--owner-email', ['owner', 'example.test'].join('@')]
+    if (answers) {
+      const path = '.seed/atlas-answers.json'
+      await mkdir(join(root, '.seed'), { recursive: true })
+      await writeFile(join(root, path), await readFile(join(root, answers)), { mode: 0o600 })
+      owner = ['--answers', path]
+    }
     runtime = await devInstallation(
-      port => command(join(root, 'node_modules/.bin/rer'), ['setup', '--owner-email', ['owner', 'example.test'].join('@'), '--non-interactive', '--port', String(port)], root),
+      port => command(join(root, 'node_modules/.bin/rer'), ['setup', ...owner, '--non-interactive', '--port', String(port)], root),
       port => startDev(root, port),
     )
     const output = await command(join(workspace, 'node_modules/.bin/playwright'), ['test', '--config', join(workspace, 'tests/browser/playwright.config.ts'), '--workers=1', ...selection], workspace, { GLOVE_BASE_URL: runtime.origin, GLOVE_OPEN: runtime.entry, GLOVE_SITE_ROOT: join(parent, 'site'), GLOVE_SCREENSHOTS: screenshots, GLOVE_PRODUCT_HEAD: sourceHead, GLOVE_BROWSER_OUTPUT: join(evidence, 'results', name) })
@@ -45,12 +52,22 @@ async function runInstallation(selection, name) {
   if (failure) throw failure
 }
 
-// The owned-installation acceptance starts with no business or people. Keep
-// the existing journey's installation independent of this new owner's data.
+// The fresh owner and Atlas each need their own installation. Keep the
+// remaining journey files in their existing shared installation and order.
 const selection = process.argv.slice(2)
 const files = selection.filter(arg => arg.endsWith('.spec.ts'))
-const fresh = arg => /(?:^|\/)fresh-install\.spec\.ts$/.test(arg)
+const options = selection.filter(arg => !arg.endsWith('.spec.ts'))
+const fresh = /(?:^|\/)fresh-install\.spec\.ts$/
+const atlas = /(?:^|\/)atlas-robotics\.spec\.ts$/
 try {
-  if (!files.length || files.some(fresh)) await runInstallation([...selection.filter(arg => !arg.endsWith('.spec.ts')), 'tests/browser/fresh-install.spec.ts'], 'fresh-install')
-  if (!files.length || files.some(arg => !fresh(arg))) await runInstallation(files.length ? selection.filter(arg => !fresh(arg)) : [...selection, '--grep-invert', '^DATA-004 fresh local installation'], 'journeys')
+  if (!files.length || files.some(file => fresh.test(file))) {
+    await runInstallation([...options, 'tests/browser/fresh-install.spec.ts'], 'fresh-install')
+  }
+  if (!files.length || files.some(file => atlas.test(file))) {
+    await runInstallation([...options, 'tests/browser/atlas-robotics.spec.ts'], 'atlas-robotics', 'examples/atlas-robotics/setup.answers.json')
+  }
+  const selectedFiles = files.length ? files :
+    (await readdir(join(workspace, 'tests/browser'))).filter(file => file.endsWith('.spec.ts')).sort().map(file => `tests/browser/${file}`)
+  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file))
+  if (journeys.length) await runInstallation([...options, ...journeys], 'journeys')
 } catch (error) { console.error(redact(error.message)); process.exitCode = 1 }

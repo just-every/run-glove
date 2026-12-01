@@ -17,11 +17,12 @@ import { PhonePush } from './push'
 import { can } from './roles'
 import { PhoneLocation } from './phone-location'
 import { PhoneInvoice } from './field-invoices'
+import { PhoneFieldQuotes, fieldQuoteJob } from './field-quotes'
 import { PhonePortrait } from './technician-portrait'
 import { PhoneOnMyWay } from './visit-status-notices'
 
 // The technician's phone: their visits, and on a visit everything they record.
-// Each record goes into the phone's outbox first (outbox.ts) and shows
+// Visit evidence goes into the phone's outbox first (outbox.ts) and shows
 // "Waiting to send" until the server has it, so a lost signal loses nothing.
 
 export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refresh: () => Promise<void>; signOut: () => void; keptAt: string | null }) {
@@ -29,7 +30,13 @@ export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refre
   const [open, setOpen] = useState<string | null>(null)
   const me = s.technicians.find(t => t.operatorId === s.actor.id)
   const zone = recordZone(s, me)
-  const mine = s.visits.filter(v => me && v.technicianId === me.id && (['booked', 'arrived'].includes(v.status) || v.status === 'completed' && me.fieldInvoicing?.enabled && me.fieldInvoicing.operatorId === s.actor.id)).sort((a, b) => a.startAt.localeCompare(b.startAt))
+  const mine = s.visits.filter(v => {
+    if (!me || v.technicianId !== me.id) return false
+    if (['booked', 'arrived'].includes(v.status)) return true
+    if (v.status !== 'completed') return false
+    return (me.fieldInvoicing?.enabled && me.fieldInvoicing.operatorId === s.actor.id)
+      || (box.online && !keptAt && can(s.actor, 'fieldQuote.draft') && fieldQuoteJob(byId(s.jobs, v.jobId)))
+  }).sort((a, b) => a.startAt.localeCompare(b.startAt))
   const visit = byId(s.visits, open)
   const waiting = box.items.filter(i => !i.refused)
   // FIELD-004, FIELD-009, FIELD-010: a tapped notification opens /app?job=<id> on that job's visit.
@@ -55,7 +62,7 @@ export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refre
       {box.items.filter(i => i.refused).map(i => <div key={i.commandId} className="problem" role="alert"><strong>Not accepted: {i.label}</strong><p>{i.refused!.message}</p><button onClick={() => box.dismiss(i.commandId)}>Dismiss</button></div>)}
       {!me && <Empty title="Your sign-in is not linked to a technician yet">Ask the dispatcher to link it on the Team page.</Empty>}
       {s.actor.role === 'technician' && <><PhoneLocation s={s} queued={box.items} online={box.online} /><PhonePortrait s={s} refresh={refresh} online={box.online} /></>}
-      {visit ? <Visit key={visit.id} s={s} visit={visit} online={box.online && !keptAt} queue={box.queue} queued={box.items.filter(i => i.payload.visitId === visit.id)} all={box.items} keptAt={keptAt} back={() => setOpen(null)} refresh={refresh} /> : me && <>{can(s.actor, 'clock.in') && <ClockCard s={s} techId={me.id} queue={box.queue} queued={box.items} />}{s.actor.role === 'technician' && <><PhoneVan s={s} /><PhonePush s={s} /></>}<section className="card">
+      {visit ? <Visit key={visit.id} s={s} visit={visit} online={box.online && !keptAt} queue={box.queue} queued={box.items.filter(i => i.payload.visitId === visit.id)} all={box.items} keptAt={keptAt} back={() => setOpen(null)} refresh={refresh} /> : me && <>{can(s.actor, 'clock.in') && <ClockCard s={s} techId={me.id} queue={box.queue} queued={box.items} />}{s.actor.role === 'technician' && <><PhoneVan s={s} online={box.online && !keptAt} /><PhonePush s={s} /></>}<section className="card">
         <h1 className="tech-title">Your visits</h1>
         {!mine.length ? <Empty title="No visits booked for you">New bookings appear here.</Empty> : <ul className="visit-list">{mine.map(v => { const job = byId(s.jobs, v.jobId), site = byId(s.sites, job?.siteId); return <li key={v.id}><button onClick={() => setOpen(v.id)}>
           <strong>{job?.number} · {job?.title}</strong><span>{site?.address}</span><span>{v.local.date === today(recordZone(s, v)) ? 'Today' : dateLabel(v.local.date, 'short')} {timeRange(v.local.start, v.local.end)}{v.arrival ? ' · arrived' : ''}</span>
@@ -106,6 +113,8 @@ function Visit({ s, visit, online, queue, queued, all, keptAt, back, refresh }: 
       <p className="arrival-status"><Glyph name={visit.arrival ? 'checkCircle' : 'clock'} />{visit.arrival ? `Arrival recorded at ${new Date(visit.arrival.deviceTime).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })}` : waitingArrival ? 'Arrival recorded on this phone — waiting to send' : 'Arrival not recorded yet'}</p>
     </section>
     {me && can(s.actor, 'timer.start') && <VisitTimers s={s} visit={visit} techId={me.id} queue={queue} queued={all} />}
+    {me && me.active !== false && visit.technicianId === me.id && visit.status !== 'cancelled' && can(s.actor, 'fieldQuote.draft') && fieldQuoteJob(job) &&
+      <PhoneFieldQuotes key={s.actor.id} visitId={visit.id} assessment={job.kind === 'assessment'} online={online} />}
     {job && job.checklist.length > 0 && <section className="card checklist" aria-labelledby="checklist-title">
       <h2 id="checklist-title" className="section-title">Checklist</h2>
       {job.checklist.map((item: Rec) => { const r = result(item.id), pending = queued.some(q => q.payload.itemId === item.id); return <div className="check-row" key={item.id}>

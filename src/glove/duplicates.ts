@@ -46,6 +46,22 @@ export function duplicatesOf(s: State, customer: Row) {
 
 export const holders = ['sites', 'enquiries', 'quotes', 'jobs', 'invoices', 'payments'] as const
 
+/** The given customers and every customer merged into them, including through earlier merges. */
+export function mergedCustomerIds(s: State, roots: readonly string[]) {
+  const merged = new Map<string, string[]>()
+  for (const row of s.customers) {
+    if (!row.mergedInto) continue
+    const children = merged.get(row.mergedInto) ?? []
+    children.push(row.id)
+    merged.set(row.mergedInto, children)
+  }
+  const ids = new Set(roots)
+  for (const id of ids) {
+    for (const child of merged.get(id) ?? []) ids.add(child)
+  }
+  return ids
+}
+
 /** The merge review: what each record holds and what would move to the survivor. */
 export function mergeReview(s: State, customer: Row) {
   const group = [customer, ...duplicatesOf(s, customer).map(d => s.customers.find(c => c.id === d.id)!)]

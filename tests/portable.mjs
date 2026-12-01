@@ -195,7 +195,8 @@ const documentHash = document => createHash('sha256').update(orderedJson(documen
 async function start(root, port) {
   const runtime = child(root, ['dev', '--foreground', '--port', String(port), '--no-queue'])
   try {
-    const deadline = Date.now() + 120000
+    // Cold Vite and Worker startup shares the same allowance as browser verification.
+    const deadline = Date.now() + 10 * 60_000
     while ((!runtime.output().includes('RER_READY') || !runtime.output().includes('RER_OPEN')) && Date.now() < deadline) {
       if (runtime.proc.exitCode !== null) throw Error(clean(runtime.output()).slice(-3000))
       await new Promise(r => setTimeout(r, 200))
@@ -341,7 +342,7 @@ async function mailRestore() {
   let counter = 3000
   running = await install(source)
   let owner = running.owner
-  await owner.cmd('business.save', { name: 'Portable mail business', currency: 'AUD', timezone: 'Australia/Sydney', email: mailbox('replies') })
+  await owner.cmd('business.save', { name: 'Portable mail business', currency: 'AUD', timezone: 'Australia/Sydney', email: mailbox('replies'), address: '16 Portable Mail Street' })
   const customer = await owner.cmd('customer.save', { name: 'Portable mail customer', email: mailbox('customer') })
   const site = await owner.cmd('site.save', { customerId: customer.id, address: '16 Portable Mail Street' })
   const draft = await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Portable mail quote', lines: [{ description: 'Portable service', quantity: '1', unitPrice: '100.00' }] })
@@ -385,6 +386,9 @@ async function mailRestore() {
     sourceEdges.push({ edge, sent })
   }
   await owner.cmd('mail.morning', { enabled: true, time: '07:30' })
+  const configured = await owner.get('/api/glove/state')
+  const reviewBusiness = await owner.cmd('review.configure', { version: configured.business[0].version, enabled: true, approved: true, automatic: true, trigger: 'payment', sendTime: '17:00', periodDays: 30, template: 'Please share your service experience.', url: 'https://g.page/r/portable-glove/review' })
+  await owner.cmd('review.consent', { customerId: customer.id, version: configured.customers.find(c => c.id === customer.id).version, address: customer.email, enabled: true, reference: 'Customer gave permission in person' })
   const before = await owner.get('/api/glove/export')
   const secrets = sourceEdges.flatMap(({ edge }) => edge.secrets)
   await running.close(); running = null
@@ -402,6 +406,8 @@ async function mailRestore() {
   owner = running.owner
   const after = await owner.get('/api/glove/export')
   for (const kind of ['customers', 'quotes', 'messages', 'timeline']) assert.deepEqual(after[kind], before[kind], 'COMM-018 email history survives the actual archive')
+  assert.deepEqual(after.business[0].reviewRequests, reviewBusiness.reviewRequests, 'COMM-008 automatic approval, trigger, window and wording survive the archive')
+  assert.equal((await owner.get('/api/glove/state')).mailConnected, false, 'restored settings still require private mail credentials')
   assert.deepEqual(await calls(channel), [], 'COMM-018 import and setup make no provider request')
   // Every provider's source callback finds no connection until the Owner reconnects.
   for (const { edge, sent } of sourceEdges) assert.equal((await running.events(edge.callback(sent))).status, 404, `COMM-018 restored ${edge.provider} callback door is closed`)
@@ -448,6 +454,13 @@ try {
     const owner = running.owner
     await owner.cmd('business.save', { name: 'Harbour Air & Electrical', currency: 'AUD', timezone: 'Australia/Sydney' })
     const service = await owner.cmd('service.save', { code: 'SVC', name: 'Split system service', description: 'Customer-facing restored inspection', unitPrice: '189.00', checklist: [{ label: 'Clean filters', required: true }] })
+    await owner.cmd('service.onlineBooking', { id: service.id, version: service.version, enabled: true, durationMinutes: 45 })
+    const template = await owner.cmd('template.save', {
+      name: 'Portable service options',
+      options: [{ name: 'Live service', lines: [{ serviceId: service.id }] }, { name: 'Fixed service', lines: [{ serviceId: service.id, description: 'Second system', quantity: '2', unitPrice: '150.00', tax: 'GST' }] }],
+      addOns: [{ name: 'Filter', lines: [{ description: 'Replacement filter', unitPrice: '25.00', tax: 'FREE' }] }],
+      notes: 'Ask for service access.', terms: 'Valid for 30 days.',
+    })
     const customer = await owner.cmd('customer.save', { name: 'Harbourview Dental' })
     const site = await owner.cmd('site.save', { customerId: customer.id, address: '14 Harbour St, Balmain NSW 2041' })
     // The local member persona is the technician on the visit.
@@ -455,13 +468,25 @@ try {
     const member = (await owner.get('/api/glove/state')).operators.find(o => o.email === 'member@dev.localhost')
     await owner.cmd('role.set', { operatorId: member.id, role: 'technician' })
     const tech = await owner.cmd('technician.save', { name: 'Priya N.', operatorId: member.id })
+    const pricing = await owner.cmd('fieldQuote.configure', { technicianId: tech.id, version: tech.version, enabled: true, minPercent: 90, maxPercent: 110 })
     // DISP-004: the secret calendar address is a credential and never travels in the archive.
     await owner.cmd('technician.calendar', { technicianId: tech.id, url: 'https://calendar.google.com/calendar/ical/priya/private-portable-secret/basic.ics' })
     let quote = await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Service', lines: [{ description: 'Split system service', quantity: '1', unitPrice: '189.00', serviceId: service.id }] })
     quote = await owner.cmd('quote.approve', { quoteId: quote.id, version: quote.version, revision: 1 })
     quote = await owner.cmd('quote.accept', { quoteId: quote.id, version: quote.version, revision: 1, method: 'phone', customerName: 'Dr Mei Lin' })
     const job = await owner.cmd('job.create', { quoteId: quote.id })
+    const accessDay = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+    const accessJob = await owner.cmd('job.create', { customerId: customer.id, siteId: site.id, title: 'Confirmed site access' })
+    const accessVisit = await owner.cmd('visit.book', { jobId: accessJob.id, technicianId: tech.id, date: accessDay, start: '09:00', end: '10:30' })
+    const accessPayload = { visitId: accessVisit.id, version: accessVisit.version, status: 'confirmed' }
+    const accessCommandId = randomUUID()
+    const recordedAccess = await owner.cmd('visit.recordAccess', accessPayload, accessCommandId)
     const visit = await owner.cmd('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-15', start: '09:00', end: '10:30' })
+    const fieldDraft = await priya.cmd('fieldQuote.draft', { visitId: visit.id, title: 'Field change order for archive restore', changeOrder: true, options: [
+      { name: 'Standard service', lines: [{ serviceId: service.id, quantity: '1' }] },
+      { name: 'Extended service', lines: [{ serviceId: service.id, quantity: '2', unitPrice: '230.00' }] },
+    ] })
+    assert.equal(fieldDraft.outsideRange, true)
     await priya.cmd('visit.arrive', { visitId: visit.id, deviceTime: '2026-10-14T22:03:00Z' })
     const photo = await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:10:00Z', kind: 'photo', photo: { mediaType: 'image/jpeg', base64: jpeg } })
     const retainedMaterial = await owner.cmd('service.save', { code: 'SYNTHETIC-ARCHIVE-MATERIAL', name: 'Synthetic archive material', kind: 'material', unit: 'each', unitCost: '7.00', unitPrice: '14.00', tax: 'GST' })
@@ -493,6 +518,7 @@ try {
     const plan = await owner.cmd('plan.save', { name: 'Maintenance', price: '228.00', termMonths: 12, includedVisits: 2, visitServiceId: service.id })
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date())
     const agreement = await owner.cmd('agreement.sell', { planId: plan.id, customerId: customer.id, siteId: site.id, via: 'phone', startDate: today })
+    const renewal = await owner.cmd('agreement.renewalRecord', { agreementId: agreement.id, version: agreement.version, authorizedOn: today, authorizationReference: 'Customer accepted the saved plan by phone', noticeSentOn: today, noticeReference: 'Next-term dates and price sent by post' })
     const offerPayload = { agreementId: agreement.id, index: 0, slots: [{ technicianId: tech.id, date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), start: '11:00', end: '11:30' }] }
     const bookingCommandId = randomUUID()
     const bookingLink = await owner.cmd('agreement.offer', offerPayload, bookingCommandId)
@@ -578,8 +604,15 @@ try {
     await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Private restored draft', lines: [{ description: 'Private restored draft work', quantity: '1', unitPrice: '15.00' }] })
     await owner.cmd('conversation.log', { customerId: customer.id, kind: 'note', text: 'Private restored conversation' })
     await owner.cmd('equipment.save', { siteId: site.id, type: 'Restored heat pump', model: 'Permitted restored model', serial: 'Private restored serial' })
+    // BOOK-005: allocate the job number before route optimization snapshots the business record.
+    const originalCall = await owner.cmd('conversation.log', { customerId: customer.id, kind: 'call', direction: 'inbound', outcome: 'answered', text: 'Portable service call about a leaking tap' })
+    const callJobPayload = { callId: originalCall.id, siteId: site.id }
+    const callJob = await owner.cmd('job.create', callJobPayload)
+    const callStream = await owner.get(`/api/glove/conversation?jobId=${callJob.id}`)
+    assert.equal(callStream.entries.find(entry => entry.callId === originalCall.id).text, originalCall.text)
     // CUST-006 archive custody uses actual provider work and saved command outcomes.
-    const audienceCustomer = await owner.cmd('customer.save', { name: 'Portable audience contact', email: ['synthetic-glove-portable', 'example.test'].join('@') })
+    const audienceField = await owner.cmd('field.save', { record: 'customers', label: 'Service tier', type: 'choice', choices: ['Standard', 'Priority'] })
+    const audienceCustomer = await owner.cmd('customer.save', { name: 'Portable audience contact', email: ['synthetic-glove-portable', 'example.test'].join('@'), custom: { [audienceField.id]: 'Priority' } })
     await owner.cmd('customer.tags', { customerId: audienceCustomer.id, version: audienceCustomer.version, tags: ['Portable audience'] })
     const audience = await owner.cmd('segment.save', { name: 'Portable service audience', filter: { tagsAll: ['Portable audience'] } })
     const audienceKeys = ['synthetic-glove-101', 'synthetic-glove-102-us21']
@@ -598,6 +631,16 @@ try {
     }
     assert.equal(marketingCalls.get('marketing-source').length, 3, 'real source commands reached both provider edges')
     for (const surface of [await owner.get('/api/glove/state'), await owner.get('/api/glove/activity'), await owner.get('/api/glove/export')]) for (const key of audienceKeys) assert.ok(!JSON.stringify(surface).includes(key))
+    const depot = await owner.cmd('branch.save', { name: 'Archive depot branch', prefix: 'ARC', timezone: 'UTC', zips: [] })
+    const depotTech = await owner.cmd('technician.save', { name: 'Archive depot technician', branchId: depot.id })
+    const depotCustomer = await owner.cmd('customer.save', { name: 'Archive depot customer' })
+    const depotSite = await owner.cmd('site.save', { customerId: depotCustomer.id, address: '50 Depot Street', branchId: depot.id })
+    const depotJob = await owner.cmd('job.create', { customerId: depotCustomer.id, siteId: depotSite.id, title: 'Portable stocked rebooking' })
+    const depotVisit = await owner.cmd('visit.book', { jobId: depotJob.id, technicianId: depotTech.id, date: '2099-10-15', start: '09:00', end: '10:00' })
+    const depotWarehouse = await owner.cmd('stock.location', { kind: 'warehouse', name: 'Archive warehouse', branchId: depot.id })
+    await owner.cmd('stock.count', { locationId: depotWarehouse.id, serviceId: retainedMaterial.id, quantity: '2' })
+    await owner.cmd('po.save', { jobId: depotJob.id, locationId: depotWarehouse.id, supplier: 'Archive supplier', lines: [{ serviceId: retainedMaterial.id, quantity: '1' }] })
+    const depotProposal = await owner.cmd('proposal.prepare', { kind: 'move', visitId: depotVisit.id, visitVersion: depotVisit.version, stockLocationId: depotWarehouse.id, plan: { technicianId: depotTech.id, date: '2099-10-15', start: '10:00', end: '11:00' }, rationale: 'Pickup at the archive warehouse' })
     // DISP-011: ordinary owner commands create a real route, and the actual
     // scheduled entry prepares it. Only Google Maps transport is replaced.
     const routeDay = '2026-11-10', mapsKey = 'synthetic-glove-82'
@@ -629,7 +672,22 @@ try {
     assert.deepEqual(chosenInspection.addOns.map(a => a.totals.total), ['25.00'])
     assert.doesNotMatch(JSON.stringify(inspection), /Private restored|accessNotes|files|signature|savedCards/)
     const previewToken = await owner.cmd('token.issue', { name: 'Portable preview refusal', role: 'office' })
+    const hubPayload = { customerId: customer.id }, hubCommandId = randomUUID()
+    const customerHub = await owner.cmd('customer.hubLink', hubPayload, hubCommandId)
+    const openHub = (installation, link) => installation.request('/api/glove/public/customer-hub', 'GET', undefined, '', { authorization: `Bearer ${link.token}` })
+    assert.equal((await openHub(running, customerHub)).status, 200, 'COMM-006 source hub link is active before export')
     const before = await owner.get('/api/glove/export')
+    assert.deepEqual(before.templates, [template], 'the business export retains the full quote template')
+    assert.ok(!JSON.stringify(before).includes(customerHub.token), 'COMM-006 business export excludes the hub credential')
+    assert.deepEqual(before.timeline.filter(event => event.command_id === hubCommandId).map(event => event.kind), ['hub.linkIssued'])
+    assert.ok(before.timeline.some(event => event.kind === 'hub.opened' && event.subject_id === customer.id), 'COMM-006 exported history includes customer hub access')
+    assert.deepEqual(before.technicians.find(row => row.id === tech.id).fieldPricing, pricing.fieldPricing)
+    const exportedDraft = before.quotes.find(row => row.id === fieldDraft.id)
+    assert.deepEqual(exportedDraft.revisions[0].options.map(option => option.lines[0].unitPrice), ['189.00', '230.00'])
+    assert.deepEqual(exportedDraft.fieldQuote, { kind: 'changeOrder', technicianId: tech.id, visitId: visit.id, jobId: job.id, outsideRange: true, policy: { minPercent: 90, maxPercent: 110 }, recordedAt: exportedDraft.createdAt })
+    assert.deepEqual(before.conversations.find(row => row.id === originalCall.id), { ...originalCall, version: originalCall.version + 1, jobId: callJob.id })
+    assert.equal(before.jobs.find(row => row.id === callJob.id).serviceCall.callId, originalCall.id)
+    assert.deepEqual(before.proposals.find(p => p.id === depotProposal.id).stock, { locationId: depotWarehouse.id, name: depotWarehouse.name, kind: 'warehouse', parts: { [retainedMaterial.id]: 1000 } })
     assert.deepEqual(before.quoteLinks.map(link => link.id).sort(), sourceQuoteIssues.map(issue => issue.result.id).sort(), 'QUOTE-009 captures every issued source link, including replaced and earlier revisions')
     for (const link of before.quoteLinks) assert.equal(documentHash(link.document), link.documentHash, 'QUOTE-009 source hash independently names the exact stored document')
     for (const issue of sourceQuoteIssues) assert.ok(!JSON.stringify(before).includes(issue.result.token), 'QUOTE-009 no issued bearer enters the business export')
@@ -655,6 +713,8 @@ try {
     assert.deepEqual(locationHistory.map(e => e.kind).sort(), ['location.consent', 'location.fleetConnected', 'location.received'])
     for (const e of locationHistory) assert.ok(e.actor_id && e.at && e.command_id)
     assert.ok(!audienceManifest.tables.some(table => table.name === 'glove_quote_secrets'), 'QUOTE-009 archive omits the separate quote bearer hash table')
+    assert.ok(!audienceManifest.tables.some(table => table.name === 'glove_customer_hub_secrets'), 'COMM-006 archive omits the hub bearer hash table')
+    assert.ok(!archiveBytes.includes(Buffer.from(customerHub.token)), 'COMM-006 archive contains no hub bearer')
     for (const link of before.quoteLinks) assert.ok(archiveBytes.includes(Buffer.from(link.documentHash)), 'QUOTE-009 retained document hashes are visible in the plain archive used for the credential scan')
     for (const { result } of sourceQuoteIssues) {
       assert.ok(!archiveBytes.includes(Buffer.from(result.token)), 'QUOTE-009 plain archive bytes contain no issued quote bearer')
@@ -678,7 +738,24 @@ try {
     assert.equal(oldCapture.status, 401, 'DISP-005 source sign-in cannot write in the restored installation')
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
-    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'templates', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes', 'conversations', 'proposals', 'stock', 'purchaseOrders']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    const restoredAgreement = (await running.owner.get(`/api/glove/agreements?customerId=${customer.id}`)).agreements.find(a => a.id === agreement.id)
+    assert.deepEqual(restoredAgreement.renewal, renewal.renewal, 'PLAN-003 all recorded renewal evidence survives the installation archive')
+    assert.equal(restoredAgreement.nextTerm.status, 'scheduled', 'PLAN-003 restored evidence still schedules the next term')
+    const catalogue = await running.request('/api/glove/public/booking/catalogue', 'GET')
+    assert.equal(catalogue.status, 200)
+    const restoredBooking = await catalogue.json()
+    assert.deepEqual(restoredBooking.services, [{ id: service.id, name: service.name }], 'BOOK-002 the published service and its publishing owner survive restore')
+    assert.equal(restoredBooking.maps, false, 'BOOK-002 restore preserves publication without carrying the Maps credential')
+    assert.equal(after.services.find(item => item.id === service.id).onlineBookingDuration, 45)
+    assert.deepEqual(after.visits.find(v => v.id === accessVisit.id)?.access, recordedAccess.access, 'AGENT-002 recorded access survives the installation archive')
+    assert.equal(after.timeline.find(e => e.command_id === accessCommandId)?.kind, 'visit.accessRecorded', 'AGENT-002 access audit survives restore')
+    assert.deepEqual(await running.owner.cmd('visit.recordAccess', accessPayload, accessCommandId), recordedAccess, 'AGENT-002 the saved access outcome replays without a second write')
+    assert.deepEqual(await running.owner.get(`/api/glove/conversation?jobId=${callJob.id}`), callStream)
+    const duplicateCall = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'job.create', payload: callJobPayload }, running.owner.cookie)
+    assert.equal(duplicateCall.status, 409)
+    const { error: callError } = await duplicateCall.json()
+    assert.deepEqual([callError.code, callError.details.jobId], ['DUPLICATE', callJob.id])
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')
@@ -702,6 +779,8 @@ try {
     assert.deepEqual(replayedBusiness, restoredBusiness, 'QUOTE-009 replaying all imported issuances creates no links, records or Activity')
     assert.deepEqual(after.pushes, before.pushes, 'CUST-006 exact push counts and provider history survive a real archive')
     assert.deepEqual(after.segments, before.segments)
+    assert.deepEqual(after.customFields.find(f => f.id === audienceField.id), audienceField, 'CUST-004 customer field definitions survive a real archive')
+    assert.deepEqual(after.customers.find(c => c.id === audienceCustomer.id).custom, { [audienceField.id]: 'Priority' })
     for (const replay of audienceReplays) {
       const response = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'segment.push', payload: replay.payload }, running.owner.cookie)
       assert.equal(response.status, 409)
@@ -748,6 +827,15 @@ try {
     assert.equal((await oldInspection.json()).error.message, 'An Owner without branch limits must sign in to inspect this customer preview')
     const restoredInspection = await running.owner.cmd('customer.hubPreview', { customerId: customer.id })
     assert.deepEqual(restoredInspection, inspection, 'COMM-006 reconstructs only the permitted projection under a new current Owner session')
+    assert.deepEqual(await running.owner.cmd('customer.hubLink', hubPayload, hubCommandId), {
+      customerId: customer.id, id: customerHub.id, expiresAt: customerHub.expiresAt,
+    }, 'COMM-006 preserves the original issuance outcome without the bearer')
+    assert.deepEqual((await running.owner.get('/api/glove/state')).customerHubLinks, [], 'COMM-006 restores no active links')
+    assert.equal((await openHub(running, customerHub)).status, 404, 'COMM-006 restore does not reactivate customer hub credentials')
+    const restoredHub = await running.owner.cmd('customer.hubLink', { customerId: customer.id })
+    const freshHub = await openHub(running, restoredHub)
+    assert.equal(freshHub.status, 200)
+    assert.deepEqual((await freshHub.json()).quotes, inspection.quotes, 'COMM-006 a fresh link sees the restored customer quotes')
     assert.ok(Object.values(restoredInspection.actions).every(value => value === false), 'restore creates no customer action authority')
     const oldTokenInspection = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'customer.hubPreview', payload: { customerId: customer.id } }, '', { authorization: `Bearer ${previewToken.token}` })
     assert.equal(oldTokenInspection.status, 403, 'restore imports no token authority')
@@ -966,6 +1054,12 @@ try {
       else assert.match(payment.checkoutUrl, /^https:\/\/checkout\.stripe\.com\//)
       checkoutCases.push({ invoice, payment, commandId, payload })
     }
+    const service = await payOwner.cmd('service.save', { code: 'PORTABLE-TUNE', name: 'Portable tune-up', unitPrice: '120.00' })
+    const plan = await payOwner.cmd('plan.save', { name: 'Portable maintenance', price: '240.00', termMonths: 12, includedVisits: 2, visitServiceId: service.id })
+    const invoice = checkoutCases[0].invoice
+    const acceptance = { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted: true }
+    const acceptanceId = randomUUID()
+    const enrollment = await payOwner.cmd('agreement.enrollCheckout', acceptance, acceptanceId)
     const postSettlement = async (checkout, secret = 'synthetic-glove-82') => {
       const at = Date.parse('2025-03-01T12:00:00Z') / 1000
       const body = { id: `synthetic-glove-event-${checkout.paymentId}`, created: at, type: checkout.intent.status === 'succeeded' ? 'payment_intent.succeeded' : 'payment_intent.processing', data: { object: checkout.intent } }
@@ -1027,6 +1121,13 @@ try {
     assert.equal((await running.request('/api/glove/state', 'GET', undefined, payOwner.cookie)).status, 401)
     assert.equal(await providerPosts(), 0, 'import and setup do not charge')
     const payAfter = await restoredOwner.get('/api/glove/export')
+    const exportedAgreement = payBefore.agreements.find(a => a.id === enrollment.id)
+    assert.deepEqual(exportedAgreement, enrollment, 'PLAN-002 the business export carries the entire accepted agreement')
+    assert.deepEqual(payAfter.agreements.find(a => a.id === enrollment.id), exportedAgreement, 'PLAN-002 restore keeps every agreement field')
+    assert.deepEqual(payAfter.invoices.find(i => i.id === enrollment.invoiceId), payBefore.invoices.find(i => i.id === invoice.id))
+    assert.equal(payAfter.sites.find(s => s.id === enrollment.siteId).id, paySite.id)
+    assert.deepEqual(await restoredOwner.cmd('agreement.enrollCheckout', acceptance, acceptanceId), enrollment, 'PLAN-002 restore keeps the saved checkout outcome')
+    assert.deepEqual(await restoredOwner.cmd('agreement.enrollCheckout', acceptance), enrollment, 'PLAN-002 a new submission after restore keeps the original agreement')
     assert.deepEqual(payAfter.jobs.find(j => j.id === payJob.id).series.billing.autopayHistory, payHistory)
     assert.deepEqual(payAfter.payments.find(p => p.id === pending.id), payBefore.payments.find(p => p.id === pending.id))
     assert.deepEqual(payAfter.timeline, payBefore.timeline, 'attributable permission and provider history survive')

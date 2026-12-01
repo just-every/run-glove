@@ -40,6 +40,8 @@ export const permissions: Record<string, Role[]> = {
   'payment.autopayRevoke': ['owner'],
   'payment.autopayCharge': ['owner'],
   'customer.hubPreview': ['owner'],
+  'customer.hubLink': ['owner'],
+  'customer.hubLinkRevoke': ['owner'],
   'payment.savedCardRegister': ['owner'],
   'payment.savedCardRevoke': ['owner'],
   'payment.savedCardCharge': ['owner', 'office'],
@@ -184,10 +186,14 @@ export const permissions: Record<string, Role[]> = {
   'plan.save': ['owner'],
   'agreement.prepare': ['agent', 'owner', 'dispatcher'],
   'agreement.sell': desk,
+  'agreement.enrollCheckout': ['owner', 'office'],
   'agreement.end': desk,
+  'agreement.renewalRecord': desk,
+  'agreement.renewalCancel': desk,
   // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: the desk records a customer's explicit decline of one included visit.
   'agreement.decline': desk,
   'booking.offer': ['owner'],
+  'service.onlineBooking': ['owner'],
   'agreement.offer': desk,
   'agreement.offerRevoke': desk,
   'agreement.offerSent': desk,
@@ -216,6 +222,7 @@ export const permissions: Record<string, Role[]> = {
   // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: Office books only jobs under a real agreement (checked in dispatch.ts).
   'visit.book': ['owner', 'dispatcher', 'office'],
   'visit.change': ['owner', 'dispatcher'],
+  'visit.recordAccess': ['owner', 'dispatcher'],
   // BOOK-006: an assessment visit on a request is booked like any visit.
   'assessment.book': ['owner', 'dispatcher'],
   // PLAN-001, PLAN-006: recurring jobs are booked like visits.
@@ -279,27 +286,36 @@ const reads: Record<Door, Role[]> = { state: all, export: ['owner', 'office'], f
 // technician's field capture, plus "reports.read" (job costs, margins and
 // reports) and "export.read" (business export and invoice CSVs). Every custom
 // role reads the desk's records and files, like a Viewer.
-const ownerOnly = new Set(['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'invoice.fieldConfigure', 'booking.offer', 'review.configure', 'review.consent', 'review.request', 'location.delegate', 'location.fleetConnect', 'location.fleetRead', 'calendar.connect', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'series.billing', 'lead.connect', 'maps.connect', 'technician.zones', 'document.template', 'document.photo', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'companycam.connect', 'companycam.reconcile', 'marketing.connect', 'model.connect', 'role.set', 'role.save', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo', 'technician.calendar', 'push.setup', 'visit.agree', 'crew.save', 'payroll.settings', 'timesheet.approve', 'plan.save'])
+const ownerOnly = new Set(['service.onlineBooking', 'voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'invoice.fieldConfigure', 'booking.offer', 'review.configure', 'review.consent', 'review.request', 'location.delegate', 'location.fleetConnect', 'location.fleetRead', 'calendar.connect', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'series.billing', 'lead.connect', 'maps.connect', 'technician.zones', 'document.template', 'document.photo', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'companycam.connect', 'companycam.reconcile', 'marketing.connect', 'model.connect', 'role.set', 'role.save', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo', 'technician.calendar', 'push.setup', 'visit.agree', 'crew.save', 'payroll.settings', 'timesheet.approve', 'plan.save'])
 const fieldOnly = new Set(['invoice.fieldPrepare', 'location.consent', 'location.phone', 'fieldQuote.draft', 'visit.arrive', 'visit.capture', 'visit.complete', 'nameplate.read', 'nameplate.confirm', 'nameplate.discard', 'clock.in', 'clock.out', 'timer.start', 'timer.stop', 'push.subscribe', 'push.unsubscribe'])
 // First saved-card and inbox slices authorize named signed-in desk people only.
-const personOnly = new Set(['reconciliation.decide', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'payment.savedCardCharge', 'sms.reply', 'sms.thread', 'sms.assign', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview', 'visit.onMyWay'])
+const personOnly = new Set(['reconciliation.decide', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'payment.savedCardCharge', 'sms.reply', 'sms.thread', 'sms.assign', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview', 'visit.onMyWay'])
+ownerOnly.add('template.save')
 export const grantable = [...Object.keys(permissions).filter(t => t !== 'invoice.prepareBatch' && !ownerOnly.has(t) && !fieldOnly.has(t) && !personOnly.has(t)), 'reports.read', 'export.read']
 
-const branchReadOnly = new Set(['calendar.connect', 'invoice.fieldConfigure', 'booking.offer', 'location.fleetConnect', 'location.fleetRead', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'lead.connect', 'maps.connect', 'document.template', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'payroll.settings', 'plan.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'role.set', 'role.save', 'service.save', 'form.save', 'field.save', 'template.save', 'manual.save', 'pricebook.category', 'pricebook.adjust', 'pricebook.import', 'marketing.connect', 'model.connect', 'push.setup', 'companycam.connect', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo'])
+const branchReadOnly = new Set(['service.onlineBooking', 'calendar.connect', 'invoice.fieldConfigure', 'booking.offer', 'location.fleetConnect', 'location.fleetRead', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'lead.connect', 'maps.connect', 'document.template', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'payroll.settings', 'plan.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'role.set', 'role.save', 'service.save', 'form.save', 'field.save', 'template.save', 'manual.save', 'pricebook.category', 'pricebook.adjust', 'pricebook.import', 'marketing.connect', 'model.connect', 'push.setup', 'companycam.connect', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo'])
 
-for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
+for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
   ownerOnly.add(type)
   branchReadOnly.add(type)
 }
 fieldOnly.add('visit.onMyWay')
 fieldOnly.add('technician.portrait')
 
-const holds = (actor: Actor, type: string) => !(actor.branch && branchReadOnly.has(type)) && (actor.custom ? actor.custom.permissions.includes(type === 'invoice.prepareBatch' ? 'invoice.prepare' : type) : permissions[type].includes(actor.role as Role))
+const holds = (actor: Actor, type: string) => {
+  if (actor.branch && branchReadOnly.has(type)) return false
+  // Old custom roles may still carry the formerly grantable template permission.
+  if (type === 'template.save') return actor.role === 'owner' && !!actor.sessionId && !actor.token
+  return actor.custom ? actor.custom.permissions.includes(type === 'invoice.prepareBatch' ? 'invoice.prepare' : type) : permissions[type].includes(actor.role as Role)
+}
 
 export const customerPreviewAuthorityMessage = 'An Owner without branch limits must sign in to inspect this customer preview'
 
 export function allow(actor: Actor, type: string) {
+  if ((type === 'agreement.renewalRecord' || type === 'agreement.renewalCancel') && (!actor.sessionId || actor.token || actor.agentDoor)) fail('FORBIDDEN', 'A signed-in staff member records renewal decisions.', null, 403)
+  if (type === 'agreement.enrollCheckout' && !actor.sessionId) fail('FORBIDDEN', 'Sign in to record a customer’s plan acceptance.', null, 403)
   if (type === 'customer.hubPreview' && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', customerPreviewAuthorityMessage, null, 403)
+  if ((type === 'customer.hubLink' || type === 'customer.hubLinkRevoke') && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'An Owner without branch limits must sign in to manage customer hub links.', null, 403)
   if (['payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge'].includes(type) && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'Owner access required', null, 403)
   if (actor.token && tokenNever.has(type)) fail('FORBIDDEN', 'Integration tokens never manage tokens, roles, grants, branch limits or keys.', { type }, 403)
   if (actor.branch && branchReadOnly.has(type)) fail('FORBIDDEN', 'A branch-limited person changes only their branch’s records.', null, 403)
@@ -339,6 +355,7 @@ export async function withRole(db: D1Database, base: Omit<Actor, 'role'>, role: 
 
 /** Scalar SQL: this exact session is live, the operator still holds the actor's role, and a custom role's permissions are unchanged. */
 export function authority(actor: Actor) {
+  if (actor.agreementRenewalRun) return { sql: "EXISTS(SELECT 1 FROM glove_records WHERE kind='business')", params: [] }
   if (actor.xeroProvider) return { sql: 'EXISTS(SELECT 1 FROM glove_xero_operations WHERE id=?)', params: [actor.xeroProvider] as unknown[] }
   if (actor.qboProvider) return { sql: 'EXISTS(SELECT 1 FROM glove_qbo_operations WHERE id=?)', params: [actor.qboProvider] as unknown[] }
   if (actor.paymentProvider) return { sql: `EXISTS(SELECT 1 FROM glove_records WHERE kind='business' AND json_extract(data,'$.stripe.connectionId')=?) AND EXISTS(SELECT 1 FROM glove_provider_keys WHERE provider='stripe-webhook')`, params: [actor.paymentProvider] as unknown[] }
@@ -354,9 +371,9 @@ export function authority(actor: Actor) {
     params: [actor.id, actor.operatorVersion, actor.id, actor.id, actor.id, actor.branchRevision ?? 0, actor.websiteIntake.configId, actor.id] as unknown[],
   }
   // PLAN-005, PLAN-012, PLAN-013: an explicit owner billing rule delegates only its due draft /
-  // fixed approval pass. The scheduler builds this actor internally and fences
-  // the owner's live role, branch limit and the full installation snapshot.
-  if (actor.billingRun || actor.reminderRun) return {
+  // fixed approval pass. Online booking delegates only the selected public
+  // service. Commit fences the owner's live role, branch limit and the full snapshot.
+  if (actor.billingRun || actor.reminderRun || actor.onlineBooking) return {
     sql: `EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND status='active') AND ${roleSql('?')}='owner' AND COALESCE((SELECT version FROM glove_records WHERE kind='branchAccess' AND id=?),0)=?`,
     params: [actor.id, actor.operatorVersion, actor.id, actor.id, actor.id, actor.branchRevision ?? 0] as unknown[],
   }

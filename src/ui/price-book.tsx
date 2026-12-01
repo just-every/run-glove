@@ -3,6 +3,7 @@ import type { Glove, Rec, Run } from './api'
 import { Badge, Empty, Field, Problem, money, useAction } from './controls'
 import { can } from './roles'
 import { shrink } from './photos'
+import { QuoteTemplates } from './quote-templates'
 
 // MONEY-003, MONEY-006 on the Team screen: services, materials and flat-rate tasks with
 // their cost, fixed or category-markup price, supplier part numbers, the
@@ -26,9 +27,39 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
       <td data-label="Inside or checklist">{x.components?.length ? x.components.map((c: Rec) => `${code(c.serviceId)} × ${c.quantity}`).join(', ') : x.checklist.length ? `${x.checklist.length} checklist items` : '—'}</td>
     </tr>)}</tbody></table>}
     {owner && <ItemForm s={s} run={run} categories={categories} />}
+    {can(s.actor, 'service.onlineBooking') && <OnlineBooking services={s.services} run={run} />}
     {owner && <Categories run={run} categories={categories} />}
     {can(s.actor, 'pricebook.import') && <ImportCsv run={run} />}
+    {can(s.actor, 'template.save') && <QuoteTemplates s={s} run={run} />}
   </section>
+}
+
+function OnlineBooking({ services, run }: { services: Rec[]; run: Run }) {
+  const [id, setId] = useState('')
+  const eligible = services.filter(service => !service.archived && (service.kind ?? 'service') === 'service' && (!service.deposit || service.onlineBookingBy))
+  const selected = eligible.find(service => service.id === id)
+  if (!eligible.length) return null
+  return <div>
+    <h3>Online booking</h3>
+    <p>Publish individual services for instant booking without a deposit. Share the <a href="/book" target="_blank" rel="noopener noreferrer">public booking page</a> with customers.</p>
+    <Field label="Service to configure">{p => <select {...p} value={id} onChange={e => setId(e.target.value)}>
+      <option value="">Choose a service</option>
+      {eligible.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
+    </select>}</Field>
+    {selected && <OnlineBookingSettings key={`${selected.id}-${selected.version}`} service={selected} run={run} />}
+  </div>
+}
+
+function OnlineBookingSettings({ service, run }: { service: Rec; run: Run }) {
+  const [enabled, setEnabled] = useState(!!service.onlineBookingBy)
+  const [minutes, setMinutes] = useState(String(service.onlineBookingDuration ?? 60))
+  const { act, error } = useAction()
+  return <form onSubmit={e => { e.preventDefault(); void act(run('service.onlineBooking', { id: service.id, version: service.version, enabled, durationMinutes: Number(minutes) })) }}>
+    <label className="check-line"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Publish online without a deposit</label>
+    {service.deposit && <p>This service currently requires a deposit.</p>}
+    {enabled && !service.deposit && <Field label="Visit length in minutes">{p => <input {...p} type="number" min={15} max={480} step={1} required value={minutes} onChange={e => setMinutes(e.target.value)} />}</Field>}
+    <Problem error={error} /><button type="submit" disabled={enabled && !!service.deposit}>Save online booking settings</button>
+  </form>
 }
 
 function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[] }) {

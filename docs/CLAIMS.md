@@ -28,8 +28,8 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 20 | Thursday 10:05 am · Payments: card, tap to pay, ACH or financing on site | `PAY-002` partial; `PAY-017` partial; `PAY-018` partial; `PAY-019` partial; `PAY-020` partial; `PAY-003` missing; `PAY-006` partial; `PAY-024` partial | partial |
 | 21 | Each payment lands in QuickBooks Online | `LEDGER-001` partial; `LEDGER-005` partial; `LEDGER-006` partial; `LEDGER-007` missing | partial |
 | 22 | The job shows its real margin: job costing for #4417 + #4418, estimate against actual | `COST-004` partial | partial |
-| 23 | Review request · goes out 6:00 pm | `COMM-008` partial; `COMM-026` partial; `COMM-027` partial | partial |
-| 24 | Next 12 months · Maintenance plans: Comfort Club at $19/mo, 2 visits a year, 1 visit left, billed monthly, renews | `PLAN-002` done; `PLAN-003` missing | partial |
+| 23 | Review request · goes out 5:00 pm | `COMM-008` partial; `COMM-026` partial; `COMM-027` partial | partial |
+| 24 | Next 12 months · Maintenance plans: Comfort Club at $19/mo, 2 visits a year, 1 visit left, billed monthly, renews | `PLAN-002` done; `PLAN-003` partial | partial |
 | 25 | A declined card fixed by an update link | `PAY-008` partial; `PAY-027` partial; `PAY-028` partial; `PAY-029` partial; `PAY-030` partial | partial |
 | 26 | Moving in: customers, jobs, quotes, recurring jobs and open balances from a source system in one import | `MOVE-001` partial; `MOVE-007` partial | partial |
 | 27 | Onto your office computer or your own server | `DATA-004` partial; `DATA-003` partial | partial |

@@ -12,6 +12,8 @@ Each service has a code, a name, a unit, a price before tax and whether the 10% 
 
 A technician is the name shown on the dispatch board. Link each one to the person they sign in as, so their phone shows their visits. A technician moved in from ServiceM8 starts unlinked.
 
+Under **Field pricing**, the owner can allow the technician's linked sign-in to draft quotes and change orders online. Set the minimum and maximum unit prices as whole percentages of the price-book price. Uncheck **Allow online field pricing** and save to withdraw access.
+
 ## People and roles
 
 Invite someone with their name, email and role. Each person holds exactly one role, and nobody can change their own. The installation's owner is always Owner.
@@ -21,7 +23,7 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 | Owner | Everything at the desk: business settings, price book, technicians, roles, move-in, approvals and invoices |
 | Dispatcher | Customers and sites, requests, quotes (draft, approve the price, record sent and the answer), jobs, booking and changing visits, reviewing conflicts and late evidence, deciding agent proposals |
 | Office | Customers and sites, requests, recording a quote as sent, preparing, approving, exporting and correcting invoices |
-| Technician | Their own visits: arrival, checklist, notes, photos, materials and completion; never prices |
+| Technician | Their own visits, including arrival, checklist, notes, photos, materials and completion. With an owner grant, they can draft field quotes online for desk approval. |
 | Agent | Reads the desk's records and prepares requests, quote drafts, dispatch proposals and invoice drafts |
 | Viewer | Reads the desk's records |
 

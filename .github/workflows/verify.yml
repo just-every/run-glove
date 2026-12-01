@@ -3,7 +3,6 @@ name: Verify
 on:
   push:
     branches: ['**']
-  pull_request:
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -18,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: seed-verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: seed-verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -81,6 +80,8 @@ jobs:
           path: ${{ runner.temp }}/pnpm-store
           key: seed-ubuntu24-build-store-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
       - run: pnpm install --frozen-lockfile
+      - name: Check the test budget
+        run: node tests/inventory.mjs
       - name: Build the production application once
         run: pnpm run build
       - name: Archive this run's production build

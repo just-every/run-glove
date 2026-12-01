@@ -26,6 +26,10 @@ export function connection(s: State): Row {
   return business(s).mail ?? fail('MAIL', 'The owner connects customer email (SendGrid, Resend, Postmark or Amazon SES) first.')
 }
 
+export async function customerMailConnected(db: D1Database, s: State) {
+  return !!s.business[0]?.mail && !!await db.prepare("SELECT 1 FROM glove_provider_keys WHERE provider='mail'").first()
+}
+
 export function requireOutboundMail(c: Context) {
   if (c.mailOff) fail('mail_off', 'Outbound email is disabled for this installation.', null, 503)
 }
@@ -42,20 +46,29 @@ export function queueEmail(c: Context, m: Email): Row {
   const mail = outboundMailConnection(c)
   const row = put(c.s, 'messages', { id: newId(), version: 1, createdAt: c.now, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, customerId: m.customerId, jobId: m.jobId, to: m.to, subject: m.subject, provider: mail.provider, from: mail.fromEmail, by: { id: c.actor.id, name: c.actor.name, role: c.actor.role } })
   ;(c.mail ??= []).push({ messageId: row.id, to: m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}) })
-  event(c, { jobId: m.jobId, subjectKind: 'message', subjectId: row.id, kind: 'email.queued', summary: `${c.actor.name} emailed ${m.label} to ${m.to} through ${providerName(mail.provider)}; delivery is not yet reported`, data: { messageId: row.id, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, to: m.to, provider: mail.provider } })
+  event(c, { jobId: m.jobId, subjectKind: 'message', subjectId: row.id, kind: 'email.queued', summary: `${c.actor.name} queued ${m.label} for ${m.to} through ${providerName(mail.provider)}; delivery is not yet reported`, data: { messageId: row.id, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, to: m.to, provider: mail.provider } })
   return row
 }
 
 const sentSummary: Record<string, string> = { accepted: 'accepted the email; delivery is not yet reported', rejected: 'refused the email', rate_limited: 'is limiting sends and did not take the email', uncertain: 'did not confirm the email', development: 'suppressed the email (development mode)' }
 
 /** After the command commits: one attempt per queued email, its answer recorded as a provider fact. No retry. */
-export async function deliverMail(db: D1Database, c: Context) {
+export async function deliverMail(db: D1Database, c: Context, maySend?: (row: Row) => Promise<boolean>) {
   if (c.mailOff || !c.mail?.length) return
   const mail = c.s.business[0]?.mail
   const key = mail && (await db.prepare("SELECT value FROM glove_provider_keys WHERE provider='mail'").first<{ value: string }>())?.value
   const office = c.s.business[0]?.email
   for (const m of c.mail) {
     const row = c.s.messages.find(x => x.id === m.messageId)
+    if (row && maySend && !await maySend(row)) {
+      await providerEvent(db, {
+        id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: 'Glove', system: true, jobId: row?.jobId,
+        subjectKind: 'message', subjectId: m.messageId, recipientGuard: m.to, kind: 'email.suppressed',
+        summary: 'Glove stopped the reserved review email before contacting the provider because current eligibility could not be confirmed',
+        data: { messageId: m.messageId, status: 'suppressed' },
+      }).run()
+      continue
+    }
     let status = 'rejected', providerMessageId: string | null = null, code: string | null = null
     if (!mail || !key) code = 'not_connected'
     else {
@@ -65,7 +78,7 @@ export async function deliverMail(db: D1Database, c: Context) {
         status = result.status; providerMessageId = result.providerMessageId ?? null; code = result.code ?? null
       } catch (error) { code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : 'invalid_message' }
     }
-    await providerEvent(db, { id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: providerName(mail?.provider), jobId: row?.jobId ?? null, subjectKind: 'message', subjectId: m.messageId, ...(c.actor.reminderRun ? { recipientGuard: m.to } : {}), kind: `email.${status}`, summary: `${providerName(mail?.provider)} ${sentSummary[status] ?? 'answered'} (to ${m.to})${providerMessageId ? `. Provider reference: ${providerMessageId}.` : ''}`, data: { messageId: m.messageId, provider: mail?.provider ?? null, providerMessageId, status, code } }).run()
+    await providerEvent(db, { id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: providerName(mail?.provider), jobId: row?.jobId ?? null, subjectKind: 'message', subjectId: m.messageId, ...(c.actor.reminderRun || row?.kind === 'reviewRequest' ? { recipientGuard: m.to } : {}), kind: `email.${status}`, summary: `${providerName(mail?.provider)} ${sentSummary[status] ?? 'answered'} (to ${m.to})${providerMessageId ? `. Provider reference: ${providerMessageId}.` : ''}`, data: { messageId: m.messageId, provider: mail?.provider ?? null, providerMessageId, status, code } }).run()
   }
 }
 
@@ -74,7 +87,7 @@ export type MailState = { status: string; at: string; text: string; next: string
 
 /** Each subject's provider facts folded in Base's terminal-state order (messages, and the owner's morning brief). */
 export async function foldedFacts(db: D1Database, subjectKind: 'message' | 'brief') {
-  const facts = (await db.prepare("SELECT subject_id AS id,kind,at,data FROM glove_events WHERE subject_kind=? AND actor_role='provider' AND kind LIKE 'email.%' AND kind<>'email.queued' ORDER BY sequence").bind(subjectKind).all<{ id: string; kind: string; at: string; data: string }>()).results
+  const facts = (await db.prepare("SELECT subject_id AS id,kind,at,data FROM glove_events WHERE subject_kind=? AND (actor_role='provider' OR (actor_role='system' AND kind='email.suppressed')) AND kind LIKE 'email.%' AND kind<>'email.queued' ORDER BY sequence").bind(subjectKind).all<{ id: string; kind: string; at: string; data: string }>()).results
   const folded = new Map<string, { status: string; terminal: boolean; ms: number; at: string; providerMessageId: string | null }>()
   for (const f of facts) {
     const data = JSON.parse(f.data ?? '{}'), status = f.kind.replace(/^email\./, ''), at = data.occurredAt ?? f.at
@@ -115,6 +128,7 @@ export function label(status: string, m: Row) {
     rate_limited: [`Not sent: ${p} is limiting sends`, again ?? 'Send again in a few minutes.'],
     uncertain: [`Outcome unknown: ${p} did not confirm it`, again ?? `Check ${p}'s activity before sending again.`],
     development: ['Not sent: suppressed in development', again ?? null],
+    suppressed: ['Not sent: Glove could not confirm current eligibility', null],
   }
   const [text, next] = texts[status] ?? [`${p} reported ${status}`, null]
   const reviewNext = m.kind === 'reviewRequest' && next ? (status === 'complained' ? next + ' ' : status === 'uncertain' ? `Check ${p}'s activity; the outcome remains unknown. ` : '') + 'This attempt used the customer review period. Glove will not retry; wait until the period ends and check current permission before explicitly requesting another review.' : next

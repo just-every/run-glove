@@ -4,7 +4,7 @@ import '../../styles/sections/payments.css'
 
 // Page 07 of page-s1: Thursday 10:05 am, the install's balance paid by tap to pay (PAY-003) and synced to QuickBooks
 // Online (LEDGER-001); job costing for both visits, estimate against actual (COST-004); the review request (COMM-008).
-const LABEL = `Invoice ${INVOICE.number} for Ellen Brooks: ${INVOICE.lines.map(([what, amount]) => `${what} ${amount}`).join(', ')}; balance ${INVOICE.balance}, paid ${INVOICE.balance} by tap to pay at 10:05 am, synced to QuickBooks Online at 10:06 am. Job costing for #4417 and #4418, estimate then actual: ${COSTING.map(([row, est, act]) => `${row} ${est} and ${act}`).join('; ')}. Review request goes out at 6:00 pm.`
+const LABEL = `Invoice ${INVOICE.number} for Ellen Brooks: ${INVOICE.lines.map(([what, amount]) => `${what} ${amount}`).join(', ')}; balance ${INVOICE.balance}, paid ${INVOICE.balance} by tap to pay at 10:05 am, synced to QuickBooks Online at 10:06 am. Job costing for #4417 and #4418, estimate then actual: ${COSTING.map(([row, est, act]) => `${row} ${est} and ${act}`).join('; ')}. Review request goes out at 5:00 pm.`
 
 export function Payments() {
   return <Section id="payments" className="payments">
@@ -23,7 +23,7 @@ export function Payments() {
         <table><thead><tr><th /><th>Estimate</th><th>Actual</th></tr></thead>
           <tbody>{COSTING.map(([row, est, act]) => <tr key={row}><th>{row}</th><td>{est}</td><td>{act}</td></tr>)}</tbody></table>
       </div>
-      <div className="card pay-review"><Chip name="mail" tone="red" size="lg" /><p><Groups parts={[<b>Review request</b>, 'goes out 6:00 pm']} /></p></div>
+      <div className="card pay-review"><Chip name="mail" tone="red" size="lg" /><p><Groups parts={[<b>Review request</b>, 'goes out 5:00 pm']} /></p></div>
     </Drawing>
   </Section>
 }

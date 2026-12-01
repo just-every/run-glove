@@ -1,16 +1,17 @@
 import { IconButton } from './icon-button'
 import { RouteOptimization } from './route-optimization'
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { byId, dateLabel, shiftDate, timeRange, today, type Glove, type Rec, type Run } from './api'
+import { byId, dateLabel, shiftDate, timeRange, today, type Failure, type Glove, type Rec, type Run } from './api'
 import { BranchChoice } from './branches'
-import { Empty, Problem, useAction, type Tone } from './controls'
+import { Empty, Problem, type Tone } from './controls'
 import { can } from './roles'
 import { Glyph } from './glyphs'
-import { DayBoard, WeekBoard, MonthBoard, jobTypes, minutes, hhmm, moved, monthDays, shiftMonth, weekStart, type BoardProps, type Drag, type Slot, type View } from './dispatch-board'
-import { AgentStrip, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed } from './dispatch-cards'
+import { DayBoard, WeekBoard, MonthBoard, jobTypes, minutes, hhmm, moved, monthDays, shiftMonth, weekStart, type BoardProps, type Drag, type DropTarget, type Slot, type View } from './dispatch-board'
+import { AgentStrip, BackorderWatch, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed } from './dispatch-cards'
 import { DueVisits } from './due-visits'
 import { VisitPanel } from './visit-panel'
 import { DispatchMap } from './dispatch-map'
+import { ReadyForTomorrow } from './dispatch-readiness'
 
 // The dispatcher's board (dispatch-board.tsx: day, week and month, drag and
 // keyboard moves): the agent's strip across the top, accepted work and
@@ -43,27 +44,29 @@ function useNow(zone: string) {
 }
 
 export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; date: string; setDate: (d: string) => void }) {
-  const [branchId, setBranchId] = useState('')
+  const [chosenBranch, setBranchId] = useState('')
+  const branchId = full.actor.branch ? full.actor.branch.id ?? '' : chosenBranch
   const s = full.branches.length ? { ...full, technicians: full.technicians.filter(t => (t.branchId ?? '') === branchId), visits: full.visits.filter(v => (full.jobs.find(j => j.id === v.jobId)?.branchId ?? '') === branchId), jobs: full.jobs.filter(j => (j.branchId ?? '') === branchId), quotes: full.quotes.filter(q => (q.branchId ?? '') === branchId), crews: (full.crews ?? []).filter(c => c.memberIds.every((id: string) => full.technicians.some(t => t.id === id && (t.branchId ?? '') === branchId))) } : full
   const zone = full.branches.find(b => b.id === branchId)?.timezone ?? s.business[0]?.timezone ?? 'America/Chicago'
   const [selected, setSelected] = useState<string | null>(null)
   const [booking, setBooking] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
+  const [reviewError, setReviewError] = useState<Failure | null>(null)
+  const [dropError, setDropError] = useState<Failure | null>(null)
   const [view, setView] = useState<View>('day')
   const [colorBy, setColorBy] = useState<'status' | 'type'>('status')
-  const [monthTech, setMonthTech] = useState('')
+  const [monthRow, setMonthRow] = useState('')
   // DISP-007, DISP-013, DISP-014: the board by crew shows one row per crew and one chip per crew visit, moved as one.
   const [byCrew, setByCrew] = useState(false)
   const [proposed, setProposed] = useState<Proposed | null>(null)
   const [keyed, setKeyed] = useState<{ visitId: string; slot: Slot } | null>(null)
   const [focusProposal, setFocusProposal] = useState<string | null>(null)
-  const review = useAction()
   const clock = useNow(zone), isToday = date === today(zone)
   const day = s.visits.filter(v => v.local.date === date && v.status !== 'cancelled')
   // Inactive technicians still show where they have visits in the shown range.
   const range = view === 'day' ? [date, date] : view === 'week' ? [weekStart(date), shiftDate(weekStart(date), 6)] : [monthDays(date)[0], monthDays(date).at(-1)!]
   const technicians = s.technicians.filter(t => t.active || s.visits.some(v => v.technicianId === t.id && v.status !== 'cancelled' && v.local.date >= range[0] && v.local.date <= range[1]))
-  const proposals = s.proposals.filter(p => p.status === 'pending')
+  const proposals = s.proposals.filter(p => p.status === 'pending' && s.jobs.some(j => j.id === p.jobId))
   const planned = proposals.filter(p => p.plan.date === date)
   // One column per hour: 7 AM to 6 PM by default, wider when a visit or a proposal falls outside.
   const spans = [...day.map(v => [minutes(v.local.start), minutes(v.local.end)]), ...planned.map(p => [minutes(p.plan.start), minutes(p.plan.end)])]
@@ -80,12 +83,25 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   /** Send a booking or change; a conflict answer opens the review card instead of failing. */
   async function attempt(type: string, payload: Record<string, unknown>, label: string, done: () => void) {
     const outcome = await run(type, payload)
-    if (!outcome.ok && outcome.error.code === 'CONFLICT_REVIEW') { setPending({ type, payload, conflicts: outcome.error.details.conflicts, label }); return outcome }
+    if (!outcome.ok && outcome.error.code === 'CONFLICT_REVIEW') {
+      setReviewError(null)
+      setPending({ type, payload, conflicts: outcome.error.details.conflicts, label })
+      return outcome
+    }
     if (outcome.ok) done()
     return outcome
   }
 
-  const describe = (x: Slot) => `${byId(s.technicians, x.technicianId)?.name}, ${dateLabel(x.date, 'short')} ${timeRange(x.start, x.end)}`
+  async function confirm(change: Pending) {
+    const outcome = await attempt(change.type, { ...change.payload, acknowledge: change.conflicts.map(c => c.code) }, change.label, () => {
+      setPending(current => current === change ? null : current)
+      setBooking(null)
+    })
+    if (!outcome.ok && outcome.error.code !== 'CONFLICT_REVIEW') setReviewError(outcome.error)
+  }
+
+  const when = (x: Pick<Slot, 'date' | 'start' | 'end'>) => `${dateLabel(x.date, 'short')} ${timeRange(x.start, x.end)}`
+  const describe = (x: Slot) => `${byId(s.technicians, x.technicianId)?.name}, ${when(x)}`
   /** A dropped or keyed change waits for its reason (GLOVE-07); a dropped job books at once. */
   function propose(shown: Rec, chosen: Slot) {
     const v = byId(s.visits, shown.id) ?? shown, slot = byCrew && v.crew ? { ...chosen, technicianId: v.technicianId } : chosen
@@ -93,13 +109,25 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     setProposed({ visit: v, slot, label: `${byId(s.jobs, v.jobId)?.number}: ${describe({ technicianId: v.technicianId, date: v.local.date, start: v.local.start, end: v.local.end })} → ${describe(slot)}` })
     setSelected(null); setBooking(null)
   }
-  function drop(drag: Drag, at: { technicianId: string | null; date: string; minute: number | null }) {
+  function drop(drag: Drag, at: DropTarget) {
     if (drag.kind === 'job') {
-      const technicianId = at.technicianId ?? s.technicians.find(t => t.active)?.id
-      if (!canBook || !technicianId) return
-      const begin = at.minute ?? 9 * 60, job = byId(s.jobs, drag.id)
-      const slot = { technicianId, date: at.date, start: hhmm(begin), end: hhmm(Math.min(begin + 60, 24 * 60 - 1)) }
-      void attempt('visit.book', { jobId: drag.id, ...slot, reason: 'Booked on the dispatch board' }, `Booking ${job?.number} for ${describe(slot)}`, () => {})
+      const job = byId(unbooked, drag.id)
+      if (!canBook || !job) return
+      const assignee = crewView ? byId(s.crews ?? [], at.rowId)
+        : at.rowId ? byId(s.technicians, at.rowId) : s.technicians.find(t => t.active)
+      if (!assignee) {
+        if (crewView) setDropError({ code: 'CREW_REQUIRED', message: 'Choose a crew above the month calendar, then drop the job on a day.' })
+        return
+      }
+      const assignment = crewView ? { crewId: assignee.id } : { technicianId: assignee.id }
+      const name = crewView ? `crew ${assignee.name}` : assignee.name
+      const begin = at.minute ?? 9 * 60
+      const slot = { date: at.date, start: hhmm(begin), end: hhmm(Math.min(begin + 60, 24 * 60 - 1)) }
+      setDropError(null)
+      void attempt('visit.book', { jobId: job.id, ...assignment, ...slot, reason: 'Booked on the dispatch board' }, `Booking ${job.number} for ${name}, ${when(slot)}`, () => setBooking(null))
+        .then(outcome => {
+          if (!outcome.ok && outcome.error.code !== 'CONFLICT_REVIEW') setDropError(outcome.error)
+        })
       return
     }
     const v = byId(s.visits, drag.id)
@@ -108,7 +136,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     if (drag.kind === 'resize') { if (at.minute !== null && at.minute > minutes(v.local.start)) propose(v, { technicianId: v.technicianId, date: v.local.date, start: v.local.start, end: hhmm(Math.min(at.minute, 24 * 60 - 1)) }); return }
     const begin = at.minute ?? minutes(v.local.start)
     if (begin + length >= 24 * 60) return
-    propose(v, { technicianId: at.technicianId ?? v.technicianId, date: at.date, start: hhmm(begin), end: hhmm(begin + length) })
+    propose(v, { technicianId: at.rowId ?? v.technicianId, date: at.date, start: hhmm(begin), end: hhmm(begin + length) })
   }
   function keyDown(v: Rec, e: KeyboardEvent) {
     if (!canMove || !['booked', 'arrived'].includes(v.status)) return
@@ -131,6 +159,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   // One chip per crew visit: its first member's visit, shown on the crew's row.
   const crewVisits = s.visits.filter((v, i, all) => v.crew && v.status !== 'cancelled' && all.findIndex(o => o.crew?.groupId === v.crew.groupId && o.status !== 'cancelled') === i).map(v => ({ ...v, technicianId: v.crew.crewId }))
   const board: BoardProps = { s: crewView ? { ...s, visits: crewVisits, technicians: [...s.technicians, ...crewRows] } : s, view, date, technicians: crewView ? crewRows : technicians, rowLabel: crewView ? 'Crew' : 'Technician', colorBy, selected, keyed, select: id => { setSelected(id); setBooking(null) }, drop, keyDown, tone }
+  const monthTarget = byId(board.technicians, monthRow)?.id ?? ''
   const step = (n: number) => setDate(view === 'day' ? shiftDate(date, n) : view === 'week' ? shiftDate(date, 7 * n) : shiftMonth(date, n))
   const title = view === 'day' ? new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`)) : view === 'week' ? `Week of ${dateLabel(weekStart(date), 'short')}` : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
   const types = jobTypes(s)
@@ -146,11 +175,12 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
         {!isToday && <button className="today-button" onClick={() => setDate(today(zone))}>Today</button>}
       </div>
       <div className="date-actions">
-        <div className="view-switch" role="group" aria-label="Board view">{(['day', 'week', 'month'] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); setKeyed(null) }}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+        <div className="view-switch" role="group" aria-label="Board view">{(['day', 'week', 'month'] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); setKeyed(null); setDropError(null) }}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
         {canBook && <button className="primary" onClick={() => { setBooking(unbooked[0]?.id ?? ''); setSelected(null) }}><Glyph name="plus" />Book visit</button>}
       </div>
     </section>
     <AgentStrip s={s} proposals={proposals} open={openProposal} />
+    <BackorderWatch s={s} run={run} proposals={proposals} open={openProposal} clock={clock} />
     {view === 'day' && <RouteOptimization s={s} run={run} date={date} branchId={branchId} />}
     {view === 'day' && <DispatchMap s={s} run={run} date={date} branchId={branchId} />}
     <div className={`board-grid${view === 'day' ? '' : ' wide'}`}>
@@ -160,13 +190,14 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
           <header className="board-head">
             <h2><Glyph name="people" />{board.technicians.length} {board.rowLabel === 'Crew' ? 'crew' : 'technician'}{board.technicians.length === 1 ? '' : 's'}</h2>
             <div className="board-options">
-              <BranchChoice s={full} value={branchId} onChange={id => { setBranchId(id); setSelected(null); setBooking(null); setProposed(null); setKeyed(null); setPending(null) }} />
+              {!full.actor.branch && <BranchChoice s={full} value={branchId} onChange={id => { setBranchId(id); setSelected(null); setBooking(null); setProposed(null); setKeyed(null); setPending(null); setMonthRow(''); setDropError(null) }} />}
               <label>Color by <select value={colorBy} onChange={e => setColorBy(e.target.value as 'status' | 'type')}><option value="status">Status</option><option value="type">Job type</option></select></label>
-              {(s.crews ?? []).length > 0 && <label>Rows <select value={byCrew ? 'crews' : 'technicians'} onChange={e => { setByCrew(e.target.value === 'crews'); setMonthTech(''); setKeyed(null) }}><option value="technicians">Technicians</option><option value="crews">Crews</option></select></label>}
-              {view === 'month' && <label>{board.rowLabel} <select value={monthTech} onChange={e => setMonthTech(e.target.value)}><option value="">{crewView ? 'All crews' : 'All technicians'}</option>{board.technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+              {(s.crews ?? []).length > 0 && <label>Rows <select value={byCrew ? 'crews' : 'technicians'} onChange={e => { setByCrew(e.target.value === 'crews'); setMonthRow(''); setKeyed(null); setDropError(null) }}><option value="technicians">Technicians</option><option value="crews">Crews</option></select></label>}
+              {view === 'month' && <label>{board.rowLabel} <select value={monthTarget} onChange={e => { setMonthRow(e.target.value); setDropError(null) }}><option value="">{crewView ? 'All crews' : 'All technicians'}</option>{board.technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
             </div>
             {colorBy === 'type' && <ul className="type-legend" aria-label="Job types">{types.map((t, i) => <li key={t}><span className={`swatch type-${i % 6}`} aria-hidden="true" />{t}</li>)}</ul>}
           </header>
+          <Problem error={dropError} />
           <p className="visually-hidden" aria-live="polite">{keyed && keyedVisit ? `Moving ${byId(s.jobs, keyedVisit.jobId)?.number} to ${describe(keyed.slot)}. Enter to review, Escape to cancel.` : ''}</p>
           {keyed && keyedVisit && <p className="keyed-note">Moving {byId(s.jobs, keyedVisit.jobId)?.number} to {describe(keyed.slot)} · Enter to review, Escape to cancel</p>}
           {view === 'day' && <section className="schedule" aria-label="Technician schedule" style={{ ['--hours' as string]: hours.length }}>
@@ -174,7 +205,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
             <DayBoard {...board} hours={hours} start={start} end={end} now={isToday && clock >= start && clock <= end ? clock : null} clock={isToday ? clock : null} proposals={planned} openProposal={openProposal} />
           </section>}
           {view === 'week' && <WeekBoard {...board} />}
-          {view === 'month' && <MonthBoard {...board} technicianId={monthTech} />}
+          {view === 'month' && <MonthBoard {...board} rowId={monthTarget} />}
         </section>
       </div>
       <aside className="dispatch-side" aria-label="Selected work">
@@ -183,11 +214,11 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
           <span className="notice-symbol" aria-hidden="true"><Glyph name="alert" /></span>
           <h2 id="conflict-title">Dispatch conflict</h2>
           <p>{pending.label}</p>
-          <ul>{pending.conflicts.map(c => <li key={c.code}>{c.message}</li>)}</ul>
-          <Problem error={review.error} />
+          <ul>{pending.conflicts.map(c => <li key={JSON.stringify([c.code, c.message])}>{c.message}</li>)}</ul>
+          <Problem error={reviewError} />
           <div className="notice-actions">
-            <button className="danger" onClick={() => review.act(run(pending.type, { ...pending.payload, acknowledge: pending.conflicts.map(c => c.code) }), () => { setPending(null); setBooking(null) })}>Review and confirm change</button>
-            <button className="keep" onClick={() => { setPending(null); review.setError(null) }}>Keep current booking</button>
+            <button className="danger" onClick={() => void confirm(pending)}>Review and confirm change</button>
+            <button className="keep" onClick={() => { setPending(null); setReviewError(null) }}>Keep current booking</button>
           </div>
         </section>}
         {booking !== null && canBook && <BookForm s={s} jobId={booking} date={date} attempt={attempt} close={() => setBooking(null)} />}
@@ -196,6 +227,10 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
         {proposals.map(p => <Proposal key={p.id} s={s} p={p} run={run} attempt={attempt} focused={focusProposal === p.id} />)}
       </aside>
     </div>
+    {full.business.length > 0 && full.actor.reads.includes('reports') && <ReadyForTomorrow key={JSON.stringify([full.actor.id, full.actor.role, branchId])} s={full} run={run} branchId={branchId} open={(id, day) => {
+      setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null); setProposed(null); setPending(null)
+      requestAnimationFrame(() => document.getElementById('visit-title')?.focus())
+    }} />}
     <DueVisits s={full} run={run} />
   </div>
 }

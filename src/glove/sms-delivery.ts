@@ -6,6 +6,7 @@ import { business, event, fail, find, newId, oneOf, text, type Context, type Row
 import { providerEvent } from './timeline'
 import { actorRef, connected, smsText, consentReason, kinds, sender, phone, purposeOf, record, sidPattern, type Sms } from './sms-shared'
 import { isStatusKind, statusOwnerAuthority, statusPolicy } from './visit-status-policy'
+import { matchesVisitNotice } from './visit-notices'
 
 const pending = new WeakMap<Context, { messageId: string; text: string }[]>()
 
@@ -28,7 +29,10 @@ export function queueSms(c: Context, m: Sms): Row {
     if (m.kind === 'reportReady' && (!m.reportId || !m.reportLinkId || !c.s.serviceReports.some(r => r.id === m.reportId && r.visitId === subject.id) || !c.s.serviceReportLinks.some(l => l.id === m.reportLinkId && l.reportId === m.reportId && !l.revokedAt))) fail('INPUT', 'A completion notice must carry this visit’s current report link.', null, 400)
   }
   const body = smsText(c.s, m.text, m.kind)
-  const row = putMessage(c, { id: m.messageId ?? newId(), version: 1, createdAt: c.now, channel: 'sms', direction: 'outbound', kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, customerId: customer.id, jobId: m.jobId, to, from: sms.fromNumber, provider: 'twilio', connectionId: sms.connectionId, ...(subject.startAt ? { visitStartAt: subject.startAt, visitEndAt: subject.endAt, visitTechnicianId: subject.technicianId } : subjectKind === 'quote' ? { quoteRevision: subject.revisions?.at(-1)?.n } : {}), ...(policy ? { statusApprovedAt: policy.approvedAt } : {}), ...(m.eta ? { eta: m.eta } : {}), ...(m.reportId ? { reportId: m.reportId, reportLinkId: m.reportLinkId } : {}), by: actorRef(c) })
+  const subjectVersion = subjectKind === 'visit'
+    ? { visitStartAt: subject.startAt, visitEndAt: subject.endAt, visitTechnicianId: subject.technicianId, visitNoticeKey: subject.notice?.key ?? null }
+    : subjectKind === 'quote' ? { quoteRevision: subject.revisions?.at(-1)?.n } : {}
+  const row = putMessage(c, { id: m.messageId ?? newId(), version: 1, createdAt: c.now, channel: 'sms', direction: 'outbound', kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, customerId: customer.id, jobId: m.jobId, to, from: sms.fromNumber, provider: 'twilio', connectionId: sms.connectionId, ...subjectVersion, ...(policy ? { statusApprovedAt: policy.approvedAt } : {}), ...(m.eta ? { eta: m.eta } : {}), ...(m.reportId ? { reportId: m.reportId, reportLinkId: m.reportLinkId } : {}), by: actorRef(c) })
   const list = pending.get(c) ?? []; list.push({ messageId: row.id, text: body }); pending.set(c, list)
   event(c, { jobId: m.jobId, subjectKind: 'message', subjectId: row.id, kind: 'sms.queued', summary: `${c.actor.name} queued a customer text through Twilio; delivery is not reported`, data: { messageId: row.id, kind: m.kind, subjectKind: m.subjectKind, subjectId: m.subjectId, provider: 'twilio' } })
   return row
@@ -42,7 +46,7 @@ function subjectReason(row: Row, subject: Row | null, job: Row | null, now: stri
   if (row.subjectKind === 'quote') {
     const revision = subject.revisions?.at(-1)
     if (subject.status !== 'sent' || !revision?.approval || revision.n !== row.quoteRevision || !revision.validTo || Date.parse(revision.validTo) <= Date.parse(now) || (subject.customerRequests ?? []).some((r: Row) => r.revision === revision.n)) return 'quote_closed_or_expired'
-  } else if (subject.startAt !== row.visitStartAt || subject.endAt !== row.visitEndAt || subject.technicianId !== row.visitTechnicianId || (row.kind === 'reportReady' ? subject.status !== 'completed' : row.kind === 'arrival' ? subject.status !== 'arrived' : row.kind === 'onMyWay' ? subject.status !== 'booked' || subject.arrival || subject.onMyWay?.messageId !== row.id : row.kind === 'cancelled' ? subject.status !== 'cancelled' : subject.status !== 'booked' || Date.parse(subject.startAt) <= Date.parse(now))) return 'visit_changed'
+  } else if (!matchesVisitNotice(row, subject) || (row.kind === 'reportReady' ? subject.status !== 'completed' : row.kind === 'arrival' ? subject.status !== 'arrived' : row.kind === 'onMyWay' ? subject.status !== 'booked' || subject.arrival || subject.onMyWay?.messageId !== row.id : row.kind === 'cancelled' ? subject.status !== 'cancelled' : subject.status !== 'booked' || Date.parse(subject.startAt) <= Date.parse(now))) return 'visit_changed'
   return null
 }
 

@@ -294,7 +294,11 @@ Each arrival window spans its planned visit.
 
 Generation grants no customer catalogue, priority, payment, sending or cancellation authority.
 
-Travel currently participates only in existing DISP-006 assignment ranking, not a proved travel-feasibility boundary.
+Both adjacent visits must allow enough verified directed travel when their sites differ. A technician with no adjacent visits needs no inter-visit route.
+
+Separately, the owner may publish an active service for instant booking without a deposit. At `/book`, the customer chooses a published service, enters a ZIP-bearing address and selects a date from tomorrow through 14 days ahead in the business zone. With a configured visit length, the public schedule checks the original branch’s capacity using DISP-006 every half hour from 8 AM for visits ending by 6 PM. Earlier publications without a configured length keep their hourly windows from 8 AM to 5 PM. The page discloses address checks with Google Maps when connected.
+
+Confirming the chosen window rechecks capacity and the publishing owner’s authority. A stale window writes no records. A successful booking atomically records the supplied customer and site, creates a service call and assigns a visit, and queues a desk confirmation task. Repeating the same submission returns the same confirmation. Customer email supplies contact for the visit and does not authenticate an existing account.
 
 ## BOOK-003 operating rules
 
@@ -1005,7 +1009,9 @@ The trusted later erasure journal prevents an older backup from reviving erased 
 
 Preserve the complete customer-hub target and every original acceptance point.
 
-Gaps include customer sign-in and credential issuance, expiry and revocation; customer-facing screens and cross-customer isolation; quote approval and signing; invoice payment and receipts; work requests; visit confirmation and policy-bound rescheduling; report discovery, reading and original-file isolation; agreement renewal and card updates; and COMM-007 portal communications.
+An unscoped Owner can create one seven-day read link per customer from Customers and share it privately. The link holder can view that customer's sent or decided quotes, upcoming booked visits, approved invoices and confirmed payment receipts. Replacing or revoking the link ends its access. Merges, contact changes and erasure withdraw the affected links. A suspension, demotion or branch restriction permanently withdraws links the affected person issued. The bearer authenticates possession of a link. Activity and business export retain the owner’s issuance and revocation and attribute access to the link holder.
+
+Glove delivery of hub links, quote approval and signing, invoice payment, work requests, visit confirmation and policy-bound rescheduling, report discovery and original-file isolation, agreement renewal, card updates and COMM-007 portal communications remain open.
 
 Existing staff send, receive, delivery-outcome and conversation-history targets remain with their owning communication clauses.
 
@@ -1021,7 +1027,9 @@ the stream is read from `GET /api/glove/conversation?customerId=` or `?jobId=` a
 
 ## COMM-008 operating rules
 
-After a job is complete and paid (owner chooses the trigger), Glove asks the customer for a Google review by text or email, at most once per owner-set period per customer, never asks a customer who opted out, and records the request and any review that the Google Business Profile connection reports. Every customer gets the same request: Glove never filters requests by sentiment.
+After a job is complete and paid (owner chooses the trigger), Glove asks the customer for a Google review by text or email, at most once per owner-set period per customer, never asks a customer who opted out, and records the request and any review that the Google Business Profile connection reports. Every eligible customer gets the same wording regardless of sentiment.
+
+Automatic email starts off. The owner chooses a completion or payment trigger and a daily send time in the job’s branch time zone. The selected milestone must occur after the trigger is enabled. Glove waits until the job is both complete and fully paid, then sends at the next configured time if permission still matches the customer’s current address. Manual and automatic requests share the same customer period across jobs and merges, and both use the branch-local 08:00–18:00 email window. The worker pauses automatic review email until the owner has connected a mail provider. It reserves at most one automatic request per job and skips jobs that qualified within a used customer period.
 
 ## COMM-009 operating rules
 
@@ -1698,11 +1706,15 @@ The series' invoicing rule comes with `PLAN-005`, which carries it in its text a
 
 The owner defines plans (for example a yearly HVAC "Comfort Club": price, term, included visits, member discount on repairs, priority booking); a plan is sold on a quote, in the hub or by phone; each agreement tracks entitlements used and left ("1 visit left, next April 3") and applies the member discount automatically. A plan can carry `FIELD-002` forms; each visit booked under the agreement takes a copy, as a job does for a service's forms. The `REPORT-001` dashboard's agreements-due tile counts the agreements with an included visit due and not yet completed or declined (`PLAN-004`). The `REPORT-002` reports gain the agreement count and churn (agreements ended or not renewed in the period) with this clause. A `CUST-004` segment's "no agreement" filter then excludes customers with an active agreement.
 
-the owner defines a plan (`plan.save`: name, price in USD, a term of 1 to 60 whole months, 0 to 24 included visits of one price-book service, a member repair discount of 0 to 99.99%, priority booking on or off, and inspection forms). The desk (owner, dispatcher, office) sells it to a customer at one of their sites (`agreement.sell`), recorded as sold by phone, in person or on a quote that customer accepted; the agreement keeps a copy of the plan as sold, and one site holds at most one agreement in a term. Selling from the customer hub is `COMM-006`'s, which inherits this obligation before it ships. A term runs from the start date for the plan's months; its last day is the day before the same date that many months later (local dates in the business time zone, both ends included; a 31st becomes the month's last day). The k-th of n included visits (k from 0) is due on the start date plus floor(k × months ÷ n) months. An included visit is booked as a service call under the agreement (`job.create` with `agreementId`) at $0.00 for the plan's service, while the visits completed plus those booked and not yet completed are fewer than the included visits; it is used when a visit on that job is completed; the job takes the plan's forms besides its service's. `GET /api/glove/agreements` shows each agreement's included, used, booked and left visits and the next due date ("1 of 2 visits left, next Apr 3, 2027"). While an agreement is active (today inside its term and not ended by `agreement.end`), every quote option and service call for that customer drafted without an explicit discount takes the member discount as a `QUOTE-007` percent document discount named "<plan> member", which no role's discount limit refuses; an explicit discount replaces it and is held to the limit; included visits take none. The agreement, and its end, appear in the site's property history (`CUST-001`) as `agreement` rows, newest first. Priority booking is shown on the plan and on the member's agreement for the desk booking by hand; `BOOK-002` and `AGENT-001` inherit it and state and assert how they prefer a priority member before either ships. The `REPORT-001` agreements-due tile now counts each outstanding included visit due today or earlier under `PLAN-004`, including booked visits and outstanding work after term end, until completed or explicitly declined under `PLAN-004`. The `REPORT-002` agreements report (`/api/glove/reports/agreements.json|csv`) counts agreements sold in the period by the local date sold, by plan with their value, those active on the period's last day, and churn: agreements ended in the period or whose term ended in it (until `PLAN-003` renewals exist, an ended term is not renewed). A `CUST-004` segment's "no agreement" filter leaves out customers with an agreement active today, including on the Customers screen, where it is now a choice rather than always on.
+the owner defines a plan (`plan.save`: name, price in USD, a term of 1 to 60 whole months, 0 to 24 included visits of one price-book service, a member repair discount of 0 to 99.99%, priority booking on or off, and inspection forms). The desk (owner, dispatcher, office) sells it to a customer at one of their sites (`agreement.sell`), recorded as sold by phone, in person or on a quote that customer accepted; the agreement keeps a copy of the plan as sold, and one site holds at most one agreement in a term. Selling from the customer hub is `COMM-006`'s, which inherits this obligation before it ships. A term runs from the start date for the plan's months; its last day is the day before the same date that many months later (local dates in the business time zone, both ends included; a 31st becomes the month's last day). The k-th of n included visits (k from 0) is due on the start date plus floor(k × months ÷ n) months. An included visit is booked as a service call under the agreement (`job.create` with `agreementId`) at $0.00 for the plan's service, while the visits completed plus those booked and not yet completed are fewer than the included visits; it is used when a visit on that job is completed; the job takes the plan's forms besides its service's. `GET /api/glove/agreements` shows each agreement's included, used, booked and left visits and the next due date ("1 of 2 visits left, next Apr 3, 2027"). While an agreement is active (today inside its term and not ended by `agreement.end`), every quote option and service call for that customer drafted without an explicit discount takes the member discount as a `QUOTE-007` percent document discount named "<plan> member", which no role's discount limit refuses; an explicit discount replaces it and is held to the limit; included visits take none. The agreement, and its end, appear in the site's property history (`CUST-001`) as `agreement` rows, newest first. Priority booking is shown on the plan and on the member's agreement for the desk booking by hand; `BOOK-002` and `AGENT-001` inherit it and state and assert how they prefer a priority member before either ships. The `REPORT-001` agreements-due tile now counts each outstanding included visit due today or earlier under `PLAN-004`, including booked visits and outstanding work after term end, until completed or explicitly declined under `PLAN-004`. The `REPORT-002` agreements report (`/api/glove/reports/agreements.json|csv`) counts agreements sold in the period by the local date sold, by plan with their value, those active on the period's last day, and churn: agreements ended in the period or whose term ended in it without a recorded successor. A `CUST-004` segment's "no agreement" filter leaves out customers with an agreement active today, including on the Customers screen, where it is now a choice rather than always on.
+
+In invoice payments, an authorized office person selects an active plan, reviews its price, term and visits for the job's service site, and explicitly confirms the customer's acceptance. The agreement retains the invoice, plan version and terms as sold, starts on the business's local sale date, and applies the same site overlap and entitlement rules as a desk sale. Active ongoing memberships cover every site retained from the source and have no end date for overlap checks. An invoice can enroll one agreement. Repeating acceptance of the recorded plan version returns that agreement. Staff can continue to payment without a plan. Enrollment leaves the invoice balance unchanged.
 
 ## PLAN-003 operating rules
 
 Agreements bill monthly or yearly through saved payment methods (`PAY-008`); renewal notices go out ahead of the term end with the terms state auto-renewal laws require the owner to show; customers can cancel or update their card in the hub; a failed charge follows the dunning schedule and the agreement shows its state.
+
+Customers shows upcoming native renewals within 30 business-local calendar days and due renewals awaiting execution. The signed-in desk records authorization for one next term and the notice it already sent before the current term’s last day. Glove creates the successor on or after its start date using the saved plan terms, with separate entitlements. A cancelled or ended term produces no successor, and an overlapping agreement blocks the renewal. The old term’s outstanding visits stay due. This office workflow records notice evidence and creates service terms. Provider delivery, card charges and customer hub actions are separate acceptance work under this clause.
 
 ## PLAN-004 operating rules
 
@@ -1717,6 +1729,10 @@ Completion removes only that entitlement, even if visits finish out of order.
 Booking, cancellation, term expiry and ending an agreement do not silently remove outstanding work.
 
 New included jobs keep `agreementVisitIndex`; older jobs take the first unclaimed ordinal in stored order.
+
+For a naturally expired native term, dispatch can still book each outstanding
+visit by its original ordinal. An explicitly ended term still refuses new
+included jobs.
 
 An existing job is retained when its booking is cancelled, so the desk can rebook it.
 
@@ -1810,7 +1826,7 @@ No charge, receipt or dunning is added by this slice; PAY-008, PLAN-003 and COMM
 
 ## STOCK-001 operating rules
 
-Each van and warehouse holds stock of price-book materials with counts; materials used on a visit come off that technician's van; transfers and restocks are recorded; low stock against a par level shows on the van; the day's jobs list the parts they need and whether the van has them.
+Each van and warehouse holds stock of price-book materials with counts; materials used on a visit come off that technician's van; transfers and restocks are recorded; low stock against a par level shows on the van. The day's unfinished jobs list the parts they still need and whether the van has enough for them.
 
 the owner and office keep stock locations (a van per technician, and warehouses) holding price-book materials only, counted in the material's unit to a thousandth; par levels are set per location and material.
 
@@ -1820,9 +1836,10 @@ Every movement is a stock-move record with who, when, the change and the count a
 
 An item is low when its count is at or below its par.
 
-The parts a job needs are its lines' materials, and a task line's material contents, at their quantity times the line's quantity; the day's parts check walks one technician's visits on a local date in start order, and a part is on board for a job when the van holds enough for that job and every earlier job that day.
+The parts a job needs are its lines' materials and each task line's material contents multiplied by the line quantity. Recorded material use reduces remaining demand for the job, and recurring jobs use the material records from visits on the selected date. The parts check walks one technician's unfinished visits on that date in start order and reserves current van stock for each unfinished job once. Completed jobs release any unused allowance. A part is on board when the van holds enough after reserving the earlier jobs' remaining demand.
 
 A technician reads only their own van and their own day.
+The van card uses today's date in the technician's booking time zone and refreshes after reconnecting.
 
 ## STOCK-002 operating rules
 
