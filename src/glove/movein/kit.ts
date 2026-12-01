@@ -246,8 +246,9 @@ export async function stage(db: D1Database, c: Context, p: any) {
     : incoming.map(customer => duplicatesOf(c.s, customer))
   const possibleDuplicates = incoming.map((x, i) => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: matches[i] })).filter(x => x.duplicates.length)
   const staged = { ...batch, preview: { ...reviewed, possibleDuplicates }, fileSummary: planned.source.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) }
-  if (system === serviceFusion.system && new TextEncoder().encode(JSON.stringify(staged)).length > 1_950_000) {
-    fail('IMPORT_SIZE', 'The Customer List is too large to store with its preview. Export smaller creation-date ranges.', null, 400)
+  if ([serviceFusion.system, JOBBER_CLIENTS_SYSTEM].includes(system) && new TextEncoder().encode(JSON.stringify(staged)).length > 1_950_000) {
+    const guidance = system === serviceFusion.system ? 'Export smaller creation-date ranges.' : 'Preview smaller groups of CSV files or split large files at record boundaries.'
+    fail('IMPORT_SIZE', `The source files and preview are too large to store together. ${guidance}`, null, 400)
   }
   put(c.s, 'imports', staged)
   event(c, { jobId: null, subjectKind: 'import', subjectId: batch.id, kind: 'import.previewed', summary: `${system} move-in previewed: ${reviewed.counts.input} source records (${reviewed.alreadyMovedIn} already moved in), ${reviewed.counts.effects} Glove records, ${reviewed.rejections.length} rejected, ${reviewed.missingAttachments.length} attachment${reviewed.missingAttachments.length === 1 ? '' : 's'} missing`, data: { fingerprint: reviewed.fingerprint } })

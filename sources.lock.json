@@ -332,7 +332,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "de8dfec91bc7104c07bd730b1e342a7574904c0759093fa047e1197da93a24d2",
+      "sha256": "82f8b4c98deb27bac773b3fe621b344ec443b210bd2353d0f71ba9f680439410",
       "executable": false
     },
     "LICENSE": {
@@ -2332,7 +2332,7 @@
       "executable": false
     },
     "src/glove/movein/kit.ts": {
-      "sha256": "371c93c525dc738c82e9cdb37d214f78548e3ab24fe77faadd7215b825e2f655",
+      "sha256": "574945a9f417a60a9e84a27b08094a035e6a7171b34028279eeb119d162a6e67",
       "executable": false
     },
     "src/glove/movein/service-fusion.ts": {
@@ -5852,7 +5852,7 @@
       "executable": false
     },
     "tests/api/jobber-clients.test.mjs": {
-      "sha256": "ee0900bda77f42966b3488b4a46acf66cbab350eb4c930388aaeafaa0909639d",
+      "sha256": "4a8c7ea8c6585252c0f11eb918f31a10154a08f40efebeef7008913108bd07ad",
       "executable": false
     },
     "tests/api/lead-matching.test.mjs": {

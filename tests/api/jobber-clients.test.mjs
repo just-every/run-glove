@@ -23,6 +23,9 @@ async function reviewAndUndoClients(t) {
   await stage(h, undefined, { as: office.cookie, error: 'FORBIDDEN' })
   await stage(h, [{ name, text: 'First Name,Last Name\nAna,Diaz' }], { error: 'IMPORT_PARSE' })
   await stage(h, [{ name, text: 'J_ID,Name\n1,"Unclosed' }], { error: 'IMPORT_PARSE' })
+  const largeNotes = 'J_ID,Name,Notes\n1,Size check,' + '\\'.repeat(1_000_000)
+  await stage(h, [{ name, text: largeNotes }], { error: 'IMPORT_SIZE' })
+  assert.deepEqual((await h.state()).imports, before.imports, 'an oversized preview leaves no staged batch')
 
   const p = await stage(h)
   assert.equal(p.preview.byKind.client.mapped, 12)
