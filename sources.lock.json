@@ -5352,7 +5352,7 @@
       "executable": false
     },
     "src/ui/lines.tsx": {
-      "sha256": "1e1fb9c7f0ae494bac32657e7155f8f3dcf4721b153ec2444ad5e1808828cc3d",
+      "sha256": "cbf29e77154dcb40486222c6890f463a16c7860d9ef9da6d1c1ec35b8cce967b",
       "executable": false
     },
     "src/ui/message-templates.tsx": {
@@ -6120,7 +6120,7 @@
       "executable": false
     },
     "tests/browser/quote-templates.spec.ts": {
-      "sha256": "e9d5b4ec502c88456a5cc65c7333e0974fd23e60b6e209d938d3ba47b61720dc",
+      "sha256": "052408bf2881dd7d0c902415ce26dc4bb51aa7e3ce5b81ef634fe7398b2f1410",
       "executable": false
     },
     "tests/browser/receivables.spec.ts": {

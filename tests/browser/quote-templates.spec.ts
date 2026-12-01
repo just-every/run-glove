@@ -53,6 +53,8 @@ for (const width of [1440, 390]) {
       await option(1).getByLabel('Option name').fill('Standard')
       await option(1).getByLabel('From the price book').selectOption(service.id)
       await expect(priceSource(option(1))).toHaveValue('book')
+      await priceSource(option(1)).selectOption('fixed')
+      await expect(option(1).getByLabel('Unit price', { exact: true })).toHaveValue('100.00')
       await form.getByRole('button', { name: 'Add an option' }).click()
       await option(2).getByLabel('Option name').fill('Member rate')
       await option(2).getByLabel('From the price book').selectOption(service.id)
@@ -72,11 +74,12 @@ for (const width of [1440, 390]) {
       async function draftQuote(title: string) {
         await gotoHarness(page, `${origin}/app#quotes`)
         await page.getByRole('button', { name: 'New quote', exact: true }).click()
-        await page.getByLabel('Customer', { exact: true }).selectOption(customer.id)
-        await page.getByLabel('Site', { exact: true }).selectOption(site.id)
-        await page.getByLabel('Title', { exact: true }).fill(title)
-        await page.getByLabel('Start from a template (optional)', { exact: true }).selectOption(original.id)
-        return submit(page, page.getByRole('button', { name: 'Save draft', exact: true }))
+        const draft = page.locator('form').filter({ has: page.getByRole('heading', { name: 'New quote', exact: true }) })
+        await draft.getByLabel('Customer', { exact: true }).selectOption(customer.id)
+        await draft.getByLabel('Site', { exact: true }).selectOption(site.id)
+        await draft.getByLabel('Title', { exact: true }).fill(title)
+        await draft.getByLabel('Start from a template (optional)', { exact: true }).selectOption(original.id)
+        return submit(page, draft.getByRole('button', { name: 'Save draft', exact: true }))
       }
 
       const before = await draftQuote('Original spring quote')
@@ -85,7 +88,8 @@ for (const width of [1440, 390]) {
 
       await gotoHarness(page, team)
       await edit.selectOption(original.id)
-      await expect(priceSource(option(1))).toHaveValue('book')
+      await expect(priceSource(option(1))).toHaveValue('fixed')
+      await priceSource(option(1)).selectOption('book')
       await expect(priceSource(option(2))).toHaveValue('fixed')
       await expect(option(2).getByLabel('Unit price', { exact: true })).toHaveValue('80.00')
       await option(1).getByLabel('Option name').fill('Two units')
@@ -112,9 +116,11 @@ for (const width of [1440, 390]) {
         ],
         addOns: [{ name: 'Washable filter', totals: { total: '35.00' } }],
       })
+      await expect(page.getByText('Call before arrival.', { exact: true })).toBeVisible()
       await expect(page.getByText('Terms: Payment due in 30 days.', { exact: true })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Two units', exact: true }).getByText('$240.00', { exact: true }).last()).toBeVisible()
       await page.getByRole('button', { name: /Original spring quote/ }).click()
+      await expect(page.getByText('Access via the side gate.', { exact: true })).toBeVisible()
       await expect(page.getByText('Terms: Payment due in 14 days.', { exact: true })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Standard', exact: true }).getByText('$100.00', { exact: true }).last()).toBeVisible()
       expect((await h.state()).quotes.find((q: { id: string }) => q.id === before.id)?.revisions).toEqual(before.revisions)
