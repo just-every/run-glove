@@ -4,6 +4,7 @@ import { recordZone } from './branches'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
 import { PurchaseOrders } from './purchasing'
+import { BranchChoice, branchName } from './branches'
 
 type PartsCheck = ReturnType<typeof import('../glove/stock').partsCheck>
 
@@ -40,14 +41,16 @@ function Move({ s, run }: { s: Glove; run: Run }) {
 }
 
 function NewLocation({ s, run }: { s: Glove; run: Run }) {
-  const [v, setV] = useState({ kind: 'van', name: '', technicianId: '', parItem: '', par: '' })
+  const [v, setV] = useState({ kind: 'van', name: '', technicianId: '', branchId: '', parItem: '', par: '' })
   const { error, act } = useAction()
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value })
-  return <form className="panel" aria-labelledby="stock-new-title" onSubmit={e => { e.preventDefault(); void act(run('stock.location', { kind: v.kind, name: v.name, ...(v.kind === 'van' ? { technicianId: v.technicianId } : {}), pars: v.parItem ? [{ serviceId: v.parItem, par: v.par }] : [] }), () => setV({ ...v, name: '', par: '' })) }}><h2 id="stock-new-title">Add a van or warehouse</h2>
+  const location = v.kind === 'van' ? { technicianId: v.technicianId } : { branchId: s.actor.branch?.id ?? v.branchId }
+  return <form className="panel" aria-labelledby="stock-new-title" onSubmit={e => { e.preventDefault(); void act(run('stock.location', { kind: v.kind, name: v.name, ...location, pars: v.parItem ? [{ serviceId: v.parItem, par: v.par }] : [] }), () => setV({ ...v, name: '', par: '' })) }}><h2 id="stock-new-title">Add a van or warehouse</h2>
     <div className="form-grid two">
       <Field label="Kind">{p => <select {...p} value={v.kind} onChange={set('kind')}><option value="van">Van</option><option value="warehouse">Warehouse</option></select>}</Field>
       <Field label="Location name">{p => <input {...p} value={v.name} onChange={set('name')} required />}</Field>
       {v.kind === 'van' && <Field label="Technician's van">{p => <select {...p} value={v.technicianId} onChange={set('technicianId')} required><option value="">Choose</option>{s.technicians.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>}
+      {v.kind === 'warehouse' && !s.actor.branch && <BranchChoice s={s} value={v.branchId} onChange={branchId => setV({ ...v, branchId })} />}
       <Field label="Par level for (optional)">{p => <select {...p} value={v.parItem} onChange={set('parItem')}><option value="">None</option>{s.services.filter(x => x.kind === 'material').map(x => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select>}</Field>
       {v.parItem && <Field label="Par level">{p => <input {...p} inputMode="decimal" value={v.par} onChange={set('par')} required />}</Field>}
     </div>
@@ -62,7 +65,7 @@ export function Stock({ s, run }: { s: Glove; run: Run }) {
     <section className="titlebar"><div><h1>Stock</h1><p className="subtitle">What each van and warehouse holds</p></div></section>
     <div className="two-col">
       <div>{!locations.length ? <Empty title="No stock locations yet">Add a van for each technician, and your warehouse.</Empty> : locations.map(l => <section key={l.id} className="panel" aria-labelledby={`stock-${l.id}`}>
-        <h2 id={`stock-${l.id}`}>{l.name}</h2><p className="muted">{l.kind === 'van' ? `Van · ${byId(s.technicians, l.technicianId)?.name ?? ''}` : 'Warehouse'}</p>
+        <h2 id={`stock-${l.id}`}>{l.name}</h2><p className="muted">{l.kind === 'van' ? `Van · ${byId(s.technicians, l.technicianId)?.name ?? ''}` : `Warehouse · ${branchName(s, l.branchId)}`}</p>
         {!items(s, l).length ? <p className="muted">Nothing counted yet</p> : <ul className="rows">{items(s, l).map(x => <li key={x.item!.id}><span>{x.item!.code} · {x.item!.name}</span><span>{units(x.count)} {x.item!.unit}{x.par !== undefined ? ` (par ${units(x.par)})` : ''} {isLow(x) && <Badge tone="red">Low</Badge>}</span></li>)}</ul>}
       </section>)}</div>
       <div>{can(s.actor, 'stock.transfer') && <><Move s={s} run={run} /><NewLocation s={s} run={run} /></>}<PurchaseOrders s={s} run={run} /></div>

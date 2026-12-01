@@ -624,6 +624,16 @@ try {
     }
     assert.equal(marketingCalls.get('marketing-source').length, 3, 'real source commands reached both provider edges')
     for (const surface of [await owner.get('/api/glove/state'), await owner.get('/api/glove/activity'), await owner.get('/api/glove/export')]) for (const key of audienceKeys) assert.ok(!JSON.stringify(surface).includes(key))
+    const depot = await owner.cmd('branch.save', { name: 'Archive depot branch', prefix: 'ARC', timezone: 'UTC', zips: [] })
+    const depotTech = await owner.cmd('technician.save', { name: 'Archive depot technician', branchId: depot.id })
+    const depotCustomer = await owner.cmd('customer.save', { name: 'Archive depot customer' })
+    const depotSite = await owner.cmd('site.save', { customerId: depotCustomer.id, address: '50 Depot Street', branchId: depot.id })
+    const depotJob = await owner.cmd('job.create', { customerId: depotCustomer.id, siteId: depotSite.id, title: 'Portable stocked rebooking' })
+    const depotVisit = await owner.cmd('visit.book', { jobId: depotJob.id, technicianId: depotTech.id, date: '2099-10-15', start: '09:00', end: '10:00' })
+    const depotWarehouse = await owner.cmd('stock.location', { kind: 'warehouse', name: 'Archive warehouse', branchId: depot.id })
+    await owner.cmd('stock.count', { locationId: depotWarehouse.id, serviceId: retainedMaterial.id, quantity: '2' })
+    await owner.cmd('po.save', { jobId: depotJob.id, locationId: depotWarehouse.id, supplier: 'Archive supplier', lines: [{ serviceId: retainedMaterial.id, quantity: '1' }] })
+    const depotProposal = await owner.cmd('proposal.prepare', { kind: 'move', visitId: depotVisit.id, visitVersion: depotVisit.version, stockLocationId: depotWarehouse.id, plan: { technicianId: depotTech.id, date: '2099-10-15', start: '10:00', end: '11:00' }, rationale: 'Pickup at the archive warehouse' })
     // DISP-011: ordinary owner commands create a real route, and the actual
     // scheduled entry prepares it. Only Google Maps transport is replaced.
     const routeDay = '2026-11-10', mapsKey = 'synthetic-glove-82'
@@ -670,6 +680,7 @@ try {
     assert.deepEqual(exportedDraft.fieldQuote, { kind: 'changeOrder', technicianId: tech.id, visitId: visit.id, jobId: job.id, outsideRange: true, policy: { minPercent: 90, maxPercent: 110 }, recordedAt: exportedDraft.createdAt })
     assert.deepEqual(before.conversations.find(row => row.id === originalCall.id), { ...originalCall, version: originalCall.version + 1, jobId: callJob.id })
     assert.equal(before.jobs.find(row => row.id === callJob.id).serviceCall.callId, originalCall.id)
+    assert.deepEqual(before.proposals.find(p => p.id === depotProposal.id).stock, { locationId: depotWarehouse.id, name: depotWarehouse.name, kind: 'warehouse', parts: { [retainedMaterial.id]: 1000 } })
     assert.deepEqual(before.quoteLinks.map(link => link.id).sort(), sourceQuoteIssues.map(issue => issue.result.id).sort(), 'QUOTE-009 captures every issued source link, including replaced and earlier revisions')
     for (const link of before.quoteLinks) assert.equal(documentHash(link.document), link.documentHash, 'QUOTE-009 source hash independently names the exact stored document')
     for (const issue of sourceQuoteIssues) assert.ok(!JSON.stringify(before).includes(issue.result.token), 'QUOTE-009 no issued bearer enters the business export')
@@ -720,7 +731,7 @@ try {
     assert.equal(oldCapture.status, 401, 'DISP-005 source sign-in cannot write in the restored installation')
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
-    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'templates', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes', 'conversations']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'templates', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes', 'conversations', 'proposals', 'stock', 'purchaseOrders']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
     const restoredAgreement = (await running.owner.get(`/api/glove/agreements?customerId=${customer.id}`)).agreements.find(a => a.id === agreement.id)
     assert.deepEqual(restoredAgreement.renewal, renewal.renewal, 'PLAN-003 all recorded renewal evidence survives the installation archive')
     assert.equal(restoredAgreement.nextTerm.status, 'scheduled', 'PLAN-003 restored evidence still schedules the next term')

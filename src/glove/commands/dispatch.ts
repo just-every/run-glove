@@ -1,4 +1,4 @@
-import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, type Context, type Row } from '../model'
+import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, Problem, type Context, type Row, type State } from '../model'
 import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
 import { equipmentAt } from './equipment'
@@ -18,6 +18,7 @@ import { allow } from '../access'
 import { driveTimes, mapsKey, placed } from '../maps'
 import type { LatLng } from '../mercator'
 import { loggedCallCustomer, loggedCallTitle } from '../conversation'
+import { backorderParts, openJobOrders, partsNeeded, stockAtSlot, stockSource, stockSources } from '../stock'
 
 // An accepted quote becomes a job; a dispatcher books visits on it for a
 // technician in the business timezone. Every booking or change that collides
@@ -164,6 +165,19 @@ export function reviewed(found: { code: string; message: string }[], acknowledge
   const missing = found.filter(f => !given.has(f.code))
   if (missing.length) fail('CONFLICT_REVIEW', 'Review these dispatch conflicts, then confirm the change.', { conflicts: found })
   return found
+}
+
+/** Project when an unfinished visit running past its booking will free its technician. */
+export function overrunFreeAt(s: State, visit: Row, at: number) {
+  const end = Date.parse(visit.endAt)
+  if (visit.status === 'cancelled' || visit.completion || end >= at) return null
+  if (!visit.arrival && !s.times.some(t => t.kind === 'job' && t.visitId === visit.id && !t.endAt)) return null
+  return at + Math.max(15 * 60_000, at - end)
+}
+
+export function delayedSlot(c: Context, next: Slot, visit: Row) {
+  const at = Date.parse(c.now), start = Date.parse(next.startAt)
+  return start < at || c.s.visits.some(v => v.id !== visit.id && v.technicianId === next.technicianId && v.local.date === next.local.date && (overrunFreeAt(c.s, v, at) ?? 0) > start)
 }
 
 export function book(c: Context, job: Row, next: Slot, acknowledge: unknown, reason: string, proposalId: string | null = null) {
@@ -372,11 +386,24 @@ export const dispatch: Handler = async (c, type, p, db) => {
  * (DISP-006), keeps that window; any other move drops it and is labelled
  * "customer not yet asked" until the customer confirms (COMM-002/COMM-005).
  */
-function moveSlot(c: Context, visit: Row, plan: { technicianId: string; date: string; start: string; end: string; window?: { start: string; end: string } | null }) {
+export function moveSlot(c: Context, visit: Row, plan: { technicianId: string; date: string; start: string; end: string; window?: { start: string; end: string } | null }) {
   const keeps = (plan.start === visit.local.start && plan.date === visit.local.date) || (!!visit.arrivalWindow && plan.date === visit.local.date && plan.start >= visit.arrivalWindow.start && plan.start <= visit.arrivalWindow.end)
   const next = slot(c, { technicianId: plan.technicianId, date: plan.date, start: plan.start, end: plan.end, window: plan.window !== undefined ? plan.window : keeps ? visit.arrivalWindow : null })
   const sameWindow = next.arrivalWindow?.start === visit.arrivalWindow?.start && next.arrivalWindow?.end === visit.arrivalWindow?.end
-  return { next, customer: keeps && sameWindow ? 'unchanged' : 'customer not yet asked' }
+  return { next, customer: keeps && sameWindow ? 'unchanged' as const : 'customer not yet asked' as const }
+}
+
+export const slotDuration = (visit: Row | Slot) => Date.parse(visit.endAt) - Date.parse(visit.startAt)
+
+function requireStockedSlot(c: Context, visit: Row, job: Row, next: Slot, found: ReturnType<typeof conflicts>, locationId: string, need: Map<string, number>, expectedKind?: 'van' | 'warehouse') {
+  if (visit.crew) fail('VISIT_STATE', 'Rebook this crew together on the board.')
+  if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
+  if (slotDuration(next) !== slotDuration(visit)) fail('SLOT_UNAVAILABLE', 'The stocked slot must keep the original visit duration.')
+  if (found.length || delayedSlot(c, next, visit)) fail('SLOT_UNAVAILABLE', 'That slot is no longer clear. Find another stocked slot on Dispatch.', { conflicts: found })
+  const tech = find(c.s, 'technicians', next.technicianId)
+  const source = stockSources(c.s, tech, need).find(l => l.id === locationId && (!expectedKind || l.kind === expectedKind) && stockAtSlot(c.s, l, job, next, need))
+  if (!source) return fail('STOCK', 'The proposed location no longer has enough parts. Find another stocked slot on Dispatch.')
+  return { ...stockSource(source), parts: Object.fromEntries(need) }
 }
 
 function prepareMove(c: Context, p: any) {
@@ -384,20 +411,49 @@ function prepareMove(c: Context, p: any) {
   if (visit.status !== 'booked' || visit.arrival) fail('VISIT_STATE', 'Only a booked visit not yet arrived is moved around a delay.')
   const job = find(c.s, 'jobs', visit.jobId), plan = { technicianId: p.plan?.technicianId, date: p.plan?.date ?? visit.local.date, start: p.plan?.start, end: p.plan?.end, ...(p.plan?.window !== undefined ? { window: p.plan.window } : {}) }
   const { next, customer } = moveSlot(c, visit, plan)
+  const found = conflicts(c, job, next, visit)
+  let stock
+  if (p.stockLocationId !== undefined) {
+    expectVersion(visit, p.visitVersion)
+    const need = backorderParts(c.s, job, openJobOrders(c.s, job.id))
+    if (!need.size) fail('PO_STATE', 'This visit no longer has an outstanding parts order.')
+    if (next.technicianId === visit.technicianId && next.startAt === visit.startAt) fail('SLOT_UNAVAILABLE', 'Choose a different slot or technician for this visit.')
+    stock = requireStockedSlot(c, visit, job, next, found, text(p.stockLocationId, 'stockLocationId', { max: 100 }), need)
+  }
   const evidence = Array.isArray(p.evidence) ? p.evidence.slice(0, 20).map((e: unknown, i: number) => text(e, `evidence[${i}]`, { max: 500 })) : []
-  const row = put(c.s, 'proposals', { id: newId(), version: 1, createdAt: c.now, kind: 'move', status: 'pending', jobId: job.id, visitId: visit.id, visitVersion: visit.version, plan: { jobId: job.id, technicianId: next.technicianId, ...next.local, ...(plan.window !== undefined ? { window: next.arrivalWindow ?? null } : {}) }, customer, rationale: text(p.rationale, 'rationale', { max: 2000 }), evidence, preparedBy: who(c), conflictsWhenPrepared: conflicts(c, job, next, visit) })
-  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.prepared', summary: `${c.actor.name} (${c.actor.role}) proposed moving ${job.number} from ${find(c.s, 'technicians', visit.technicianId).name} ${wallTime(visit.local.start)} to ${find(c.s, 'technicians', next.technicianId).name} ${dayLabel(next.local.date)} ${wallRange(next.local.start, next.local.end)}; ${customer === 'unchanged' ? 'the customer\'s window is kept' : 'customer not yet asked'}; waiting for approval`, data: { visitId: visit.id, customer } })
+  const row = put(c.s, 'proposals', { id: newId(), version: 1, createdAt: c.now, kind: 'move', status: 'pending', jobId: job.id, visitId: visit.id, visitVersion: visit.version, plan: { jobId: job.id, technicianId: next.technicianId, ...next.local, ...(plan.window !== undefined ? { window: next.arrivalWindow ?? null } : {}) }, customer, rationale: text(p.rationale, 'rationale', { max: 2000 }), evidence, preparedBy: who(c), conflictsWhenPrepared: found, ...(stock ? { stock } : {}) })
+  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.prepared', summary: `${c.actor.name} (${c.actor.role}) proposed moving ${job.number} from ${find(c.s, 'technicians', visit.technicianId).name} ${wallTime(visit.local.start)} to ${find(c.s, 'technicians', next.technicianId).name} ${dayLabel(next.local.date)} ${wallRange(next.local.start, next.local.end)}; ${customer === 'unchanged' ? 'the customer\'s window is kept' : 'customer not yet asked'}; waiting for approval`, data: { visitId: visit.id, customer, ...(stock ? { stock } : {}) } })
   return row
 }
 
 function approveMove(c: Context, proposal: Row, job: Row, acknowledge: unknown) {
   const visit = find(c.s, 'visits', proposal.visitId)
   if (visit.version !== proposal.visitVersion) fail('STALE', 'The visit changed after this proposal was prepared; prepare a new one.', { visit })
+  try {
+    return applyMove(c, proposal, job, visit, acknowledge)
+  } catch (error) {
+    if (proposal.stock && error instanceof Problem && ['TECHNICIAN', 'TIME', 'BRANCH', 'ELIGIBILITY'].includes(error.code)) {
+      fail('SLOT_UNAVAILABLE', error.message, error.details)
+    }
+    throw error
+  }
+}
+
+function applyMove(c: Context, proposal: Row, job: Row, visit: Row, acknowledge: unknown) {
   const { next, customer } = moveSlot(c, visit, proposal.plan)
-  const accepted = reviewed(conflicts(c, job, next, visit), acknowledge)
+  const found = conflicts(c, job, next, visit)
+  if (proposal.stock) {
+    if (next.local.timezone !== proposal.plan.timezone) fail('SLOT_UNAVAILABLE', 'The booking time zone changed. Find another stocked slot on Dispatch.')
+    const current = backorderParts(c.s, job, openJobOrders(c.s, job.id))
+    const need = new Map(Object.entries<number>(proposal.stock.parts))
+    for (const [id, q] of partsNeeded(c.s, job)) current.set(id, Math.max(current.get(id) ?? 0, q))
+    for (const [id, q] of current) need.set(id, Math.max(need.get(id) ?? 0, q))
+    requireStockedSlot(c, visit, job, next, found, proposal.stock.locationId, need, proposal.stock.kind)
+  }
+  const accepted = reviewed(found, acknowledge)
   const moved = change(c, visit, next, accepted, `Approved delay proposal from ${proposal.preparedBy.name}${customer === 'unchanged' ? '' : '; customer not yet asked'}`)
   const row = bump(c.s, 'proposals', proposal, { status: 'approved', decidedAt: c.now })
   approval(c, 'proposal', row, `Move ${job.number} → ${dayLabel(moved.local.date)} ${moved.local.start}`, proposal.version, proposal.preparedBy, 'approved')
-  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.approved', summary: `${c.actor.name} approved ${proposal.preparedBy.name}'s proposal to move ${job.number}`, data: { visitId: visit.id, customer } })
+  event(c, { jobId: job.id, subjectKind: 'proposal', subjectId: row.id, kind: 'proposal.approved', summary: `${c.actor.name} approved ${proposal.preparedBy.name}'s proposal to move ${job.number}`, data: { visitId: visit.id, customer, ...(proposal.stock ? { stockLocationId: proposal.stock.locationId } : {}) } })
   return row
 }

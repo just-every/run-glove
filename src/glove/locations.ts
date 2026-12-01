@@ -110,7 +110,7 @@ export async function locationDelayWatch(db: D1Database, s: State, actor: Actor,
   return risks.map(r => {
     const date = s.visits.find(v => v.id === r.visitId)!.local.date, positions = byDate.get(date)!
     const current = positions.find(p => p.technicianId === r.technicianId)
-    return { ...r, reasons: [...r.reasons, describe(current)], options: r.options.map(o => ({ ...o, note: `${o.note} Delayed technician: ${describe(current)}. Alternative: ${describe(positions.find(p => p.technicianId === o.technicianId))}.` })) }
+    return { ...r, reasons: [...r.reasons, describe(current)], options: r.options.map(o => o.stock ? o : ({ ...o, note: `${o.note} Delayed technician: ${describe(current)}. Alternative: ${describe(positions.find(p => p.technicianId === o.technicianId))}.` })) }
   })
 }
 

@@ -7,7 +7,7 @@ import { Empty, Problem, useAction, type Tone } from './controls'
 import { can } from './roles'
 import { Glyph } from './glyphs'
 import { DayBoard, WeekBoard, MonthBoard, jobTypes, minutes, hhmm, moved, monthDays, shiftMonth, weekStart, type BoardProps, type Drag, type Slot, type View } from './dispatch-board'
-import { AgentStrip, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed } from './dispatch-cards'
+import { AgentStrip, BackorderWatch, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed } from './dispatch-cards'
 import { DueVisits } from './due-visits'
 import { VisitPanel } from './visit-panel'
 import { DispatchMap } from './dispatch-map'
@@ -65,7 +65,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   // Inactive technicians still show where they have visits in the shown range.
   const range = view === 'day' ? [date, date] : view === 'week' ? [weekStart(date), shiftDate(weekStart(date), 6)] : [monthDays(date)[0], monthDays(date).at(-1)!]
   const technicians = s.technicians.filter(t => t.active || s.visits.some(v => v.technicianId === t.id && v.status !== 'cancelled' && v.local.date >= range[0] && v.local.date <= range[1]))
-  const proposals = s.proposals.filter(p => p.status === 'pending')
+  const proposals = s.proposals.filter(p => p.status === 'pending' && s.jobs.some(j => j.id === p.jobId))
   const planned = proposals.filter(p => p.plan.date === date)
   // One column per hour: 7 AM to 6 PM by default, wider when a visit or a proposal falls outside.
   const spans = [...day.map(v => [minutes(v.local.start), minutes(v.local.end)]), ...planned.map(p => [minutes(p.plan.start), minutes(p.plan.end)])]
@@ -153,6 +153,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
       </div>
     </section>
     <AgentStrip s={s} proposals={proposals} open={openProposal} />
+    <BackorderWatch s={s} run={run} proposals={proposals} open={openProposal} clock={clock} />
     {view === 'day' && <RouteOptimization s={s} run={run} date={date} branchId={branchId} />}
     {view === 'day' && <DispatchMap s={s} run={run} date={date} branchId={branchId} />}
     <div className={`board-grid${view === 'day' ? '' : ' wide'}`}>
