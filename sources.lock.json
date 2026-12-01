@@ -6196,7 +6196,7 @@
       "executable": false
     },
     "tests/browser/equipment-history.spec.ts": {
-      "sha256": "43a2ade796d5464e81fc12b36372cdfddafbe2e6c91bb7158552eeb41afcbcd6",
+      "sha256": "d1eb0ce90d546da1d8eca489701ad918e7fcefacb89f72b0647cfb2ef8e7342a",
       "executable": false
     },
     "tests/browser/field-quotes.spec.ts": {
@@ -6288,7 +6288,7 @@
       "executable": false
     },
     "tests/browser/run.mjs": {
-      "sha256": "c6df3dd20b9b9752865bf74e2e2d6f59a757f3fd5afb7cdfd5f0e584ce985269",
+      "sha256": "4c23d7bb46cb542262b339da5a0fafd7a96b395007f1ad2a29b9c48d3b0b6dfe",
       "executable": false
     },
     "tests/browser/runtime.mjs": {

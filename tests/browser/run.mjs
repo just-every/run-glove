@@ -52,13 +52,14 @@ async function runInstallation(selection, name, answers) {
   if (failure) throw failure
 }
 
-// The fresh owner and Atlas each need their own installation. Keep the
+// The fresh owner, Atlas and equipment history each need their own installation. Keep the
 // remaining journey files in their existing shared installation and order.
 const selection = process.argv.slice(2)
 const files = selection.filter(arg => arg.endsWith('.spec.ts'))
 const options = selection.filter(arg => !arg.endsWith('.spec.ts'))
 const fresh = /(?:^|\/)fresh-install\.spec\.ts$/
 const atlas = /(?:^|\/)atlas-robotics\.spec\.ts$/
+const equipment = /(?:^|\/)equipment-history\.spec\.ts$/
 try {
   if (!files.length || files.some(file => fresh.test(file))) {
     await runInstallation([...options, 'tests/browser/fresh-install.spec.ts'], 'fresh-install')
@@ -66,8 +67,11 @@ try {
   if (!files.length || files.some(file => atlas.test(file))) {
     await runInstallation([...options, 'tests/browser/atlas-robotics.spec.ts'], 'atlas-robotics', 'examples/atlas-robotics/setup.answers.json')
   }
+  if (!files.length || files.some(file => equipment.test(file))) {
+    await runInstallation([...options, 'tests/browser/equipment-history.spec.ts'], 'equipment-history')
+  }
   const selectedFiles = files.length ? files :
     (await readdir(join(workspace, 'tests/browser'))).filter(file => file.endsWith('.spec.ts')).sort().map(file => `tests/browser/${file}`)
-  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file))
+  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file) && !equipment.test(file))
   if (journeys.length) await runInstallation([...options, ...journeys], 'journeys')
 } catch (error) { console.error(redact(error.message)); process.exitCode = 1 }

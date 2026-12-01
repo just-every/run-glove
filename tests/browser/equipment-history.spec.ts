@@ -3,7 +3,8 @@ import { finishHarnessSetup, gotoHarness, reloadHarness } from './harness-route'
 import type { Glove, Rec } from '../../src/ui/api'
 
 const origin = process.env.GLOVE_BASE_URL || 'http://127.0.0.1:8787'
-const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const timezone = 'America/New_York'
+const inDays = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(Date.now() + days * 86_400_000)
 
 async function readState(page: Page): Promise<Glove> {
   const response = await page.request.get(`${origin}/api/glove/state`)
@@ -34,9 +35,7 @@ test('CUST-002 a technician opens the condenser history from an assigned visit a
       await owner.getByRole('checkbox').check()
       await finishHarnessSetup(owner)
     }
-    if (!(await readState(owner)).business.length) {
-      await command(ownerContext, 'business.save', { name: 'Glove service company', currency: 'AUD', timezone: 'Australia/Sydney' })
-    }
+    await command(ownerContext, 'business.save', { name: 'Glove service company', currency: 'USD', timezone })
 
     const tag = crypto.randomUUID().slice(0, 8)
     const key = new URLSearchParams(new URL(entry).hash.slice(1)).get('rer-dev')
