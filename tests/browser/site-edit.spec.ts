@@ -13,6 +13,10 @@ test('GLOVE-02 office site edits keep job history and reach the visit while a se
       contact: 'Jo Reception', contactPhone: '02 9555 0177', contactEmail: 'jo@example.test',
       accessNotes: 'Collect the gate key at the front desk.',
     })
+    const legacy = await b.office.run('site.save', {
+      customerId: b.customer.id, address: '6 Yard Road\nChicago, IL', zip: '60607',
+      contactEmail: 'dispatch@example.test; facilities@example.test',
+    })
     const job = await b.dispatcher.run('job.create', { customerId: b.customer.id, siteId: site.id, title: 'Wharf Road maintenance' })
     const visit = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-11-03', start: '09:00', end: '10:00' })
     const historyPath = `/api/glove/sites/${site.id}/history`
@@ -35,16 +39,28 @@ test('GLOVE-02 office site edits keep job history and reach the visit while a se
         })
         return tab
       }
-      const openEditor = async (tab: Page) => {
+      const openEditor = async (tab: Page, address = site.address) => {
         await gotoHarness(tab, `${origin}/app#customers/${b.customer.id}`)
-        await tab.getByRole('button', { name: `Edit site at ${site.address}`, exact: true }).click()
-        return tab.getByRole('form', { name: `Edit site at ${site.address}`, exact: true })
+        await tab.getByRole('button', { name: `Edit site at ${address}`, exact: true }).click()
+        return tab.getByRole('form', { name: `Edit site at ${address}`, exact: true })
       }
       const submit = async (tab: Page) => {
         const response = tab.waitForResponse(r => r.url() === `${origin}/api/glove/commands` && r.request().method() === 'POST' && r.request().postDataJSON().type === 'site.save')
         await tab.getByRole('button', { name: 'Save site changes', exact: true }).click()
         return response
       }
+      const legacyForm = await openEditor(page, legacy.address)
+      await expect(legacyForm.getByLabel('Site address')).toHaveValue(legacy.address)
+      await expect(legacyForm.getByLabel('Site contact email (optional)')).toHaveValue(legacy.contactEmail)
+      const accessNotes = 'Check in at reception.\nUse the side gate.'
+      await legacyForm.getByLabel('Access notes (optional)').fill(accessNotes)
+      const legacySave = await submit(page)
+      expect(legacySave.ok()).toBe(true)
+      expect((await legacySave.json()).result).toMatchObject({
+        id: legacy.id, address: legacy.address, zip: legacy.zip, contactEmail: legacy.contactEmail, accessNotes,
+      })
+      await expect(legacyForm).toHaveCount(0)
+
       const form = await openEditor(page)
       await expect(form.getByLabel('Site address')).toHaveValue(site.address)
       await expect(form.getByLabel('Site contact (optional)')).toHaveValue(site.contact)

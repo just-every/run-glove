@@ -99,3 +99,38 @@ test('CUST-003: a 500-row customer CSV previews, commits, undoes, and the export
   assert.equal(await exported(), exportBefore)
   assert.equal((await h.request('/api/glove/customers.csv', { as: b.priyaPerson.cookie })).status, 403)
 })
+
+test('CUST-003: CSV keeps edited site details and reports differences on matched records', async (t) => {
+  const source = await installation()
+  t.after(() => source.close())
+  await source.command('business.save', { name: 'Source Service', timezone: 'America/Chicago' })
+  const contact = { name: 'Jo Reception', role: 'Facilities manager', phone: '312-555-0160', email: 'jo@example.test' }
+  const customer = await source.command('customer.save', { name: 'Rail Yard', contacts: [contact] })
+  const site = await source.command('site.save', { customerId: customer.id, address: '6 Yard Road' })
+  const edited = {
+    address: '8 Yard Road\nChicago, IL', zip: '60607', accessNotes: 'Call reception\nUse the side gate',
+    contact: 'On-duty supervisor', contactPhone: '312-555-0161', contactEmail: 'dispatch@example.test; facilities@example.test',
+  }
+  await source.command('site.save', { id: site.id, version: site.version, customerId: customer.id, ...edited })
+  const response = await source.request('/api/glove/customers.csv')
+  assert.equal(response.status, 200)
+  const file = { name: 'glove-customers.csv', text: await response.text() }
+  const stage = (h, input = file) => h.command('import.stage', { format: 'csv', files: [input] })
+
+  const unchanged = await stage(source)
+  assert.deepEqual(unchanged.preview.matched[0].differs, [])
+  const changed = await stage(source, { ...file, text: file.text.replace(contact.role, 'Site coordinator').replace(edited.contactEmail, 'old@example.test') })
+  assert.deepEqual(changed.preview.matched[0].differs, ['contacts', `site ${edited.address}`])
+  assert.deepEqual(changed.preview.effects, {})
+
+  const destination = await installation()
+  t.after(() => destination.close())
+  await destination.command('business.save', { name: 'Destination Service', timezone: 'America/Chicago' })
+  const batch = await stage(destination)
+  assert.deepEqual(batch.preview.rows, { total: 1, new: 1, matched: 0, rejected: 0 })
+  await destination.command('import.commit', { batchId: batch.id, version: batch.version, fingerprint: batch.preview.fingerprint })
+  const restored = await destination.state()
+  assert.deepEqual(restored.customers[0].contacts, [contact])
+  assert.equal(restored.sites[0].customerId, restored.customers[0].id)
+  assert.deepEqual(Object.fromEntries(Object.keys(edited).map(key => [key, restored.sites[0][key]])), edited)
+})

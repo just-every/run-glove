@@ -2260,7 +2260,7 @@
       "executable": false
     },
     "src/glove/movein/csv.ts": {
-      "sha256": "0e5d67e08bbf2865d2ded588a19ebd50940f2138ebd87e68e74a83da21e81732",
+      "sha256": "d587edef0423b67a8d7928b437b9e4b098d5f8a06698f002f00530bce6257b1f",
       "executable": false
     },
     "src/glove/movein/export-mapping.ts": {
@@ -5232,7 +5232,7 @@
       "executable": false
     },
     "src/ui/customers.tsx": {
-      "sha256": "0aecaa52abef5fdc244dc5e98aaa0544767deed0be222b34a79d775a18f8c2d1",
+      "sha256": "d9cb2465cfd3eb79587c48fe662755a9ae3693af54748162406dc7454c3d8c52",
       "executable": false
     },
     "src/ui/decline-visit.tsx": {
@@ -5672,7 +5672,7 @@
       "executable": false
     },
     "tests/api/csv.test.mjs": {
-      "sha256": "73ac1ef231f0963dc7e1b4b7dcc465b7e496dc82bcc8ab1d56ed7b23be2ee981",
+      "sha256": "2100ee2efc57af48612c0e4130af14a3fccd5dc9027f48afbce58ef3942b7f4f",
       "executable": false
     },
     "tests/api/customer-quotes.test.mjs": {
@@ -6156,7 +6156,7 @@
       "executable": false
     },
     "tests/browser/site-edit.spec.ts": {
-      "sha256": "a77c183e7000c68a22fa2255861a788c46f604f7bd2d7412ef196a164585e92d",
+      "sha256": "41d77d662cfc03460587850c5c6ae0f7124475814fa79775f2ca493f375fd39b",
       "executable": false
     },
     "tests/browser/subcontractor.spec.ts": {
