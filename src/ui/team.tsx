@@ -85,17 +85,20 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   </form>
 }
 
+const blankTechnician = { name: '', operatorId: '', branchId: '', epa608: '' }
+
 function Technicians({ s, run }: { s: Glove; run: Run }) {
-  const [form, setForm] = useState({ name: '', operatorId: '', branchId: '' })
+  const [form, setForm] = useState(blankTechnician)
   const { error, act } = useAction()
   const people = s.operators.filter(o => o.role === 'technician' || o.role === 'subcontractor')
   return <section className="panel"><h2>Technicians</h2>
     {!s.technicians.length ? <Empty title="No technicians yet" /> : <ul className="rows">{s.technicians.map(t => <TechnicianRow key={t.id + t.version} s={s} t={t} run={run} />)}</ul>}
-    {can(s.actor, 'technician.save') && <form onSubmit={e => { e.preventDefault(); void act(run('technician.save', { name: form.name, operatorId: form.operatorId || undefined, branchId: form.branchId }), () => setForm({ name: '', operatorId: '', branchId: '' })) }}>
+    {can(s.actor, 'technician.save') && <form onSubmit={e => { e.preventDefault(); void act(run('technician.save', { ...form, operatorId: form.operatorId || undefined }), () => setForm(blankTechnician)) }}>
       <h3>Add a technician</h3>
       <div className="form-grid">
         <BranchChoice s={s} value={form.branchId} onChange={branchId => setForm({ ...form, branchId })} /><Field label="Name on the board">{p => <input {...p} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />}</Field>
         {s.actor.role === 'owner' && <Field label="Signs in as (optional)">{p => <select {...p} value={form.operatorId} onChange={e => setForm({ ...form, operatorId: e.target.value })}><option value="">Not yet</option>{people.map(o => <option key={o.id} value={o.id}>{o.name} · {o.email}</option>)}</select>}</Field>}
+        <Field label="EPA 608 certification number (optional)">{p => <input {...p} value={form.epa608} maxLength={40} onChange={e => setForm({ ...form, epa608: e.target.value })} />}</Field>
       </div>
       <Problem error={error} />
       <div className="actions"><button type="submit">Add technician</button></div>
@@ -106,6 +109,7 @@ function Technicians({ s, run }: { s: Glove; run: Run }) {
 function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
   const { error, act } = useAction()
   const [editing, setEditing] = useState(false)
+  const [certification, setCertification] = useState(t.epa608 ?? '')
   const people = s.operators.filter(o => o.role === 'technician' || o.role === 'subcontractor')
   // One technician per row: name, tags and actions on one line, who they sign in as, then their controls at full width.
   return <li className="technician-row">
@@ -113,6 +117,13 @@ function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
       <span className="technician-actions">{can(s.actor, 'technician.save') && !editing && <button onClick={() => setEditing(true)}>Availability</button>}
         {s.actor.role === 'owner' && !t.operatorId && people.length > 0 && <select className="link-signin" aria-label={`Link ${t.name} to a sign-in`} defaultValue="" onChange={e => e.target.value && act(run('technician.save', { id: t.id, version: t.version, name: t.name, operatorId: e.target.value, active: t.active }))}><option value="">Link sign-in…</option>{people.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}</span></div>
     <p className="muted">{[t.operatorId ? `Signs in as ${s.operators.find(o => o.id === t.operatorId)?.name ?? 'a team member'}` : 'Not linked to a sign-in yet', t.skills?.length ? `Skills: ${t.skills.join(', ')}` : '', t.zips?.length ? `ZIP codes: ${t.zips.join(', ')}` : '', t.costRate ? `Loaded cost $${t.costRate} per hour` : ''].filter(Boolean).join(' · ')}</p>
+    {can(s.actor, 'technician.save') && <form className="inline-form" onSubmit={e => {
+      e.preventDefault()
+      void act(run('technician.save', { id: t.id, version: t.version, name: t.name, operatorId: t.operatorId, phone: t.phone, active: t.active, epa608: certification }))
+    }}>
+      <Field label="EPA 608 certification number">{p => <input {...p} value={certification} maxLength={40} onChange={e => setCertification(e.target.value)} />}</Field>
+      <button type="submit" disabled={certification === (t.epa608 ?? '')}>Save certification</button>
+    </form>}
     <div className="technician-controls"><CostRate s={s} t={t} run={run} /><Payee s={s} t={t} run={run} /><PayrollId key={`payroll-${t.version}`} s={s} t={t} run={run} />{s.actor.role === 'owner' && <><CalendarLink key={t.version} t={t} run={run} /><CalendarSync key={`sync-${t.version}`} t={t} run={run} /></>}</div>
     {can(s.actor, 'invoice.fieldConfigure') && !s.actor.branch && <FieldInvoicePermission t={t} run={run} />}
     <Problem error={error} />{editing && <Availability t={t} run={run} done={() => setEditing(false)} />}
