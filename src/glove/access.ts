@@ -40,6 +40,8 @@ export const permissions: Record<string, Role[]> = {
   'payment.autopayRevoke': ['owner'],
   'payment.autopayCharge': ['owner'],
   'customer.hubPreview': ['owner'],
+  'customer.hubLink': ['owner'],
+  'customer.hubLinkRevoke': ['owner'],
   'payment.savedCardRegister': ['owner'],
   'payment.savedCardRevoke': ['owner'],
   'payment.savedCardCharge': ['owner', 'office'],
@@ -287,7 +289,7 @@ export const grantable = [...Object.keys(permissions).filter(t => t !== 'invoice
 
 const branchReadOnly = new Set(['calendar.connect', 'invoice.fieldConfigure', 'booking.offer', 'location.fleetConnect', 'location.fleetRead', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'lead.connect', 'maps.connect', 'document.template', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'payroll.settings', 'plan.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'role.set', 'role.save', 'service.save', 'form.save', 'field.save', 'template.save', 'manual.save', 'pricebook.category', 'pricebook.adjust', 'pricebook.import', 'marketing.connect', 'model.connect', 'push.setup', 'companycam.connect', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo'])
 
-for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
+for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
   ownerOnly.add(type)
   branchReadOnly.add(type)
 }
@@ -300,6 +302,7 @@ export const customerPreviewAuthorityMessage = 'An Owner without branch limits m
 
 export function allow(actor: Actor, type: string) {
   if (type === 'customer.hubPreview' && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', customerPreviewAuthorityMessage, null, 403)
+  if ((type === 'customer.hubLink' || type === 'customer.hubLinkRevoke') && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'An Owner without branch limits must sign in to manage customer hub links.', null, 403)
   if (['payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge'].includes(type) && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'Owner access required', null, 403)
   if (actor.token && tokenNever.has(type)) fail('FORBIDDEN', 'Integration tokens never manage tokens, roles, grants, branch limits or keys.', { type }, 403)
   if (actor.branch && branchReadOnly.has(type)) fail('FORBIDDEN', 'A branch-limited person changes only their branch’s records.', null, 403)

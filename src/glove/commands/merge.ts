@@ -35,6 +35,8 @@ export const merge: Handler = async (c, type, p) => {
       const before = Object.fromEntries([...fields, 'contacts'].map(f => [f, survivor[f] ?? null]))
       const after = bump(c.s, 'customers', survivor, { ...chosen, contacts })
       const gone = merged.map(m => bump(c.s, 'customers', m, { mergedInto: survivor.id, mergeId: id }))
+      // The survivor's previous link did not authorize the records just moved into it.
+      c.sql.push({ sql: 'DELETE FROM glove_customer_hub_secrets WHERE customer_id=?', params: [survivor.id] })
       const row = put(c.s, 'merges', { id, version: 1, createdAt: c.now, by: { id: c.actor.id, name: c.actor.name }, survivorId: survivor.id, mergedIds: ids, before, moved, versions: Object.fromEntries([after, ...gone, ...moved.map(m => c.s[m.kind as typeof holders[number]].find(r => r.id === m.id)!)].map(r => [r.id, r.version])), status: 'merged' })
       event(c, { jobId: null, subjectKind: 'customer', subjectId: survivor.id, kind: 'customer.merged', summary: `${c.actor.name} merged ${merged.map(m => m.name).join(', ')} into ${after.name}: ${moved.length} record${moved.length === 1 ? '' : 's'} moved`, data: { mergeId: id } })
       return row
