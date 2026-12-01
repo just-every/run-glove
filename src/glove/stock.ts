@@ -40,6 +40,41 @@ export function partsNeeded(s: State, job: Row) {
   return need
 }
 
+/** A job may have ordered materials that are missing from its price-book lines. */
+export function backorderParts(s: State, job: Row, orders: Row[]) {
+  const ordered = new Map<string, number>()
+  for (const order of orders) for (const line of order.lines) {
+    const q = thousandths(line.quantity, 'quantity')
+    ordered.set(line.serviceId, (ordered.get(line.serviceId) ?? 0) + q)
+  }
+  if (!ordered.size) return ordered
+  const needed = partsNeeded(s, job)
+  for (const [id, q] of ordered) needed.set(id, Math.max(needed.get(id) ?? 0, q))
+  return needed
+}
+
+export const openJobOrders = (s: State, jobId: string) => s.purchaseOrders.filter(p => p.jobId === jobId && p.status !== 'received')
+
+export const stockSource = (location: Row) => ({ locationId: location.id, name: location.name as string, kind: location.kind as 'van' | 'warehouse' })
+
+/** Warehouses belong to their recorded branch. Legacy locations belong to the main branch. */
+export function stockSources(s: State, technician: Row, need: Map<string, number>) {
+  return s.stock.filter(l => !l.archived && (
+    l.kind === 'van' ? l.technicianId === technician.id : l.kind === 'warehouse' && (l.branchId ?? null) === (technician.branchId ?? null)
+  ) && [...need].every(([id, q]) => count(l, id) >= q))
+}
+
+/** The van must still cover the jobs already due before this slot that day. */
+export function stockAtSlot(s: State, location: Row, job: Row, next: { technicianId: string; startAt: string; local: { date: string } }, need: Map<string, number>) {
+  if (location.kind !== 'van') return true
+  const earlier = new Set(s.visits.filter(v => v.technicianId === next.technicianId && v.local.date === next.local.date && v.startAt < next.startAt && ['booked', 'arrived'].includes(v.status) && v.jobId !== job.id).map(v => v.jobId))
+  const remaining = new Map([...need].map(([id, q]) => [id, count(location, id) - q]))
+  for (const previous of s.jobs.filter(j => earlier.has(j.id))) {
+    for (const [id, q] of partsNeeded(s, previous)) if (remaining.has(id)) remaining.set(id, remaining.get(id)! - q)
+  }
+  return [...remaining.values()].every(q => q >= 0)
+}
+
 export function partsCheck(s: State, technicianId: string, date: string) {
   const van = s.stock.find(l => l.kind === 'van' && l.technicianId === technicianId && !l.archived) ?? null
   const visits = s.visits.filter(v => v.technicianId === technicianId && v.status !== 'cancelled' && v.local?.date === date).sort((a, b) => a.startAt < b.startAt ? -1 : 1)
