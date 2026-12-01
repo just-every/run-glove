@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import { loadPlans } from '../modules/import-kit/src/d1/plans'
 import { importTargets } from './movein/kit'
 import { JOBBER_CLIENTS_NAMESPACE, JOBBER_CLIENTS_SYSTEM } from './movein/jobber-clients'
+import { serviceFusion } from './movein/service-fusion'
 import { canonicalJson, sha256, type ImportPlan } from '../modules/import-kit/src/d1/index'
 import { formatCsv, parseCsv } from './csv-format'
 import type { privacyScope } from './privacy'
@@ -45,11 +46,13 @@ export function servicem8Owners(plan: ImportPlan) {
 export function customerPlanEntries(plan: ImportPlan, scope: ReturnType<typeof privacyScope>) {
   const companies = new Set(scope.records.customers.filter(c => c.source?.system === 'ServiceM8').map(c => c.source.id))
   const jobberClients = new Set(scope.records.customers.filter(c => c.source?.system === JOBBER_CLIENTS_SYSTEM).map(c => c.source.id))
+  const fusionCustomers = new Set(scope.records.customers.filter(c => c.source?.system === serviceFusion.system).map(c => c.source.id))
   const owners = servicem8Owners(plan)
   return plan.entries.filter(e => {
     if (e.erased) return false
     if (e.effects.some(effect => scope.ids.has(effect.targetId))) return true
     if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE) return jobberClients.has(jobberClientOwner(e))
+    if (e.source.namespace === serviceFusion.namespace) return fusionCustomers.has(e.source.sourceId.split(':', 1)[0])
     if (e.source.namespace !== 'servicem8') return scope.matches(e.source.payload)
     return owners(e).some(company => companies.has(company))
   })
@@ -111,20 +114,22 @@ export async function customerImportData(db: D1Database, scope: ReturnType<typeo
       const chosen = safe.filter(e => e.source.artifactHash === artifact.sha256)
       if (!chosen.length) continue
       const all = plan.entries.filter(e => !e.erased && e.source.artifactHash === artifact.sha256)
-      let bytes: Buffer, projection = chosen.length !== all.length
+      const workbook = chosen.some(e => e.source.namespace === serviceFusion.namespace)
+      let bytes: Buffer, projection = workbook || chosen.length !== all.length
       if (!projection && artifact.original?.status === 'available') bytes = Buffer.from(artifact.original.base64, 'base64')
       else if (chosen.every(e => e.source.namespace === 'csv' || e.source.namespace === JOBBER_CLIENTS_NAMESPACE) && artifact.original?.status === 'available') {
         const original = parseCsv(Buffer.from(artifact.original.base64, 'base64').toString('utf8'))
         const indices = new Set(chosen.flatMap(e => (e.source.payload as any).rows ?? [e.source.location.row]))
         bytes = Buffer.from(formatCsv([original[0], ...original.slice(1).filter((_, index) => indices.has(index + 2))]))
       } else {
-        // ServiceM8 JSON records retain their complete original object,
-        // including unmapped fields. Never copy the surrounding peer array.
+        // Retain selected source records, including unmapped fields. A workbook
+        // may also contain titles, hidden sheets, and other data outside its rows.
         bytes = Buffer.from(JSON.stringify(chosen.map(e => e.source.payload), null, 2))
         projection = true
       }
       if (artifact.original?.status === 'unavailable') omissions.push({ jobId: row.id, artifact: artifact.name, sourceSha256: artifact.sha256, reason: 'The byte-exact shared source was withdrawn for customer privacy; only a per-record projection remains.' })
-      originals.push({ jobId: row.id, kind: 'artifact', name: artifact.name, sourceSha256: artifact.sha256, sha256: sha256(bytes), size: bytes.length, projection, bytes: Buffer.from(bytes).toString('base64') })
+      const name = workbook ? artifact.name.replace(/\.xlsx$/i, '.json') : artifact.name
+      originals.push({ jobId: row.id, kind: 'artifact', name, sourceSha256: artifact.sha256, sha256: sha256(bytes), size: bytes.length, projection, bytes: Buffer.from(bytes).toString('base64') })
     }
   }
   for (const row of (await db.prepare("SELECT data FROM glove_records WHERE kind='imports'").all<any>()).results) {

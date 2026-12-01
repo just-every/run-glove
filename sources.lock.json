@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "44e159795e4f64429442ed8e764a25eab89deffcb469cf29f1a109e36b0d3433",
+      "sha256": "429988aaba5d32f63b5e646925a2745cd60f297e569837ec9008240997567660",
       "executable": false
     },
     "base-copies.json": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "de3ff5362ee2facbf12a2a7bf27b4dc7cdc59ecd75332c134c98d84f87677aff",
+      "sha256": "1555552dfc282fa0863a0cfb42716f69663444312297fa3486c51fbd8d7b4492",
       "executable": false
     },
     "docs/on-site.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "7d6d0769b9df0d1cc38b72831887a76be4790bafaf02f9cc50a8c7bbcdc37ea8",
+      "sha256": "c29924563143cbb25b86762c3dff68fde32b35a9efdfd14bd558c24c5f849a03",
       "executable": false
     },
     "LICENSE": {
@@ -568,7 +568,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "7b07914b44c3277ae2d739c6bb56cb0e71468ee2624bd3f993a6bb813ae1602a",
+      "sha256": "be525c1e5d544a4d2f4c1269c5db61fba08e0fcd97fed2ea3e8edf59f8536586",
       "executable": false
     },
     "packaging.json": {
@@ -576,7 +576,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "529881f7e481db9b34b29a92733baad8d409305d34f968701d8bdf921192a859",
+      "sha256": "413d25fa58390db6f919c41b96a56108af972c2e0d41e04301c7c69dae5cc80d",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2296,7 +2296,11 @@
       "executable": false
     },
     "src/glove/movein/kit.ts": {
-      "sha256": "a25f1a8ce7b71c6733d0ece7a8a187f71e05dff3e67bf222eb237faf0abb4ced",
+      "sha256": "371c93c525dc738c82e9cdb37d214f78548e3ab24fe77faadd7215b825e2f655",
+      "executable": false
+    },
+    "src/glove/movein/service-fusion.ts": {
+      "sha256": "856eb475fd2d9937dc5396129984d7cdf9fac0f9fdf16395e08d9b5f141589b5",
       "executable": false
     },
     "src/glove/movein/servicem8.ts": {
@@ -2332,11 +2336,11 @@
       "executable": false
     },
     "src/glove/privacy-imports.ts": {
-      "sha256": "fbcfb14eb993c7785e2617a4f0d955df5f5f95a468dc28b82a8cf487cd4a8b40",
+      "sha256": "d17b3b97afe535d5132f3fd25b42bfd2a0dce6cc395310d24ab9ca39ed355154",
       "executable": false
     },
     "src/glove/privacy-preview.ts": {
-      "sha256": "98841183fa440df2189feceedc68f98a07d9a0ee8dcf14d16f62fa2f673c6d4f",
+      "sha256": "9bf500fce8f25975d8d5161e1ef02336ef103ee0213248c446d5052857a6270e",
       "executable": false
     },
     "src/glove/privacy-scope.ts": {
@@ -2348,7 +2352,7 @@
       "executable": false
     },
     "src/glove/privacy.ts": {
-      "sha256": "19ca391bca1b8821536601fc730a6bf726ca3f12fa9de7eb182a2bf7db62707e",
+      "sha256": "3ca0e6ce06c9742cd0c6e7b6a716f86322e6e269e00c0a3afce0dd6c5088cf06",
       "executable": false
     },
     "src/glove/progress-invoices.ts": {
@@ -5368,7 +5372,7 @@
       "executable": false
     },
     "src/ui/movein.tsx": {
-      "sha256": "3bcb3fcd5d47a33310b608281b9648f6d9b7ffdb0225e11cd446f845803ec7a9",
+      "sha256": "e1ee533536dcbd4709ea65c541f37ad8affac5e53f8829f31b9cbb4fce9ed426",
       "executable": false
     },
     "src/ui/nameplates.tsx": {
@@ -5408,7 +5412,7 @@
       "executable": false
     },
     "src/ui/privacy.tsx": {
-      "sha256": "6d70a26bf08b99da5245e30bc51ceffe7db6baaf36148c31d05a7be0cbf4d55c",
+      "sha256": "66d21ca080b6c1e263390cb191cecab61c256fa7fb0712cb466b062229d723b7",
       "executable": false
     },
     "src/ui/property-history.tsx": {
@@ -5931,6 +5935,10 @@
       "sha256": "b700b08f331b23303301675a8ae39755eb48d884c19180159543d52095bde6f3",
       "executable": false
     },
+    "tests/api/service-fusion-movein.test.mjs": {
+      "sha256": "cd283ed338c556a6ad66f75abb26cbdc61284649c781fccc0f6c9052e67f9519",
+      "executable": false
+    },
     "tests/api/service-reports.test.mjs": {
       "sha256": "afff7f2157727279a127a6e4cccde6f56d0b73c0413cea9fe6ce9cae51b95179",
       "executable": false
@@ -6157,6 +6165,10 @@
     },
     "tests/browser/runtime.mjs": {
       "sha256": "c93864390061769f9b6d06f7f25b5c64107b538b025332ffef52a34fb2f06891",
+      "executable": false
+    },
+    "tests/browser/service-fusion-movein.spec.ts": {
+      "sha256": "d91c4a95a44567fdbe0ae46d5668a89b4752c74cfe82e743018ba0f772d8e9bd",
       "executable": false
     },
     "tests/browser/service-reports.spec.ts": {
@@ -6441,6 +6453,10 @@
     },
     "tests/fixtures/series-rules.mjs": {
       "sha256": "cc7f274fb505826c9eeb910b4444c518a69e1f4776b914397be80384bdd38543",
+      "executable": false
+    },
+    "tests/fixtures/service-fusion-movein/Customer List.xlsx": {
+      "sha256": "7a7ebfb54c14eaa2eba77b30bf92c1053d8aab1a428b66808b239806d88c11e3",
       "executable": false
     },
     "tests/fixtures/servicem8-balances.mjs": {
