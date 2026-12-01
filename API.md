@@ -313,6 +313,11 @@ customer document. No upload or outbound send happens by printing.
 
 For a ServiceTitan or FieldPulse job with `importedRecurrence.proposal`, `series.create` accepts `importedRule: true` instead of `rule`. Choose a first date matching that exact rule strictly after all exported source events, retain the source `until`, and provide the technician and start/end times. This explicitly activates future work; importing itself creates no generator or new booking. Unsupported recurrence shapes are listed in the move-in preview and retained in originals.
 
+For the Service Fusion Customer List workbook, send `import.stage` with
+`{format: "servicefusion", files: [{name, base64}], label?}`. Use the original
+Excel workbook bytes. The preview reports worksheet row numbers and uses the
+same commit and undo commands. [Service Fusion move-in](IMPORT.md#service-fusion-customer-list)
+
 FieldPulse also accepts `recurring-jobs.csv` with the documented Recurring Jobs report columns in IMPORT.md. A source group becomes one inactive job proposal, joined by `recurring_parent_id`; last generated and all exported occurrences bound activation. Unsupported frequencies stay named in preview and retained for review.
 
 ### Route optimization (DISP-003)

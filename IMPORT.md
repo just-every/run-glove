@@ -176,6 +176,26 @@ https://docs.housecallpro.com/ ; fixture field provenance is recorded in
 The same reviewed fingerprint, retry journal and guarded Undo apply.
 
 
+## Service Fusion Customer List
+
+In Service Fusion, open **Reports → Reports Dashboard → Customer List → Custom**.
+Clear the creation-date range for all customers, select all columns, choose
+**Excel**, and click **Generate Report**. In Glove, open **More → Move in**,
+choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
+(up to 1.4 MB). Review the destinations and rejected rows, then commit. The
+batch retains the original workbook and can be undone from the same screen.
+[Service Fusion export instructions](https://servicefusion.zendesk.com/hc/en-us/articles/360024040191-Creating-a-Customer-List-Report)
+
+The report brings over customers, their active status, primary contact details
+and primary service properties. Glove uses the account number and name together,
+or the name alone when the account number is blank. Repeat uploads reuse
+unchanged records. Repeated or conflicting rows are flagged by worksheet row.
+Report-only fields such as creation dates, tags and custom fields stay in source
+custody. Billing addresses, additional properties, jobs and invoices require
+other source data. The fixture is synthetic and no live account was reconciled.
+The same import can be staged with `import.stage {format: "servicefusion",
+files: [{name, base64}]}` using the original workbook bytes.
+
 ## Original invoice numbers and accounting links
 
 Workiz `serialId`, ServiceTitan `referenceNumber` and Housecall Pro

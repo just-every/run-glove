@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer'
 import { readWorkbook, type Cell } from 'xlvane'
 import { canonicalJson, sha256, type ImportMapping, type MappingResult, type SourceBundle } from '../../modules/import-kit/src/d1/index'
 import { customerFields, siteFields } from '../commands/setup'
@@ -28,10 +27,10 @@ const mapped = new Set<string>(Object.values(columns))
 const maxBytes = 1_400_000
 
 function cellText(cell: Cell) {
-  const value = cell.value
+  const { value, numFmt } = cell
   if (value instanceof Date) return value.toISOString()
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && /^0{2,16}$/.test(cell.numFmt ?? '')) {
-    return String(value).padStart(cell.numFmt!.length, '0')
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && numFmt && /^0{2,16}$/.test(numFmt)) {
+    return String(value).padStart(numFmt.length, '0')
   }
   return String(value ?? '').trim()
 }
@@ -59,17 +58,18 @@ function customerList(bytes: Uint8Array) {
 }
 
 export function readServiceFusion(files: unknown): { bundle: SourceBundle; mapping: ImportMapping } {
-  if (!Array.isArray(files) || files.length !== 1) fail('IMPORT_FILES', 'Add one Service Fusion Customer List (.xlsx) file.', null, 400)
+  if (!Array.isArray(files) || files.length !== 1) return fail('IMPORT_FILES', 'Add one Service Fusion Customer List (.xlsx) file.', null, 400)
   const { name, base64 } = files[0] ?? {}
   if (typeof name !== 'string' || !/^[^/\\\u0000-\u001f]{1,175}\.xlsx$/i.test(name) || typeof base64 !== 'string') {
     fail('IMPORT_FILES', 'Add one Service Fusion Customer List (.xlsx) file.', null, 400)
   }
   if (base64.length > Math.ceil(maxBytes / 3) * 4) fail('IMPORT_SIZE', 'The Customer List workbook is over 1.4 MB.', null, 400)
-  let bytes: Buffer
-  try { bytes = Buffer.from(atob(base64), 'latin1') } catch { return fail('IMPORT_FILES', 'The Customer List workbook is not valid base64.', null, 400) }
-  if (bytes.length > maxBytes) fail('IMPORT_SIZE', 'The Customer List workbook is over 1.4 MB.', null, 400)
+  let binary: string
+  try { binary = atob(base64) } catch { return fail('IMPORT_FILES', 'The Customer List workbook is not valid base64.', null, 400) }
+  if (binary.length > maxBytes) fail('IMPORT_SIZE', 'The Customer List workbook is over 1.4 MB.', null, 400)
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
   const { sheet, headers, headerRow } = customerList(bytes)
-  const artifact = { name, sha256: sha256(bytes), size: bytes.length, original: { status: 'available' as const, base64: bytes.toString('base64') } }
+  const artifact = { name, sha256: sha256(bytes), size: bytes.length, original: { status: 'available' as const, base64: btoa(binary) } }
   const bundle: SourceBundle = { artifacts: [artifact], records: [], diagnostics: [] }
   const { namespace, mappingVersion: version, system } = serviceFusion
   const rejections = new Map<string, string>()
