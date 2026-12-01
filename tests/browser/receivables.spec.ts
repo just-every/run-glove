@@ -1,4 +1,5 @@
 import { closeHarnessContext, finishHarnessSetup, gotoHarness, harnessRoute, reloadHarness, unrouteHarness } from './harness-route'
+import { action, deskPage } from './desk-fixture'
 import { test, expect } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -48,6 +49,70 @@ test('REPORT-003 owner reads every aging bucket and follows the exact open invoi
 import { business } from '../api/harness.mjs'
 // @ts-expect-error Shared production-door payment journey.
 import { connectPayments, paidInvoice, paymentEvent, instantFunding } from '../fixtures/payment-journey.mjs'
+
+test('REPORT-001 Today shows cash and checks net of refunds by the business day with Stripe disconnected', async ({ browser }) => {
+  const h = await installation({ at: '2026-01-14T04:59:00Z' })
+  try {
+    const b = await business(h, { currency: 'USD', timezone: 'America/New_York' })
+    const checkInvoice = await paidInvoice(h, b, '2026-01-12')
+    const cashInvoice = await paidInvoice(h, b, '2026-01-13')
+    const check = await b.office.run('payment.record', { invoiceId: checkInvoice.id, version: checkInvoice.version, method: 'check', amount: '40.10', reference: 'Check 101' })
+    const { context, page } = await deskPage(browser, h, 1440)
+    try {
+      const tile = page.getByRole('region', { name: 'Cash and checks today', exact: true })
+      const expectCollections = async (total: string, cash: string, checks: string) => {
+        await expect(tile.locator('.tile-figure')).toHaveText(`USD ${total}`)
+        await expect(tile).toContainText(`Cash ${cash} · Checks ${checks}`)
+        await expect(page.getByRole('region', { name: 'Paid today (Stripe test mode)', exact: true })).toHaveCount(0)
+      }
+      const recordPayment = async (method: 'cash' | 'check', amount: string, reference: string) => {
+        await page.getByLabel('Payment amount', { exact: true }).fill(amount)
+        await page.getByLabel('Payment method', { exact: true }).selectOption(method)
+        await page.getByLabel('Receipt or check reference', { exact: true }).fill(reference)
+        await action(page, page.getByRole('button', { name: 'Record payment', exact: true }))
+      }
+      await gotoHarness(page, `${origin}/app#today`)
+      await expectCollections('$40.10', '$0.00', '$40.10')
+
+      // Same UTC date, but a new business day in New York.
+      await h.setTime('2026-01-14T05:01:00Z')
+      await reloadHarness(page)
+      await expectCollections('$0.00', '$0.00', '$0.00')
+      const paymentPanel = page.getByRole('region', { name: 'Payments and balance', exact: true })
+      await gotoHarness(page, `${origin}/app#invoices/${checkInvoice.id}`)
+      await page.getByLabel('Original payment', { exact: true }).selectOption(check.id)
+      await page.getByLabel('Refund amount', { exact: true }).fill('10.15')
+      await page.getByLabel('Refund reason', { exact: true }).fill('Returned part of check')
+      await action(page, page.getByRole('button', { name: 'Refund through original method', exact: true }))
+      await expect(paymentPanel).toContainText('Refund · check · $10.15')
+      await gotoHarness(page, `${origin}/app#today`)
+      await expectCollections('-$10.15', '$0.00', '-$10.15')
+
+      await gotoHarness(page, `${origin}/app#invoices/${checkInvoice.id}`)
+      await recordPayment('check', '35.05', 'Check 102')
+      await gotoHarness(page, `${origin}/app#invoices/${cashInvoice.id}`)
+      await recordPayment('cash', '250.25', 'Cash 103')
+      await gotoHarness(page, `${origin}/app#today`)
+      await reloadHarness(page)
+      await expectCollections('$275.15', '$250.25', '$24.90')
+
+      await h.command('payment.credit', { invoiceId: checkInvoice.id, version: checkInvoice.version, amount: '7.15', reference: 'Courtesy credit' })
+      await reloadHarness(page)
+      await expectCollections('$275.15', '$250.25', '$24.90')
+      await gotoHarness(page, `${origin}/app#invoices/${checkInvoice.id}`)
+      await expect(paymentPanel).toContainText('Credit · credit · $7.15')
+      await page.getByLabel('Credit from invoice', { exact: true }).selectOption(cashInvoice.id)
+      await page.getByLabel('Credit to apply', { exact: true }).fill('20.00')
+      await action(page, page.getByRole('button', { name: 'Apply customer credit', exact: true }))
+      await expect(paymentPanel).toContainText('Credit transfer · credit transfer · $20.00')
+      await page.setViewportSize({ width: 390, height: 1050 })
+      await gotoHarness(page, `${origin}/app#today`)
+      await reloadHarness(page)
+      await expectCollections('$275.15', '$250.25', '$24.90')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    } finally { await unrouteHarness(page); await closeHarnessContext(context) }
+  } finally { await h.close() }
+})
 
 test('PAY-002, PAY-017, PAY-018, PAY-019, PAY-020 confirmed payment and ACH return update the existing aging and collected-tax screens at 1440 and 390', async ({ browser }) => {
   const h = await installation(), context = await browser.newContext(), page = await context.newPage()

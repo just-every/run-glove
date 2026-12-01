@@ -3079,8 +3079,9 @@ Core · target · **partial**
 **Acceptance.**
 1. A fixture with a fixture day checks every figure against the records it summarizes (today's tiles; each later tile is checked by its own clause's acceptance).
 2. PLAN-005, PLAN-012, PLAN-013 fixed-monthly invoices inherit its ct-approved period-end issue date, separate approval time, later-of-period/approval due-date basis, approval-gated aging and frozen report/export dates; preexisting documents keep their original basis.
+3. With Stripe disconnected, a browser fixture records cash and check receipts and a refund, checks the exact net amounts after reload across a business-local midnight, and verifies that non-cash credits and allocations leave them unchanged. Stripe test activity is reported separately.
 
-**Evidence.** `src/glove/dashboard.ts`, `src/glove/api.ts`, `src/ui/today.tsx`, `tests/browser/journey.spec.ts`, `tests/api/security.test.mjs`
+**Evidence.** `src/glove/dashboard.ts`, `src/glove/api.ts`, `src/ui/today.tsx`, `tests/browser/journey.spec.ts`, `tests/api/security.test.mjs`, `tests/browser/receivables.spec.ts` (cash and check collections on Today with Stripe disconnected), `tests/api/payments.test.mjs` (cash and Stripe totals on the dashboard route)
 **Gap.** The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — A fixture with a fixture day checks every figure against the records it summarizes (today's tiles; each later tile is checked by its own clause's acceptance).; point 2 — PLAN-005, PLAN-012, PLAN-013 fixed-monthly invoices inherit its ct-approved period-end issue date, separate approval time, later-of-period/approval due-date basis, approval-gated aging and frozen report/export dates; preexisting documents keep their original basis. See docs/contract/DONE-AUDIT.md for each named outcome.
 
 #### REPORT-002 — Job, revenue, technician and lead reports

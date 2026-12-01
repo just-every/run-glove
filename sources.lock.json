@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "5ff65e6ae93fe0f8b607fe4f8bb49de53bf1253378971d7fcbc2683c94dbcc94",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "66bf5932a09dc2cdda9c20a31c037797c12327d2b607a7d1ac402e4721f4bed3",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "d87f80ec300013a25a0ac97a3d29ba76aa7d08ec408041a867c5d7fa204ae5d4",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "cde396c9397ab8c02ff0032c23d2198aaa35d7da22807c9663e1d11dcf6bc00c",
       "executable": false
     },
     "docs/site.json": {
@@ -2128,7 +2128,7 @@
       "executable": false
     },
     "src/glove/dashboard.ts": {
-      "sha256": "4e27dc6602b10dc7ba9ed635384133f5d77f562436b9660d6dd92a64fd255462",
+      "sha256": "f0992412ce634127ea8eebdb6339d1376a2a40d24c992b2b978bab21398712d7",
       "executable": false
     },
     "src/glove/delays.ts": {
@@ -5580,7 +5580,7 @@
       "executable": false
     },
     "src/ui/today.tsx": {
-      "sha256": "7fa00c338b5df50e3d868e1bddad9c5c109856ad015aef011dfbe34d824d68af",
+      "sha256": "40d9297186d7a97f5ec0b0c36fbe496f6f333ba42054652d273ca5002c9a3c32",
       "executable": false
     },
     "src/ui/visit-panel.tsx": {
@@ -5808,7 +5808,7 @@
       "executable": false
     },
     "tests/api/payments.test.mjs": {
-      "sha256": "79251b9711e8f656bf4adbdcc21a30ab04a7e009d79e47c88155ba7bf8818510",
+      "sha256": "4e8c93078ac493983d1bcbc3bf7060d19337d2880b5968ccd2c9f1a5c2358258",
       "executable": false
     },
     "tests/api/payout-reconciliation.test.mjs": {
@@ -6116,7 +6116,7 @@
       "executable": false
     },
     "tests/browser/receivables.spec.ts": {
-      "sha256": "0b352434768ccb18146309213a2413eae55bb351a1950562a01b33fbccc293b3",
+      "sha256": "699074730701a519b953419347fa984d4424f82832428dca193799c8a373512a",
       "executable": false
     },
     "tests/browser/recurring-billing.spec.ts": {

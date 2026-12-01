@@ -11,6 +11,7 @@ import { clockTime } from './clock'
 
 type Dashboard = {
   receivables: { currency: string; total: string }[]
+  cashAndCheckToday: { currency: string; total: string; cash: string; check: string }[]
   paidToday?: { mode: 'test'; total: string; tips: string }
   date: string
   jobs: { count: number; states: Record<'open' | 'completed' | 'invoiced', number>; list: { id: string; number: string; title: string; customer: string; status: string; visits: { id: string; start: string; end: string; technician: string; status: string }[] }[] }
@@ -54,6 +55,10 @@ export function Today({ s }: { s: Glove }) {
       </Tile>
       <div className="tiles-side">
       <Tile id="tile-receivables" title="Receivables" figure={d.receivables.length ? d.receivables.map(t => `${t.currency} ${money(t.total)}`).join(' · ') : money('0.00')} href="#reports"><p className="muted">Unpaid approved invoices, after confirmed payments, credits and refunds.</p></Tile>
+      <Tile id="tile-cash-check" title="Cash and checks today" figure={d.cashAndCheckToday.map(t => `${t.currency} ${money(t.total)}`).join(' · ')} href="#invoices">
+        <p className="muted">Staff-recorded collections after refunds.</p>
+        {d.cashAndCheckToday.map(t => <p className="muted" key={t.currency}>{d.cashAndCheckToday.length > 1 && `${t.currency} · `}Cash {money(t.cash)} · Checks {money(t.check)}</p>)}
+      </Tile>
       {d.paidToday && <Tile id="tile-paid" title="Paid today (Stripe test mode)" figure={money(d.paidToday.total)} href="#invoices"><p className="muted">Confirmed in Stripe test mode; pending payments are excluded. Tips {money(d.paidToday.tips)} are separate.</p></Tile>}
       <Tile id="tile-clock" title="On the clock" figure={plural(d.onClock.count, 'technician')} href="#jobs">
         {d.onClock.list.length > 0 && <ul className="rows">{d.onClock.list.map(t => <li key={t.technicianId}><span><strong>{t.technician}</strong><br /><span className="muted">since {clockTime(t.since, zone)}</span></span><span className="muted">{t.timer ? `${t.timer.kind === 'travel' ? 'Travel' : 'On the job'} · ${t.timer.job}` : 'No timer'}</span></li>)}</ul>}

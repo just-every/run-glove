@@ -241,6 +241,11 @@ test('PAY-002, PAY-017, PAY-018, PAY-019, PAY-020 Stripe-hosted card and ACH set
   await snapshot(((total - 16000) / 100).toFixed(2))
   await b.office.run('payment.record', { invoiceId: inv.id, version: inv.version, method: 'cash', reference: 'synthetic-glove-7', amount: ((total - 16000) / 100).toFixed(2) })
   await snapshot('0.00')
+  const dashboard = await read(h, '/api/glove/dashboard')
+  assert.deepEqual(dashboard.paidToday, { mode: 'test', total: '60.00', tips: '15.00' })
+  assert.deepEqual(dashboard.cashAndCheckToday, [{
+    currency: 'USD', cash: ((total - 16000) / 100).toFixed(2), check: '100.00', total: ((total - 6000) / 100).toFixed(2),
+  }])
   let payment = (await h.state()).payments.find(p => p.id === card.id)
   const refundPayload = { invoiceId: inv.id, version: inv.version, paymentId: payment.id, paymentVersion: payment.version, amount: '50.00', reason: 'Returned service portion' }, id = randomUUID()
   await b.office.run('payment.refund', refundPayload, { error: 'FORBIDDEN' })
