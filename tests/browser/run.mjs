@@ -1,6 +1,6 @@
 // Real setup and dev in a fresh owned copy of this checkout, then the
 // desk and technician journeys at 1440 and 390 px in headless Chromium.
-import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -66,9 +66,8 @@ try {
   if (!files.length || files.some(file => atlas.test(file))) {
     await runInstallation([...options, 'tests/browser/atlas-robotics.spec.ts'], 'atlas-robotics', 'examples/atlas-robotics/setup.answers.json')
   }
-  const journeys = files.filter(file => !fresh.test(file) && !atlas.test(file))
-  if (!files.length || journeys.length) {
-    const args = files.length ? [...options, ...journeys] : [...options, '--grep-invert', '^(DATA-004 fresh local installation|Atlas uses)']
-    await runInstallation(args, 'journeys')
-  }
+  const selectedFiles = files.length ? files :
+    (await readdir(join(workspace, 'tests/browser'))).filter(file => file.endsWith('.spec.ts')).sort().map(file => `tests/browser/${file}`)
+  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file))
+  if (journeys.length) await runInstallation([...options, ...journeys], 'journeys')
 } catch (error) { console.error(redact(error.message)); process.exitCode = 1 }

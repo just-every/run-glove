@@ -6172,7 +6172,7 @@
       "executable": false
     },
     "tests/browser/run.mjs": {
-      "sha256": "c4a123083ee1e3d0383aee3323b283442ec435056e3fbb1df41af772130368e8",
+      "sha256": "c6df3dd20b9b9752865bf74e2e2d6f59a757f3fd5afb7cdfd5f0e584ce985269",
       "executable": false
     },
     "tests/browser/runtime.mjs": {
