@@ -183,7 +183,7 @@ function callbackEvent(c: Context, job: Row) {
  */
 function serviceCall(c: Context, p: any) {
   const enquiry = p.enquiryId ? find(c.s, 'enquiries', p.enquiryId) : null
-  const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId, 'logged calls')
+  const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId)
   if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider)) fail('CALL', 'Choose an inbound call logged in Conversation.')
   const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? call?.customerId), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
   if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')

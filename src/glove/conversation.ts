@@ -60,6 +60,7 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
   // A merged-away customer's records keep their own customerId until moved, so the survivor reads them too.
   const customerIds = new Set([customer.id, ...v.customers.filter(x => x.mergedInto === customer.id).map(x => x.id)])
   const jobs = job ? [job] : v.jobs.filter(j => site ? j.siteId === site.id : customerIds.has(j.customerId)), jobIds = new Set(jobs.map(j => j.id)), number = new Map(jobs.map(j => [j.id, j.number as string]))
+  const sourceCalls = new Set(jobs.map(j => j.serviceCall?.callId))
   const quotes = job ? v.quotes.filter(q => q.id === job.quoteId) : v.quotes.filter(q => site ? q.siteId === site.id : customerIds.has(q.customerId))
   const enquiries = job ? v.enquiries.filter(e => quotes.some(q => q.enquiryId === e.id)) : v.enquiries.filter(e => site ? e.siteId === site.id : customerIds.has(e.customerId))
   const jobOf = (q: Row) => v.jobs.find(j => j.quoteId === q.id && jobIds.has(j.id))?.id ?? null
@@ -67,9 +68,18 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
   const related = new Set<string>([...(site ? [] : [customer.id]), ...jobIds, ...quotes.map(q => q.id), ...enquiries.map(e => e.id), ...v.visits.filter(x => jobIds.has(x.jobId)).map(x => x.id), ...v.invoices.filter(i => jobIds.has(i.jobId)).map(i => i.id), ...v.proposals.filter(x => jobIds.has(x.jobId)).map(x => x.id)])
   const technician = (id: string | null) => v.technicians.find(t => t.id === id)?.name ?? 'a technician'
   const entries: StreamEntry[] = [
-    ...v.conversations.filter(x => job || site ? x.jobId && jobIds.has(x.jobId) : customerIds.has(x.customerId)).map((x): StreamEntry => x.kind === 'call'
-      ? { id: `call:${x.id}`, ...(x.direction === 'inbound' && !x.provider && x.customerId === customer.id ? { callId: x.id } : {}), at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: x.provider === 'twilio' ? 'business phone' : 'phone call (logged)', author: x.direction === 'inbound' ? customer.name : x.by.name, to: x.direction === 'inbound' ? x.provider === 'twilio' ? v.business[0]?.name ?? null : x.by.name : customer.name, recordedBy: x.by.name, text: x.text, delivery: x.provider === 'twilio' ? `${x.outcome}, ${x.durationSeconds} seconds · ${x.recordingNotice}` : `${x.outcome}${x.minutes !== null ? `, ${x.minutes} min` : ''}` }
-      : { id: `note:${x.id}`, at: x.createdAt, jobId: x.jobId, kind: 'note', direction: 'internal', channel: 'note', author: x.by.name, to: null, recordedBy: x.by.name, text: x.text, delivery: 'Internal note: not sent to the customer' }),
+    ...v.conversations.filter(x => job || site ? x.jobId && jobIds.has(x.jobId) : customerIds.has(x.customerId)).map((x): StreamEntry => {
+      if (x.kind !== 'call') return { id: `note:${x.id}`, at: x.createdAt, jobId: x.jobId, kind: 'note', direction: 'internal', channel: 'note', author: x.by.name, to: null, recordedBy: x.by.name, text: x.text, delivery: 'Internal note: not sent to the customer' }
+      const inbound = x.direction === 'inbound', provider = x.provider === 'twilio'
+      const canLink = !site && inbound && !x.provider && x.customerId === customer.id && (!x.jobId || sourceCalls.has(x.id))
+      return {
+        id: `call:${x.id}`, ...(canLink ? { callId: x.id } : {}),
+        at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: provider ? 'business phone' : 'phone call (logged)',
+        author: inbound ? customer.name : x.by.name, to: inbound ? (provider ? v.business[0]?.name ?? null : x.by.name) : customer.name,
+        recordedBy: x.by.name, text: x.text,
+        delivery: provider ? `${x.outcome}, ${x.durationSeconds} seconds · ${x.recordingNotice}` : `${x.outcome}${x.minutes !== null ? `, ${x.minutes} min` : ''}`,
+      }
+    }),
     ...enquiries.map((e): StreamEntry => ({ id: `request:${e.id}`, at: e.createdAt, jobId: null, kind: 'request', direction: 'inbound', channel: e.source, author: customer.name, to: null, recordedBy: e.createdBy?.name ?? null, text: e.description, delivery: 'Received' })),
     ...enquiries.flatMap(e => (e.contacts ?? []).map((x: Row, i: number): StreamEntry => ({ id: `request-contact:${e.id}:${i}`, at: x.at, jobId: null, kind: 'request follow-up', direction: 'outbound', channel: 'recorded contact', author: x.by.name, to: customer.name, recordedBy: x.by.name, text: x.note ?? 'Contacted about their request', delivery: 'Not confirmed: contact made outside Glove' }))),
     ...quotes.flatMap(q => (q.sent ?? []).flatMap((x: Row, i: number): StreamEntry[] => x.messageId ? [] : [{ id: `quote-sent:${q.id}:${i}`, at: x.at, jobId: jobOf(q), kind: 'quote sent', direction: 'outbound', channel: x.channel, author: x.recordedBy.name, to: customer.name, recordedBy: x.recordedBy.name, text: `${q.number} revision ${x.revision}${x.note ? `: ${x.note}` : ''}`, delivery: 'Not confirmed: sent outside Glove' }])),

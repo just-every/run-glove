@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7c5f2f16b7429b803a4890ab3fc24d6a10b6b94f57d5967c6822cb34d466e6ef",
+      "sha256": "5f370f92bcb03700250ef5a0f8dc199d1bd2fa91990bfd617c896a7509ab11c3",
       "executable": false
     },
     "base-copies.json": {
@@ -1968,7 +1968,7 @@
       "executable": false
     },
     "src/glove/commands/dispatch.ts": {
-      "sha256": "3c0f432e95f2a6789eb911923aa5dd6c0f493116c725483898faa6d6947ec048",
+      "sha256": "ab2ff6338494cc87b7e579d119c1a857502d8c54b0fa63258777a6ff3654e743",
       "executable": false
     },
     "src/glove/commands/equipment.ts": {
@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "src/glove/conversation.ts": {
-      "sha256": "f1f81ee66a755ec696e530832409015908eccc6b8747422d082732a7622eefac",
+      "sha256": "109080e02870636c376473a02269fea12c21d9ff6db8493b91e278660dcbad7b",
       "executable": false
     },
     "src/glove/costing.ts": {
@@ -5928,7 +5928,7 @@
       "executable": false
     },
     "tests/api/servicecall.test.mjs": {
-      "sha256": "dda525c5e96b798d42f44aba788d1efda46df4460be1fe74bb8ff72926c22464",
+      "sha256": "347e39edcaa5d07d5edc3d111b8bcd3af7baf0e4f88cb3dcc0ee9e64bb79cdac",
       "executable": false
     },
     "tests/api/servicetitan-memberships.test.mjs": {

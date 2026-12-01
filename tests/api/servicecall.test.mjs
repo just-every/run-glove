@@ -16,8 +16,8 @@ test('BOOK-005 office creates only one job from an in-scope inbound call under c
   const outbound = await b.office.run('conversation.log', { ...incoming, direction: 'outbound' })
   const note = await b.office.run('conversation.log', { ...incoming, kind: 'note', text: 'Please call back' })
   const payload = { callId: call.id, siteId: b.site.id }
-  const branch = await h.command('branch.save', { name: 'North', code: 'NTH', timezone: 'UTC' })
-  const other = await h.command('customer.save', { name: 'North customer', branchId: branch.id })
+  const branch = await h.command('branch.save', { name: 'North', prefix: 'NTH', timezone: 'UTC', zips: [] })
+  const other = await h.command('customer.save', { name: 'North customer' })
   const otherSite = await h.command('site.save', { customerId: other.id, address: '4 North St', branchId: branch.id })
   await b.office.run('job.create', { ...payload, siteId: otherSite.id }, { error: 'SITE' })
   await b.office.run('job.create', { ...payload, customerId: other.id, siteId: otherSite.id }, { error: 'CUSTOMER' })
