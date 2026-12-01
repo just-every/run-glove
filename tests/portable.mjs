@@ -578,6 +578,12 @@ try {
     await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Private restored draft', lines: [{ description: 'Private restored draft work', quantity: '1', unitPrice: '15.00' }] })
     await owner.cmd('conversation.log', { customerId: customer.id, kind: 'note', text: 'Private restored conversation' })
     await owner.cmd('equipment.save', { siteId: site.id, type: 'Restored heat pump', model: 'Permitted restored model', serial: 'Private restored serial' })
+    // BOOK-005: allocate the job number before route optimization snapshots the business record.
+    const originalCall = await owner.cmd('conversation.log', { customerId: customer.id, kind: 'call', direction: 'inbound', outcome: 'answered', text: 'Portable service call about a leaking tap' })
+    const callJobPayload = { callId: originalCall.id, siteId: site.id }
+    const callJob = await owner.cmd('job.create', callJobPayload)
+    const callStream = await owner.get(`/api/glove/conversation?jobId=${callJob.id}`)
+    assert.equal(callStream.entries.find(entry => entry.callId === originalCall.id).text, originalCall.text)
     // CUST-006 archive custody uses actual provider work and saved command outcomes.
     const audienceCustomer = await owner.cmd('customer.save', { name: 'Portable audience contact', email: ['synthetic-glove-portable', 'example.test'].join('@') })
     await owner.cmd('customer.tags', { customerId: audienceCustomer.id, version: audienceCustomer.version, tags: ['Portable audience'] })
@@ -629,11 +635,6 @@ try {
     assert.deepEqual(chosenInspection.addOns.map(a => a.totals.total), ['25.00'])
     assert.doesNotMatch(JSON.stringify(inspection), /Private restored|accessNotes|files|signature|savedCards/)
     const previewToken = await owner.cmd('token.issue', { name: 'Portable preview refusal', role: 'office' })
-    const originalCall = await owner.cmd('conversation.log', { customerId: customer.id, kind: 'call', direction: 'inbound', outcome: 'answered', text: 'Portable service call about a leaking tap' })
-    const callJobPayload = { callId: originalCall.id, siteId: site.id }
-    const callJob = await owner.cmd('job.create', callJobPayload)
-    const callStream = await owner.get(`/api/glove/conversation?jobId=${callJob.id}`)
-    assert.equal(callStream.entries.find(entry => entry.callId === originalCall.id).text, originalCall.text)
     const before = await owner.get('/api/glove/export')
     assert.deepEqual(before.conversations.find(row => row.id === originalCall.id), { ...originalCall, version: originalCall.version + 1, jobId: callJob.id })
     assert.equal(before.jobs.find(row => row.id === callJob.id).serviceCall.callId, originalCall.id)
