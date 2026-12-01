@@ -69,16 +69,10 @@ test('MOVE-003, MOVE-009 servicetitan: owner previews, commits, reads the import
     page.on('pageerror', e => errors.push(e.message))
     try {
       await business(h)
-      if (system === 'servicetitan') {
-        await h.setTime('2026-11-09T12:00:00.000Z')
-        await page.addInitScript(at => {
-          const NativeDate = Date
-          globalThis.Date = new Proxy(NativeDate, {
-            construct: (target, args) => Reflect.construct(target, args.length ? args : [at]),
-            apply: () => new NativeDate(at).toString(),
-            get: (target, key) => key === 'now' ? () => at : Reflect.get(target, key),
-          })
-        }, Date.parse('2026-11-09T12:00:00.000Z'))
+      if (system === 'servicetitan' || system === 'fieldpulse') {
+        const at = '2026-11-09T12:00:00.000Z'
+        await h.setTime(at)
+        await page.clock.setFixedTime(new Date(at))
       }
       if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
       try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app','/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }

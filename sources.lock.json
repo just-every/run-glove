@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "tests/browser/movein.spec.ts": {
-      "sha256": "1b3489b07015305f6487dcd85cae990ef2391885f049ed8b1091c3105899ba46",
+      "sha256": "a775df2910d5d05225913d24afebe460163902d13470aac08379538dcf71caa6",
       "executable": false
     },
     "tests/browser/native-transport.ts": {
