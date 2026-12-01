@@ -198,7 +198,10 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
         {proposals.map(p => <Proposal key={p.id} s={s} p={p} run={run} attempt={attempt} focused={focusProposal === p.id} />)}
       </aside>
     </div>
-    {full.business.length > 0 && full.actor.reads.includes('reports') && <ReadyForTomorrow key={branchId} s={full} run={run} branchId={branchId} open={(id, day) => { setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null); setProposed(null); setPending(null) }} />}
+    {full.business.length > 0 && full.actor.reads.includes('reports') && <ReadyForTomorrow key={JSON.stringify([full.actor.id, full.actor.role, branchId])} s={full} run={run} branchId={branchId} open={(id, day) => {
+      setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null); setProposed(null); setPending(null)
+      requestAnimationFrame(() => document.getElementById('visit-title')?.focus())
+    }} />}
     <DueVisits s={full} run={run} />
   </div>
 }

@@ -3598,7 +3598,7 @@ Core · push-further · **partial**
 1. A fixture with five next-day visits (provider fakes) gets one access confirmation, one missing part and one unanswered customer, and checks the ready board and the three proposals.
 
 **Evidence.** `tests/api/stock.test.mjs`, `tests/api/dispatch-readiness-flow.mjs`, `tests/browser/dispatch-readiness.spec.ts`
-**Gap.** Ready for Tomorrow checks van stock in visit order, open job purchase orders and the desk's recorded site access for the current booking. The five-visit fixture covers ready visits, a shortage, a customer reply still due and an open order, with links to each next action. A booking reply is displayed separately from access evidence. Automated access outreach, permit, deposit and equipment-history checks, supplier availability and policy-governed agent proposals remain open.
+**Gap.** Ready for Tomorrow checks van stock in visit order, open job purchase orders and the desk's recorded site access for the current booking. The five-visit fixture covers ready visits, a shortage, a customer reply still due and an open order, with links to each next action. Access and booking replies are tracked separately. A change to the arrival window requires fresh confirmation. Automated access outreach, permit, deposit and equipment-history checks, supplier availability and policy-governed agent proposals remain open.
 
 #### AGENT-003 — Rebook around delays
 

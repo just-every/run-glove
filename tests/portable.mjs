@@ -461,6 +461,12 @@ try {
     quote = await owner.cmd('quote.approve', { quoteId: quote.id, version: quote.version, revision: 1 })
     quote = await owner.cmd('quote.accept', { quoteId: quote.id, version: quote.version, revision: 1, method: 'phone', customerName: 'Dr Mei Lin' })
     const job = await owner.cmd('job.create', { quoteId: quote.id })
+    const accessDay = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+    const accessJob = await owner.cmd('job.create', { customerId: customer.id, siteId: site.id, title: 'Confirmed site access' })
+    const accessVisit = await owner.cmd('visit.book', { jobId: accessJob.id, technicianId: tech.id, date: accessDay, start: '09:00', end: '10:30' })
+    const accessPayload = { visitId: accessVisit.id, version: accessVisit.version, status: 'confirmed' }
+    const accessCommandId = randomUUID()
+    const recordedAccess = await owner.cmd('visit.recordAccess', accessPayload, accessCommandId)
     const visit = await owner.cmd('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-15', start: '09:00', end: '10:30' })
     await priya.cmd('visit.arrive', { visitId: visit.id, deviceTime: '2026-10-14T22:03:00Z' })
     const photo = await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:10:00Z', kind: 'photo', photo: { mediaType: 'image/jpeg', base64: jpeg } })
@@ -679,6 +685,9 @@ try {
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
     for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    assert.deepEqual(after.visits.find(v => v.id === accessVisit.id)?.access, recordedAccess.access, 'AGENT-002 recorded access survives the installation archive')
+    assert.equal(after.timeline.find(e => e.command_id === accessCommandId)?.kind, 'visit.accessRecorded', 'AGENT-002 access audit survives restore')
+    assert.deepEqual(await running.owner.cmd('visit.recordAccess', accessPayload, accessCommandId), recordedAccess, 'AGENT-002 the saved access outcome replays without a second write')
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')

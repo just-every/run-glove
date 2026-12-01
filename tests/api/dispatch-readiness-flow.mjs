@@ -55,6 +55,15 @@ async function fiveVisits(t) {
   assert.deepEqual(rows.map(v => v.ready), [true, true, true, false, true])
   assert.equal(rows[3].bookingResponse, 'reschedule', 'a request to reschedule needs attention even when access is confirmed')
 
+  const windowVisit = before.visits.find(v => v.id === f.booked[0].visit.id)
+  await f.dispatcher.run('visit.change', {
+    visitId: windowVisit.id, version: windowVisit.version, window: { start: '07:30', end: '09:00' },
+    reason: 'Customer arrival window changed; planned start stays the same',
+  })
+  const windowRow = (await read()).visits.find(v => v.id === windowVisit.id)
+  assert.deepEqual([windowRow.start, windowRow.access, windowRow.bookingResponse, windowRow.ready],
+    ['08:00', 'unrecorded', null, false], 'changing the arrival window alone invalidates both confirmations')
+
   const [confirmed, cancelled] = [f.booked[1], f.booked[2]].map(x => before.visits.find(v => v.id === x.visit.id))
   await f.dispatcher.run('visit.change', { visitId: confirmed.id, version: confirmed.version, date: readinessDate, start: '14:00', end: '15:00', reason: 'Customer asked the desk for a later time' })
   await f.dispatcher.run('visit.cancel', { visitId: cancelled.id, version: cancelled.version, reason: 'Customer cancelled' })

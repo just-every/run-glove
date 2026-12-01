@@ -53,6 +53,20 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await expect(panel.getByRole('status')).toHaveText('3 of 5 visits ready')
       await action(page, row(3).getByRole('button', { name: 'Mark awaiting reply' }))
       await expect(panel.getByRole('status')).toHaveText('2 of 5 visits ready')
+
+      const visit = (await h.state()).visits.find((v: { id: string }) => v.id === f.booked[3].visit.id)
+      const phone = f.booked[3].phone
+      // Issue a fresh moved-booking notice before replying to it.
+      await h.setTime('2026-11-01T21:30:00.000Z')
+      await f.dispatcher.run('visit.change', { visitId: visit.id, version: visit.version, start: '11:30', end: '12:30', reason: 'Offer a later time' })
+      await h.scheduled('2026-11-01T21:30:00.000Z')
+      expect([...h.twilio.messages.values()].filter(m => m.to === phone)).toHaveLength(2)
+      await f.reply(3, 'RESCHEDULE')
+      await h.setTime(readinessAt)
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(row(3)).toContainText('Customer asked to reschedule.')
+      await row(3).getByRole('button', { name: 'Open visit' }).click()
+      await expect(page.getByRole('heading', { name: job.title, exact: true })).toBeFocused()
     } finally {
       await closeHarnessContext(context)
     }
