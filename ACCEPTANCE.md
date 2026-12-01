@@ -176,7 +176,7 @@ Core · published · **partial**
 2. Commit applies the reviewed preview with source identifiers and exact received files.
 3. An unchanged repeat writes nothing; undo removes exactly the imported effects and refuses changed records or later dependent work.
 
-**Evidence.** `tests/api/flows.test.mjs`, `tests/api/movein.test.mjs`
+**Evidence.** `tests/api/movein.test.mjs` (ServiceM8 preview names unmapped fields, reviewed commit retains the exact originals, and repeat and undo protect existing work)
 **Gap.** The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — The preview identifies each source record’s destination, merge, rejection with location and reason, unused record and missing attachment.; point 2 — Commit applies the reviewed preview with source identifiers and exact received files.; point 3 — An unchanged repeat writes nothing; undo removes exactly the imported effects and refuses changed records or later dependent work. See docs/contract/DONE-AUDIT.md for each named outcome.
 
 #### GLOVE-12 — The whole timeline, exported and restorable
@@ -1052,7 +1052,7 @@ Core · target · **done** · From DISP-002
 2. With Google Maps connected, `DISP-006`'s automatic assignment adds to each candidate's booked minutes their drive minutes from their previous visit that day (the latest ending by the new start; none, no drive) to the job's site, and picks the fewest booked-plus-drive minutes, then by name, naming each one's booked and drive minutes in the ranking; a site Google cannot place, or a drive with no route, refuses the automatic booking so the dispatcher chooses.
 3. Live technician positions are `DISP-005, DISP-012`'s, and route optimization `DISP-003, DISP-011`'s, each carrying the map board in its text and acceptance.
 
-**Evidence.** `src/glove/maps.ts`, `src/glove/commands/maps.ts`, `src/ui/dispatch-map.tsx`, `tests/api/eligibility.test.mjs`, `tests/browser/dispatch-map.spec.ts`; `tests/api/travel-assignment.test.mjs` (DISP-010 point 1: travel ranking and its retained reason cover quoted work, service calls and assessments across restart and replay); `tests/api/travel-assignment.test.mjs` (DISP-010 point 2: disconnected ranking uses booked minutes and unavailable travel refuses atomically while explicit choice books); `tests/api/travel-assignment.test.mjs` (DISP-010 point 3: assignment routes from visit sites despite a live phone position and never optimizes the schedule)
+**Evidence.** `src/glove/maps.ts`, `src/glove/commands/maps.ts`, `src/ui/dispatch-map.tsx`, `tests/api/eligibility.test.mjs`, `tests/browser/dispatch-map.spec.ts`; `tests/api/travel-assignment.test.mjs` (DISP-010 point 1: travel ranking and its retained reason cover quoted work, service calls and assessments across restart and replay, with point 3 covered by the service-call case that routes from visit sites despite a live phone position and never optimizes the schedule); `tests/api/travel-assignment.test.mjs` (DISP-010 point 2: disconnected ranking uses booked minutes and unavailable travel refuses atomically while explicit choice books)
 **Gap.** None.
 
 #### DISP-003 — Route optimization

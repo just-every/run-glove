@@ -84,6 +84,7 @@ export function readCsv(s: State, batch: Row) {
   if (body.length > MAX_ROWS) fail('IMPORT_SIZE', `A customer CSV has at most ${MAX_ROWS} rows.`, null, 400)
   const mapping: ColumnMapping = batch.mapping
   const at = Object.fromEntries(Object.entries(mapping).map(([f, h]) => [f, headers.indexOf(h!)])) as Record<CsvField, number>
+  const mappedContactFields = Object.entries(contactKeys).filter(([field]) => field in mapping).map(([, field]) => field)
   const artifactHash = sha256(bytes)
   const source = (kind: string, sourceId: string, payload: any, row: number): SourceRecord => ({ namespace: CSV_NAMESPACE, kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash, location: { artifact: name, row } })
   const stamp = { createdAt: batch.stagedAt, createdBy: batch.stagedBy.id }
@@ -122,9 +123,14 @@ export function readCsv(s: State, batch: Row) {
     const effects: TargetEffect[] = sites.map(x => ({ targetKind: 'sites', targetId: x.id, value: x }))
     if (existing) {
       const ownSites = s.sites.filter(x => x.customerId === id)
+      const contactDiffers = g.contacts.some(contact => !(existing.contacts ?? []).some((held: Row) =>
+        mappedContactFields.every(field => {
+          const value = field === 'role' ? held.role ?? held.type : held[field]
+          return String(value ?? '') === contact[field]
+        })))
       const differs = [
         ...customerKeys.filter(k => k in mapping && comparable(k, existing[k]) !== comparable(k, g.customer[k])),
-        ...(g.contacts.some(x => !(existing.contacts ?? []).some((y: Row) => ['name', 'phone', 'email'].every(k => String(y[k] ?? '') === x[k]))) ? ['contacts'] : []),
+        ...(contactDiffers ? ['contacts'] : []),
         ...[...g.sites.values()].filter(x => { const held = ownSites.find(y => sameAddress(y.address) === sameAddress(x.fields.address)); return held && Object.entries(siteKeys).some(([f, k]) => f in mapping && String(held[k] ?? '') !== x.fields[k]) }).map(x => `site ${x.fields.address}`),
       ]
       matched.push({ rows: g.rows, customerId: id, name: existing.name, newSites: sites.length, differs })

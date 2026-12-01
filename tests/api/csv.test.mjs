@@ -39,6 +39,8 @@ test('CUST-003: a 500-row customer CSV previews, commits, undoes, and the export
   const send = async (type, payload) => (await h.request('/api/glove/commands', { method: 'POST', body: { commandId: crypto.randomUUID(), type, payload } })).json()
   const until = async (type, payload) => { let r; do r = await send(type, payload); while (!r.ok && r.error.code === 'IMPORT_INCOMPLETE'); assert.equal(r.ok, true, JSON.stringify(r)); return r.result }
   const exported = async () => { const res = await h.request('/api/glove/customers.csv'); assert.equal(res.status, 200); assert.match(res.headers.get('content-type'), /text\/csv/); return res.text() }
+  const contact = { name: 'Alex Carter', role: 'Property manager', phone: '02 9555 0199', email: 'alex@example.test' }
+  await h.command('customer.save', { ...b.customer, contacts: [contact] })
   const before = await h.state(), exportBefore = await exported()
   const file = { name: 'jobber-clients.csv', text: ownersFile() }
 
@@ -98,4 +100,10 @@ test('CUST-003: a 500-row customer CSV previews, commits, undoes, and the export
   assert.deepEqual(s.sites.map(x => x.id), before.sites.map(x => x.id))
   assert.equal(await exported(), exportBefore)
   assert.equal((await h.request('/api/glove/customers.csv', { as: b.priyaPerson.cookie })).status, 403)
+
+  const changedRole = { name: 'glove-customers.csv', text: exportBefore.replace('Property manager', 'Site supervisor') }
+  const review = await h.command('import.stage', { format: 'csv', files: [changedRole] })
+  assert.deepEqual(review.preview.matched.find(row => row.customerId === b.customer.id).differs, ['contacts'])
+  await until('import.commit', { batchId: review.id, version: review.version, fingerprint: review.preview.fingerprint })
+  assert.deepEqual((await h.state()).customers.find(customer => customer.id === b.customer.id).contacts, [contact])
 })

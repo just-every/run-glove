@@ -144,7 +144,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "1264b36e2ab481a78ca8bcd29fe0f2bb1578f4bdd76f92cb0d198dfb2fcda413",
+      "sha256": "bc52c6e6266ec7f61c5f3b3b9dd9075a2f85ac099dcf70b7c39ac5b1c14b8410",
       "executable": false
     },
     ".gitignore": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "2e8724abf115c1473ea4719006d55fe34426142dfd95c5ccbbbe5fe0266cbe0d",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "83e3de85372555160704ccf9e38014518c37c381dae481b7764b022d1cddd796",
       "executable": false
     },
     "DEMO.md": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "e8f90967e29563b559740a9ebaf00c048c6477b5c0eaea9170239333c54f581b",
+      "sha256": "d63dc1d2c37ecce536107350bd795630deb8ef1a88bcc1506de2a627d8bca76b",
       "executable": false
     },
     "docs/voice.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "38ae9ca8d9099ea465ac8ba8fe7c0529caf1d7d91fe60591bfb02b5c28091365",
+      "sha256": "d7e4e53f15b28f77ff6f37f614f003fbeb9b1183e7fc25c138112135bb59d56e",
       "executable": false
     },
     "LICENSE": {
@@ -2260,7 +2260,7 @@
       "executable": false
     },
     "src/glove/movein/csv.ts": {
-      "sha256": "0e5d67e08bbf2865d2ded588a19ebd50940f2138ebd87e68e74a83da21e81732",
+      "sha256": "09664afedd02ad081af2f168eb3f23ec15dff5debec09923c079cb9e09d4b4d7",
       "executable": false
     },
     "src/glove/movein/export-mapping.ts": {
@@ -2296,7 +2296,7 @@
       "executable": false
     },
     "src/glove/movein/servicem8.ts": {
-      "sha256": "0935400a7ae14b5df54e6bf888ec893eb4ab0615f1aaf37a38fea00c478b369a",
+      "sha256": "329df2ae5f2bc97c243a72bd3fb711e134dbbbadf516ee0afba7560d4c105fcf",
       "executable": false
     },
     "src/glove/movein/servicetitan.ts": {
@@ -5672,7 +5672,7 @@
       "executable": false
     },
     "tests/api/csv.test.mjs": {
-      "sha256": "73ac1ef231f0963dc7e1b4b7dcc465b7e496dc82bcc8ab1d56ed7b23be2ee981",
+      "sha256": "da230c4e7481e066d3c02d5c271bd8c50c4f272db6b429846e98479b144b04e6",
       "executable": false
     },
     "tests/api/customer-quotes.test.mjs": {
@@ -5736,7 +5736,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "e29b1807f6639e1d7584da08e5e24df0ab9bf0dd7f1bbf157f0710dc2765072a",
+      "sha256": "e0608cd983f7063e23fdc55de3f4406864586ca74fddf089bdb21c0c807b7999",
       "executable": false
     },
     "tests/api/forms.test.mjs": {
@@ -5796,7 +5796,7 @@
       "executable": false
     },
     "tests/api/movein.test.mjs": {
-      "sha256": "9524b889c6250ee5afc76c00b091ba13c99bc696163a98654d9f8d30e50281e0",
+      "sha256": "2b86e9cac5509e24c0123f8921a2f5e2df61916c9850d54b71cf593da2a3d5e3",
       "executable": false
     },
     "tests/api/nameplates.test.mjs": {
@@ -5972,7 +5972,7 @@
       "executable": false
     },
     "tests/api/travel-assignment.test.mjs": {
-      "sha256": "71520e3b1ce7311a6925e69e1d3edcd4fd89999979906b7e6e72d82ccc7b96e8",
+      "sha256": "b72ba754ed871e5229fca8e444abfa0560753eaba2b7e20412de073aa3acc26d",
       "executable": false
     },
     "tests/api/visit-status-fixture.mjs": {
@@ -6680,7 +6680,7 @@
       "executable": false
     },
     "tests/INVENTORY.md": {
-      "sha256": "375e976c248f450cbedcb32dffcdc4580383c0f17c76aa9e641312b839172b78",
+      "sha256": "25601d6cd185763712313439385a41e71d4586b41bab05e69cee86893e5d7658",
       "executable": false
     },
     "tests/inventory.mjs": {
@@ -6712,7 +6712,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "dc9d4cf979d29c2217d5250edf5fa5d84e89683de5fe0bd11ecdab868c6aa6c8",
+      "sha256": "e0974dfdba48e39886b9d349bfb8cd45bcaaa18438626ab37a71b9bffbdcadca",
       "executable": false
     },
     "vite.config.ts": {
