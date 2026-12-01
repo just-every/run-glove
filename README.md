@@ -38,6 +38,8 @@ rer import --input exports/glove.rer --yes
 
 Restore into an empty installation of the same Glove release, then run `rer setup` and sign in again: the archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from ServiceM8 is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first. No hosted deployment is accepted for this seed yet.
 
+[Upgrade an adapted copy](UPGRADING.md) for the source merge, backup and rollback procedure.
+
 Read [the contract](CONTRACT.md), [the API](API.md), [the move-in kit](IMPORT.md) and [operations](OPERATIONS.md) before changing behavior.
 
 The source code is public at [just-every/run-glove](https://github.com/just-every/run-glove).

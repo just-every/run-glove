@@ -143,6 +143,11 @@ their maintenance.
 Pinned reference: https://github.com/runeditrun/base/blob/79f61faef682f9d6cdb64e843cfbd3cf02887982/TANSTACK-START-MIGRATION.md
 Native-session/runtime evidence: https://github.com/runeditrun/base/tree/79f61faef682f9d6cdb64e843cfbd3cf02887982/default-seed
 
+## Maintain an adapted copy
+
+Use [the upgrade runbook](UPGRADING.md) to rehearse against the next Glove
+release with restored data, before applying new migrations to the business copy.
+
 ## Contract documents
 
 CONTRACT.md is the source for generated acceptance and homepage claim documents.
