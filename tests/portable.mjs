@@ -461,6 +461,7 @@ try {
     quote = await owner.cmd('quote.approve', { quoteId: quote.id, version: quote.version, revision: 1 })
     quote = await owner.cmd('quote.accept', { quoteId: quote.id, version: quote.version, revision: 1, method: 'phone', customerName: 'Dr Mei Lin' })
     const job = await owner.cmd('job.create', { quoteId: quote.id })
+    await owner.cmd('job.laborEstimate', { jobId: job.id, version: job.version, laborMinutes: 90 })
     const visit = await owner.cmd('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-15', start: '09:00', end: '10:30' })
     await priya.cmd('visit.arrive', { visitId: visit.id, deviceTime: '2026-10-14T22:03:00Z' })
     const photo = await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:10:00Z', kind: 'photo', photo: { mediaType: 'image/jpeg', base64: jpeg } })
@@ -678,6 +679,8 @@ try {
     assert.equal(oldCapture.status, 401, 'DISP-005 source sign-in cannot write in the restored installation')
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
+    const restoredCost = await running.owner.get(`/api/glove/jobs/${job.id}/cost`)
+    assert.equal(restoredCost.costing.estimate.laborMinutes, 90, 'COST-004 the saved estimate survives the real archive and restore')
     for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)

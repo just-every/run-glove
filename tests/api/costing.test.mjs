@@ -26,6 +26,9 @@ test('COST-004 a job keeps a versioned labor estimate and totals only its finish
   const payload = { jobId: job.id, version: job.version, laborMinutes: 240 }
   await figures(null, 0, true)
   await b.priyaPerson.run('job.laborEstimate', payload, { error: 'FORBIDDEN' })
+  const role = await h.command('role.save', { name: 'Desk without costing', permissions: ['job.laborEstimate', 'export.read'] })
+  const custom = await h.person('Desk clerk', `custom:${role.id}`)
+  await custom.run('job.laborEstimate', payload, { error: 'FORBIDDEN' })
   for (const invalid of [-1, 1.5, '240', null]) {
     await b.dispatcher.run('job.laborEstimate', { ...payload, laborMinutes: invalid }, { error: 'INPUT' })
   }
@@ -38,6 +41,13 @@ test('COST-004 a job keeps a versioned labor estimate and totals only its finish
   await b.dispatcher.run('job.laborEstimate', { ...payload, laborMinutes: 300 }, { error: 'STALE' })
   assert.equal((await h.request(path, { as: b.priyaPerson.cookie })).status, 403)
   assert.equal((await b.priyaPerson.state()).jobs.find(j => j.id === job.id).laborEstimateMinutes, undefined)
+  const exported = async as => {
+    const response = await h.request('/api/glove/export', { as })
+    assert.equal(response.status, 200)
+    return (await response.json()).jobs.find(j => j.id === job.id)
+  }
+  assert.equal((await exported(h.owner())).laborEstimateMinutes, 240)
+  assert.equal((await exported(custom.cookie)).laborEstimateMinutes, undefined)
 
   const deviceTime = time => `2026-10-21T${time}:00+11:00`
   const log = (type, time, fields = {}) => b.priyaPerson.run(type, { ...fields, deviceTime: deviceTime(time) })
@@ -48,11 +58,15 @@ test('COST-004 a job keeps a versioned labor estimate and totals only its finish
   await b.dispatcher.run('job.laborEstimate', { ...payload, version: saved.version, laborMinutes: 300 }, { error: 'WORK_STARTED' })
   await log('timer.start', '08:30', { visitId: visit.id, kind: 'job' })
   await log('timer.stop', '12:30', { visitId: visit.id })
+  await log('visit.capture', '12:55', { visitId: otherVisit.id, kind: 'material', description: 'Replacement filter', quantity: '1' })
+  const otherPath = `/api/glove/jobs/${other.id}/cost`
+  assert.equal(await h.request(otherPath).then(r => r.json()).then(b => b.laborEstimateEditable), false)
+  await b.dispatcher.run('job.laborEstimate', { ...payload, jobId: other.id, version: other.version }, { error: 'WORK_STARTED' })
   await log('timer.start', '13:00', { visitId: otherVisit.id, kind: 'job' })
   await log('clock.out', '14:00')
   await h.restart()
   await figures(240, 270, false)
-  const otherCosting = (await h.request(`/api/glove/jobs/${other.id}/cost`).then(r => r.json())).costing
+  const otherCosting = (await h.request(otherPath).then(r => r.json())).costing
   assert.deepEqual([otherCosting.estimate.laborMinutes, otherCosting.actual.laborMinutes], [null, 60])
 })
 
