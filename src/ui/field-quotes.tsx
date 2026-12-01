@@ -45,8 +45,8 @@ function FieldQuoteComposer({ visitId, assessment, close }: { visitId: string; a
         const response = await fetch(`/api/glove/field-quotes?visitId=${encodeURIComponent(visitId)}`, { credentials: 'same-origin', cache: 'no-store', signal: request.signal })
         const body = await response.json()
         if (request.signal.aborted) return
-        if (response.ok) setCatalog(body)
-        else setError(body.error ?? { code: 'FIELD_QUOTE', message: 'Field pricing could not load.' })
+        if (response.ok) setCatalog(body as Catalog)
+        else setError((body as { error?: Failure }).error ?? { code: 'FIELD_QUOTE', message: 'Field pricing could not load.' })
       } catch {
         if (!request.signal.aborted) setError({ code: 'OFFLINE', message: 'Field pricing requires a connection. Close the composer and try again.' })
       }

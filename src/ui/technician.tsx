@@ -22,7 +22,7 @@ import { PhonePortrait } from './technician-portrait'
 import { PhoneOnMyWay } from './visit-status-notices'
 
 // The technician's phone: their visits, and on a visit everything they record.
-// Each record goes into the phone's outbox first (outbox.ts) and shows
+// Visit evidence goes into the phone's outbox first (outbox.ts) and shows
 // "Waiting to send" until the server has it, so a lost signal loses nothing.
 
 export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refresh: () => Promise<void>; signOut: () => void; keptAt: string | null }) {
@@ -114,7 +114,7 @@ function Visit({ s, visit, online, queue, queued, all, keptAt, back, refresh }: 
     </section>
     {me && can(s.actor, 'timer.start') && <VisitTimers s={s} visit={visit} techId={me.id} queue={queue} queued={all} />}
     {online && me?.active !== false && visit.technicianId === me?.id && visit.status !== 'cancelled' && can(s.actor, 'fieldQuote.draft') && fieldQuoteJob(job) &&
-      <PhoneFieldQuotes visitId={visit.id} assessment={job.kind === 'assessment'} />}
+      <PhoneFieldQuotes key={s.actor.id} visitId={visit.id} assessment={job.kind === 'assessment'} />}
     {job && job.checklist.length > 0 && <section className="card checklist" aria-labelledby="checklist-title">
       <h2 id="checklist-title" className="section-title">Checklist</h2>
       {job.checklist.map((item: Rec) => { const r = result(item.id), pending = queued.some(q => q.payload.itemId === item.id); return <div className="check-row" key={item.id}>
