@@ -1,11 +1,16 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation } from './harness.mjs'
 import { readinessDate, readinessFixture } from '../fixtures/dispatch-readiness.mjs'
+import { scenario } from '../fixtures/scenario.mjs'
 
 const path = '/api/glove/dispatch-readiness'
 
-test('AGENT-002 checks five next-day visits against van stock, purchase orders and recorded SMS replies', async t => {
+export async function dispatchReadinessFlow(t) {
+  await scenario(t, 'AGENT-002 checks five next-day visits against van stock, purchase orders and recorded SMS replies', fiveVisits)
+  await scenario(t, 'AGENT-002 selects tomorrow per branch and refuses reads outside the person’s branch', branchScope)
+}
+
+async function fiveVisits(t) {
   const h = await installation()
   t.after(() => h.close())
   const f = await readinessFixture(h)
@@ -49,9 +54,9 @@ test('AGENT-002 checks five next-day visits against van stock, purchase orders a
   rows = (await read()).visits
   assert.equal(rows.some(v => v.id === cancelled.id), false)
   assert.equal(rows.find(v => v.id === confirmed.id).access, 'awaiting', 'the old reply cannot confirm the moved booking')
-})
+}
 
-test('AGENT-002 selects tomorrow per branch and refuses reads outside the person’s branch', async t => {
+async function branchScope(t) {
   const h = await installation()
   t.after(() => h.close())
   const b = await h.command('business.save', { name: 'Readiness business', currency: 'USD', timezone: 'America/Chicago', paymentTermsDays: 14 })
@@ -77,4 +82,4 @@ test('AGENT-002 selects tomorrow per branch and refuses reads outside the person
   const owner = await h.request(path).then(r => r.json())
   assert.deepEqual([owner.date, owner.timezone, owner.visits.map(v => v.id)], ['2026-11-03', b.timezone, [main.id]])
   assert.deepEqual(await h.request(`${path}?branch=${branch.id}`).then(r => r.json()), board)
-})
+}

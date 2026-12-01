@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { deskPage, origin } from './desk-fixture'
-import { closeHarnessContext, gotoHarness, unrouteHarness } from './harness-route'
+import { closeHarnessContext, gotoHarness } from './harness-route'
 // @ts-expect-error Production Worker and native sessions with a fake SMS provider.
 import { installation } from '../api/harness.mjs'
 // @ts-expect-error Shared five-visit fixture populated through the public doors.
@@ -38,7 +38,8 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await gotoHarness(page, `${origin}/app#dispatch`)
       await row(3).getByRole('link', { name: 'Follow up with customer' }).click()
       await expect(page).toHaveURL(new RegExp(`#jobs/${f.booked[3].job.id}$`))
-      await expect(page.getByRole('heading', { name: f.booked[3].job.title, exact: true })).toBeVisible()
+      const { job } = f.booked[3]
+      await expect(page.getByRole('heading', { name: `${job.number} · ${job.title}`, exact: true })).toBeVisible()
 
       await gotoHarness(page, `${origin}/app#dispatch`)
       await expect(panel).toContainText('2 ready · 3 need attention')
@@ -46,7 +47,6 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await page.evaluate(() => window.dispatchEvent(new Event('focus')))
       await expect(panel).toContainText('3 ready · 2 need attention')
     } finally {
-      await unrouteHarness(page)
       await closeHarnessContext(context)
     }
   } finally { await h.close() }

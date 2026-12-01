@@ -5,8 +5,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertTrail, installation, business } from './harness.mjs'
+import { dispatchReadinessFlow } from './dispatch-readiness-flow.mjs'
+import { scenario } from '../fixtures/scenario.mjs'
 
 test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used on two visits, a warehouse transfer, low stock and tomorrow\'s parts check', async (t) => {
+  await scenario(t, 'STOCK-001 checks tomorrow’s parts from van counts, usage and transfers', vanStock)
+  await dispatchReadinessFlow(t)
+})
+
+async function vanStock(t) {
   const h = await installation()
   t.after(() => h.close())
   const b = await business(h)
@@ -69,4 +76,4 @@ test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used
   assert.deepEqual(seen.stock.map(l => l.name), ['Van 2 (Priya)'], 'a technician sees only their van')
   assert.equal((await h.request(`/api/glove/parts?date=2026-10-22&technicianId=${b.tom.id}`, { as: b.priyaPerson.cookie }).then(r => r.json())).technicianId, b.priya.id)
   await assertTrail(h, ['stock.location', 'stock.count', 'stock.restock', 'stock.transfer'])
-})
+}

@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 46 | 176 | 15 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 47 | 188 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -3590,15 +3590,15 @@ Core · push-further · **missing** · Cites BASE-AUDIT-001
 
 #### AGENT-002 — Ready-to-dispatch check the day before
 
-Core · push-further · **missing**
+Core · push-further · **partial**
 
 **Requirement.** For each next-day visit, the coordinator confirms access (gate codes, pets, who will be home) with the customer by text, checks the parts the job needs are on the van or at the supplier, and that permits, deposits and equipment history are in place; marks each visit ready or not ready with the reason. Its data is tomorrow's visits, customer threads, van stock, purchase orders and the job's quote lines. Readiness preparation is standard; outside access or parts requests carry external and a binding supplier order carries commitment. The company’s policy decides every such call. The [operating rules](docs/service-work-rules.md#agent-002-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. A fixture with five next-day visits (provider fakes) gets one access confirmation, one missing part and one unanswered customer, and checks the ready board and the three proposals.
 
-**Evidence.** None.
-**Gap.** no ready-to-dispatch agent: no next-day access confirmation by text (no SMS, `COMM-002`), no ready or not-ready marking with its reason, no ready board and no proposals to the dispatcher; the agent can read `STOCK-001`'s parts check and job purchase orders (`STOCK-002`), which are those clauses' doors, not this workflow
+**Evidence.** `src/glove/dispatch-readiness.ts`, `src/ui/dispatch.tsx`, `src/ui/dispatch-readiness.tsx`, `tests/api/stock.test.mjs`, `tests/api/dispatch-readiness-flow.mjs`, `tests/browser/dispatch-readiness.spec.ts`
+**Gap.** Dispatch shows tomorrow's readiness from current booking replies, van stock in visit order and open job purchase orders. The five-visit fixture exercises an SMS confirmation, a parts shortage, an unanswered customer and an outstanding order, with links to the dispatcher's next steps. A dedicated access request, permit, deposit and equipment-history checks, supplier availability and policy-governed agent proposals remain unbuilt.
 
 #### AGENT-003 — Rebook around delays
 
