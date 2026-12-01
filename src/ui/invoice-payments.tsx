@@ -56,7 +56,10 @@ function CheckoutEnrollment({ s, invoice, run }: { s: Glove; invoice: Rec; run: 
   const [planId, setPlanId] = useState(''), [confirmedTerms, setConfirmedTerms] = useState('')
   const [declined, setDeclined] = useState(false)
   const enrolled = s.agreements?.find(a => a.invoiceId === invoice.id)
-  if (enrolled) return <p role="status">Maintenance plan enrolled · <a href={`/document?kind=agreement&id=${enrolled.id}`}>{enrolled.plan.name}</a></p>
+  if (enrolled) return <>
+    <Problem error={error} />
+    <p role="status">Maintenance agreement recorded · <a href={`/document?kind=agreement&id=${enrolled.id}`}>{enrolled.plan.name}</a> · {money(enrolled.plan.price)}</p>
+  </>
 
   const job = s.jobs.find(j => j.id === invoice.jobId)
   const site = s.sites.find(x => x.id === job?.siteId && x.customerId === invoice.customerId)

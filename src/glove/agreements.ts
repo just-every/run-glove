@@ -8,8 +8,8 @@ import type { Handler } from './commands/types'
 // whole months, included visits of one price-book service, member repair
 // discount percent, priority booking, inspection forms). A plan is sold to a
 // customer at one of their sites by the desk, recorded as sold by phone, in
-// person, on an accepted quote or at invoice checkout. The agreement keeps a copy of the plan
-// as sold. Its term runs from the start date for the plan's months, the last
+// person, on an accepted quote or at invoice checkout. The agreement keeps the
+// plan as sold. Its term runs from the start date for the plan's months, the last
 // day being the day before the same date that many months later (local dates
 // in the business time zone, inclusive). The k-th of n included visits is due
 // on the start date plus floor(k × months ÷ n) months (k from 0). An included
@@ -90,13 +90,17 @@ export const agreements: Handler = async (c, type, p) => {
     case 'agreement.enrollCheckout': {
       const checkout = type === 'agreement.enrollCheckout'
       const invoice = checkout ? find(c.s, 'invoices', p.invoiceId) : null
-      const job = invoice ? find(c.s, 'jobs', invoice.jobId) : null
+      let job: Row | null = null
       if (invoice) {
         if (p.accepted !== true) fail('INPUT', 'Confirm that the customer accepted this plan.', { field: 'accepted' }, 400)
-        if (invoice.customerId !== job?.customerId || invoice.openingBalance || !['approved', 'exported'].includes(invoice.status)) fail('INVOICE_STATE', 'Choose an approved service invoice.')
+        if (invoice.openingBalance || !invoice.jobId || !['approved', 'exported'].includes(invoice.status)) fail('INVOICE_STATE', 'Choose an approved service invoice.')
+        job = find(c.s, 'jobs', invoice.jobId)
+        if (invoice.customerId !== job.customerId) fail('INVOICE_STATE', 'Choose an approved service invoice.')
         const existing = c.s.agreements.find(a => a.invoiceId === invoice.id)
         if (existing) {
-          if (existing.planId !== p.planId) fail('AGREEMENT', 'This invoice already has a maintenance agreement.')
+          if (existing.planId !== p.planId || existing.planVersion === undefined || existing.planVersion !== p.planVersion) {
+            fail('AGREEMENT', 'This invoice already has a maintenance agreement. Review the recorded terms.')
+          }
           event(c, { jobId: null, subjectKind: 'agreement', subjectId: existing.id, kind: 'agreement.checkoutReplayed', summary: `${c.actor.name} retrieved the existing plan enrollment for ${invoice.number}`, data: { invoiceId: invoice.id } })
           return existing
         }
@@ -113,9 +117,13 @@ export const agreements: Handler = async (c, type, p) => {
       if (quote && (quote.customerId !== customer.id || quote.status !== 'accepted')) fail('QUOTE', 'Sell on a quote this customer accepted.')
       const startDate = dateOk((checkout ? undefined : p.startDate) ?? localDate(c.s, c.now), 'startDate')
       const endDate = dayBefore(addMonths(startDate, plan.termMonths))
-      if (c.s.agreements.some(a => a.siteId === site.id && !a.endedAt && a.startDate <= endDate && startDate <= a.endDate)) fail('AGREEMENT', 'This site already has an agreement in that term.')
+      const overlaps = c.s.agreements.some(a =>
+        (a.siteId === site.id || a.siteIds?.includes(site.id)) &&
+        !a.endedAt && !a.importedInactive && a.startDate <= endDate && (!a.endDate || startDate <= a.endDate),
+      )
+      if (overlaps) fail('AGREEMENT', 'This site already has an agreement in that term.')
       const { id: _i, version: _v, createdAt: _c, updatedAt: _u, archived: _a, ...snapshot } = plan
-      const invoiceLink = invoice ? { invoiceId: invoice.id } : {}
+      const invoiceLink = invoice ? { invoiceId: invoice.id, planVersion: plan.version } : {}
       const row = put(c.s, 'agreements', { id: newId(), version: 1, createdAt: c.now, customerId: customer.id, siteId: site.id, planId: plan.id, plan: snapshot, startDate, endDate, soldOn: localDate(c.s, c.now), via, quoteId: quote?.id ?? null, ...invoiceLink, soldBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, soldByTechnicianId: !checkout && p.soldByTechnicianId ? find(c.s, 'technicians', p.soldByTechnicianId).id : null, endedAt: null, endedOn: null, endReason: null })
       const sourceNumber = invoice?.number ?? quote?.number
       event(c, { jobId: null, subjectKind: 'agreement', subjectId: row.id, kind: 'agreement.sold', summary: `${c.actor.name} sold ${plan.name} to ${customer.name} (${via}${sourceNumber ? ` ${sourceNumber}` : ''}), ${startDate} to ${endDate}`, data: { planId: plan.id, via, startDate, endDate, ...invoiceLink } })

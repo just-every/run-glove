@@ -18,7 +18,7 @@ const monthsBefore = (date, n) => { const [y, m, d] = date.split('-').map(Number
 
 test('PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, used, discounted, counted due, reported and segmented', async t => {
   await scenario(t, 'Checkout requires explicit acceptance, current plan terms and access to the invoice', async t => {
-    const h = await installation({ at: '2026-11-09T12:00:00Z' })
+    const h = await installation({ at: '2026-11-09T20:00:00Z' })
     t.after(() => h.close())
     const b = await business(h, { currency: 'USD' })
     const invoice = await paidInvoice(h, b, '2026-10-20')
@@ -34,10 +34,18 @@ test('PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, us
     const revised = await h.command('plan.save', { ...terms, id: plan.id, version: plan.version, price: '240.00' })
     await b.office.run('agreement.enrollCheckout', payload, { error: 'STALE' })
     assert.deepEqual((await b.office.state()).agreements, [])
-    const enrollment = await b.office.run('agreement.enrollCheckout', { ...payload, planVersion: revised.version })
+    const acceptance = { ...payload, planVersion: revised.version }
+    const enrollment = await b.office.run('agreement.enrollCheckout', acceptance)
     assert.equal(enrollment.plan.price, '240.00')
+    assert.equal(enrollment.planVersion, revised.version)
     assert.equal(enrollment.invoiceId, invoice.id)
     assert.equal(enrollment.siteId, b.site.id)
+    assert.equal(enrollment.startDate, '2026-11-10', 'checkout uses the business date across UTC midnight')
+    const next = await h.command('plan.save', { ...terms, id: plan.id, version: revised.version, price: '252.00' })
+    await b.office.run('agreement.enrollCheckout', { ...acceptance, planVersion: next.version }, { error: 'AGREEMENT' })
+    await limited.run('agreement.enrollCheckout', acceptance, { error: 'NOT_FOUND' })
+    assert.deepEqual(await b.office.run('agreement.enrollCheckout', acceptance), enrollment, 'retry returns the originally accepted terms after a plan edit')
+    assert.deepEqual((await b.office.state()).agreements, [enrollment])
     assert.deepEqual((await b.office.state()).payments, [])
   })
   await scenario(t, 'PLAN-002 a plan with two included tune-ups and 15% off repairs is sold, used, discounted, counted due, reported and segmented', async (t) => {

@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { installation, business, assertTrail } from './harness.mjs'
 import { serviceM8Balances } from '../fixtures/servicem8-balances.mjs'
+import { paidInvoice } from '../fixtures/payment-journey.mjs'
 
 const fixture = 'tests/fixtures/servicem8-small-hvac/'
 const files = async () => [
@@ -735,6 +736,14 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   const updated = await h.request('/api/glove/due-visits?through=2026-12-31').then(r => r.json())
   const booked = updated.visits.find(v => v.agreementId === agreement.id && v.index === second.index)
   assert.equal(booked.booked, true); assert.equal(booked.siteId, second.siteId)
+  const customer = state.customers.find(c => c.id === agreement.customerId)
+  const plan = await h.command('plan.save', { name: 'Annual maintenance', price: '120.00', termMonths: 12, includedVisits: 2, visitServiceId: b.service.id })
+  for (const [siteId, date] of [[agreement.siteId, '2026-10-20'], [second.siteId, '2026-10-21']]) {
+    const site = state.sites.find(s => s.id === siteId)
+    const invoice = await paidInvoice(h, { ...b, customer, site }, date)
+    await b.office.run('agreement.enrollCheckout', { invoiceId: invoice.id, invoiceVersion: invoice.version, planId: plan.id, planVersion: plan.version, accepted: true }, { error: 'AGREEMENT' })
+  }
+  assert.deepEqual((await h.state()).agreements, state.agreements, 'checkout cannot create a duplicate term at either site of an ongoing membership')
 })
   await scenario(t, 'MOVE-003, MOVE-009 source recurrence activates only after explicit review, never replays exported events, and unsupported rules are named', async t => {
   const h = await installation(); t.after(() => h.close()); const b = await business(h)
