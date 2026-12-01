@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "fe34189e52b018c8881a961003582cb8f07bfd4c326266ed341e968e2dc171bb",
+      "sha256": "de3ff5362ee2facbf12a2a7bf27b4dc7cdc59ecd75332c134c98d84f87677aff",
       "executable": false
     },
     "docs/on-site.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "2a6d5a86d38dfb94921b97db7b1b90428c0bbee4b0eed5b658e55a33178cb990",
+      "sha256": "ca8a45a8669c1feb4bdca264753374e706ff31c4182550f90646791198719108",
       "executable": false
     },
     "LICENSE": {
@@ -2284,7 +2284,7 @@
       "executable": false
     },
     "src/glove/movein/jobber-clients.ts": {
-      "sha256": "668ddb8636f21902c9eca58ec6f4da854bd632e6798f8ddea823be3a67f89c66",
+      "sha256": "e65adc3426515503b7bc5213f8ecde0b146f347a493ebcfc69ad836a12f951c2",
       "executable": false
     },
     "src/glove/movein/jobber-notes.ts": {
@@ -2296,7 +2296,7 @@
       "executable": false
     },
     "src/glove/movein/kit.ts": {
-      "sha256": "998baa31fea2cc7b39ca408fca56749c4f68164898e12954623aae5f792a77b1",
+      "sha256": "a25f1a8ce7b71c6733d0ece7a8a187f71e05dff3e67bf222eb237faf0abb4ced",
       "executable": false
     },
     "src/glove/movein/servicem8.ts": {
@@ -5368,7 +5368,7 @@
       "executable": false
     },
     "src/ui/movein.tsx": {
-      "sha256": "c4606a1268ac6e0bcb66a31919721ee125cad15fc1d67b7ed3eaed1faf4bf3da",
+      "sha256": "3bcb3fcd5d47a33310b608281b9648f6d9b7ffdb0225e11cd446f845803ec7a9",
       "executable": false
     },
     "src/ui/nameplates.tsx": {
@@ -5764,7 +5764,7 @@
       "executable": false
     },
     "tests/api/jobber-clients.test.mjs": {
-      "sha256": "41f40d9bbb7e04001684acbfb006496cecce8368eeb5464cfbb03ff1ff31689b",
+      "sha256": "5d0909080729c1123fcb270f9e6b66f47b4c1bd0350ad5b1638fd41b6713f1ee",
       "executable": false
     },
     "tests/api/lead-matching.test.mjs": {
@@ -6096,7 +6096,7 @@
       "executable": false
     },
     "tests/browser/movein.spec.ts": {
-      "sha256": "df21949253564d45d0f36dc7e0a7bb977d8eded1110cbe6d2750d52a53052a62",
+      "sha256": "1b3489b07015305f6487dcd85cae990ef2391885f049ed8b1091c3105899ba46",
       "executable": false
     },
     "tests/browser/native-transport.ts": {
@@ -6296,7 +6296,7 @@
       "executable": false
     },
     "tests/fixtures/jobber-client-export/Client Export.csv": {
-      "sha256": "3b58d850488ebcf6190131290a5e36cba2912db0a0fae8dabbd7399f86685f54",
+      "sha256": "0645976f59eca2f6d4326cf507a9e8e793e463f144374416fa9cbdfef2b05dc2",
       "executable": false
     },
     "tests/fixtures/jobber-movein/client-attachment.txt": {

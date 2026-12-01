@@ -128,3 +128,17 @@ test('Jobber preview matches by property and privacy erasure accounts for owners
   await h.command('import.undo', { batchId: batch.id, version: retainedBatch.version, reason: 'Undo remaining imported property' })
   assert.deepEqual((await h.state()).sites.filter(s => s.customerId === peer.id).map(s => s.address), ['8 First Way'])
 })
+
+test('Jobber source conflicts are visible before committing any new rows', async t => {
+  const h = await installation(); t.after(() => h.close())
+  await h.command('business.save', { name: 'Conflict Test', timezone: 'America/Chicago' })
+  const csv = (filename, rows) => [{ name: filename, text: `J-ID,Display Name,Service Street 1,Service City,Service Province,Service Postal Code\n${rows.join('\n')}\n` }]
+  const conflict = csv('Later export.csv', ['300_1,New Customer,30 Third St,Chicago,IL,60601', '200_1,Changed Name,20 Second St,Chicago,IL,60601'])
+  const later = await stage(h, conflict)
+  await commit(h, await stage(h, csv(name, ['200_1,Existing Customer,20 Second St,Chicago,IL,60601'])))
+  await commit(h, later, { error: 'IMPORT_SOURCE_CONFLICT' })
+  await stage(h, conflict, { error: 'IMPORT_SOURCE_CONFLICT' })
+  const { customers, sites } = await h.state()
+  assert.deepEqual(customers.map(c => c.name), ['Existing Customer'])
+  assert.deepEqual(sites.map(s => s.address), ['20 Second St, Chicago, IL, 60601'])
+})

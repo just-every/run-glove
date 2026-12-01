@@ -109,8 +109,22 @@ async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
 
 /** Source records an earlier move-in already brought in (the kit reuses them unchanged). */
 async function claimed(db: D1Database, p: ImportPlan) {
-  const ids = p.entries.map(e => e.identity), found = new Set<string>()
-  for (let i = 0; i < ids.length; i += 90) for (const row of (await db.prepare(`SELECT identity FROM ik_sources WHERE identity IN (${ids.slice(i, i + 90).map(() => '?').join(',')})`).bind(...ids.slice(i, i + 90)).all<{ identity: string }>()).results) found.add(row.identity)
+  const entries = new Map(p.entries.map(e => [e.identity, e]))
+  const ids = [...entries.keys()], found = new Set<string>()
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90)
+    const rows = await db.prepare(`SELECT identity, source_hash, effects_hash, mapping_version FROM ik_sources WHERE identity IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ identity: string; source_hash: string; effects_hash: string; mapping_version: string }>()
+    for (const row of rows.results) {
+      if (p.namespace === JOBBER_CLIENTS_NAMESPACE) {
+        const entry = entries.get(row.identity)!
+        if (row.source_hash !== entry.source.payloadHash || row.effects_hash !== sha256(canonicalJson(entry.effects)) || row.mapping_version !== p.mappingVersion) {
+          const location = entry.source.location
+          fail('IMPORT_SOURCE_CONFLICT', `${location.artifact}, item ${location.row}: This Jobber record differs from an earlier move-in. Review the earlier batch and remove the changed row from this file or undo the earlier move-in before trying again.`, location)
+        }
+      }
+      found.add(row.identity)
+    }
+  }
   return found
 }
 
@@ -200,6 +214,7 @@ export async function applyMoveIn(db: D1Database, batch: Row, guard: Guard, fing
   if (!jobId) {
     const reviewed = await plan(db, batch, guard, s)
     if (reviewed.fingerprint !== fingerprint) fail('IMPORT_STALE', `The ${noun(batch).toLowerCase()} plans differently now (Glove records changed since the preview). Stage it again.`)
+    if (batch.system === JOBBER_CLIENTS_SYSTEM) await claimed(db, reviewed)
     jobId = (await createD1ImportJob(reviewed, { ...context, reviewedFingerprint: reviewed.fingerprint })).id
   }
   const done = await applyD1ImportBatches(jobId, context)

@@ -14,12 +14,23 @@ const nameColumns = ['name', 'first name', 'last name', 'company name']
 const phoneColumns = ['main phone', 'mobile phone', 'work phone', 'home phone', 'other phone', 'fax phone']
 const addressColumns = ['street', 'street 2', 'city', 'state', 'zip', 'country']
 const knownColumns = new Set(['j_id', ...nameColumns, 'is company?', 'archived', 'email', ...phoneColumns, ...addressColumns, ...addressColumns.map(name => `billing ${name}`)])
-const headerKey = (name: string) => name.trim().toLowerCase()
-  .replace(/^j-id$/, 'j_id')
-  .replace(/^(billing )?street 1$/, '$1street')
-  .replace(/^(billing )?(province|state\/province)$/, '$1state')
-  .replace(/^(billing )?(zip code|zip\/postal code|postal code)$/, '$1zip')
-  .replace(/^full name$/, 'name')
+function headerKey(name: string) {
+  const column = name.trim().toLowerCase()
+  if (['client full name (display only)', 'display name', 'full name'].includes(column)) return 'name'
+  if (column === 'j-id') return 'j_id'
+  if (column === 'archived (true/false)') return 'archived'
+  if (column.startsWith('client ')) {
+    const field = column.slice('client '.length)
+    return knownColumns.has(field) ? field : column
+  }
+  const addressPrefix = /^(?:property|service) /
+  const unprefixed = column.replace(addressPrefix, '')
+    .replace(/^(billing )?(?:street 1|address|address 1)$/, '$1street')
+    .replace(/^(billing )?address 2$/, '$1street 2')
+    .replace(/^(billing )?(?:province|state\/province)$/, '$1state')
+    .replace(/^(billing )?(?:zip code|zip\/postal code|postal code)$/, '$1zip')
+  return !addressPrefix.test(column) || addressColumns.includes(unprefixed) ? unprefixed : column
+}
 
 const key = (values: string[]) => sha256(canonicalJson(values)).slice(0, 24)
 const customerId = (sourceId: string) => `jobber-csv-customer-${key([sourceId])}`
@@ -35,12 +46,15 @@ function clientRow(row: Record<string, string>) {
   const place = (prefix = '') => address(...addressColumns.map(column => get(prefix + column)))
   const person = [get('first name'), get('last name')].filter(Boolean).join(' ')
   const company = get('company name')
+  const displayName = get('name')
   const isCompany = get('is company?') ? flag(get('is company?'), 'Is Company?') : !!company && !person
-  const name = isCompany ? company || get('name') || person : person || get('name') || company
+  const name = isCompany ? company || displayName || person : person || displayName || company
+  const contact = isCompany ? person || (displayName !== name ? displayName : '') : ''
+  const sourceOnlyNames = [displayName && displayName !== name && displayName !== contact ? 'Display name' : '', company && company !== name ? 'Company name' : ''].filter(Boolean)
   const emails = [...new Set(get('email').split(',').map(email => email.trim()).filter(Boolean))]
   const phones = [...new Set(phoneColumns.map(get).filter(Boolean))]
   const customer = {
-    ...customerFields({ name, kind: isCompany ? 'business' : 'residential', contact: isCompany ? person : '', email: emails[0], phone: phones[0], billingAddress: place('billing '), contacts: [
+    ...customerFields({ name, kind: isCompany ? 'business' : 'residential', contact, email: emails[0], phone: phones[0], billingAddress: place('billing '), contacts: [
       ...emails.slice(1).map(email => ({ name, email, role: 'Additional email' })),
       ...phones.slice(1).map(phone => ({ name, phone, role: 'Additional phone' })),
     ] }),
@@ -49,7 +63,7 @@ function clientRow(row: Record<string, string>) {
   if (!get('street') && place()) fail('IMPORT_FIELD', 'A property with an address needs a Street value.', null, 400)
   const zip = /^(\d{5})(?:-\d{4})?$/.exec(get('zip'))?.[1] ?? ''
   const site = get('street') ? { ...siteFields({ address: place(), zip }), zip, branchId: null } : null
-  return { customer, site }
+  return { customer, site, sourceOnlyNames }
 }
 
 /** Read the emailed Jobber CSV files. A stable client claim is independent of
@@ -66,6 +80,7 @@ export function readJobberClients(files: unknown) {
     if (names.has(name)) fail('IMPORT_FILES', `${name} was added twice.`, null, 400)
     names.add(name)
     const bytes = Buffer.from(file.text, 'utf8'), artifactHash = sha256(bytes)
+    if (bytes.toString('utf8') !== file.text) fail('IMPORT_PARSE', `${name}: expected valid UTF-8 text.`, null, 400)
     bytesReceived += bytes.length
     if (bytesReceived > 1_400_000) fail('IMPORT_SIZE', 'Jobber client exports may total up to 1.4 MB in one move-in.', null, 400)
     let records: string[][]
@@ -93,24 +108,25 @@ export function readJobberClients(files: unknown) {
       if (cells.length !== columns.length) { reject(`Expected ${columns.length} cells, received ${cells.length}.`); continue }
       if (!clientId || clientId.length > 100) { reject('J_ID must contain the original Jobber client identifier (at most 100 characters).'); continue }
       try {
-        const { customer, site } = clientRow(Object.fromEntries(columns.map((column, i) => [column, cells[i]])))
+        const { customer, site, sourceOnlyNames } = clientRow(Object.fromEntries(columns.map((column, i) => [column, cells[i]])))
+        const unmapped = sourceOnlyNames.map(field => ({ field, reason: 'Retained in the source file as an alternate name.' }))
         const details = canonicalJson(customer), previous = clients.get(clientId)
         if (previous && previous !== details) { reject('Client details differ from the first row with this J_ID.'); continue }
         const id = customerId(clientId)
         if (!previous) {
           clients.set(clientId, details)
           const value = { ...customer, id, version: 1, source: { system: JOBBER_CLIENTS_SYSTEM, kind: 'client', id: clientId } }
-          add('client', clientId, customer, row, { effects: [{ targetKind: 'customers', targetId: id, value }] })
+          add('client', clientId, customer, row, { effects: [{ targetKind: 'customers', targetId: id, value }], unmapped })
         }
         if (!site) {
-          add('row', rowId, payload, row, { effects: [], unmapped: [{ reason: previous ? 'The client is already represented by another row; this row has no property.' : 'Client mapped; this row has no property.' }] })
+          add('row', rowId, payload, row, { effects: [], unmapped: [...unmapped, { reason: previous ? 'The client is already represented by another row; this row has no property.' : 'Client mapped; this row has no property.' }] })
           continue
         }
         const siteId = `jobber-csv-site-${key([clientId, addressKey(site.address)])}`
         if (properties.has(siteId)) { reject('This J_ID and property address already appear in the export.'); continue }
         properties.add(siteId)
         const value = { ...site, id: siteId, version: 1, customerId: id, source: { system: JOBBER_CLIENTS_SYSTEM, kind: 'property', id: clientId } }
-        add('property', siteId, payload, row, { effects: [{ targetKind: 'sites', targetId: siteId, value }] })
+        add('property', siteId, payload, row, { effects: [{ targetKind: 'sites', targetId: siteId, value }], unmapped })
       } catch (error) {
         if (!(error instanceof Problem)) throw error
         reject(error.message)

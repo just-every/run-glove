@@ -16,8 +16,9 @@ async function readFiles(files: FileList, format: string) {
   const out: { name: string; text?: string; base64?: string }[] = [], skipped: string[] = []
   for (const file of Array.from(files)) {
     if (format === 'jobber-clients') {
-      if (/\.csv$/i.test(file.name)) out.push({ name: file.name, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(await file.arrayBuffer()) })
-      else skipped.push(file.name)
+      if (!/\.csv$/i.test(file.name)) { skipped.push(`${file.name} (expected a CSV file)`); continue }
+      try { out.push({ name: file.name, text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer()) }) }
+      catch { skipped.push(`${file.name} (could not read as UTF-8)`) }
       continue
     }
     const name = file.name.toLowerCase(), list = providerLists[format].find(k => new RegExp(`^${k}(?:-\\d+)?\\.json$`).test(name))
@@ -63,9 +64,15 @@ export function MoveIn({ s, run }: { s: Glove; run: Run }) {
             <p>Choose saved API responses: {providerLists[format].map(l => `${l}.json`).join(', ')}. {format === 'housecallpro' && 'Include job-invoices-JOBID.json for each job. Service plans, estimates and future recurring rules are not mapped yet.'} {format === 'jobber' && 'Also include products-services.csv from Products & Services. For invoices include invoice-balances.csv from the invoice report. Notes stay on their original source records; downloaded attachments and priced or text-only quote rows are retained as read-only history. Missing attachment bytes, optional priced quote lines and future recurring rules need review.'} {format === 'fieldpulse' && 'For invoices, also include invoice-balances.csv from the invoice report. For recurring definitions, include recurring-jobs.csv from the Recurring Jobs report.'} Nothing is written until you commit the preview. <a href="/docs/move-in">File formats and limits</a></p>
             <p>Keep downloaded attachments named attachment-ID.ext. Staff move in without a sign-in. Imports do not send messages, charge customers or post invoices to accounting.</p><Field label="Balances as of" hint="The date of the source balance snapshot; defaults to today in your business timezone.">{p => <input {...p} type="date" value={balanceAsOf} onChange={e => setBalanceAsOf(e.target.value)} />}</Field>
           </>}
-          <Field label="Export files">{p => <input {...p} type="file" multiple key={format} accept={jobberClients ? '.csv' : '.json,.csv,image/*,application/pdf'} onChange={async e => { if (e.target.files) { const r = await readFiles(e.target.files, format); setFiles(r.out); setSkipped(r.skipped) } }} />}</Field>
+          <Field label="Export files">{p => <input {...p} type="file" multiple key={format} accept={jobberClients ? '.csv' : '.json,.csv,image/*,application/pdf'} onChange={async e => {
+            const input = e.currentTarget, selection = input.files
+            setFiles([]); setSkipped([])
+            if (!selection) return
+            const r = await readFiles(selection, format)
+            if (input.isConnected && input.files === selection) { setFiles(r.out); setSkipped(r.skipped) }
+          }} />}</Field>
           {files.length > 0 && <p className="muted">{files.length} file{files.length === 1 ? '' : 's'} ready: {files.map(f => f.name).join(', ')}</p>}
-          {skipped.length > 0 && <p className="field-error">Not a supported list or attachment, so left out: {skipped.join(', ')}</p>}
+          {skipped.length > 0 && <p className="field-error">{jobberClients ? 'Files left out: ' : 'Not a supported list or attachment, so left out: '}{skipped.join(', ')}</p>}
           <Field label="Name this move-in (optional)">{p => <input {...p} value={label} onChange={e => setLabel(e.target.value)} placeholder="ServiceM8 export, October" />}</Field>
           <Problem error={error} />
           <div className="actions"><button className="primary" type="submit" disabled={!files.length}>Preview</button></div>

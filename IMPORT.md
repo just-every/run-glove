@@ -107,11 +107,15 @@ invented export shape is claimed by this implementation.
 
 In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **More → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. The API equivalent is `import.stage {format: "jobber-clients", files: [{name, text}]}`, followed by the reviewed commit. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
 
-Glove uses `J_ID` to group properties under their client and imports names, contact details, billing addresses and archive status. Review duplicate or conflicting rows by filename and row number. Tags, custom fields and communication preferences stay in the retained source files. Use CSV or the saved-response path below for a given set of clients, since their identifiers use separate namespaces. Job history uses the saved-response path.
+Glove groups rows with the same `J_ID` and imports names, contact details, billing addresses, properties and archive status. Add up to 200 UTF-8 CSV files totaling 1.4 MB per move-in. If Jobber sends several attachments that exceed the limit together, preview and commit them in smaller groups.
+
+The preview names rejected rows and columns kept only in the original files, including any tags, custom fields, notes, account balances and communication preferences. The CSV creates customer and property records. Use **Jobber (saved API responses)** for a move-in that includes job history or invoice balances. Choose one path for a given set of clients, since the two sources use separate identifiers. If an earlier Jobber CSV already moved in the same record with different data, the preview shows its file and row and stops before adding records.
+
+The fixture uses Jobber’s [published CSV headers](https://help.getjobber.com/en/articles/import-clients/) with synthetic client data. A real owner export has yet to be reconciled.
 
 ## Jobber saved responses and product CSV
 
-Choose **Jobber** under **Move-in source**. Using your own Jobber access, save
+Choose **Jobber (saved API responses)** under **Move-in source**. Using your own Jobber access, save
 GraphQL responses for `clients`, `properties`, `users`, `requests`, `jobs`,
 `visits`, `quotes` and `invoices` as correspondingly named JSON files. Each can be an
 array, or the matching `data` root containing `nodes` or `edges` with `node`.
