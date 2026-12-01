@@ -47,7 +47,11 @@ The source code is public at [just-every/run-glove](https://github.com/just-ever
 
 From the checkout root, `rer dev` alone launches it for review: it installs pinned
 dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-glove`, then from the checkout:
+prints `RER_READY` and a sign-in link. If you've already cloned and `rer` is
+missing, run `npx -y @runeditrun/rer cli install` and add
+`$HOME/.local/bin` to PATH. If the pinned pnpm or Node download fails, use
+the [npm fallback](RUN-LOCALLY.md#recover-a-pinned-tool-download) and retry.
+To install for a real owner, run `npx -y @runeditrun/rer install just-every/run-glove`, then from the checkout:
 
 ```sh
 rer setup --owner-email you@example.com

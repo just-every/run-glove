@@ -32,6 +32,8 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If the pinned pnpm or Node download fails, follow the
+[npm fallback](RUN-LOCALLY.md#recover-a-pinned-tool-download) and rerun the launch.
 
 ## Run it locally
 
@@ -107,9 +109,9 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and Base mail. It has no
-product domain or background jobs.
+Glove's product domain and screens sit on Base owner/operator auth, D1 and
+mail. Start by checking the existing business settings and customer fields
+before changing product code.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
