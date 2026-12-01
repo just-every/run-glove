@@ -39,7 +39,7 @@ Moving in the same unchanged records again writes nothing (the kit reuses the ea
 
 ## Proof and limits
 
-The move-in suite uses an authored ServiceM8 fixture based on the documented API fields. See `tests/api/movein.test.mjs` and `tests/fixtures/servicem8-small-hvac`. A real owner export has not yet been reconciled; until it is, treat the mapping as untested against your account's data, and compare the preview's counts with ServiceM8 before committing.
+The move-in suite uses an authored ServiceM8 fixture based on the documented API fields. It checks that the preview names unmapped fields, including the company’s individual flag, the original work-order date and the activity scheduling flag. The original exports retain those fields for review. See `tests/api/movein.test.mjs` and `tests/fixtures/servicem8-small-hvac`. A real owner export has not yet been reconciled; until it is, treat the mapping as untested against your account's data, and compare the preview's counts with ServiceM8 before committing.
 
 ## Customers from a CSV (CUST-003)
 

@@ -176,7 +176,7 @@ Core · published · **partial**
 2. Commit applies the reviewed preview with source identifiers and exact received files.
 3. An unchanged repeat writes nothing; undo removes exactly the imported effects and refuses changed records or later dependent work.
 
-**Evidence.** `tests/api/movein.test.mjs` (ServiceM8 preview, reviewed commit, original downloads, repeat and undo)
+**Evidence.** `tests/api/movein.test.mjs` (ServiceM8 preview names unmapped fields, reviewed commit retains the exact originals, and repeat and undo protect existing work)
 **Gap.** The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — The preview identifies each source record’s destination, merge, rejection with location and reason, unused record and missing attachment.; point 2 — Commit applies the reviewed preview with source identifiers and exact received files.; point 3 — An unchanged repeat writes nothing; undo removes exactly the imported effects and refuses changed records or later dependent work. See docs/contract/DONE-AUDIT.md for each named outcome.
 
 #### GLOVE-12 — The whole timeline, exported and restorable

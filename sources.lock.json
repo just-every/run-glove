@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "33b3400b61f5342a3f91eb88b0a800c0fa0957038b299ae59f2a6cc4fcb246ad",
+      "sha256": "2e8724abf115c1473ea4719006d55fe34426142dfd95c5ccbbbe5fe0266cbe0d",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0af5080ba37e12bdcf1c98d3aa6d9a88cdeec80fe0357845efb322a383595fb5",
+      "sha256": "83e3de85372555160704ccf9e38014518c37c381dae481b7764b022d1cddd796",
       "executable": false
     },
     "DEMO.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "8f3e0aea549b47a068e7f2096288325ac2417cef5fda5f74a46d186ec737c75c",
+      "sha256": "d7e4e53f15b28f77ff6f37f614f003fbeb9b1183e7fc25c138112135bb59d56e",
       "executable": false
     },
     "LICENSE": {
@@ -2296,7 +2296,7 @@
       "executable": false
     },
     "src/glove/movein/servicem8.ts": {
-      "sha256": "0935400a7ae14b5df54e6bf888ec893eb4ab0615f1aaf37a38fea00c478b369a",
+      "sha256": "329df2ae5f2bc97c243a72bd3fb711e134dbbbadf516ee0afba7560d4c105fcf",
       "executable": false
     },
     "src/glove/movein/servicetitan.ts": {
@@ -5796,7 +5796,7 @@
       "executable": false
     },
     "tests/api/movein.test.mjs": {
-      "sha256": "617766fb31f5775e4dfe36a8f09f51952c6f2bdc9cc8274b5e58d8016800ff1d",
+      "sha256": "2b86e9cac5509e24c0123f8921a2f5e2df61916c9850d54b71cf593da2a3d5e3",
       "executable": false
     },
     "tests/api/nameplates.test.mjs": {
@@ -5972,7 +5972,7 @@
       "executable": false
     },
     "tests/api/travel-assignment.test.mjs": {
-      "sha256": "b194ae685dbf402f09ff94d137992ebb71ab401585052c1f0bcb1b3d86fca8db",
+      "sha256": "b72ba754ed871e5229fca8e444abfa0560753eaba2b7e20412de073aa3acc26d",
       "executable": false
     },
     "tests/api/visit-status-fixture.mjs": {

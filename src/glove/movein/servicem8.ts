@@ -20,14 +20,14 @@ const kinds = ['company', 'companycontact', 'staff', 'job', 'jobactivity', 'jobm
 type Kind = (typeof kinds)[number]
 
 const used: Record<Kind, string[]> = {
-  company: ['uuid', 'active', 'edit_date', 'name', 'abn_number', 'address', 'billing_address', 'is_individual'],
-  companycontact: ['uuid', 'active', 'edit_date', 'company_uuid', 'first', 'last', 'email', 'phone', 'mobile', 'is_primary_contact', 'type'],
-  staff: ['uuid', 'active', 'edit_date', 'first', 'last', 'email', 'mobile'],
-  job: ['uuid', 'active', 'edit_date', 'company_uuid', 'status', 'generated_job_id', 'job_address', 'job_description', 'work_done_description', 'purchase_order_number', 'date', 'quote_date', 'work_order_date', 'completion_date', 'invoice_sent', 'invoice_date', 'total_invoice_amount', 'payment_received'],
-  jobactivity: ['uuid', 'active', 'edit_date', 'job_uuid', 'staff_uuid', 'start_date', 'end_date', 'activity_was_scheduled', 'activity_was_recorded'],
-  jobmaterial: ['uuid', 'active', 'edit_date', 'job_uuid', 'name', 'quantity', 'price', 'sort_order'],
-  jobpayment: ['uuid', 'active', 'edit_date', 'job_uuid', 'amount'],
-  attachment: ['uuid', 'active', 'edit_date', 'related_object', 'related_object_uuid', 'attachment_name', 'file_type', 'created_by_staff_uuid', 'timestamp'],
+  company: ['uuid', 'active', 'name', 'abn_number', 'address', 'billing_address'],
+  companycontact: ['uuid', 'active', 'company_uuid', 'first', 'last', 'email', 'phone', 'mobile', 'is_primary_contact', 'type'],
+  staff: ['uuid', 'active', 'first', 'last', 'email', 'mobile'],
+  job: ['uuid', 'edit_date', 'company_uuid', 'status', 'generated_job_id', 'job_address', 'job_description', 'work_done_description', 'purchase_order_number', 'quote_date', 'completion_date', 'invoice_sent', 'invoice_date', 'total_invoice_amount', 'payment_received'],
+  jobactivity: ['uuid', 'edit_date', 'job_uuid', 'staff_uuid', 'start_date', 'end_date', 'activity_was_recorded'],
+  jobmaterial: ['uuid', 'active', 'job_uuid', 'name', 'quantity', 'price', 'sort_order'],
+  jobpayment: ['uuid', 'active', 'job_uuid', 'amount'],
+  attachment: ['uuid', 'related_object', 'related_object_uuid', 'attachment_name', 'file_type', 'created_by_staff_uuid', 'timestamp'],
 }
 
 export type MoveInFile = { name: string; text?: string; base64?: string }
@@ -95,7 +95,9 @@ export function mapping(bundle: SourceBundle, batch: { timezone: string; balance
   const siteOwner = new Map<string, string>()
   for (const r of by('job')) { const j = r.payload as any; if (str(j.job_address) && companies.has(j.company_uuid)) { const key = siteId(j.company_uuid, str(j.job_address)); if (!siteOwner.has(key)) siteOwner.set(key, r.sourceId) } }
   const local = (v: unknown, name: string) => { const [date, time] = str(v).split(' '); const at = instant(date, (time ?? '').slice(0, 5), batch.timezone, name); return { at, ...localParts(at, batch.timezone) } }
-  const unmapped = (record: SourceRecord) => Object.entries(record.payload as Record<string, unknown>).filter(([k, v]) => !used[record.kind as Kind].includes(k) && v !== '' && v !== null && v !== '0' && v !== 0).map(([field]) => ({ field, reason: 'not used by Glove' }))
+  const unmapped = (record: SourceRecord) => Object.entries(record.payload as Record<string, unknown>)
+    .filter(([field, value]) => !used[record.kind as Kind].includes(field) && value !== '' && value !== null)
+    .map(([field]) => ({ field, reason: 'not used by Glove' }))
 
   function map(record: SourceRecord): MappingResult {
     const o = record.payload as any, extra = unmapped(record), meta = source(record.kind as Kind, o.uuid), edited = blankDate(o.edit_date) ? null : str(o.edit_date)
