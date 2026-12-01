@@ -117,7 +117,7 @@ export const setup: Handler = async (c, type, p, db) => {
       if (typeof p.enabled !== 'boolean') fail('INPUT', 'Choose whether to publish this service.', null, 400)
       if (p.enabled && (service.archived || (service.kind ?? 'service') !== 'service' || service.deposit)) fail('SERVICE', 'Publish an active service with no deposit.')
       const duration = p.durationMinutes === undefined ? service.onlineBookingDuration ?? null : p.durationMinutes
-      if (p.enabled && duration !== null && (!Number.isInteger(duration) || duration < 15 || duration > 480)) fail('INPUT', 'Visit length is a whole number of minutes from 15 to 480.', null, 400)
+      if (p.enabled && p.durationMinutes !== undefined && (!Number.isInteger(duration) || duration < 15 || duration > 480)) fail('INPUT', 'Visit length is a whole number of minutes from 15 to 480.', null, 400)
       const row = bump(c.s, 'services', service, { onlineBookingBy: p.enabled ? c.actor.id : null, onlineBookingDuration: p.enabled ? duration : null })
       event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.onlineBooking', summary: `${p.enabled ? 'Published' : 'Unpublished'} ${row.name} for online booking`, data: null })
       return row

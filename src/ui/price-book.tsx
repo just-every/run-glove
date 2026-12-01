@@ -34,7 +34,7 @@ export function PriceBook({ s, run }: { s: Glove; run: Run }) {
 
 function OnlineBooking({ services, run }: { services: Rec[]; run: Run }) {
   const [id, setId] = useState('')
-  const eligible = services.filter(service => !service.deposit && !service.archived && (service.kind ?? 'service') === 'service')
+  const eligible = services.filter(service => !service.archived && (service.kind ?? 'service') === 'service' && (!service.deposit || service.onlineBookingBy))
   const selected = eligible.find(service => service.id === id)
   if (!eligible.length) return null
   return <div>
@@ -54,8 +54,9 @@ function OnlineBookingSettings({ service, run }: { service: Rec; run: Run }) {
   const { act, error } = useAction()
   return <form onSubmit={e => { e.preventDefault(); void act(run('service.onlineBooking', { id: service.id, version: service.version, enabled, durationMinutes: Number(minutes) })) }}>
     <label className="check-line"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Publish online without a deposit</label>
-    {enabled && <Field label="Visit length in minutes">{p => <input {...p} type="number" min={15} max={480} step={1} required value={minutes} onChange={e => setMinutes(e.target.value)} />}</Field>}
-    <Problem error={error} /><button type="submit">Save online booking settings</button>
+    {service.deposit && <p>This service currently requires a deposit.</p>}
+    {enabled && !service.deposit && <Field label="Visit length in minutes">{p => <input {...p} type="number" min={15} max={480} step={1} required value={minutes} onChange={e => setMinutes(e.target.value)} />}</Field>}
+    <Problem error={error} /><button type="submit" disabled={enabled && !!service.deposit}>Save online booking settings</button>
   </form>
 }
 

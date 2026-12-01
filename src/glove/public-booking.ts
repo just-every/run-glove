@@ -4,7 +4,6 @@ import { roleSql, withRole, allow } from './access'
 import { inBranch } from './branch-access'
 import { bookingHash, bookingHeaders, bookingView, generatedWindows, offeredJob, serviceConfirmation, unavailableBooking } from './booking-offers'
 import { autoAssign, book, dispatch, slot, type BookingRoutes } from './commands/dispatch'
-import { calendarDate } from './commands/equipment'
 import { setup, siteFields } from './commands/setup'
 import { publicJsonBody } from './intake'
 import { address as emailAddress } from './mail'
@@ -72,9 +71,13 @@ async function catalogue(request: Request, env: Bindings, action: string) {
   const confirming = action === 'reserve'
   const formFields = ['address', 'zip', 'date', 'serviceId', ...(confirming ? ['name', 'email', 'submissionId', 'slotId', 'start'] : [])]
   if (Object.keys(body).some(key => !formFields.includes(key))) fail('INPUT', 'Send only the booking form fields.', null, 400)
-  const fields = siteFields({ address: body.address, zip: body.zip })
-  if (!fields.zip) fail('INPUT', 'Include a five-digit ZIP code for the service address.', null, 400)
-  const date = calendarDate(body.date, 'Booking date')
+  const address = text(body.address, 'Service address', { max: 500 })
+  const addressZip = /(?:^|[\s,])(\d{5})(?:-\d{4})?$/.exec(address)?.[1]
+  const zip = text(body.zip, 'ZIP code', { optional: true, max: 5 }) || addressZip || fail('INPUT', 'Include a five-digit ZIP code for the service address.', null, 400)
+  if (addressZip && addressZip !== zip) fail('INPUT', 'The ZIP code must match the service address.', null, 400)
+  const fields = siteFields({ address, zip })
+  const date = text(body.date, 'Booking date', { max: 10 })
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date) fail('INPUT', 'Choose a valid booking date.', null, 400)
   const serviceId = text(body.serviceId, 'Service', { max: 100 })
   const choice = confirming ? {
     name: text(body.name, 'Name', { max: 200 }),
@@ -88,6 +91,9 @@ async function catalogue(request: Request, env: Bindings, action: string) {
   const digest = choice ? sha256(canonicalJson({ serviceId, ...fields, date, ...(choice.slotId ? { slotId: choice.slotId } : { start: choice.start }), name: choice.name, email: choice.email })) : ''
 
   for (let attempt = 0; attempt < 6; attempt++) {
+    // Read the schedule before the receipt so a concurrent success cannot
+    // appear as a taken window to a retry of that same submission.
+    const before = await load(env.DB)
     if (choice) {
       const previous = await env.DB.prepare('SELECT digest,result FROM glove_commands WHERE id=? AND type=?').bind(commandId, bookingCommand).first<{ digest: string; result: string }>()
       if (previous) {
@@ -95,7 +101,7 @@ async function catalogue(request: Request, env: Bindings, action: string) {
         return json(JSON.parse(previous.result).result)
       }
     }
-    const before = await load(env.DB), business = before.business[0], now = new Date().toISOString()
+    const business = before.business[0], now = new Date().toISOString()
     const owners = await bookingOwners(env.DB, before)
     const service = published(before, owners).find(s => s.id === serviceId)
     if (!business || !service) return unavailableService()

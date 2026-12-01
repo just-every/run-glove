@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "9d293aabeb7376573d34bd4ce26e78987cce99f6368690ece860d396927255d1",
+      "sha256": "7150fabb18b1f21f55dc9174d7ffcd8d08460b830b8334a2812e9f33f4ff94aa",
       "executable": false
     },
     "base-copies.json": {
@@ -2068,7 +2068,7 @@
       "executable": false
     },
     "src/glove/commands/setup.ts": {
-      "sha256": "eb8e4b0c16a87ecc7b6a55edc5335ca6673afd12a57a80089d225321c139838a",
+      "sha256": "4a30b481fb8ed5708824a01e04e76a1c3fda249e03cac0335e8ab038e8ac4a7b",
       "executable": false
     },
     "src/glove/commands/stock.ts": {
@@ -2356,7 +2356,7 @@
       "executable": false
     },
     "src/glove/public-booking.ts": {
-      "sha256": "6f42d26dc1f9374ac549bfe2d72bddae0b3dc47f706ec5867a0f3b02bffdebca",
+      "sha256": "26f94a2090865571a71f4ec84d286a50e91665a34e9c5b552d26217baf6e6b61",
       "executable": false
     },
     "src/glove/public-quote.ts": {
@@ -5396,7 +5396,7 @@
       "executable": false
     },
     "src/ui/price-book.tsx": {
-      "sha256": "2bfa8aa97750a845f20cdc65a57034484b7b0f25bd6d7e8778db550b33e99fea",
+      "sha256": "d3cb5782ba2f03c0fb1d0a62c131a589a9d123957c336cca745a6b1da0cfc5d5",
       "executable": false
     },
     "src/ui/privacy-cache.ts": {
