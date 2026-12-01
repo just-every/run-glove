@@ -6,7 +6,13 @@ The server computes each call's risk classes from the actual operation and curre
 
 People control policy and Pause. An agent acts for its named sponsor within that person's authority and never widens its own authority. Records distinguish the agent's work from a person's own decision.
 
-The MCP registry, class fixtures and policy-matrix conformance journey are still missing. The contract's SURFACE rows track that work; a documented target is not a claim that those tools are available now.
+## Invoice drafting in MCP
+
+The [company agent door](https://github.com/just-every/run-glove/blob/main/docs/agent-door.md#invoice-drafting-and-approval)
+lets the service coordinator draft an invoice from a completed job. The
+company can require approval before the agent's commitment takes effect. The
+approval page identifies the invoice revision, total, currency and customer ID.
+The invoice records the agent that prepared it and the person who approved it.
 
 ## The current command door
 
@@ -20,4 +26,4 @@ Under **More → Activity**, **Approvals** lists decisions with what was prepare
 
 ## Connecting to the current door
 
-Invite the agent under **More → Team → People and roles** with the Agent role. Its sign-in reads `GET /api/glove/state` and sends commands to `POST /api/glove/commands`. The repository's [API reference](https://github.com/just-every/run-glove/blob/main/API.md) lists the currently supported commands and role permissions. This is separate from the unbuilt MCP service-coordinator surface.
+Invite the agent under **More → Team → People and roles** with the Agent role. Its sign-in reads `GET /api/glove/state` and sends commands to `POST /api/glove/commands`. The repository's [API reference](https://github.com/just-every/run-glove/blob/main/API.md) lists the currently supported commands and role permissions.

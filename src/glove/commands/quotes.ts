@@ -17,7 +17,7 @@ import type { Handler } from './types'
 const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
 
 /** Record a person's decision on agent- or person-prepared work, with the exact version decided. */
-export function approval(c: Context, subjectKind: string, subject: Row, label: string, revision: number, preparedBy: unknown, decision: 'approved' | 'declined', note = '', approvedBy = who(c)) {
+export function approval(c: Context, subjectKind: string, subject: Row, label: string, revision: number, preparedBy: unknown, decision: 'approved' | 'declined', note = '', approvedBy: { id: string; name: string; role: string } = who(c)) {
   return put(c.s, 'approvals', { id: newId(), version: 1, createdAt: c.now, subjectKind, subjectId: subject.id, subjectLabel: label, revision, preparedBy, approvedBy, decision, note })
 }
 

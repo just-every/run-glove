@@ -9,9 +9,9 @@ The primary journey: Capture the customer request, quote and book the work, disp
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 46 | 175 | 16 | 237 |
-| Agent surface | 1 | 12 | 13 | 26 |
+| Agent surface | 1 | 13 | 12 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 47 | 188 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -162,8 +162,8 @@ Core · published · **partial**
 **Acceptance.**
 1. Under the held company policy, the agent prepares quotes, dispatch and invoices; the person the policy names decides the saved revision and the record distinguishes preparation from decision.
 
-**Evidence.** `tests/api/flows.test.mjs`, `tests/api/security.test.mjs`
-**Gap.** Old evidence asserts agent quote preparation and dispatcher-decided quote/dispatch proposals. It does not assert an agent-prepared invoice, its person decision or its attribution, despite the old test title. Company-selected standard, commitment, external and money decisions and the held-policy saved-revision journey are unasserted; fixed Agent-role refusals are not company-policy proof. The audit records 1 separately asserted outcome(s). Complete proof is not located for point 1 — Under the held company policy, the agent prepares quotes, dispatch and invoices; the person the policy names decides the saved revision and the record distinguishes preparation from decision. See docs/contract/DONE-AUDIT.md for each named outcome.
+**Evidence.** `tests/api/flows.test.mjs`, `tests/api/security.test.mjs`, `tests/api/agent-invoices.test.mjs`
+**Gap.** The invoice MCP journey proves agent preparation, the named person's held decision, stale refusal and distinct attribution. Quotes and dispatch still lack that company-policy journey, and external disclosure and collection are unproved.
 
 #### GLOVE-11 — Move in from the first source system with dry run, journal and undo
 
@@ -3854,7 +3854,7 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-003
 
 #### SURFACE-003 — Invoice and commitment classification
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008
 
 **Requirement.** Glove classifies the financial and binding effect of the exact requested service-work action.
 
@@ -3864,8 +3864,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-006, BASE
 3. A draft that changes no amount owed or paid remains standard; calling a charge a draft does not remove money.
 4. A call with both a binding decision and a charge carries commitment and money, and the company policy decides that combined call.
 
-**Evidence.** None.
-**Gap.** The service-work MCP mapping, computed-class fixtures and company-policy conformance journey are unbuilt.
+**Evidence.** `tests/api/agent-invoices.test.mjs` (standard draft, held commitment with exact invoice revision, value, currency and customer, stale refusal and separate identities)
+**Gap.** Payment, refund, credit allocation and payout classes, other binding decisions, and combined commitment and money calls remain unproved.
 
 #### SURFACE-004 — Customer and provider disclosure classification
 

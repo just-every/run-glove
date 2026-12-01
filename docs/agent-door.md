@@ -9,7 +9,7 @@ never grants authority. Native sessions retain their Origin and CSRF checks.
 
 ## Current service-coordinator scope
 
-The current registry is deliberately limited to internal price-book work:
+The service coordinator can maintain the price book and prepare and approve invoices.
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -17,6 +17,8 @@ The current registry is deliberately limited to internal price-book work:
 | `glove.pricebook.update` | `service.save` for an existing item | standard | MONEY-003, FIELD-002, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.category` | `pricebook.category` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.adjust` | `pricebook.adjust` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
+| `glove.invoice.prepare` | `invoice.prepare` for a completed job | standard | GLOVE-10, SURFACE-003 |
+| `glove.invoice.approve` | `invoice.approve` for a draft revision | commitment | GLOVE-10, SURFACE-003 |
 | `glove.events.list` | Base's built-in retained-door events | standard | BASE-AGENT-010 |
 
 The price-book records are `glove://services/{id}` and
@@ -30,7 +32,7 @@ change a customer's frozen quote, invoice, agreement or decision. There are no
 payment, outbound-provider, spend, native Undo or queue-continuation tools.
 No provider network edge is declared because these tools make no provider call.
 
-Mutations require native Owner authority without branch limits. They use the
+Price-book mutations require native Owner authority without branch limits. They use the
 same native handlers, permission checker and atomic storage guard as the desk.
 They compute affected-item facts with the same pure native preparation that proposes the write, fence that classified record snapshot at commit, and retain the native record revision, once-only command outcome, timeline and
 `<agent> for <person>` attribution. `expected_revision` refuses stale work;
@@ -42,6 +44,23 @@ or rolls unrelated recurring work forward during a price-book action.
 If native storage preparation would also stop expired client follow-up tasks,
 the tool refuses with `native_housekeeping_required` and changes nothing. A
 person completes that native housekeeping before retrying the price-book work.
+
+## Invoice drafting and approval
+
+Call `glove.invoice.prepare` with `jobId` and an `idempotency_key`. It uses
+the completed job's native pricing and returns the draft ID, version, revision,
+total, currency and customer ID. Jobs requiring allocation of job-held deposits
+or financing, and drafts requiring manual pricing, use the invoice desk.
+
+Call `glove.invoice.approve` with `invoiceId`, the draft's `revision`, its
+`version` as `expected_revision`, and a new `idempotency_key`. The commitment
+policy receives the exact value in minor units, the currency and the known
+counterparty classification. Under an approval policy, open the returned link
+to review the invoice number, revision, total, currency and customer ID. The
+named approver's session can approve that snapshot. A revised draft requires a
+new request. The invoice screen shows the preparer and the actual approver.
+These calls use the sponsoring person's current invoice permissions and branch
+scope. Required purchase-order numbers can be supplied at the invoice desk.
 
 ## People and approvals
 
@@ -64,18 +83,9 @@ present. No native approval or reversal is fabricated by an adapter.
 
 ## Remaining coordinator work
 
-This is a partial adoption, not the full coordinator surface. Customer, request,
-quote, job, dispatch, field evidence, invoice, payment, agreement, conversation,
-privacy, payroll and provider-bearing work remains outside this registry. The
-existing native doors keep their own authority; their existence is not MCP
-support. The ct surface's broader tool names, classes, resource graph and seeded
-service-week journey are not claimed here.
-
-Base's adoption contract requires a client-custody mapping and an agreed
-redaction and atomic erasure fence before retaining client-bearing arguments,
-results, summaries, audit and replay content. It supplies no generic client
-custody adapter at this runtime revision. Those tools must remain closed until
-the custody integration preserves DATA-001's native erasure obligations.
+The broader coordinator surface and client custody are still open. Invoice tools
+use native identifiers and financial totals. Customer names and contact details,
+invoice lines and payment evidence stay in the role-scoped invoice desk.
 Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
 and spend enforcement are undeclared optional families. The pinned Base runtime
 unconditionally installs `glove.events.list`; this compatibility entry is not a
@@ -94,7 +104,9 @@ route, authority adapter or direct SQL account writer.
 witness under autonomous and held company policies, both with `spend:{none:true}`.
 Read dependencies supply current native revisions to mutation and injection
 probes. Targets independently identify the saved service or business record in
-the door audit. The contained native journey reads back the person's actual
+the door audit. `tests/api/agent-invoices.test.mjs` exercises signed MCP calls,
+the approval page, unchanged native state under a hold, stale approval refusal,
+and separate preparer, sponsor and approver identities. The contained native journey reads back the person's actual
 `/api/glove/state` records after each step in both policies, then proves native
 Pause, replay, changed-argument and stale-revision refusals, measured bulk effects
 and separate agent/sponsor activity. Browser proof opens the real `/agents`

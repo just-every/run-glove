@@ -1,11 +1,12 @@
 import type { Bindings } from '../../auth.server'
-import { ToolRefusal, type ClassAndFacts, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { ToolRefusal, type ClassAndFacts, type JsonSchemaObject, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { allow, authority } from '../access'
 import { branchState, inBranch } from '../branch-access'
 import { invoices } from '../commands/invoices'
 import { business, find, Problem, type Actor, type Context, type Row, type State } from '../model'
 import { cents } from '../money'
+import { refuseUndoing } from '../movein/kit'
 import { commit, load, prepareCommit, saved } from '../storage'
 import { nativeActor } from './native'
 
@@ -51,6 +52,7 @@ async function saveInvoice(env: Bindings, command: Command, args: Record<string,
     const c: Context = { s: structuredClone(before), actor, commandId, now: new Date(ctx.now()).toISOString(), events: [], files: [], sql: [], origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true' }
     const payload = command === 'invoice.prepare' ? args : { ...args, version: row.version }
     const result = await inBranch(c, () => invoices(c, command, payload, env.DB)) as Row
+    await refuseUndoing(env.DB, before, c)
     const eventCount = c.events.length
     prepareCommit(c, before)
     if (c.events.length !== eventCount || c.sql.length) throw new ToolRefusal('native_housekeeping_required')
@@ -70,8 +72,9 @@ export function invoiceTools(env: Bindings): ToolDefinition[] {
     { command: 'invoice.approve' as const, title: 'Approve an invoice revision', description: 'Request approval of the exact draft revision under company policy. Supply the invoice version as expected_revision.', scope: 'invoice:approve', kind: 'invoice', classes: ['commitment'] as const, required: ['invoiceId', 'revision'] },
   ]
   const id = { type: 'string', minLength: 1, maxLength: 100 }
-  return specifications.map(spec => {
+  return specifications.map((spec): ToolDefinition => {
     const preparing = spec.command === 'invoice.prepare'
+    const properties: JsonSchemaObject['properties'] = preparing ? { jobId: id } : { invoiceId: id, revision: { type: 'integer', minimum: 1 } }
     // This cache belongs to one HTTP request. Approval execution loads and
     // classifies the record again before using the same atomic native commit.
     const admitted = new Map<string, Snapshot>()
@@ -83,14 +86,20 @@ export function invoiceTools(env: Bindings): ToolDefinition[] {
     const resolve = (args: Record<string, unknown>, ctx: ToolContext) => snapshot(env, spec.command, args, ctx)
     return {
       name: `glove.${spec.command}`, title: spec.title, description: spec.description, scope: spec.scope, readOnly: false,
-      inputSchema: { type: 'object', properties: preparing ? { jobId: id } : { invoiceId: id, revision: { type: 'integer', minimum: 1 } }, required: spec.required, additionalProperties: false },
+      inputSchema: { type: 'object', properties, required: spec.required, additionalProperties: false },
       outputSchema: { type: 'object' }, classes: [...spec.classes],
       clauses: ['SURFACE-003', 'GLOVE-10', 'BASE-AGENT-006', 'BASE-AGENT-007', 'BASE-AGENT-008'],
       async target(args, ctx) { return { kind: spec.kind, id: (await resolve(args, ctx)).row.id } },
-      ...(!preparing ? { async revision(args: Record<string, unknown>, ctx: ToolContext) { return (await resolve(args, ctx)).row.version } } : {}),
+      ...(!preparing ? { async revision(args: Record<string, unknown>, ctx: ToolContext) {
+        const value = await resolve(args, ctx)
+        admitted.set(ctx.operationId, value)
+        return value.row.version
+      } } : {}),
       async classify(args, ctx, completed): Promise<ClassAndFacts[]> {
         const value = await resolve(args, ctx)
         if (completed) return [...completed]
+        const checkedVersion = admitted.get(ctx.operationId)?.row.version
+        if (checkedVersion !== undefined && value.row.version !== checkedVersion) throw new ToolRefusal('revision_conflict')
         admitted.set(ctx.operationId, value)
         if (preparing) return [{ class: 'standard', facts: { measure: 1 } }]
         const { row, before } = value, { revision, total, currency } = invoiceFacts(before, row)
