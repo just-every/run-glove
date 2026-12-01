@@ -82,3 +82,25 @@ test('PAY-014 the owner reviews a signed scope change once and preserves staged 
     assert.equal(final.revisions[0].totals.total, '322.30')
   })
 })
+
+test('PAY-013 existing progress stages still count recurring invoices against their cap', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const b = await business(h, { currency: 'USD', timezone: 'UTC' })
+  await h.setTime('2026-10-20T00:00:00Z')
+  const quote = await acceptedQuote(h, b)
+  const job = await h.command('job.create', { quoteId: quote.id })
+  const line = unitPrice => ({ description: 'Reviewed work', quantity: '1', unitPrice, tax: 'FREE' })
+  const draft = await b.office.run('invoice.prepare', { jobId: job.id, progress: { name: 'First stage', final: false }, lines: [line('60.00')] })
+  await h.command('series.create', {
+    jobId: job.id, version: job.version, date: '2026-10-20', until: '2026-10-20',
+    technicianId: b.priya.id, start: '09:00', end: '10:00', rule: { unit: 'month' },
+    billing: { mode: 'fixed-monthly', lines: [line('140.00')] },
+  })
+  await h.setTime('2026-10-31T12:00:00Z')
+  assert.equal((await b.office.run('series.billingRun', {})).prepared, 1)
+  const approval = { invoiceId: draft.id, version: draft.version, revision: 1 }
+  await b.office.run('invoice.approve', approval, { error: 'PROGRESS_AMOUNT' })
+  const revised = await b.office.run('invoice.revise', { invoiceId: draft.id, version: draft.version, lines: [line('49.00')], reason: 'Keep the existing invoices within the contract' })
+  await b.office.run('invoice.approve', { ...approval, version: revised.version, revision: 2 })
+})

@@ -2348,7 +2348,7 @@
       "executable": false
     },
     "src/glove/progress-invoices.ts": {
-      "sha256": "4fefc3da207fd22c464248fc7530d996a4bf8b3aeb8965854a4ef4378fb5a252",
+      "sha256": "26906cfe01cb665ee48732ab02bd577cf24a66fb1b7a5e4b00c04c1aa24e24ba",
       "executable": false
     },
     "src/glove/provider.ts": {
@@ -5844,7 +5844,7 @@
       "executable": false
     },
     "tests/api/progress-change.test.mjs": {
-      "sha256": "acf3a3c29311911aac2a9d1b81078887feca8ac766632d0cdff5758de0b7ef22",
+      "sha256": "2f86c7f837c966b835f3701fde46f7237cdb2b43f8533638a47845f0f88a4dd1",
       "executable": false
     },
     "tests/api/purchasing.test.mjs": {

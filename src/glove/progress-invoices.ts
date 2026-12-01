@@ -49,10 +49,9 @@ export function progressStage(c: Context, job: Row, value: any) {
  * Drafts reserve their current amounts, including correction drafts. */
 export function checkProgress(c: Context, invoice: Row, total: string) {
   if (!invoice.progress) return
-  const stages = c.s.invoices.filter(i => i.jobId === invoice.jobId && i.progress)
-  const others = stages.filter(i => i.id !== invoice.id)
+  const others = c.s.invoices.filter(i => i.jobId === invoice.jobId && i.id !== invoice.id)
   const job = find(c.s, 'jobs', invoice.jobId)
-  const { sourceTotal } = progressSource(job, stages[0] ?? invoice)
+  const { sourceTotal } = progressSource(job, invoice)
   const remaining = BigInt(cents(sourceTotal, 'source amount')) - stageAmount(others)
   const proposed = BigInt(cents(total, 'stage total'))
   if (proposed <= 0n || proposed > remaining) fail('PROGRESS_AMOUNT', `The stage must be above zero and at most the remaining contract amount of $${dollars(remaining < 0n ? 0n : remaining)}.`)
