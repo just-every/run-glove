@@ -1,4 +1,4 @@
-import { defaultTaxCode } from '../currency'
+import { defaultTaxCode, dollarSymbol } from '../currency'
 import { visibleCostRecord } from '../view'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, type Context, type Row } from '../model'
 import { cents, dollars, taxCodes } from '../money'
@@ -28,7 +28,7 @@ export const billedCents = (e: Row) => Number((BigInt(cents(e.amount, 'amount'))
 
 /** Invoice lines for the job's billable expenses that no invoice carries yet. */
 export function expenseLines(c: Context, job: Row) {
-  return c.s.expenses.filter(e => e.jobId === job.id && e.billable && !e.invoiceId).map(e => ({ expense: e, line: { description: `${e.vendor}: ${e.description}${e.markupBasisPoints ? ` (cost $${e.amount} + ${percent(e.markupBasisPoints)}%)` : ''}`, quantity: '1', unitPrice: dollars(billedCents(e)), tax: e.tax ?? defaultTaxCode(c.s.business[0]?.currency), serviceId: null } }))
+  return c.s.expenses.filter(e => e.jobId === job.id && e.billable && !e.invoiceId).map(e => ({ expense: e, line: { description: `${e.vendor}: ${e.description}${e.markupBasisPoints ? ` (cost ${dollarSymbol(c.s.business[0]?.currency)}${e.amount} + ${percent(e.markupBasisPoints)}%)` : ''}`, quantity: '1', unitPrice: dollars(billedCents(e)), tax: e.tax ?? defaultTaxCode(c.s.business[0]?.currency), serviceId: null } }))
 }
 
 export const expenses: Handler = async (c, type, p) => {
@@ -45,7 +45,7 @@ export const expenses: Handler = async (c, type, p) => {
         receipt: p.receipt ? await image(c, p.receipt, id, 'receipt') : null, invoiceId: null,
         recordedBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, ...(technician ? { deviceTime: typeof p.deviceTime === 'string' ? p.deviceTime : null } : {}),
       })
-      event(c, { jobId: job.id, subjectKind: 'expense', subjectId: row.id, kind: 'expense.recorded', summary: `${c.actor.name} recorded a ${row.category} from ${row.vendor}${technician ? '' : `: $${row.amount}`} (${row.billable ? 'billable' : 'not billable'})${row.receipt ? ' with its receipt' : ''}`, data: null })
+      event(c, { jobId: job.id, subjectKind: 'expense', subjectId: row.id, kind: 'expense.recorded', summary: `${c.actor.name} recorded a ${row.category} from ${row.vendor}${technician ? '' : `: ${dollarSymbol(c.s.business[0]?.currency)}${row.amount}`} (${row.billable ? 'billable' : 'not billable'})${row.receipt ? ' with its receipt' : ''}`, data: null })
       return row
     }
     case 'expense.price': {
@@ -53,7 +53,7 @@ export const expenses: Handler = async (c, type, p) => {
       expectVersion(visibleCostRecord(row, c.actor), p.version)
       if (row.invoiceId) fail('INVOICED', 'This expense is already on an invoice; correct the invoice instead.')
       const priced = bump(c.s, 'expenses', row, { billable: p.billable === true, markupBasisPoints: markup(p.markupPercent), ...(p.tax !== undefined ? { tax: oneOf(p.tax, taxCodes, 'tax') } : {}), pricedBy: { id: c.actor.id, name: c.actor.name }, pricedAt: c.now })
-      event(c, { jobId: row.jobId, subjectKind: 'expense', subjectId: row.id, kind: 'expense.priced', summary: `${row.vendor} expense ${priced.billable ? `billable at $${dollars(billedCents(priced))} (${percent(priced.markupBasisPoints)}% markup)` : 'not billable'}, set by ${c.actor.name}`, data: null })
+      event(c, { jobId: row.jobId, subjectKind: 'expense', subjectId: row.id, kind: 'expense.priced', summary: `${row.vendor} expense ${priced.billable ? `billable at ${dollarSymbol(c.s.business[0]?.currency)}${dollars(billedCents(priced))} (${percent(priced.markupBasisPoints)}% markup)` : 'not billable'}, set by ${c.actor.name}`, data: null })
       return priced
     }
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type PointerEvent } from 'react'
-import { Field, money } from './controls'
+import { Field, useMoney } from './controls'
 import type { Rec } from './api'
 
 export type Choice = { optionId: string; addOnIds: string[] }
@@ -8,6 +8,7 @@ type Stroke = number[][]
 /** A typed signature is always available. Pointer drawing is an alternative,
  * never a keyboard requirement, and is kept as bounded vector strokes. */
 export function CustomerSigning({ quote, choice, busy, name, capacity, setName, setCapacity, respond }: { quote: Rec; choice: Choice; busy: boolean; name: string; capacity: string; setName: (s: string) => void; setCapacity: (s: string) => void; respond: (action: string, extra?: object) => Promise<void> }) {
+  const money = useMoney(quote.selection?.document.totals.currency)
   const [kind, setKind] = useState<'typed' | 'drawn'>('typed'), [typed, setTyped] = useState(''), [strokes, setStrokes] = useState<Stroke[]>([]), [drawing, setDrawing] = useState(false), [consent, setConsent] = useState(false)
   const selected = quote.selection
   useEffect(() => { setConsent(false); setTyped(''); setStrokes([]) }, [selected?.hash, quote.disclosure?.hash])
@@ -18,7 +19,7 @@ export function CustomerSigning({ quote, choice, busy, name, capacity, setName, 
     {!selected ? <p>Choose an option and any add-ons, then review the selected work before signing.</p> : <>
       <section aria-label="Selected work"><h4>{selected.choice.optionName || 'Quoted work'}{selected.choice.addOnNames.length ? ` + ${selected.choice.addOnNames.join(' + ')}` : ''}</h4>
         <ul>{selected.document.lines.map((l: Rec, i: number) => <li key={i}>{l.description} · {l.quantity} × {money(l.unitPrice)}</li>)}</ul>
-        <p>Subtotal: {money(selected.document.totals.subtotal)} · Tax: {money(selected.document.totals.tax)}</p><p><strong>Selected total including tax: {money(selected.document.totals.total)}</strong></p>
+        <p>Subtotal: {money(selected.document.totals.subtotal)} · {selected.document.totals.currency === 'NZD' ? 'GST (15%)' : 'Tax'}: {money(selected.document.totals.tax)}</p><p><strong>Selected total including tax: {money(selected.document.totals.total)}</strong></p>
       </section>
       <form onSubmit={e => { e.preventDefault(); void respond('approve', { choice, documentHash: quote.documentHash, selectionHash: selected.hash, consent: { version: quote.disclosure.version, hash: quote.disclosure.hash, affirmed: consent }, signature: kind === 'typed' ? { kind, text: typed } : { kind, width: 600, height: 200, strokes } }) }}>
         <p>Your name and capacity are claimed, not verified. A forwarded link can be used.</p>

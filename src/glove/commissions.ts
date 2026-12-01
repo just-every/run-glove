@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { fail, business, type Row, type State } from './model'
 import { cents, dollars, netCents } from './money'
 import { localParts } from './time'
@@ -33,7 +34,7 @@ export function saveRule(s: State, p: any, today: string): CommissionRule[] {
   return [...commissionRules(s).filter(r => r.from !== rule.from), rule].sort((a, b) => a.from.localeCompare(b.from))
 }
 
-export const ruleText = (r: CommissionRule) => [r.soldPercent && `${r.soldPercent}% of sold revenue`, r.completedPercent && `${r.completedPercent}% of completed revenue`, r.agreementSpiff && `$${r.agreementSpiff} per agreement sold`].filter(Boolean).join(', ') || 'no commission'
+export const ruleText = (r: CommissionRule, currency?: string) => [r.soldPercent && `${r.soldPercent}% of sold revenue`, r.completedPercent && `${r.completedPercent}% of completed revenue`, r.agreementSpiff && `${dollarSymbol(currency)}${r.agreementSpiff} per agreement sold`].filter(Boolean).join(', ') || 'no commission'
 
 /** Every credited event in the period (local dates, both ends included) under the rule in force on its date. */
 export function credits(s: State, from: string, to: string): Credit[] {
@@ -56,7 +57,7 @@ export function credits(s: State, from: string, to: string): Credit[] {
   for (const a of s.agreements) {
     const spiff = inForce(a.soldOn)?.agreementSpiff
     if (!a.soldByTechnicianId || a.soldOn < from || a.soldOn > to || !spiff) continue
-    out.push({ technicianId: a.soldByTechnicianId, date: a.soldOn, kind: 'agreement', subjectId: a.id, label: `${a.plan.name} sold`, base: a.plan.price, rate: `$${spiff}`, amount: spiff })
+    out.push({ technicianId: a.soldByTechnicianId, date: a.soldOn, kind: 'agreement', subjectId: a.id, label: `${a.plan.name} sold`, base: a.plan.price, rate: `${dollarSymbol(s.business[0]?.currency)}${spiff}`, amount: spiff })
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind))
 }

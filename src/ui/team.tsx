@@ -1,3 +1,4 @@
+import { gstRate, dollarSymbol } from '../glove/currency'
 import { FieldInvoicePermission } from './field-invoices'
 import { QuickBooksSettings } from './quickbooks'
 import { InboxSettings } from './sms-inbox'
@@ -16,7 +17,7 @@ import { LeadSources } from './lead-connections'
 import { Branches, BranchChoice, branchName, zones } from './branches'
 import { useState } from 'react'
 import { roleName, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
 import { CustomRoles, roleOptions } from './custom-roles'
 import { AgentGrants } from './agent-grants'
@@ -62,8 +63,8 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
     {!b && <p className="muted">Start here: your business name and the timezone your visits are booked in.</p>}
     <div className="form-grid two">
       <Field label="Business name">{p => <input {...p} value={form.name} onChange={set('name')} required />}</Field>
-      <Field label="Tax ID (EIN)">{p => <input {...p} value={form.abn} onChange={set('abn')} />}</Field>
-      {!b && <Field label="Billing currency">{p => <select {...p} value={form.currency} onChange={set('currency')}><option value="USD">USD · US sales tax</option><option value="AUD">AUD · Australian GST</option></select>}</Field>}
+      <Field label={form.currency === 'NZD' ? 'GST number' : 'Tax ID (EIN)'}>{p => <input {...p} value={form.abn} onChange={set('abn')} />}</Field>
+      {!b && <Field label="Billing currency">{p => <select {...p} value={form.currency} onChange={set('currency')}><option value="USD">USD · US sales tax</option><option value="AUD">AUD · Australian GST</option><option value="NZD">NZD · New Zealand GST (15%)</option></select>}</Field>}
       <Field label="Timezone for bookings">{p => <select {...p} value={form.timezone} onChange={set('timezone')}>{[...new Set([...zones, form.timezone])].map(z => <option key={z}>{z}</option>)}</select>}</Field>
       <Field label="Email">{p => <input {...p} type="email" value={form.email} onChange={set('email')} />}</Field>
       <Field label="Phone">{p => <input {...p} value={form.phone} onChange={set('phone')} />}</Field>
@@ -78,8 +79,8 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
       {limitRoles.map(role => <Field key={role} label={`${roleName(role, s.roles)} discount limit (%)`}>{p => <input {...p} inputMode="decimal" value={limits[role] ?? ''} onChange={e => setLimits({ ...limits, [role]: e.target.value })} />}</Field>)}
     </div></>}
     {b && <><h3>When booking a technician who…</h3><div className="form-grid two"><EligibilityRules value={eligibility} onChange={setEligibility} /></div></>}
-    {form.currency !== 'AUD' && <TaxFields value={taxSettings} onChange={setTaxSettings} />}
-    <p className="muted">Currency: {b?.currency ?? form.currency}. Existing Australian installations retain their AUD and GST settings.</p>
+    {!gstRate(form.currency) && <TaxFields value={taxSettings} onChange={setTaxSettings} />}
+    <p className="muted">Currency: {form.currency}{gstRate(form.currency) ? ` · GST (${gstRate(form.currency)}%)` : ''}.</p>
     <Problem error={error} />
     <div className="actions"><button className="primary" type="submit">Save business</button></div>
   </form>
@@ -112,7 +113,7 @@ function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
     <div className="technician-head"><strong>{t.name}</strong>{s.branches.length > 0 && <span className="muted">{branchName(s, t.branchId)}</span>}{t.active ? <Badge tone="green">Active</Badge> : <Badge tone="grey">Inactive</Badge>}{t.source && <Badge tone="grey">ServiceM8</Badge>}
       <span className="technician-actions">{can(s.actor, 'technician.save') && !editing && <button onClick={() => setEditing(true)}>Availability</button>}
         {s.actor.role === 'owner' && !t.operatorId && people.length > 0 && <select className="link-signin" aria-label={`Link ${t.name} to a sign-in`} defaultValue="" onChange={e => e.target.value && act(run('technician.save', { id: t.id, version: t.version, name: t.name, operatorId: e.target.value, active: t.active }))}><option value="">Link sign-in…</option>{people.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}</span></div>
-    <p className="muted">{[t.operatorId ? `Signs in as ${s.operators.find(o => o.id === t.operatorId)?.name ?? 'a team member'}` : 'Not linked to a sign-in yet', t.skills?.length ? `Skills: ${t.skills.join(', ')}` : '', t.zips?.length ? `ZIP codes: ${t.zips.join(', ')}` : '', t.costRate ? `Loaded cost $${t.costRate} per hour` : ''].filter(Boolean).join(' · ')}</p>
+    <p className="muted">{[t.operatorId ? `Signs in as ${s.operators.find(o => o.id === t.operatorId)?.name ?? 'a team member'}` : 'Not linked to a sign-in yet', t.skills?.length ? `Skills: ${t.skills.join(', ')}` : '', t.zips?.length ? `ZIP codes: ${t.zips.join(', ')}` : '', t.costRate ? `Loaded cost ${dollarSymbol(s.business[0]?.currency)}${t.costRate} per hour` : ''].filter(Boolean).join(' · ')}</p>
     <div className="technician-controls"><CostRate s={s} t={t} run={run} /><Payee s={s} t={t} run={run} /><PayrollId key={`payroll-${t.version}`} s={s} t={t} run={run} />{s.actor.role === 'owner' && <><CalendarLink key={t.version} t={t} run={run} /><CalendarSync key={`sync-${t.version}`} t={t} run={run} /></>}</div>
     {can(s.actor, 'invoice.fieldConfigure') && !s.actor.branch && <FieldInvoicePermission t={t} run={run} />}
     {s.actor.role === 'owner' && !s.actor.branch && can(s.actor, 'fieldQuote.configure') && <FieldPricing t={t} run={run} />}

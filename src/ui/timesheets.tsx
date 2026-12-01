@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { shiftDate, today, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 // COST-002, COST-006, COST-007 weekly timesheets: each person's clock and job time for a workweek
@@ -56,6 +56,7 @@ export function Timesheets({ s, run }: { s: Glove; run: Run }) {
 
 /** TEAM-003, TEAM-006: the week's commissions and spiffs per person, as the payroll files carry them. */
 function Commissions({ period, version }: { period: string; version: number }) {
+  const money = useMoney()
   const [run, setRun] = useState<Rec | null>(null)
   useEffect(() => {
     let live = true

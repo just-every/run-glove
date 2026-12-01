@@ -1,4 +1,4 @@
-import { defaultTaxCode, gstRate } from '../currency'
+import { defaultTaxCode, gstRate, dollarSymbol } from '../currency'
 import { allow } from '../access'
 import { checkProgress, progressStage } from '../progress-invoices'
 import { configureFieldInvoices, fieldInvoiceVisit } from '../field-invoices'
@@ -91,7 +91,7 @@ function prepare(c: Context, p: any) {
     event(c, { jobId: job.id, subjectKind: 'payment', subjectId: payment.id, kind: `${payment.kind}.allocated`, summary: `Job-held deposit linked to ${row.number}; only confirmed funds reduce the amount due`, data: { paymentId: payment.id, invoiceId: row.id, status: payment.status } })
   }
   for (const b of billed) bump(c.s, 'expenses', b.expense, { invoiceId: row.id })
-  event(c, { jobId: job.id, subjectKind: 'invoice', subjectId: row.id, kind: 'invoice.prepared', summary: `${row.number} prepared by ${c.actor.name} (${c.actor.role}): $${current(row).totals.total} incl. tax`, data: { revision: 1, ...(progress ? { stage: progress.name, final: progress.final, sourceTotal: progress.sourceTotal } : {}) } })
+  event(c, { jobId: job.id, subjectKind: 'invoice', subjectId: row.id, kind: 'invoice.prepared', summary: `${row.number} prepared by ${c.actor.name} (${c.actor.role}): ${dollarSymbol(c.s.business[0]?.currency)}${current(row).totals.total} incl. tax`, data: { revision: 1, ...(progress ? { stage: progress.name, final: progress.final, sourceTotal: progress.sourceTotal } : {}) } })
   return row
 }
 
@@ -151,7 +151,7 @@ export const invoices: Handler = async (c, type, p) => {
       const next = revision(c, find(c.s, 'jobs', inv.jobId), invoiceLines(c, p.lines), n, { reason, corrects: exported ? { revision: exported.n, exportNumber: exported.export.number, total: exported.totals.total } : null }, p.discount === undefined ? last.discount ?? null : documentDiscount(p.discount))
       checkProgress(c, inv, next.totals.total)
       const row = bump(c.s, 'invoices', inv, { status: 'draft', revisions: [...inv.revisions, next] })
-      event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: correcting ? 'invoice.corrected' : 'invoice.revised', summary: correcting ? `${inv.number} correction revision ${n} ($${next.totals.total}) corrects revision ${last.n} exported in ${last.export.number}: ${reason}` : `${inv.number} revision ${n} ($${next.totals.total}): ${reason}`, data: { revision: n } })
+      event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: correcting ? 'invoice.corrected' : 'invoice.revised', summary: correcting ? `${inv.number} correction revision ${n} (${dollarSymbol(c.s.business[0]?.currency)}${next.totals.total}) corrects revision ${last.n} exported in ${last.export.number}: ${reason}` : `${inv.number} revision ${n} (${dollarSymbol(c.s.business[0]?.currency)}${next.totals.total}): ${reason}`, data: { revision: n } })
       return row
     }
     case 'invoice.approve': {
@@ -173,7 +173,7 @@ export const invoices: Handler = async (c, type, p) => {
       const approvalAt = { ...who(c), at: c.now }
       const dates = invoiceDates(c.s, inv) ?? { issuedOn: proposed, dueOn: addCalendarDays(issuedOn > proposed ? issuedOn : proposed, business(c.s).paymentTermsDays), termsDays: business(c.s).paymentTermsDays, basis: monthly ? `fixed monthly period end; terms frozen at first approval${issuedOn > proposed ? '; approved after period end, due from approval date' : ''}` : 'terms frozen at first approval', ...(monthly ? { approvedOn: issuedOn, approvedAfterPeriodEnd: issuedOn > proposed } : {}) }
       const row = bump(c.s, 'invoices', inv, { status: 'approved', dates, ...(inv.recurring && !inv.approvalAt ? { approvalAt } : {}), ...(poNumber ? { poNumber } : {}), revisions: [...inv.revisions.slice(0, -1), { ...rev, approval: approvalAt }] })
-      approval(c, 'invoice', row, `${inv.number} revision ${rev.n} · $${rev.totals.total} incl. tax`, rev.n, rev.preparedBy, 'approved')
+      approval(c, 'invoice', row, `${inv.number} revision ${rev.n} · ${dollarSymbol(c.s.business[0]?.currency)}${rev.totals.total} incl. tax`, rev.n, rev.preparedBy, 'approved')
       event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: 'invoice.approved', summary: `${inv.number} revision ${rev.n} approved by ${c.actor.name}${rev.preparedBy.role === 'agent' ? ` (prepared by agent ${rev.preparedBy.name})` : ''}`, data: null })
       return row
     }
@@ -208,7 +208,7 @@ export const invoices: Handler = async (c, type, p) => {
         if (d) for (const [part, taxable] of [[d.nonTaxable, false], [d.taxable, true]] as const) {
           if (cents(part, 'discount') === 0) continue
           const taxType = exportTaxType(taxable)
-          const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), `Discount: ${d.reason} (${d.kind === 'percent' ? `${d.value}%` : `$${d.value}`}) on ${taxable ? 'taxable' : 'non-taxable'} lines`, '1', `-${part}`, '200', taxType, currency]
+          const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), `Discount: ${d.reason} (${d.kind === 'percent' ? `${d.value}%` : `${dollarSymbol(currency)}${d.value}`}) on ${taxable ? 'taxable' : 'non-taxable'} lines`, '1', `-${part}`, '200', taxType, currency]
           if (us) row.push(branch, '', '', '', '', '')
           rows.push(row)
         }

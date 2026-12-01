@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import type { Bindings } from '../auth.server'
 import { basic, hash } from './mail-callbacks'
 import { Problem, fail, bump, event, type Actor, type Context, type Row } from './model'
@@ -119,7 +120,7 @@ export async function land(c: Context, db: D1Database, lead: Lead) {
     ...(lead.cost ? { leadCost: { amount: lead.cost, by: 'provider', at: c.now } } : {}),
     acknowledgment: { status: 'queued', channel: providerLabel[lead.provider], text: settings.acknowledgment.replace(/\{business\}/g, b.name), dueBy },
   })
-  event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'lead.received', summary: `${providerLabel[lead.provider]} lead ${existing ? `matched to ${customer.name}` : `from new customer ${customer.name}`}${lead.cost ? ` at $${lead.cost}` : ''}; acknowledgment queued, due ${dueBy}`, data: { provider: lead.provider, providerLeadId: lead.providerLeadId, matched: existing ? 'existing' : 'new', cost: lead.cost } })
+  event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'lead.received', summary: `${providerLabel[lead.provider]} lead ${existing ? `matched to ${customer.name}` : `from new customer ${customer.name}`}${lead.cost ? ` at ${dollarSymbol(c.s.business[0]?.currency)}${lead.cost}` : ''}; acknowledgment queued, due ${dueBy}`, data: { provider: lead.provider, providerLeadId: lead.providerLeadId, matched: existing ? 'existing' : 'new', cost: lead.cost } })
   return row
 }
 

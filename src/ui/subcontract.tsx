@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { today, type Glove, type Rec, type Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 // DISP-007, DISP-013, DISP-014 crews and subcontractors: the owner names crews (booked, moved and
@@ -29,6 +29,7 @@ export function Payee({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
 }
 
 export function AgreedAmount({ s, visit, run }: { s: Glove; visit: Rec; run: Run }) {
+  const money = useMoney()
   const tech = s.technicians.find(t => t.id === visit.technicianId)
   const [amount, setAmount] = useState(visit.agreed?.amount ?? '')
   const { error, act } = useAction()

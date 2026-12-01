@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { fail, text, find, expectVersion, bump, put, event, newId, type Context, type Row, type State } from './model'
 import { cents, dollars } from './money'
 import { localParts } from './time'
@@ -40,7 +41,7 @@ export const subcontract: Handler = async (c, type, p) => {
   if (!tech.subcontractor) fail('NOT_SUBCONTRACTOR', `${tech.name} is not a subcontractor; agreed amounts are for subcontractors' visits.`)
   if (visit.status === 'cancelled') fail('VISIT_STATE', 'This visit is canceled.')
   const amount = p.amount === null ? null : dollars(cents(p.amount, 'amount'))
-  event(c, { jobId: visit.jobId, subjectKind: 'visit', subjectId: visit.id, kind: 'visit.agreed', summary: amount === null ? `${c.actor.name} cleared the agreed amount for ${tech.name}` : `${c.actor.name} agreed $${amount} with ${tech.name} for this visit`, data: null })
+  event(c, { jobId: visit.jobId, subjectKind: 'visit', subjectId: visit.id, kind: 'visit.agreed', summary: amount === null ? `${c.actor.name} cleared the agreed amount for ${tech.name}` : `${c.actor.name} agreed ${dollarSymbol(c.s.business[0]?.currency)}${amount} with ${tech.name} for this visit`, data: null })
   return bump(c.s, 'visits', visit, { agreed: amount === null ? null : { amount, technicianId: tech.id, by: c.actor.name, at: c.now } })
 }
 

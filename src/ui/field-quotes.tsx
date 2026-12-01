@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { send, type Failure, type Rec } from './api'
-import { Field, Problem, money } from './controls'
+import { Field, Problem, useMoney } from './controls'
 
 type Catalog = {
   policy: { minPercent: number; maxPercent: number }
@@ -29,6 +29,7 @@ export function PhoneFieldQuotes({ visitId, assessment, online }: { visitId: str
 }
 
 function FieldQuoteComposer({ visitId, assessment, online, close }: { visitId: string; assessment: boolean; online: boolean; close: () => void }) {
+  const money = useMoney()
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [error, setError] = useState<Failure | null>(null)
   const [title, setTitle] = useState('')

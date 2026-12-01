@@ -1,3 +1,4 @@
+import { formatMoney, type Currency } from '../currency'
 import { allow } from '../access'
 import { callbackAuth, hash, password, snsSettings } from '../mail-callbacks'
 import { sesKey } from '../mail-send'
@@ -13,11 +14,11 @@ import type { Handler } from './types'
 // record as sent. Booking links are emailed by agreement.offer (PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011).
 
 const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
-const lines = (rows: Row[]) => rows.map(l => `- ${l.description} × ${l.quantity}${l.unitPrice ? ` at $${l.unitPrice}` : ''}`).join('\n')
+const lines = (rows: Row[], currency?: Currency) => rows.map(l => `- ${l.description} × ${l.quantity}${l.unitPrice ? ` at ${formatMoney(l.unitPrice, currency)}` : ''}`).join('\n')
 
 function quoteText(b: Row, quote: Row, rev: Row) {
   const options = optionsOf(rev)
-  const body = options.length > 1 ? options.map(o => `${o.name}: $${o.totals.total} including tax\n${lines(o.lines)}`).join('\n\n') : `${lines(rev.lines)}\n\nTotal: $${rev.totals.total} including tax`
+  const body = options.length > 1 ? options.map(o => `${o.name}: ${formatMoney(o.totals.total, o.totals.currency ?? b.currency)} including tax\n${lines(o.lines, o.totals.currency ?? b.currency)}`).join('\n\n') : `${lines(rev.lines, rev.totals.currency ?? b.currency)}\n\nTotal: ${formatMoney(rev.totals.total, rev.totals.currency ?? b.currency)} including tax`
   return `${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}\n\n${body}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
 }
 
@@ -109,7 +110,7 @@ export const mail: Handler = async (c, type, p, db) => {
     const on = customer.apEmail || customer.email
     const to = on ? address(on, 'the customer\'s email') : fail('EMAIL', `${customer.name} has no email address; add it on the customer first.`)
     const due = inv.dates ? `\nIssued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.` : ''
-    return queueEmail(c, { kind, subjectKind: 'invoice', subjectId: inv.id, customerId: customer.id, jobId: inv.jobId, to, subject: `Invoice ${inv.number} from ${b.name}`, text: `${b.name} invoice ${inv.number} for ${job.number} ${job.title}${inv.poNumber ? `\nYour PO: ${inv.poNumber}` : ''}${due}\n\n${lines(rev.lines)}\n\nTotal: $${rev.totals.total} including tax\n\nReply to this email or call ${b.phone || 'us'} with any question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`, label: `invoice ${inv.number} revision ${rev.n}` })
+    return queueEmail(c, { kind, subjectKind: 'invoice', subjectId: inv.id, customerId: customer.id, jobId: inv.jobId, to, subject: `Invoice ${inv.number} from ${b.name}`, text: `${b.name} invoice ${inv.number} for ${job.number} ${job.title}${inv.poNumber ? `\nYour PO: ${inv.poNumber}` : ''}${due}\n\n${lines(rev.lines, rev.totals.currency ?? b.currency)}\n\nTotal: ${formatMoney(rev.totals.total, rev.totals.currency ?? b.currency)} including tax\n\nReply to this email or call ${b.phone || 'us'} with any question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`, label: `invoice ${inv.number} revision ${rev.n}` })
   }
   allow(c.actor, 'po.send')
   const po = find(c.s, 'purchaseOrders', p.id); expectVersion(po, p.version)

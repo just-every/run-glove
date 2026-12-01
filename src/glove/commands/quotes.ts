@@ -1,4 +1,4 @@
-import { defaultTaxCode } from '../currency'
+import { defaultTaxCode, dollarSymbol } from '../currency'
 import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
@@ -57,7 +57,7 @@ function revision(c: Context, record: Row, p: any, n: number) {
 
 /** A revision's options, for revisions made before options existed too. */
 export const optionsOf = (rev: Record<string, any>): Record<string, any>[] => rev.options ?? [{ id: 'option-1', name: '', lines: rev.lines, totals: rev.totals }]
-const priceLabel = (rev: Record<string, any>) => optionsOf(rev).length > 1 ? optionsOf(rev).map(o => `${o.name} $${o.totals.total}`).join(', ') : `$${rev.totals.total}`
+const priceLabel = (rev: Record<string, any>) => optionsOf(rev).length > 1 ? optionsOf(rev).map(o => `${o.name} ${dollarSymbol(rev.totals.currency)}${o.totals.total}`).join(', ') : `${dollarSymbol(rev.totals.currency)}${rev.totals.total}`
 
 /** A template line follows the price book unless it fixes its price; a custom line always fixes it. */
 function templateLines(c: Context, value: unknown, name: string) {
@@ -209,7 +209,7 @@ export const quotes: Handler = async (c, type, p) => {
         Object.assign(answer, { choice: { optionId: option.id, optionName: option.name, addOnIds, addOnNames: chosenAddOns.map(a => a.name) }, lines: chosen, discount, totals: usesSignedPricing ? priceTax(c.s, quote, chosen, c.now, rev.totals.taxContext, discount) : totals(chosen) })
       }
       const row = bump(c.s, 'quotes', quote, { status: accepted ? 'accepted' : 'declined', acceptance: accepted ? answer : null, declined: accepted ? null : answer })
-      event(c, { jobId: null, subjectKind: 'quote', subjectId: row.id, kind: accepted ? 'quote.accepted' : 'quote.declined', summary: `${row.number} revision ${rev.n} ${accepted ? 'accepted' : 'declined'} by ${answer.customerName}${answer.identity === 'CLAIMED' ? ' (claimed)' : ''} (${answer.method})${accepted && optionsOf(rev).length + (rev.addOns ?? []).length > 1 ? `: ${[(answer.choice as Row).optionName, ...(answer.choice as Row).addOnNames].filter(Boolean).join(' + ')} at $${(answer.totals as Row).total}` : ''}, recorded by ${c.actor.name}`, data: answer })
+      event(c, { jobId: null, subjectKind: 'quote', subjectId: row.id, kind: accepted ? 'quote.accepted' : 'quote.declined', summary: `${row.number} revision ${rev.n} ${accepted ? 'accepted' : 'declined'} by ${answer.customerName}${answer.identity === 'CLAIMED' ? ' (claimed)' : ''} (${answer.method})${accepted && optionsOf(rev).length + (rev.addOns ?? []).length > 1 ? `: ${[(answer.choice as Row).optionName, ...(answer.choice as Row).addOnNames].filter(Boolean).join(' + ')} at ${dollarSymbol(c.s.business[0]?.currency)}${(answer.totals as Row).total}` : ''}, recorded by ${c.actor.name}`, data: answer })
       const enquiry = accepted && quote.enquiryId ? c.s.enquiries.find(e => e.id === quote.enquiryId) : null
       if (enquiry && enquiry.status !== 'won') {
         bump(c.s, 'enquiries', enquiry, { status: 'won', stageAt: c.now, wonAt: c.now, wonQuoteId: quote.id })

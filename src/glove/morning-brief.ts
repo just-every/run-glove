@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { receivables } from './receivables'
 import { dueVisits } from './agreement-due'
 import { business, type Row, type State } from './model'
@@ -42,12 +43,12 @@ export function morningBrief(s: State, at: string) {
   for (const missed of recurringBillingDue(s, at)) unbilled.push({ kind: 'recurringBilling', id: missed.key, text: `${missed.number}: billing date ${missed.dueDate} passed: ${missed.reason}`, action: { label: 'Review recurring billing', href: `#jobs/${missed.jobId}` } })
   const overEstimate: Item[] = s.jobs.filter(j => j.status === 'open').flatMap(j => {
     const k = costing(s, j), estimate = cents(k.estimate.cost, 'estimate'), actual = cents(k.actual.cost, 'actual')
-    return estimate > 0 && actual > estimate ? [{ kind: 'overEstimate', id: j.id, text: `${j.number} for ${customer(j.customerId)} has cost $${dollars(actual)} against a $${dollars(estimate)} estimate`, action: { label: 'Review job costs', href: '#jobs' } }] : []
+    return estimate > 0 && actual > estimate ? [{ kind: 'overEstimate', id: j.id, text: `${j.number} for ${customer(j.customerId)} has cost ${dollarSymbol(s.business[0]?.currency)}${dollars(actual)} against a ${dollarSymbol(s.business[0]?.currency)}${dollars(estimate)} estimate`, action: { label: 'Review job costs', href: '#jobs' } }] : []
   })
   const leads: Item[] = s.enquiries.filter((e: Row) => ['new', 'contacted'].includes(e.status) && now - Date.parse(e.stageAt ?? e.createdAt) >= waiting).map((e: Row) => ({
     kind: 'leadWaiting', id: e.id, text: `${customer(e.customerId)}'s ${e.source} request has been ${e.status} for ${Math.floor((now - Date.parse(e.stageAt ?? e.createdAt)) / 3_600_000)} hours`, action: { label: e.status === 'new' ? 'Contact the customer' : 'Quote the request', href: '#quotes' },
   }))
   const agreements: Item[] = dueVisits(s, date).map(v => ({ kind: 'agreementDue', id: v.id, text: `${v.customer}: ${v.plan} visit due ${v.due}${v.booked ? ' (booked, awaiting completion)' : ''}`, action: { label: 'Schedule included visit', href: '#dispatch' }, agreementHref: `#customers/${v.customerId}` }))
-  const overdue = receivables(s, date).customers.flatMap(c => c.invoices).filter(i => i.daysPastDue > 0).map(i => ({ kind: 'overdue', id: i.id, text: `${i.number} for ${i.customer}: $${i.balance} ${i.currency} overdue since ${i.dueOn}`, action: { label: 'Review overdue invoice', href: i.href } }))
+  const overdue = receivables(s, date).customers.flatMap(c => c.invoices).filter(i => i.daysPastDue > 0).map(i => ({ kind: 'overdue', id: i.id, text: `${i.number} for ${i.customer}: ${dollarSymbol(i.currency)}${i.balance} ${i.currency} overdue since ${i.dueOn}`, action: { label: 'Review overdue invoice', href: i.href } }))
   return { date, timezone: zone, at, preparedBy: 'Glove, from your records', sections: { atRisk, unbilled, overEstimate, leads, agreements, overdue }, notTracked: [] }
 }

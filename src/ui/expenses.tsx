@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Glove, Rec, Run } from './api'
-import { Badge, Field, Problem, money, useAction } from './controls'
+import { Badge, Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 import type { Queued } from './outbox'
 import { shrink } from './photos'
@@ -29,6 +29,7 @@ function Price({ e, run }: { e: Rec; run: Run }) {
 
 /** The desk's expenses on a job, from state and GET /api/glove/jobs/<id>/cost. */
 export function JobExpenses({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
+  const money = useMoney()
   const rows = s.expenses.filter(e => e.jobId === job.id)
   const [cost, setCost] = useState<any>(null)
   const [form, setForm] = useState({ category: 'supply-house purchase', vendor: '', description: '', amount: '', billable: true, markupPercent: '' })
@@ -67,6 +68,7 @@ type Queue = (type: string, payload: Record<string, any>, label: string) => void
 
 /** The phone's expense card: a receipt with vendor, amount and whether it is billable, kept in the outbox until sent. */
 export function PhoneExpenses({ s, visit, queue, queued }: { s: Glove; visit: Rec; queue: Queue; queued: Queued[] }) {
+  const money = useMoney()
   const mine = s.expenses.filter(e => e.visitId === visit.id), pending = queued.filter(q => q.type === 'expense.record')
   const empty = { category: 'supply-house purchase', vendor: '', amount: '', billable: true }
   const [form, setForm] = useState(empty), [receipt, setReceipt] = useState<{ mediaType: string; base64: string } | null>(null)

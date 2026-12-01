@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { branchEvent, inBranch } from './branch-access'
 import { Problem, fail, text, oneOf, find, expectVersion, put, bump, event, newId, business, type Actor, type Context, type Row } from './model'
 import { cents, dollars } from './money'
@@ -108,9 +109,9 @@ export async function runRules(c: Context, db: D1Database, perform: Perform) {
     if (rule.action.kind === 'leadCost') {
       try { allow(as, 'enquiry.cost') } catch (error) { if (!(error instanceof Problem)) throw error; log('not allowed', error.message); continue }
       const request = c.s.enquiries.find(x => x.id === e.subjectId)!
-      if (request.leadCost) { log('refused', `the request already has a lead cost of $${request.leadCost.amount} (${request.leadCost.by === 'provider' ? 'from the provider' : `set by ${request.leadCost.by}`})`); continue }
+      if (request.leadCost) { log('refused', `the request already has a lead cost of ${dollarSymbol(c.s.business[0]?.currency)}${request.leadCost.amount} (${request.leadCost.by === 'provider' ? 'from the provider' : `set by ${request.leadCost.by}`})`); continue }
       bump(c.s, 'enquiries', request, { leadCost: { amount: rule.action.amount, by: 'rule', ruleId: rule.id, rule: rule.name, at: c.now } })
-      log('done', `lead cost $${rule.action.amount} applied`)
+      log('done', `lead cost ${dollarSymbol(c.s.business[0]?.currency)}${rule.action.amount} applied`)
       continue
     }
     if (rule.action.kind === 'assign') {

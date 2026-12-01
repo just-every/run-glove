@@ -1,4 +1,4 @@
-import { defaultTaxCode, currencies } from '../currency'
+import { defaultTaxCode, currencies, dollarSymbol } from '../currency'
 import { calendarDate } from './equipment'
 import { relocate } from '../maps'
 import { normalizeTaxSettings } from '../sales-tax'
@@ -114,7 +114,7 @@ export const setup: Handler = async (c, type, p, db) => {
       if (p.image) row = put(c.s, 'services', { ...row, images: [...row.images, await image(c, p.image, row.id, 'image')] })
       reprice(c.s, c.now)
       row = find(c.s, 'services', row.id)
-      event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.saved', summary: `Price book: ${row.code} ${row.name} at $${row.unitPrice} before tax (cost $${row.unitCost})`, data: null })
+      event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.saved', summary: `Price book: ${row.code} ${row.name} at ${dollarSymbol(c.s.business[0]?.currency)}${row.unitPrice} before tax (cost ${dollarSymbol(c.s.business[0]?.currency)}${row.unitCost})`, data: null })
       return row
     }
     case 'service.onlineBooking': {

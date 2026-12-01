@@ -1,3 +1,4 @@
+import { dollarSymbol } from '../glove/currency'
 import { useState } from 'react'
 import { when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
@@ -19,7 +20,7 @@ export function AgentGrants({ s, run }: { s: Glove; run: Run }) {
   return <section className="panel"><h2>Agent grants</h2>
     <div className="actions">{paused ? <Badge tone="red">Every agent is paused</Badge> : <Badge tone="green">Agents may act</Badge>}<button className={paused ? 'primary' : 'danger'} onClick={() => act(run('agents.pause', { paused: !paused }))}>{paused ? 'Let agents act again' : 'Pause every agent'}</button></div>
     {!s.grants.length ? <Empty title="No grants yet">Agents only prepare work for a person to approve until you grant them an action.</Empty> : <ul className="rows">{[...s.grants].reverse().map((g: Rec) => <li key={g.id}><div><strong>{g.agentName}: {actions[g.action]}</strong> {g.status === 'active' ? <Badge tone="green">Active</Badge> : <Badge tone="grey">Revoked</Badge>}
-      <p className="muted">{[g.serviceIds.length ? g.serviceIds.map((id: string) => s.services.find(x => x.id === id)?.name).join(', ') : 'Any service', g.maxSubtotal && `under $${g.maxSubtotal} before tax`, `${g.dailyLimit} a day`, g.quietHours && `quiet ${g.quietHours.start}–${g.quietHours.end}`, `used ${g.uses.length} time${g.uses.length === 1 ? '' : 's'}${g.uses.length ? `, last ${when(g.uses.at(-1).at, zone)}` : ''}`].filter(Boolean).join(' · ')}</p></div>
+      <p className="muted">{[g.serviceIds.length ? g.serviceIds.map((id: string) => s.services.find(x => x.id === id)?.name).join(', ') : 'Any service', g.maxSubtotal && `under ${dollarSymbol(s.business[0]?.currency)}${g.maxSubtotal} before tax`, `${g.dailyLimit} a day`, g.quietHours && `quiet ${g.quietHours.start}–${g.quietHours.end}`, `used ${g.uses.length} time${g.uses.length === 1 ? '' : 's'}${g.uses.length ? `, last ${when(g.uses.at(-1).at, zone)}` : ''}`].filter(Boolean).join(' · ')}</p></div>
       {g.status === 'active' && <button onClick={() => act(run('grant.revoke', { grantId: g.id, version: g.version }))}>Revoke</button>}</li>)}</ul>}
     {agents.length > 0 && <form onSubmit={e => { e.preventDefault(); void create() }}>
       <h3>Grant an action</h3>

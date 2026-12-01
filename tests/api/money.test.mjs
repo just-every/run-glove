@@ -1,3 +1,4 @@
+import { serviceM8Balances } from '../fixtures/servicem8-balances.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -317,6 +318,8 @@ test('NZD follows the accepted quote through the job, approved GST invoice and X
   const invoice = await h.command('invoice.prepare', { jobId: job.id })
   const issued = await h.command('invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: 1 })
   assert.deepEqual(issued.revisions[0].totals, totals)
+  const document = await (await h.request(`/api/glove/documents/invoice/${invoice.id}`)).json()
+  assert.deepEqual(document.totals, { currency: 'NZD', subtotal: '1220.10', tax: '180.02', total: '1400.12' })
   const batch = await h.command('invoice.export', {})
   assert.equal(batch.invoices[0].currency, 'NZD')
   const csv = await (await h.request(`/api/glove/exports/${batch.id}.csv`)).text()
@@ -328,4 +331,21 @@ test('NZD follows the accepted quote through the job, approved GST invoice and X
   const exported = await (await h.request('/api/glove/export')).json()
   assert.equal(exported.currency, 'NZD')
   assert.deepEqual(exported.invoices.find(i => i.id === invoice.id).revisions[0].totals, totals)
+})
+
+test('NZD ServiceM8 move-in reconciles its GST invoice against the source and keeps the balance in NZD', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await h.command('business.save', { name: 'Harbour Plumbing', timezone: 'Pacific/Auckland', currency: 'NZD' })
+  const files = await serviceM8Balances()
+  const jobFile = files.find(file => file.name === 'job.json'), jobs = JSON.parse(jobFile.text)
+  // The source invoice covers $145.00 labour and $38.50 materials, plus $27.53 GST.
+  jobs[0].total_invoice_amount = '211.03'
+  jobFile.text = JSON.stringify(jobs)
+  const stage = await h.command('import.stage', { files, balanceAsOf: '2026-10-22' })
+  assert.deepEqual(stage.preview.rejections, [])
+  await h.command('import.commit', { batchId: stage.id, version: stage.version, fingerprint: stage.preview.fingerprint })
+  const invoice = (await h.state()).invoices.find(i => i.source?.system === 'ServiceM8')
+  assert.deepEqual(invoice.revisions[0].totals, { currency: 'NZD', subtotal: '183.50', gst: '27.53', total: '211.03' })
+  assert.equal(invoice.openingBalance.amount, '85.68')
 })

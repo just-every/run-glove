@@ -76,7 +76,7 @@ Certificate evidence is private to the customer's full desk readers, including b
 
 Any physical customer removal deletes its originals and chunks; DATA-001 carries the customer erasure door and restore-fence assertion before shipping.
 
-US exports keep approved jurisdiction, rate, taxable basis, tax and total; legacy AUD exports retain Xero columns.
+US exports keep approved jurisdiction, rate, taxable basis, tax and total; AUD and NZD exports use Xero columns, with 10% Australian GST or 15% New Zealand GST on taxable lines.
 
 Tax reports use each invoice's first approval local date (inclusive period bounds), grouping the latest approved tax snapshot by branch and jurisdiction.
 

@@ -1,5 +1,5 @@
 import type { Rec } from './api'
-import { Field, money } from './controls'
+import { Field, useMoney } from './controls'
 
 // QUOTE-007, QUOTE-019: a document discount on a quote option or an invoice, and the
 // allocation the server computed (non-taxable lines first, then taxable lines).
@@ -18,6 +18,7 @@ export function DiscountFields({ value, onChange }: { value: DiscountDraft; onCh
 
 /** The discount row below the subtotal, naming the lines it came from. */
 export function DiscountRows({ totals, lines }: { totals: Rec; lines: Rec[] }) {
+  const money = useMoney(totals.currency)
   const d = totals.discount
   if (!d) return null
   const from = d.lines.map((x: Rec) => `${lines[x.line - 1]?.description ?? `line ${x.line}`} ${money(x.amount)}`).join(', ')

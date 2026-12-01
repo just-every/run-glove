@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { today, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 import type { renewalPreview } from '../glove/agreements'
 
@@ -45,6 +45,7 @@ export function UpcomingRenewals({ s, openCustomer }: { s: Glove; openCustomer: 
 }
 
 function Renewal({ a, today, run, s }: { a: Agreement; today: string; run: Run; s: Glove }) {
+  const money = useMoney()
   const [editing, setEditing] = useState<'record' | 'cancel' | null>(null)
   const [form, setForm] = useState({ authorizedOn: '', authorizationReference: '', noticeSentOn: '', noticeReference: '', reason: '' })
   const { error, act } = useAction()
@@ -89,6 +90,7 @@ function Renewal({ a, today, run, s }: { a: Agreement; today: string; run: Run; 
 }
 
 export function Plans({ s, run }: { s: Glove; run: Run }) {
+  const money = useMoney()
   const [form, setForm] = useState(blankPlan)
   const { error, act } = useAction()
   const plans = s.plans ?? []
@@ -116,6 +118,7 @@ export function Plans({ s, run }: { s: Glove; run: Run }) {
 }
 
 export function CustomerAgreements({ s, run, customer }: { s: Glove; run: Run; customer: Rec }) {
+  const money = useMoney()
   const { data, failure } = useAgreements(`customerId=${encodeURIComponent(customer.id)}`, s.version)
   const rows = data?.agreements
   const zone = s.business[0]?.timezone ?? 'America/Chicago'

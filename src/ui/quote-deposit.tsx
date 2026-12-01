@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { type Glove, type Rec, type Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 export function QuoteDeposit({ s, quote, run }: { s: Glove; quote: Rec; run: Run }) {
+  const money = useMoney()
   const rev = quote.revisions.at(-1), [kind, setKind] = useState(rev.deposit?.kind ?? 'amount'), [value, setValue] = useState(rev.deposit?.value ?? '')
   const { error, act } = useAction(), [checkout, setCheckout] = useState<string | null>(null)
   const payments = s.payments.filter(p => p.quoteId === quote.id && p.kind === 'deposit')

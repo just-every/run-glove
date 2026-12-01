@@ -1,7 +1,8 @@
+import { formatMoney as money } from '../glove/currency'
 import { useState } from 'react'
 import { QuickBooksReview } from './quickbooks-review'
 import type { Glove, Rec, Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useAction } from './controls'
 import { can } from './roles'
 
 type Props = { s: Glove; run: Run }

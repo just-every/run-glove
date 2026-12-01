@@ -9,6 +9,8 @@ export function gstRate(currency?: string) {
 
 export const defaultTaxCode = (currency?: string) => gstRate(currency) ? 'GST' : 'TAXABLE'
 
+export const dollarSymbol = (currency?: string) => currency === 'NZD' ? 'NZ$' : '$'
+
 const locales = { USD: 'en-US', AUD: 'en-AU', NZD: 'en-NZ' } as const
 export const currencyLocale = (currency: Currency = 'USD') => locales[currency]
 
@@ -16,5 +18,5 @@ export function formatMoney(value: string | undefined, currency: Currency = 'USD
   if (value === undefined) return ''
   const formatted = Number(value).toLocaleString(currencyLocale(currency), { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
   // The local en-NZ symbol is just "$". Documents explicitly identify NZ dollars.
-  return currency === 'NZD' ? formatted.replace('$', 'NZ$') : formatted
+  return formatted.replace('$', dollarSymbol(currency))
 }

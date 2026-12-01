@@ -1,6 +1,7 @@
+import { formatMoney as money } from '../glove/currency'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useAction } from './controls'
 import { can } from './roles'
 
 const financingState = (status: string) => status === 'reserved' ? 'Application request reserved; provider outcome pending' : status === 'unknown' ? 'Application outcome unknown; inspect Wisetack' : status === 'application-ready' ? 'Wisetack test application link prepared; decision pending' : `Wisetack reports: ${status}`

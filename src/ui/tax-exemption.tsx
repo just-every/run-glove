@@ -1,3 +1,4 @@
+import { gstRate } from '../glove/currency'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Field, Problem, useAction } from './controls'
@@ -10,7 +11,7 @@ export function TaxExemption({ s, customer, run }: { s: Glove; customer: Rec; ru
   const [form, setForm] = useState({ certificateNumber: existing?.certificateNumber ?? '', expires: existing?.expires ?? '' })
   const [file, setFile] = useState<File | null>(null)
   const { error, setError, act } = useAction()
-  if (s.business[0]?.currency === 'AUD') return null
+  if (gstRate(s.business[0]?.currency)) return null
   const editable = can(s.actor, 'customer.save')
   const save = () => run('customer.save', { ...customer, taxExemption: form })
   return <section className="panel" aria-label="Sales-tax exemption"><h2>Sales-tax exemption</h2><p className="muted">An exemption applies only with its private certificate on file and through its expiry date. This records your evidence; Glove does not verify it with a provider.</p>

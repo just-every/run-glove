@@ -9,7 +9,7 @@ import { QuoteLinks, QuoteValidityDefault } from './quote-links'
 import { DocumentEmail } from './document-email'
 import { useEffect, useState } from 'react'
 import { byId, roleName, shiftDate, today, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { OptionsEditor, OptionsView, ChoiceFields, SaveTemplate, blocksOf, optionsPayload, type Block, type Choice } from './options'
 import { can } from './roles'
 import { ServiceCallForm } from './service-call'
@@ -26,6 +26,7 @@ const tone = { draft: 'grey', approved: 'blue', sent: 'blue', accepted: 'green',
 const option = (value: string) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>
 
 export function Quotes({ s, run }: { s: Glove; run: Run }) {
+  const money = useMoney()
   const [open, setOpen] = useState<string | null>(null)
   const [drafting, setDrafting] = useState<{ enquiryId?: string } | null>(null)
   const quote = byId(s.quotes, open)
@@ -41,10 +42,10 @@ export function Quotes({ s, run }: { s: Glove; run: Run }) {
           {!s.quotes.length ? <Empty title="No quotes yet">Draft one from a request or with New quote.</Empty> :
             <table className="table"><thead><tr><th>Quote</th><th>Customer</th><th>Total incl. tax</th><th>Status</th></tr></thead><tbody>
               {[...s.quotes].reverse().map(q => {
-                const rev = q.revisions.at(-1)
+                const rev = q.revisions.at(-1), totals = q.acceptance?.totals ?? rev.totals
                 return <tr key={q.id} className={open === q.id ? 'selected' : ''}>
                   <td><button className="link-button" onClick={() => { setOpen(q.id); setDrafting(null) }}><span className="nowrap">{q.number}</span> · {q.title}</button></td>
-                  <td>{byId(s.customers, q.customerId)?.name}</td><td>{money((q.acceptance?.totals ?? rev.totals).total)}</td>
+                  <td>{byId(s.customers, q.customerId)?.name}</td><td>{money(totals.total, totals.currency)}</td>
                   <td><Badge tone={tone[q.status as keyof typeof tone] ?? 'grey'}>{q.status === 'draft' && rev.preparedBy.role === 'agent' ? 'Agent draft' : q.status[0].toUpperCase() + q.status.slice(1)}</Badge>
                     {q.status === 'draft' && rev.n === 1 && q.fieldQuote?.outsideRange && <> <Badge tone="gold">Outside field pricing bounds</Badge></>}
                   </td>
@@ -123,6 +124,7 @@ function Pipeline({ s, run, quote }: { s: Glove; run: Run; quote: (enquiryId: st
 
 /** Conversion and revenue by source, from GET /api/glove/reports/sources. */
 function SourceReport({ s }: { s: Glove }) {
+  const money = useMoney()
   const [report, setReport] = useState<any>(null)
   useEffect(() => {
     let live = true
@@ -140,7 +142,7 @@ function SourceReport({ s }: { s: Glove }) {
 function QuoteDraft({ s, run, enquiryId, done }: { s: Glove; run: Run; enquiryId?: string; done: (id: string) => void }) {
   const enquiry = byId(s.enquiries, enquiryId)
   const [form, setForm] = useState({ customerId: enquiry?.customerId ?? '', siteId: enquiry?.siteId ?? '', title: enquiry?.description.slice(0, 80) ?? '', notes: '', validUntil: '' })
-  const [options, setOptions] = useState<Block[]>(blocksOf(null).options), [addOns, setAddOns] = useState<Block[]>([])
+  const [options, setOptions] = useState<Block[]>(blocksOf(null, s.business[0]?.currency).options), [addOns, setAddOns] = useState<Block[]>([])
   const [templateId, setTemplateId] = useState('')
   const { error, act } = useAction()
   return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('quote.draft', { ...form, validUntil: form.validUntil || undefined, enquiryId, ...(templateId ? { templateId } : optionsPayload(options, addOns)) }), q => done(q.id)) }}>
@@ -161,6 +163,7 @@ function QuoteDraft({ s, run, enquiryId, done }: { s: Glove; run: Run; enquiryId
 }
 
 function QuoteDetail({ s, quote, run }: { s: Glove; quote: Rec; run: Run }) {
+  const money = useMoney()
   const rev = quote.revisions.at(-1)
   const fieldJob = byId(s.jobs, quote.fieldQuote?.jobId)
   const [revising, setRevising] = useState(false), [validUntil, setValidUntil] = useState('')

@@ -1,7 +1,7 @@
 import { DocumentEmail } from './document-email'
 import { useState } from 'react'
 import { byId, type Glove, type Rec, type Run } from './api'
-import { Badge, Field, Problem, money, useAction } from './controls'
+import { Badge, Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 // Purchase orders to suppliers (STOCK-002) on the Stock page: raise an order of
@@ -41,6 +41,7 @@ function NewOrder({ s, run }: { s: Glove; run: Run }) {
 }
 
 function Order({ s, run, po }: { s: Glove; run: Run; po: Rec }) {
+  const money = useMoney()
   const [sent, setSent] = useState({ method: 'email', reference: '' })
   const due = (l: Rec) => Math.max(0, Number(l.quantity) - Number(l.received))
   const [got, setGot] = useState<Record<string, string>>({})

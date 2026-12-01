@@ -1,3 +1,4 @@
+import { gstRate } from './currency'
 import { branchState } from './branch-access'
 import { branchIdOf, branchZone } from './branches'
 import { fail, type Row, type State } from './model'
@@ -112,7 +113,7 @@ function tax(s: State, zone: string, from: string, to: string) {
     const date = localParts(e.at, branchZone(s, p)).date
     if (date < from || date > to) return []
     return (e.taxBreakdown ?? p.taxBreakdown ?? []).map((j: Row) => ({ ...j, date, invoiceId: e.invoiceId ?? p.invoiceId, taxable: proportionalMoney(j.taxable, e.amountCents, cents(e.taxTotalAmount ?? p.taxTotalAmount ?? p.amount, 'amount')), tax: proportionalMoney(j.tax, e.amountCents, cents(e.taxTotalAmount ?? p.taxTotalAmount ?? p.amount, 'amount')) }))
-  })) : rows.flatMap(x => (x.rev.totals.taxBreakdown ?? [{ branchId: branchIdOf(s, x.job), jurisdictionId: 'GST', jurisdiction: s.business[0]?.taxJurisdiction ?? "GST (the business's tax)", rate: '10', taxable: dollars(x.rev.lines.filter((l: Row) => l.tax !== 'FREE').reduce((n: number, l: Row) => n + cents(l.total, 'line'), 0)), tax: x.rev.totals.gst }]).map((j: Row) => ({ ...j, date: x.date, invoiceId: x.inv.id })))
+  })) : rows.flatMap(x => (x.rev.totals.taxBreakdown ?? [{ branchId: branchIdOf(s, x.job), jurisdictionId: 'GST', jurisdiction: s.business[0]?.taxJurisdiction ?? "GST (the business's tax)", rate: String(gstRate(x.rev.totals.currency ?? 'AUD') ?? 10), taxable: dollars(x.rev.lines.filter((l: Row) => l.tax !== 'FREE').reduce((n: number, l: Row) => n + cents(l.total, 'line'), 0)), tax: x.rev.totals.gst }]).map((j: Row) => ({ ...j, date: x.date, invoiceId: x.inv.id })))
   const keys = [...new Set(entries.map((j: Row) => JSON.stringify([j.branchId, j.jurisdictionId])))]
   const sum = (list: Row[], k: string) => dollars(list.reduce((n, x) => n + signedCents(x[k], k), 0))
   return { ...lateApprovals(rows), basis: collected ? 'Stripe test mode: tax collected from confirmed payments, net of returns; tips excluded' : 'tax on approved invoices; Glove records no payments yet', jurisdictions: keys.map(key => {

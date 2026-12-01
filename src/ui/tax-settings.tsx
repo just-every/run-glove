@@ -1,3 +1,4 @@
+import { gstRate } from '../glove/currency'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Field, Problem, useAction } from './controls'
@@ -24,13 +25,13 @@ export function TaxFields({ value, onChange }: { value: TaxSettings; onChange: (
 export function TaxJurisdictionChoice({ s, branchId, value, onChange }: { s: Glove; branchId?: string | null; value: string; onChange: (v: string) => void }) {
   const branch = s.branches.find(b => b.id === branchId)
   const settings = branch?.taxSettings ?? s.business[0]?.taxSettings
-  if (!settings?.jurisdictions?.length) return null
+  if (gstRate(s.business[0]?.currency) || !settings?.jurisdictions?.length) return null
   return <Field label="Site tax jurisdiction" hint="Use the address match, or select the combined jurisdiction explicitly.">{p => <select {...p} value={value} onChange={e => onChange(e.target.value)}><option value="">Match service address</option>{settings.jurisdictions.map((j: Rec) => <option key={j.id} value={j.id}>{j.name} · {j.rate}%</option>)}</select>}</Field>
 }
 
 export function SiteTax({ s, site, run }: { s: Glove; site: Rec; run: Run }) {
   const [value, setValue] = useState(site.taxJurisdictionId ?? '')
   const { error, act } = useAction()
-  if (!can(s.actor, 'site.save') || s.business[0]?.currency === 'AUD') return null
+  if (!can(s.actor, 'site.save') || gstRate(s.business[0]?.currency)) return null
   return <form onSubmit={e => { e.preventDefault(); void act(run('site.save', { ...site, taxJurisdictionId: value })) }}><TaxJurisdictionChoice s={s} branchId={site.branchId} value={value} onChange={setValue} /><Problem error={error} />{value !== (site.taxJurisdictionId ?? '') && <button type="submit">Save site tax jurisdiction</button>}</form>
 }

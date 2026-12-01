@@ -44,7 +44,7 @@ export function QuoteTemplates({ s, run }: { s: Glove; run: Run }) {
 
 function TemplateForm({ s, run, template, saved, cancel }: { s: Glove; run: Run; template: Rec | null; saved: (t: Rec) => void; cancel: () => void }) {
   const [name, setName] = useState(template?.name ?? '')
-  const [options, setOptions] = useState<Block[]>(() => template ? draftBlocks(template.options) : [{ name: '', lines: [blankLine()] }])
+  const [options, setOptions] = useState<Block[]>(() => template ? draftBlocks(template.options) : [{ name: '', lines: [blankLine(s.business[0]?.currency)] }])
   const [addOns, setAddOns] = useState<Block[]>(() => draftBlocks(template?.addOns ?? []))
   const [notes, setNotes] = useState(template?.notes ?? '')
   const [terms, setTerms] = useState(template?.terms ?? '')

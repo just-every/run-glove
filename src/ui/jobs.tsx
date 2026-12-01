@@ -4,7 +4,7 @@ import { CompanyCamJob } from './companycam'
 import { recordZone } from './branches'
 import { useState } from 'react'
 import { byId, dateLabel, roleName, timeRange, useTimeline, when, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Problem, money, useAction } from './controls'
+import { Badge, Empty, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 import { Glyph } from './glyphs'
 import { JobExpenses } from './expenses'
@@ -62,6 +62,7 @@ export function Evidence({ s, capture }: { s: Glove; capture: Rec }) {
 }
 
 function JobDetail({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
+  const money = useMoney(job.totals?.currency)
   const zone = recordZone(s, job)
   const { error, act } = useAction()
   const customer = byId(s.customers, job.customerId), site = byId(s.sites, job.siteId)

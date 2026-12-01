@@ -1,6 +1,6 @@
+import { formatMoney } from '../glove/currency'
 import { useEffect, useState, type ReactNode } from 'react'
 import { dateLabel, timeRange } from './api'
-import { money } from './controls'
 import { DocumentLines, QuoteOptions } from './customer-hub-documents'
 import type { customerHubProjection } from '../glove/customer-hub'
 import './style'
@@ -63,18 +63,18 @@ export function CustomerHub() {
       {hub && <>
         <HubRows title="Quotes" rows={hub.quotes} empty="No quotes yet.">{quote => <>
           <h3>{quote.number} · {quote.title}</h3><p>Revision {quote.revision} · {quote.status}</p>
-          {quote.status === 'accepted' ? <><h4>Accepted work · {money(quote.totals.total)}</h4><DocumentLines lines={quote.lines} /></> : <QuoteOptions quote={quote} />}
+          {quote.status === 'accepted' ? <><h4>Accepted work · {formatMoney(quote.totals.total, quote.totals.currency)}</h4><DocumentLines currency={quote.totals.currency} lines={quote.lines} /></> : <QuoteOptions quote={quote} />}
         </>}</HubRows>
         <HubRows title="Upcoming visits" rows={hub.visits} empty="No upcoming visits.">{visit => <>
           <h3>{visit.title}</h3><p>{dateLabel(visit.date)} · {timeRange(visit.start, visit.end)} · {visit.timezone}</p>
         </>}</HubRows>
         <HubRows title="Invoices" rows={hub.invoices} empty="No invoices yet.">{invoice => <>
-          <h3>{invoice.number}</h3><p>Revision {invoice.revision} · Total {money(invoice.totals.total)}</p>
+          <h3>{invoice.number}</h3><p>Revision {invoice.revision} · Total {formatMoney(invoice.totals.total, invoice.totals.currency)}</p>
           {invoice.dates?.dueOn && <p>Due {dateLabel(invoice.dates.dueOn)}</p>}
-          <DocumentLines lines={invoice.lines} />
+          <DocumentLines currency={invoice.totals.currency} lines={invoice.lines} />
         </>}</HubRows>
         <HubRows title="Receipts" rows={hub.receipts} empty="No confirmed payments yet.">{receipt => <>
-          <h3>{money(receipt.amount)} {receipt.currency}</h3>
+          <h3>{formatMoney(receipt.amount, receipt.currency)} {receipt.currency}</h3>
           <p>Invoice {hub.invoices.find(invoice => invoice.id === receipt.invoiceId)?.number}{receipt.confirmedAt && <> · Received {dateLabel(receipt.confirmedAt.slice(0, 10))}</>}</p>
         </>}</HubRows>
       </>}

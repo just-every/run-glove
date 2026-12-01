@@ -1,7 +1,7 @@
 import { IconButton } from './icon-button'
 import { useEffect, useState } from 'react'
 import { ampm, byId, dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 import { Glyph } from './glyphs'
 import { jobDrag, type Slot } from './dispatch-board'
@@ -79,6 +79,7 @@ function BackorderOption({ s, run, risk, open, pending }: { s: Glove; run: Run; 
 
 /** Accepted quotes and open jobs with no visit yet; jobs drag onto a technician. */
 export function Waiting({ s, run, quotes, jobs, book }: { s: Glove; run: Run; quotes: Rec[]; jobs: Rec[]; book: (jobId: string) => void }) {
+  const money = useMoney()
   const canBook = can(s.actor, 'visit.book')
   return <section className="waiting" aria-labelledby="waiting-title">
     <h2 id="waiting-title">Waiting to book <span className="count">{quotes.length + jobs.length}</span></h2>
@@ -102,6 +103,7 @@ export function Waiting({ s, run, quotes, jobs, book }: { s: Glove; run: Run; qu
 }
 
 function WaitingQuote({ s, quote, run }: { s: Glove; quote: Rec; run: Run }) {
+  const money = useMoney()
   const { error, act } = useAction()
   const c = byId(s.customers, quote.customerId), site = byId(s.sites, quote.siteId), rev = quote.revisions.find((r: Rec) => r.n === quote.acceptance.revision)
   return <li className="tone-blue">

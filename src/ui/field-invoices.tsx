@@ -1,6 +1,6 @@
 import './field-invoices.css'
 import { type Glove, type Rec, type Run } from './api'
-import { Problem, money, useAction } from './controls'
+import { Problem, useMoney, useAction } from './controls'
 import { TaxTotalRows } from './tax-totals'
 import { DiscountRows } from './discount'
 import { type Queued } from './outbox'
@@ -13,6 +13,7 @@ export function FieldInvoicePermission({ t, run }: { t: Rec; run: Run }) {
 }
 
 export function PhoneInvoice({ s, visit, queued, queue, keptAt }: { s: Glove; visit: Rec; queued: Queued[]; queue: (type: string, payload: Record<string, any>, label: string) => void; keptAt: string | null }) {
+  const money = useMoney()
   const tech = s.technicians.find(t => t.operatorId === s.actor.id)
   if (!tech?.fieldInvoicing?.enabled || tech.fieldInvoicing.operatorId !== s.actor.id) return null
   const job = s.jobs.find(j => j.id === visit.jobId)
