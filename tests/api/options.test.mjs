@@ -47,6 +47,9 @@ test('QUOTE-001 three options and two add-ons: the job carries exactly the chose
   const legacyWriter = await h.person('Legacy quote writer', `custom:${legacyRole.id}`)
   assert.ok(!(await legacyWriter.state()).actor.commands.includes('template.save'))
   await legacyWriter.run('template.save', { id: template.id, version: template.version, name: 'Mine', options: template.options }, { error: 'FORBIDDEN' })
+  const renamed = await h.command('role.save', { id: legacyRole.id, version: legacyRole.version, name: 'Quote writer', permissions: ['quote.draft', 'template.save'] })
+  assert.deepEqual(renamed.permissions, ['quote.draft'], 'editing a legacy role discards the retired permission')
+  await h.command('role.save', { id: renamed.id, version: renamed.version, name: renamed.name, permissions: ['quote.draft', 'template.save'] }, { error: 'INPUT' })
   await h.command('service.save', { id: filter.id, version: filter.version, code: filter.code, name: filter.name, kind: 'material', unit: 'each', unitCost: '6.00', unitPrice: '21.00', tax: 'GST' })
   const second = await b.dispatcher.run('quote.draft', { customerId: b.customer.id, siteId: b.site.id, title: 'Second unit tune-up', templateId: template.id })
   const rev = second.revisions[0]
@@ -60,11 +63,23 @@ test('QUOTE-001 three options and two add-ons: the job carries exactly the chose
   const after = (await h.state()).quotes.find(q => q.id === second.id)
   assert.deepEqual(after.revisions, second.revisions)
   const discount = await h.command('service.save', { name: 'Loyalty discount', code: 'LOYALTY', kind: 'discount', unitPrice: '-30.00' })
+  await h.command('template.save', { name: 'Bad tax', options: [{ lines: [{ description: 'Inspection', unitPrice: '100.00', tax: 'INVALID' }] }] }, { error: 'INPUT' })
   const discounted = await h.command('template.save', { name: 'Fixed loyalty discount', options: [{ lines: [{ serviceId: b.service.id }, { serviceId: discount.id, unitPrice: '-20.00' }] }] })
   const loyaltyQuote = await h.command('quote.draft', { customerId: b.customer.id, siteId: b.site.id, title: 'Loyalty tune-up', templateId: discounted.id })
   assert.equal(loyaltyQuote.revisions[0].lines[1].unitPrice, '-20.00')
   assert.equal(loyaltyQuote.revisions[0].totals.subtotal, '169.00')
+  const loyaltyApproval = await h.command('quote.approve', { quoteId: loyaltyQuote.id, version: loyaltyQuote.version, revision: 1 })
+  const loyaltyAcceptance = await h.command('quote.accept', { quoteId: loyaltyQuote.id, version: loyaltyApproval.version, revision: 1, method: 'phone', customerName: 'Dr Mei Lin' })
+  assert.deepEqual(loyaltyAcceptance.acceptance.totals, { subtotal: '169.00', gst: '16.90', total: '185.90' })
+  const loyaltyJob = await h.command('job.create', { quoteId: loyaltyQuote.id })
+  assert.deepEqual(loyaltyJob.totals, loyaltyAcceptance.acceptance.totals)
   assert.deepEqual((await b.priyaPerson.state()).templates, [], 'technicians do not read templates')
+
+  const other = await installation()
+  t.after(() => other.close())
+  await other.command('quote.draft', { templateId: template.id }, { error: 'NOT_FOUND' })
+  await other.command('template.save', { name: 'Foreign service', options: [{ lines: [{ serviceId: filter.id }] }] }, { error: 'NOT_FOUND' })
+  assert.deepEqual((await other.state()).templates, [], 'another installation cannot read a template or reference its price book')
 })
 
   await scenario(t, 'QUOTE-006, QUOTE-016, QUOTE-017, QUOTE-018 owner-bound field pricing drafts two options from an assigned assessment, retains evidence once, and withdraws access immediately', async (t) => {

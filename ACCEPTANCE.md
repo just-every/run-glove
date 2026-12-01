@@ -709,7 +709,7 @@ Core · target · **partial**
 7. The owner saves named templates of options, add-ons, notes and terms; a price-book line in a template follows the price book unless the template fixes its price, and a custom line always fixes it.
 8. A quote started from a template copies it at today's prices and records which template it came from; editing a template never changes a quote already made from it.
 
-**Evidence.** `src/ui/price-book.tsx`, `src/ui/quote-templates.tsx`, `tests/browser/quote-templates.spec.ts` prove the owner's editor, changed option and add-on content, fixed and live prices, and retained terms and totals on an earlier quote. `tests/api/options.test.mjs` proves the three-option choice through job creation and template readback, including permission refusals.
+**Evidence.** `tests/browser/quote-templates.spec.ts` exercises the owner's editor in a native installation at two viewport widths. It verifies fixed and live prices, changed options and add-ons, earlier quote snapshots, and notes, terms and template provenance through a price revision. `tests/api/options.test.mjs` verifies three-option choice through job creation, role and installation isolation, and fixed discount lines through acceptance.
 **Gap.** Separate assertions for the ten-add-on boundary, repricing and reapproval of every option and add-on, and won-value reporting on the chosen total remain open.
 
 #### QUOTE-002 — Online approval with e-signature

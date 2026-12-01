@@ -2,7 +2,7 @@ import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, nextNumber, type Context, type Row, type State } from '../model'
-import { lines, totals, thousandths, quantity, signedCents, dollars, documentDiscount } from '../money'
+import { lines, totals, thousandths, quantity, signedCents, dollars, documentDiscount, taxCodes } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { isMemberDiscount, memberDiscount } from '../agreements'
 import { priceTax, taxContext } from '../sales-tax'
@@ -64,7 +64,10 @@ function templateLines(c: Context, value: unknown, name: string) {
   return value.map((l: any, i: number) => {
     const at = `${name}[${i}]`, item = l?.serviceId ? find(c.s, 'services', l.serviceId) : null
     if (!item && l?.unitPrice === undefined) fail('INPUT', `${at} is a price-book item or fixes its own price.`, { field: `${at}.unitPrice` }, 400)
-    return { serviceId: item?.id ?? null, description: text(l?.description, `${at}.description`, { optional: !!item, max: 500 }), quantity: quantity(thousandths(l?.quantity ?? '1', `${at}.quantity`)), ...(l?.unitPrice !== undefined ? { unitPrice: dollars(signedCents(l.unitPrice, `${at}.unitPrice`)), tax: l?.tax ?? item?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE') } : {}) }
+    const draft = { serviceId: item?.id ?? null, description: text(l?.description, `${at}.description`, { optional: !!item, max: 500 }), quantity: quantity(thousandths(l?.quantity ?? '1', `${at}.quantity`)) }
+    if (l?.unitPrice === undefined) return draft
+    const tax = oneOf(l.tax ?? item?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE'), taxCodes, `${at}.tax`)
+    return { ...draft, unitPrice: dollars(signedCents(l.unitPrice, `${at}.unitPrice`)), tax }
   })
 }
 
@@ -153,7 +156,8 @@ export const quotes: Handler = async (c, type, p) => {
     case 'quote.revise': {
       const quote = open(c, p)
       if (['accepted', 'declined'].includes(quote.status)) fail('QUOTE_CLOSED', `This quote is ${quote.status}; start a new quote instead.`)
-      const next = revision(c, quote, p, quote.revisions.length + 1)
+      const previous = current(quote)
+      const next = revision(c, quote, { notes: previous.notes, terms: previous.terms, ...p, templateId: previous.templateId }, quote.revisions.length + 1)
       const row = bump(c.s, 'quotes', quote, { status: 'draft', title: p.title ? text(p.title, 'title', { max: 200 }) : quote.title, revisions: [...quote.revisions, next] })
       event(c, { jobId: null, subjectKind: 'quote', subjectId: row.id, kind: 'quote.revised', summary: `${row.number} revision ${next.n} by ${c.actor.name}: ${priceLabel(next)} incl. tax (needs approval)`, data: { revision: next.n } })
       return row
@@ -200,7 +204,8 @@ export const quotes: Handler = async (c, type, p) => {
         // TEAM-003, TEAM-006: the technician the desk names as the seller is credited with this sold revenue.
         const sellerId = p.soldByTechnicianId || quote.fieldQuote?.technicianId
         answer.soldByTechnicianId = sellerId ? find(c.s, 'technicians', sellerId).id : null
-        Object.assign(answer, { choice: { optionId: option.id, optionName: option.name, addOnIds, addOnNames: chosenAddOns.map(a => a.name) }, lines: chosen, discount, totals: rev.totals.taxContext || discount ? priceTax(c.s, quote, chosen, c.now, rev.totals.taxContext, discount) : totals(chosen) })
+        const usesSignedPricing = rev.totals.taxContext || discount || chosen.some(line => line.discount)
+        Object.assign(answer, { choice: { optionId: option.id, optionName: option.name, addOnIds, addOnNames: chosenAddOns.map(a => a.name) }, lines: chosen, discount, totals: usesSignedPricing ? priceTax(c.s, quote, chosen, c.now, rev.totals.taxContext, discount) : totals(chosen) })
       }
       const row = bump(c.s, 'quotes', quote, { status: accepted ? 'accepted' : 'declined', acceptance: accepted ? answer : null, declined: accepted ? null : answer })
       event(c, { jobId: null, subjectKind: 'quote', subjectId: row.id, kind: accepted ? 'quote.accepted' : 'quote.declined', summary: `${row.number} revision ${rev.n} ${accepted ? 'accepted' : 'declined'} by ${answer.customerName}${answer.identity === 'CLAIMED' ? ' (claimed)' : ''} (${answer.method})${accepted && optionsOf(rev).length + (rev.addOns ?? []).length > 1 ? `: ${[(answer.choice as Row).optionName, ...(answer.choice as Row).addOnNames].filter(Boolean).join(' + ')} at $${(answer.totals as Row).total}` : ''}, recorded by ${c.actor.name}`, data: answer })
