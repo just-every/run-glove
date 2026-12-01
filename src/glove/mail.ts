@@ -49,13 +49,22 @@ export function queueEmail(c: Context, m: Email): Row {
 const sentSummary: Record<string, string> = { accepted: 'accepted the email; delivery is not yet reported', rejected: 'refused the email', rate_limited: 'is limiting sends and did not take the email', uncertain: 'did not confirm the email', development: 'suppressed the email (development mode)' }
 
 /** After the command commits: one attempt per queued email, its answer recorded as a provider fact. No retry. */
-export async function deliverMail(db: D1Database, c: Context) {
+export async function deliverMail(db: D1Database, c: Context, maySend?: () => Promise<boolean>) {
   if (c.mailOff || !c.mail?.length) return
   const mail = c.s.business[0]?.mail
   const key = mail && (await db.prepare("SELECT value FROM glove_provider_keys WHERE provider='mail'").first<{ value: string }>())?.value
   const office = c.s.business[0]?.email
   for (const m of c.mail) {
     const row = c.s.messages.find(x => x.id === m.messageId)
+    if (maySend && !await maySend()) {
+      await providerEvent(db, {
+        id: `${m.messageId}:send`, at: new Date().toISOString(), commandId: c.commandId, provider: 'Glove', system: true, jobId: row?.jobId,
+        subjectKind: 'message', subjectId: m.messageId, recipientGuard: m.to, kind: 'email.suppressed',
+        summary: 'Glove stopped the reserved review email before contacting the provider because current eligibility could not be confirmed',
+        data: { messageId: m.messageId, status: 'suppressed' },
+      }).run()
+      continue
+    }
     let status = 'rejected', providerMessageId: string | null = null, code: string | null = null
     if (!mail || !key) code = 'not_connected'
     else {
@@ -74,7 +83,7 @@ export type MailState = { status: string; at: string; text: string; next: string
 
 /** Each subject's provider facts folded in Base's terminal-state order (messages, and the owner's morning brief). */
 export async function foldedFacts(db: D1Database, subjectKind: 'message' | 'brief') {
-  const facts = (await db.prepare("SELECT subject_id AS id,kind,at,data FROM glove_events WHERE subject_kind=? AND actor_role='provider' AND kind LIKE 'email.%' AND kind<>'email.queued' ORDER BY sequence").bind(subjectKind).all<{ id: string; kind: string; at: string; data: string }>()).results
+  const facts = (await db.prepare("SELECT subject_id AS id,kind,at,data FROM glove_events WHERE subject_kind=? AND (actor_role='provider' OR (actor_role='system' AND kind='email.suppressed')) AND kind LIKE 'email.%' AND kind<>'email.queued' ORDER BY sequence").bind(subjectKind).all<{ id: string; kind: string; at: string; data: string }>()).results
   const folded = new Map<string, { status: string; terminal: boolean; ms: number; at: string; providerMessageId: string | null }>()
   for (const f of facts) {
     const data = JSON.parse(f.data ?? '{}'), status = f.kind.replace(/^email\./, ''), at = data.occurredAt ?? f.at
@@ -115,6 +124,7 @@ export function label(status: string, m: Row) {
     rate_limited: [`Not sent: ${p} is limiting sends`, again ?? 'Send again in a few minutes.'],
     uncertain: [`Outcome unknown: ${p} did not confirm it`, again ?? `Check ${p}'s activity before sending again.`],
     development: ['Not sent: suppressed in development', again ?? null],
+    suppressed: ['Not sent: Glove could not confirm current eligibility', null],
   }
   const [text, next] = texts[status] ?? [`${p} reported ${status}`, null]
   const reviewNext = m.kind === 'reviewRequest' && next ? (status === 'complained' ? next + ' ' : status === 'uncertain' ? `Check ${p}'s activity; the outcome remains unknown. ` : '') + 'This attempt used the customer review period. Glove will not retry; wait until the period ends and check current permission before explicitly requesting another review.' : next

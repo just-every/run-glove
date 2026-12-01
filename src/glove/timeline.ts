@@ -1,8 +1,9 @@
 /** DATA-002, DATA-009, DATA-010: provider facts survive even when the originating command loses
  * authority before its final commit. Never put credentials or payloads here. */
-export function providerEvent(db: D1Database, e: { id: string; at: string; commandId: string; provider: string; jobId?: string | null; subjectKind: string; subjectId: string; kind: string; summary: string; data: unknown; recipientGuard?: string }) {
-  return db.prepare("INSERT INTO glove_events(id,sequence,at,actor_id,actor_name,actor_role,command_id,job_id,subject_kind,subject_id,kind,summary,data) SELECT ?,(SELECT COALESCE(MAX(sequence),0)+1 FROM glove_events),?,?,?,'provider',?,?,?,?,?,?,? WHERE ?=0 OR EXISTS(SELECT 1 FROM glove_records WHERE kind='messages' AND id=? AND json_extract(data,'$.to')=?) ON CONFLICT(id) DO NOTHING")
-    .bind(e.id, e.at, `provider:${e.provider}`, e.provider, e.commandId, e.jobId ?? null, e.subjectKind, e.subjectId, e.kind, e.summary, JSON.stringify(e.data), e.recipientGuard === undefined ? 0 : 1, e.subjectId, e.recipientGuard ?? '')
+export function providerEvent(db: D1Database, e: { id: string; at: string; commandId: string; provider: string; jobId?: string | null; subjectKind: string; subjectId: string; kind: string; summary: string; data: unknown; recipientGuard?: string; system?: true }) {
+  const role = e.system ? 'system' : 'provider'
+  return db.prepare("INSERT INTO glove_events(id,sequence,at,actor_id,actor_name,actor_role,command_id,job_id,subject_kind,subject_id,kind,summary,data) SELECT ?,(SELECT COALESCE(MAX(sequence),0)+1 FROM glove_events),?,?,?,?,?,?,?,?,?,?,? WHERE ?=0 OR EXISTS(SELECT 1 FROM glove_records WHERE kind='messages' AND id=? AND json_extract(data,'$.to')=?) ON CONFLICT(id) DO NOTHING")
+    .bind(e.id, e.at, `${role}:${e.provider}`, e.provider, role, e.commandId, e.jobId ?? null, e.subjectKind, e.subjectId, e.kind, e.summary, JSON.stringify(e.data), e.recipientGuard === undefined ? 0 : 1, e.subjectId, e.recipientGuard ?? '')
 }
 
 import { collections, type State, type Collection } from './model'

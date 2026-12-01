@@ -11,8 +11,8 @@ const day = (n = 0) => new Date(Date.now() + n * 86400000).toISOString().slice(0
 const at = (n, time = '10:00') => `${day(n)}T${time}:00.000Z`
 const clock = (h, value) => h.request('/__test/clock', { method: 'POST', body: { at: value } })
 const tick = async (h, value) => { await clock(h, value); await h.scheduled(value) }
-async function setup(h, provider = 'sendgrid') {
-  const b = await business(h, { currency: 'USD', timezone: 'UTC', address: '1400 Synthetic Street, Austin TX 78701' })
+async function setup(h, provider = 'sendgrid', overrides = {}) {
+  const b = await business(h, { currency: 'USD', timezone: 'UTC', address: '1400 Synthetic Street, Austin TX 78701', ...overrides })
   const signer = mailEvents('sendgrid')
   if (provider === 'sendgrid') {
     await h.command('mail.connect', { provider: 'sendgrid', apiKey: 'synthetic-glove-1', eventKey: signer.eventKey, fromEmail: 'office@example.test' })
@@ -407,6 +407,74 @@ test('The desk explicitly retains, assigns and answers a customer text on its jo
 import { visitStatusFlow } from './visit-status-flow.mjs'
 test('COMM-004, COMM-021 owner-approved tap sends first name, photo and live ETA; arrival and completion follow owner settings once', visitStatusFlow)
 
+test('COMM-008 automatic review email uses the owner’s trigger and local send time, one request per customer period, with current consent', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const { b } = await setup(h, 'sendgrid', { timezone: 'America/Chicago' })
+  const on = (date, time) => `2026-06-${date}T${time}:00.000Z`
+  const config = { enabled: true, approved: true, automatic: true, trigger: 'payment', sendTime: '16:00', periodDays: 2, template: 'Please share your experience with our service.', url: 'https://g.page/r/synthetic-glove-1/review' }
+  const save = async (changes, options) => h.command('review.configure', { ...config, ...changes, version: (await h.state()).business[0].version }, options)
+  const permission = async (customerId, enabled) => {
+    const customer = (await h.state()).customers.find(c => c.id === customerId)
+    await h.command('review.consent', { customerId, version: customer.version, enabled, address: customer.email, reference: enabled ? 'Customer granted permission in person' : 'Customer withdrew permission by phone' })
+  }
+  const pay = async (invoice, amount) => {
+    const current = (await h.state()).invoices.find(i => i.id === invoice.id)
+    await b.office.run('payment.record', { invoiceId: current.id, version: current.version, method: 'cash', amount: amount ?? current.revisions.at(-1).totals.total, reference: 'Synthetic cash receipt' })
+  }
+  const customer = await h.command('customer.save', { name: 'West Street Clinic', email: 'clinic@example.test' })
+  const site = await h.command('site.save', { customerId: customer.id, address: '2 West Street, Austin TX' })
+  const other = { ...b, customer, site, priya: b.tom, priyaPerson: b.tomPerson }
+
+  await clock(h, on('01', '15:00'))
+  const first = await paidInvoice(h, b, '2026-06-01')
+  await permission(b.customer.id, true)
+  await tick(h, on('01', '15:15'))
+  assert.equal(h.email.sent.length, 0, 'automation starts off')
+
+  await clock(h, on('01', '16:00'))
+  await save({ sendTime: '18:00' }, { error: 'INPUT' })
+  await save({})
+  const second = await paidInvoice(h, b, '2026-06-02')
+  const withdrawn = await paidInvoice(h, other, '2026-06-01')
+  await permission(customer.id, true)
+  await pay(first)
+  await pay(second)
+  await pay(withdrawn)
+  await tick(h, on('01', '20:45'))
+  assert.equal(h.email.sent.length, 0, 'both jobs are paid and complete but the branch-local send time has not arrived')
+  await permission(customer.id, false)
+  await clock(h, on('01', '21:00'))
+  await Promise.all([h.scheduled(on('01', '21:00')), h.scheduled(on('01', '21:00'))])
+  assert.equal(h.email.sent.length, 1, 'two paid jobs in the period and concurrent worker ticks produce one request')
+  const [sent] = await messages(h, 'reviewRequest')
+  assert.equal(sent.jobId, first.jobId, 'payment after enable qualifies a job completed before enable')
+  assert.equal(sent.to, b.customer.email, 'withdrawal before the send time suppresses the other customer')
+  assert.match(body(h.email.sent[0]), /Stop review requests[\s\S]*1400 Synthetic Street/)
+  assert.equal((await h.state()).messageStates[sent.id].status, 'accepted')
+  const { activity } = await assertTrail(h, ['review.automatic', 'email.accepted'])
+  assert.ok(activity.some(e => e.kind === 'review.automatic' && e.actorRole === 'owner'))
+  await tick(h, on('04', '21:00'))
+  assert.equal(h.email.sent.length, 1, 'the second job is not held until the customer period expires')
+
+  const beforeCompletionTrigger = await paidInvoice(h, other, '2026-06-04')
+  await clock(h, on('05', '15:00'))
+  await save({ trigger: 'completion' })
+  await permission(customer.id, true)
+  await pay(beforeCompletionTrigger)
+  const afterCompletionTrigger = await paidInvoice(h, other, '2026-06-05')
+  await pay(afterCompletionTrigger, '1.00')
+  await tick(h, on('05', '21:00'))
+  assert.equal(h.email.sent.length, 1, 'the completion trigger ignores older completion and waits for the full balance')
+  await clock(h, on('05', '21:15'))
+  const amount = (await h.state()).invoices.find(i => i.id === afterCompletionTrigger.id).revisions.at(-1).totals.total
+  await pay(afterCompletionTrigger, (Number(amount) - 1).toFixed(2))
+  await tick(h, on('05', '21:30'))
+  await tick(h, on('06', '20:45'))
+  assert.equal(h.email.sent.length, 1, 'a job cleared after its slot waits for the next day’s send')
+  await tick(h, on('06', '21:00'))
+  assert.deepEqual((await messages(h, 'reviewRequest')).map(m => m.jobId), [first.jobId, afterCompletionTrigger.jobId])
+  assert.equal(h.email.sent.length, 2)
+})
 
 test('COMM-008, COMM-026, COMM-027 explicit uniform email requests require completed paid jobs, current consent and a per-customer period', async t => {
   const h = await installation(); t.after(() => h.close())

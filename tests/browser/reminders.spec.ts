@@ -41,13 +41,17 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
     if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
+    const resaveReview = async () => {
+      const current = (await h.state()).business[0]
+      const { automatic, ...settings } = current.reviewRequests
+      return h.command('review.configure', { ...settings, automatic: !!automatic, sendTime: automatic?.sendTime, version: current.version, approved: true })
+    }
     let changeBeforeReviewSend = false
     await harnessRoute(page, `${origin}/api/glove/**`, async route => {
       const req = route.request(), u = new URL(req.url())
       if (changeBeforeReviewSend && u.pathname === '/api/glove/commands' && req.postDataJSON()?.type === 'review.request') {
         changeBeforeReviewSend = false
-        const current = (await h.state()).business[0]
-        await h.command('review.configure', { ...current.reviewRequests, version: current.version, enabled: true, approved: true })
+        await resaveReview()
       }
       const response = await h.request(u.pathname + u.search, { method: req.method(), ...(u.pathname.startsWith('/api/glove/public/') ? { as: '', headers: { authorization: req.headers().authorization ?? '' } } : {}), ...(req.postData() ? { body: JSON.parse(req.postData()!) } : {}) })
       await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
@@ -302,7 +306,9 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     await review.getByLabel('Google review link', { exact: true }).fill('https://g.page/r/synthetic-glove-1/review')
     await review.getByLabel('Business postal address', { exact: true }).fill('1600 Synthetic Street, Austin TX 78701')
     await review.getByLabel('Customer review period in days', { exact: true }).fill('45')
+    await review.getByRole('checkbox', { name: 'Send review emails automatically', exact: true }).check()
     await review.getByLabel('Owner review trigger', { exact: true }).selectOption('completion')
+    await review.getByLabel('Review send time', { exact: true }).fill('16:15')
     await expect(review.getByRole('region', { name: 'Review email preview' })).toContainText(reviewWording)
     await expect(review.getByRole('region', { name: 'Review email preview' })).toContainText('private unsubscribe link')
     const beforeReview = h.email.sent.length
@@ -311,9 +317,10 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     await expect(reviewApproval).toBeFocused()
     await reviewApproval.press('Space')
     await expect(reviewApproval).toBeChecked()
-    await send(review.getByRole('button', { name: 'Save manual review email', exact: true }))
+    await send(review.getByRole('button', { name: 'Save automatic review email', exact: true }))
     expect(h.email.sent.length).toBe(beforeReview)
-    expect((await h.state()).business[0].reviewRequests).toMatchObject({ periodDays: 45, trigger: 'completion', template: reviewWording })
+    await expect(review).toContainText('Automatic email enabled at 16:15 in each job’s branch time zone')
+    expect((await h.state()).business[0].reviewRequests).toMatchObject({ periodDays: 45, trigger: 'completion', template: reviewWording, automatic: { sendTime: '16:15' } })
     await both('review-settings', '[aria-label="Review email preview"]')
     await page.setViewportSize({ width: 1440, height: 1050 })
     await review.getByLabel('Review customer', { exact: true }).selectOption(b.customer.id)
@@ -354,8 +361,7 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     expect(choices.sort()).toEqual([paid.jobId, secondPaid.jobId].sort())
     await review.getByLabel('Completed and paid job', { exact: true }).selectOption(paid.jobId)
     await review.getByRole('checkbox', { name: `Send the saved uniform request to ${b.customer.email} for this job.` }).check()
-    const configured = (await h.state()).business[0]
-    await h.command('review.configure', { ...configured.reviewRequests, version: configured.version, enabled: true, approved: true })
+    await resaveReview()
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(review.getByRole('checkbox', { name: `Send the saved uniform request to ${b.customer.email} for this job.` })).not.toBeChecked()
     await expect(review.getByRole('button', { name: 'Send one review email', exact: true })).toBeDisabled()
