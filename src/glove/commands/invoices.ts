@@ -19,7 +19,12 @@ import type { Handler } from './types'
 // export is a correction revision that names what it corrects, never an edit
 // of the exported one.
 
-const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
+const who = (c: Context) => {
+  const door = c.actor.agentDoor
+  return door
+    ? { id: door.agentId, name: door.agentName, role: 'agent', sponsor: { id: c.actor.id, name: door.sponsorName } }
+    : { id: c.actor.id, name: c.actor.name, role: c.actor.role }
+}
 const current = (inv: Row) => inv.revisions[inv.revisions.length - 1]
 
 /** Field captures (added lines and materials) not yet claimed by an invoice, optionally scoped to one visit. */
@@ -135,6 +140,11 @@ export const invoices: Handler = async (c, type, p) => {
       return { results }
     }
     case 'invoice.prepare': {
+      allow(c.actor, type)
+      // Linking job-held funds is a separate financial effect from drafting.
+      if (c.actor.agentDoor && c.s.payments.some(payment => payment.jobId === p.jobId && !payment.invoiceId && ['deposit', 'financing'].includes(payment.kind))) {
+        fail('FUNDS_ALLOCATION_REQUIRED', 'Prepare this invoice at the desk to review the job-held funds.')
+      }
       return prepare(c, p)
     }
     case 'invoice.revise':
@@ -161,6 +171,8 @@ export const invoices: Handler = async (c, type, p) => {
       if (inv.status !== 'draft') fail('INVOICE_STATE', `This invoice is ${inv.status}.`)
       if (p.revision !== rev.n) fail('REVISION', `Approve the current revision (${rev.n}).`, { current: rev.n })
       selfApproval(c, rev.preparedBy)
+      const approvers = c.actor.agentDoor?.approvers ?? []
+      const decider = approvers.at(-1)
       checkProgress(c, inv, rev.totals.total)
       // A customer that requires a purchase-order number gets none of its invoices approved without one.
       const poNumber = text(p.poNumber, 'poNumber', { optional: true, max: 60 }) || inv.poNumber || ''
@@ -169,11 +181,12 @@ export const invoices: Handler = async (c, type, p) => {
       const monthly = inv.recurring?.mode === 'fixed-monthly'
       if (monthly && issuedOn < inv.recurring.periodEnd) fail('BILLING_EARLY', 'Approve a fixed monthly invoice on or after its period end.')
       const proposed = monthly ? inv.recurring.periodEnd : issuedOn
-      const approvalAt = { ...who(c), at: c.now }
+      const approvedBy = decider ? { ...decider, role: 'person' } : who(c)
+      const approvalAt = { ...approvedBy, at: c.now, ...(decider ? { approvers } : {}) }
       const dates = invoiceDates(c.s, inv) ?? { issuedOn: proposed, dueOn: addCalendarDays(issuedOn > proposed ? issuedOn : proposed, business(c.s).paymentTermsDays), termsDays: business(c.s).paymentTermsDays, basis: monthly ? `fixed monthly period end; terms frozen at first approval${issuedOn > proposed ? '; approved after period end, due from approval date' : ''}` : 'terms frozen at first approval', ...(monthly ? { approvedOn: issuedOn, approvedAfterPeriodEnd: issuedOn > proposed } : {}) }
       const row = bump(c.s, 'invoices', inv, { status: 'approved', dates, ...(inv.recurring && !inv.approvalAt ? { approvalAt } : {}), ...(poNumber ? { poNumber } : {}), revisions: [...inv.revisions.slice(0, -1), { ...rev, approval: approvalAt }] })
-      approval(c, 'invoice', row, `${inv.number} revision ${rev.n} · $${rev.totals.total} incl. tax`, rev.n, rev.preparedBy, 'approved')
-      event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: 'invoice.approved', summary: `${inv.number} revision ${rev.n} approved by ${c.actor.name}${rev.preparedBy.role === 'agent' ? ` (prepared by agent ${rev.preparedBy.name})` : ''}`, data: null })
+      approval(c, 'invoice', row, `${inv.number} revision ${rev.n} · $${rev.totals.total} incl. tax`, rev.n, rev.preparedBy, 'approved', '', approvedBy)
+      event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: 'invoice.approved', summary: `${inv.number} revision ${rev.n} approved by ${approvedBy.name}${rev.preparedBy.role === 'agent' ? ` (prepared by agent ${rev.preparedBy.name})` : ''}`, data: { revision: rev.n, approvedBy } })
       return row
     }
     case 'invoice.export': {

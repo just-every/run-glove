@@ -17,8 +17,8 @@ import type { Handler } from './types'
 const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
 
 /** Record a person's decision on agent- or person-prepared work, with the exact version decided. */
-export function approval(c: Context, subjectKind: string, subject: Row, label: string, revision: number, preparedBy: unknown, decision: 'approved' | 'declined', note = '') {
-  return put(c.s, 'approvals', { id: newId(), version: 1, createdAt: c.now, subjectKind, subjectId: subject.id, subjectLabel: label, revision, preparedBy, approvedBy: who(c), decision, note })
+export function approval(c: Context, subjectKind: string, subject: Row, label: string, revision: number, preparedBy: unknown, decision: 'approved' | 'declined', note = '', approvedBy = who(c)) {
+  return put(c.s, 'approvals', { id: newId(), version: 1, createdAt: c.now, subjectKind, subjectId: subject.id, subjectLabel: label, revision, preparedBy, approvedBy, decision, note })
 }
 
 /** An agent never decides its own preparation, even after its sign-in is given a person's role. */

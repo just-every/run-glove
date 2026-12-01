@@ -60,6 +60,36 @@
       ]
     },
     {
+      "name": "glove.invoice.prepare",
+      "scope": "invoice:prepare",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SURFACE-003",
+        "GLOVE-10",
+        "BASE-AGENT-006",
+        "BASE-AGENT-007",
+        "BASE-AGENT-008"
+      ]
+    },
+    {
+      "name": "glove.invoice.approve",
+      "scope": "invoice:approve",
+      "readOnly": false,
+      "classes": [
+        "commitment"
+      ],
+      "clauses": [
+        "SURFACE-003",
+        "GLOVE-10",
+        "BASE-AGENT-006",
+        "BASE-AGENT-007",
+        "BASE-AGENT-008"
+      ]
+    },
+    {
       "name": "glove.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -154,7 +184,9 @@
       },
       "resource": {
         "uriTemplate": "glove://services/{id}",
-        "state": { "unitPrice": "29.00" }
+        "state": {
+          "unitPrice": "29.00"
+        }
       },
       "expect": [
         {
@@ -252,6 +284,66 @@
       }
     },
     {
+      "id": "invoice_prepare",
+      "tool": "glove.invoice.prepare",
+      "args": {
+        "jobId": {
+          "$fixture": "invoiceJob",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "job",
+        "id": {
+          "$fixture": "invoiceJob",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "invoice_approve",
+      "tool": "glove.invoice.approve",
+      "args": {
+        "invoiceId": {
+          "$from": "invoice_prepare",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "invoice_prepare",
+          "pointer": "/revision"
+        },
+        "expected_revision": {
+          "$from": "invoice_prepare",
+          "pointer": "/version"
+        }
+      },
+      "expect": [
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 12525,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "invoice",
+        "id": {
+          "$from": "invoice_prepare",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
       "id": "events",
       "tool": "glove.events.list",
       "args": {
@@ -274,6 +366,9 @@
         "catalogue",
         "update"
       ]
+    },
+    "fixtures": {
+      "module": "tests/agent-invoice-fixtures.mjs"
     }
   }
 }
