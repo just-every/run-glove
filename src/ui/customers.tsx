@@ -144,7 +144,7 @@ function SiteForm({ s, run, customerId, site, close }: { s: Glove; run: Run; cus
       {!site && <BranchChoice s={s} value={branchId} onChange={value => { setBranchId(value); setTaxJurisdictionId('') }} />}
       <Field label="Site address">{p => <input {...p} value={form.address} onChange={set('address')} required autoFocus={Boolean(site)} />}</Field>
       {!site && <TaxJurisdictionChoice s={s} branchId={branchId} value={taxJurisdictionId} onChange={setTaxJurisdictionId} />}
-      <Field label="Access notes (optional)">{p => <input {...p} value={form.accessNotes} onChange={set('accessNotes')} />}</Field>
+      <Field label="Access notes (optional)">{p => <textarea {...p} value={form.accessNotes} onChange={set('accessNotes')} />}</Field>
       <Field label="Site contact (optional)">{p => <input {...p} value={form.contact} onChange={set('contact')} />}</Field>
       <Field label="Site contact phone (optional)">{p => <input {...p} type="tel" value={form.contactPhone} onChange={set('contactPhone')} />}</Field>
       <Field label="Site contact email (optional)">{p => <input {...p} type="email" value={form.contactEmail} onChange={set('contactEmail')} />}</Field>

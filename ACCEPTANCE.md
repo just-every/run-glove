@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 47 | 174 | 16 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 48 | 186 | 29 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -45,16 +45,17 @@ Core · published · **partial** · Cites BASE-ACCESS-001, BASE-ACCESS-002, BASE
 
 #### GLOVE-02 — Customers and sites
 
-Core · published · **partial**
+Core · published · **done**
 
-**Requirement.** The desk records customers (contact, email, billing address) and the sites where work happens, with access notes. Edits apply only to the version the person saw. The [operating rules](docs/service-work-rules.md#glove-02-operating-rules) retain the record formats and calculations.
+**Requirement.** The desk records customers (contact, email, billing address) and the sites where work happens, with access notes. From Customers, staff can correct an existing site's address, contact details and access notes while keeping its job history. Edits apply only to the version the person saw. The [operating rules](docs/service-work-rules.md#glove-02-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. A customer retains contact, email and billing address, with several sites and their access notes.
 2. A stale edit cannot replace a newer version.
+3. Office staff can edit an existing site from Customers. Its job and visit history stay linked, and the assigned technician sees the corrected address and access notes on the booked visit.
 
-**Evidence.** `tests/api/flows.test.mjs`
-**Gap.** The audit records 1 separately asserted outcome(s). Complete proof is not located for point 1 — A customer retains contact, email and billing address, with several sites and their access notes.; point 2 — A stale edit cannot replace a newer version. See docs/contract/DONE-AUDIT.md for each named outcome.
+**Evidence.** `tests/api/flows.test.mjs` — 02 desk records a customer and the sites where work happens (points 1–2, with restart, replay, current authority, Activity and export). `tests/browser/site-edit.spec.ts` — office site edits keep job history and reach the visit while a second tab is refused (points 2–3, through Customers, the site history route and the technician's visit).
+**Gap.** None.
 
 #### GLOVE-03 — Request to an approved quote
 

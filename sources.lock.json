@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "b644eb7e8f2af1f3d7d6e4e9ee421386d3824fdf415faa103aefbe3c333c2935",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "ee7605afe7dba61aabe9586a09d44accade67ef9b218d33b9705376367b90312",
       "executable": false
     },
     "DEMO.md": {
@@ -5232,7 +5232,7 @@
       "executable": false
     },
     "src/ui/customers.tsx": {
-      "sha256": "c5ca296bced0ae1525bb5bba6024277f242a74adabdcf65edcf364a0f7218084",
+      "sha256": "0aecaa52abef5fdc244dc5e98aaa0544767deed0be222b34a79d775a18f8c2d1",
       "executable": false
     },
     "src/ui/decline-visit.tsx": {
@@ -6153,6 +6153,10 @@
     },
     "tests/browser/service-reports.spec.ts": {
       "sha256": "cba6ab7940fbe1e761109a2657a0bd1f2298866c58a13aeb975c4c9cc7387f05",
+      "executable": false
+    },
+    "tests/browser/site-edit.spec.ts": {
+      "sha256": "a77c183e7000c68a22fa2255861a788c46f604f7bd2d7412ef196a164585e92d",
       "executable": false
     },
     "tests/browser/subcontractor.spec.ts": {

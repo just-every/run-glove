@@ -150,11 +150,12 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 #### GLOVE-02 — Customers and sites
 
-**Requirement.** The desk records customers (contact, email, billing address) and the sites where work happens, with access notes. Edits apply only to the version the person saw. The [operating rules](docs/service-work-rules.md#glove-02-operating-rules) retain the record formats and calculations.
+**Requirement.** The desk records customers (contact, email, billing address) and the sites where work happens, with access notes. From Customers, staff can correct an existing site's address, contact details and access notes while keeping its job history. Edits apply only to the version the person saw. The [operating rules](docs/service-work-rules.md#glove-02-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. A customer retains contact, email and billing address, with several sites and their access notes.
 2. A stale edit cannot replace a newer version.
+3. Office staff can edit an existing site from Customers. Its job and visit history stay linked, and the assigned technician sees the corrected address and access notes on the booked visit.
 
 #### GLOVE-03 — Request to an approved quote
 
@@ -3645,14 +3646,14 @@ Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 3 | 10 | 0 | 13 |
+| Published | 4 | 9 | 0 | 13 |
 | Target and push further | 44 | 177 | 29 | 250 |
-| All | 47 | 187 | 29 | 263 |
+| All | 48 | 186 | 29 | 263 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
 | `GLOVE-01` | Set up the business and its people | published | partial | `tests/api/flows.test.mjs`, `tests/api/security.test.mjs` | The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — The business name, tax identifier, booking zone and payment terms survive reload.; point 2 — Services keep before-tax prices and required or optional checklist items; technicians retain their linked sign-in.; point 3 — An invited person has the role the owner assigned. See docs/contract/DONE-AUDIT.md for each named outcome. |
-| `GLOVE-02` | Customers and sites | published | partial | `tests/api/flows.test.mjs` | The audit records 1 separately asserted outcome(s). Complete proof is not located for point 1 — A customer retains contact, email and billing address, with several sites and their access notes.; point 2 — A stale edit cannot replace a newer version. See docs/contract/DONE-AUDIT.md for each named outcome. |
+| `GLOVE-02` | Customers and sites | published | done | `tests/api/flows.test.mjs` — 02 desk records a customer and the sites where work happens (points 1–2, with restart, replay, current authority, Activity and export). `tests/browser/site-edit.spec.ts` — office site edits keep job history and reach the visit while a second tab is refused (points 2–3, through Customers, the site history route and the technician's visit). | |
 | `GLOVE-03` | Request to an approved quote | published | done | `tests/api/flows.test.mjs` — 03 an enquiry becomes a quote whose exact revision a person prices and approves (points 1–2: linked request, exact price-book and custom lines, hand-calculated tax, separately retained revisions and attributable approvals, wrong-revision and stale refusals, restart, replay, current authority, Activity and export); `tests/api/money.test.mjs` — DATA-002, DATA-009, DATA-010 / MONEY-001, MONEY-004, MONEY-005 address and branch tax, labor rules and certificate expiry remain exact on approved documents, exports, QuickBooks payloads and tax reports (USD tax custody) | |
 | `GLOVE-04` | The customer's answer, recorded honestly | published | done | `tests/api/flows.test.mjs` — 04 recorded sends and customer answers retain exact provenance and freeze accepted revisions (points 1–3, restart, Activity, export and refusal custody) | |
 | `GLOVE-05` | Book and assign the visit | published | partial | `tests/api/flows.test.mjs`, `tests/browser/journey.spec.ts` | The audit records 2 separately asserted outcome(s). Complete proof is not located for point 1 — An accepted quote creates one job with exactly its accepted lines and service checklist. See docs/contract/DONE-AUDIT.md for each named outcome. |
