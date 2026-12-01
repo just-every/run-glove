@@ -48,8 +48,11 @@ later than the visit start or seven days; a moved schedule, withdrawal, lost
 owner authority, reissue or erasure closes it. The customer sees the business,
 visit title and window, without contact or address. The first confirmation or
 reschedule request wins; the page makes no identity claim and never moves a
-booking. Automatic email notices still direct replies to the office. A
-completed service report is emailed only by explicit owner `report.link` with
+booking. The owner can separately approve private reply links in Team settings
+for automatic booking, move and reminder emails. Links for the current schedule
+share one response. A move invalidates the previous schedule's links, and
+turning off automatic reply links closes those issued by the schedule.
+A completed service report is emailed only by explicit owner `report.link` with
 `email:true`, using the approved report template and the existing provider.
 
 Quote follow-up emails require the business postal address and include a
@@ -62,8 +65,8 @@ immutable footer before shipping.
 Twilio credentials and all response credentials remain installation-private,
 excluded from archives. Restore requires reconnecting the text channel and
 reissuing public links. DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 erasure removes related attempts, receipts and
-response credentials. The conservative owner, consent, quiet-hour, response-link
-and explicit report-email defaults await ct approval; these clauses stay PARTIAL.
+response credentials. RL-102 sets the owner, consent, quiet-hours, response-link
+and report-email rules. The remaining delivery and scheduling gaps keep these clauses partial.
 
 Protocol consulted on 25 October 2026:
 [message creation and callbacks](https://www.twilio.com/docs/messaging/api/message-resource),

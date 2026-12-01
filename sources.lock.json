@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "96140ca587dbb25bf1c7e98a25a0bd98a1d1304edecf67f66b01f46ed33e4c69",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "57abc41009db6178a6754317c0d0ac05d55d9697d54d678008f5624a3d340615",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "eb54af243f49b57f0534363e621ed5d717562620a4b91e5bea3e41205e2a34d8",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "fdcfe41cfd4de47dace49ae9e9479e322cd4c8043ae915bec7dabd4eae0ffb68",
       "executable": false
     },
     "docs/site.json": {
@@ -288,7 +288,7 @@
       "executable": false
     },
     "docs/sms-channel.md": {
-      "sha256": "fc38e42a3f8840e3772eb3c360f027ccbc1107f6627e81c501b63fa3b5df0313",
+      "sha256": "9ad53c948efc2a4b0a0e24e8a6a703ed473c7f050355e7b2b94e72aeb30763eb",
       "executable": false
     },
     "docs/team.md": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "e8f90967e29563b559740a9ebaf00c048c6477b5c0eaea9170239333c54f581b",
+      "sha256": "05e3ff7b65bea0a23fe57fd89b0deedec86cfab06797659e614da2832e198c93",
       "executable": false
     },
     "docs/voice.md": {
@@ -6128,7 +6128,7 @@
       "executable": false
     },
     "tests/browser/reminders.spec.ts": {
-      "sha256": "772dcfe11180abcd2e9802a87e919f7bad11e80d65185054bef9bebe732dd17c",
+      "sha256": "350b7957b2c7f9f83bf2bfa45d3a1f7d588e25abed44cfe56576f265880fb410",
       "executable": false
     },
     "tests/browser/revenue.spec.ts": {

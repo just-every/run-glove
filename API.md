@@ -368,6 +368,7 @@ contains the template editor, exact previews, schedules and explicit approval.
   `reportReady`. Supported
   fields are `{{customer}}`, `{{date}}`, `{{time}}`, `{{number}}`, `{{amount}}` and
   `{{title}}`. The returned preview includes the mandatory business and stop footer.
+  Pass `visitReplyLinks: true` to preview the private response-link wording.
 - Configure takes the current business `version`, `enabled`, and, when enabling,
   `approved: true`, every template, `visitHours` (1 to 168 hours before the visit),
   `paymentDays` (-30 to 90 calendar days from invoice due date), and `quoteDays`
@@ -375,7 +376,10 @@ contains the template editor, exact previews, schedules and explicit approval.
   most six distinct integer offsets; an empty list disables that sequence.
   `quoteTextDays` and `quoteCallDays` accept the same elapsed-day offsets. A call
   step creates an internal task, never a call. `enabled: false` stops all
-  automatic customer notices and pending call tasks.
+  automatic customer notices and pending call tasks, and revokes automatic
+  visit response links. Set `visitReplyLinks: true` to explicitly authorize
+  private response links in booking, move and reminder emails. This setting
+  starts off.
 - Consent takes `customerId`, current `version`, `purpose` (`visits`, `payments`
   or `quotes`), `enabled` and a required customer consent or withdrawal `reference`.
   Payment consent binds the recorded accounts-payable address, falling back to
@@ -425,9 +429,11 @@ Only its hash persists; the raw credential appears only in the email. The owner
 receives message metadata and expiry, never the credential. `/visit#token=...`
 reads and explicitly answers `GET` or `POST /api/glove/public/visit-response`
 with a Bearer header. The first confirm or reschedule wins; reschedule opens a
-request on the job without moving or cancelling it. The page reveals only the
-business, title and window, never address or customer contact. Reissue, schedule
-change, withdrawal, lost issuing-owner authority, erasure or expiry closes it.
+request on the job without moving or cancelling it. The page reveals the
+business, title and window. A manual reissue replaces the previous manual link.
+Automatic links for the same window share the same response. A schedule change,
+consent withdrawal, lost issuing-owner authority, erasure or expiry closes links.
+Turning off reply links also closes links from automatic emails.
 
 `report.link {reportId,email:true}` explicitly emails a completed report through
 the owner's provider using the approved report-ready template and visit-email
@@ -435,8 +441,8 @@ consent. It returns message metadata without the report credential; provider
 acceptance and delivery read in the usual message state and job timeline.
 Manual `report.link` sharing remains available under its existing permissions.
 
-The conservative owner-only, consent, quiet-hours, minimal response-credential
-and explicit report-email defaults remain pending ct approval. Future COMM-004, COMM-021
+RL-102 sets the owner-only, consent, quiet-hours, minimal response-credential
+and explicit report-email rules. Future COMM-004, COMM-021
 and COMM-008, COMM-026, COMM-027 notices inherit explicit template approval and immutable business
 and opt-out wording before shipping.
 

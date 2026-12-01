@@ -1443,9 +1443,10 @@ Core · target · **partial** · From COMM-003 · Cites BASE-AUDIT-001, BASE-MAI
 3. The owner previews plain-text templates through reminder preview action, then explicitly approves templates and the schedule through reminder configure action.
 4. The immutable footer adds the business name and office-handled stop instructions.
 5. No links or markup are accepted in templates.
+6. With separate owner approval, booking, move and reminder emails include an expiring link to confirm the current window or ask the office to reschedule. Moving the visit invalidates links for the previous window. A reschedule response creates one office request even when submitted again. The booking stays in place.
 
-**Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`
-**Gap.** Automatic email confirmations and reminders still direct replies to the office; automatic response-link inclusion and customer-selected schedule controls remain unbuilt. COMM-004 and COMM-008 retain on-my-way and review-template obligations. COMM-002 retains number ordering and delay-agent inheritance. No live provider delivery is claimed; RL-102 resolves the consent, quiet-hours, response-link and report-disclosure policy holds.
+**Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts` (owner opt-in, emailed confirmation, move and reminder links, stale link refusal and one office request with the moved booking intact)
+**Gap.** Customer-selected schedule controls and live provider delivery remain open. COMM-004 and COMM-008 retain on-my-way and review-template obligations. COMM-002 retains number ordering and delay-agent inheritance.
 
 #### COMM-019 — Visit notice scheduling and current consent
 
@@ -1464,7 +1465,7 @@ Core · target · **partial** · From COMM-003 · Cites BASE-MAIL-001, BASE-ROLE
 8. Every visit creation door uses the shared commit path, including assessments and recurring or customer-booked visits.
 
 **Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`
-**Gap.** Automatic email confirmations and reminders still direct replies to the office; automatic response-link inclusion and customer-selected schedule controls remain unbuilt. COMM-004 and COMM-008 retain on-my-way and review-template obligations. COMM-002 retains number ordering and delay-agent inheritance. No live provider delivery is claimed; RL-102 resolves the consent, quiet-hours, response-link and report-disclosure policy holds.
+**Gap.** Customer-selected schedule controls and live provider delivery remain open. COMM-004 and COMM-008 retain on-my-way and review-template obligations. COMM-002 retains number ordering and delay-agent inheritance.
 
 #### COMM-020 — Other-purpose reminder inheritance
 
@@ -1481,7 +1482,7 @@ Core · target · **partial** · From COMM-003 · Cites BASE-DATA-003, BASE-MAIL
 6. Future notice kinds inherit D-1 before shipping.
 
 **Evidence.** `tests/api/reminders.test.mjs`, `tests/browser/reminders.spec.ts`
-**Gap.** Automatic email confirmations and reminders still direct replies to the office; automatic response-link inclusion and customer-selected schedule controls remain unbuilt. COMM-004 and COMM-008 retain on-my-way and review-template obligations. COMM-002 retains number ordering and delay-agent inheritance. No live provider delivery is claimed; RL-102 resolves the consent, quiet-hours, response-link and report-disclosure policy holds.
+**Gap.** Customer-selected schedule controls and live provider delivery remain open. COMM-004 and COMM-008 retain on-my-way and review-template obligations. COMM-002 retains number ordering and delay-agent inheritance.
 
 #### COMM-004 — On-my-way and job status texts
 

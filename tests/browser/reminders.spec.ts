@@ -8,6 +8,111 @@ import { installation, business, mailEvents, postEvents } from '../api/harness.m
 import { paidInvoice } from '../fixtures/payment-journey.mjs'
 
 const origin = process.env.GLOVE_BASE_URL || 'http://127.0.0.1:8787'
+test('COMM-003 automatic appointment emails let customers confirm or ask the office to reschedule', async ({ browser }) => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
+  const today = day(1), bookedDay = day(3), movedDay = day(4)
+  const h = await installation({ at: `${today}T09:00:00Z` })
+  const ownerContext = await browser.newContext(), customerContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  try {
+    const b = await business(h, { currency: 'USD', timezone: 'UTC' })
+    await h.command('mail.connect', { provider: 'sendgrid', apiKey: 'synthetic-glove-1', eventKey: mailEvents('sendgrid').eventKey, fromEmail: 'office@example.test' })
+    const templates = {
+      confirmation: 'Booked for {{date}} at {{time}}.', moved: 'Moved to {{date}} at {{time}}.',
+      cancelled: 'Cancelled for {{date}}.', visitReminder: 'Upcoming visit on {{date}} at {{time}}.',
+      paymentReminder: 'Payment reminder for {{number}}.', quoteFollowup: 'Please contact us about {{number}}.',
+      reportReady: 'Your service report for {{title}} is ready.',
+    }
+    await h.command('reminder.configure', { version: (await h.state()).business[0].version, enabled: true, approved: true, templates, visitHours: [24], paymentDays: [], quoteDays: [] })
+    await h.command('reminder.consent', { customerId: b.customer.id, version: b.customer.version, purpose: 'visits', enabled: true, reference: 'Customer requested visit emails' })
+    await b.office.run('reminder.configure', { enabled: true, approved: true, visitReplyLinks: true }, { error: 'FORBIDDEN' })
+
+    const owner = await ownerContext.newPage()
+    if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
+    try { await gotoHarness(owner, process.env.GLOVE_OPEN); await owner.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
+    if (new URL(owner.url()).pathname === '/setup') { await owner.getByRole('checkbox').check(); await finishHarnessSetup(owner) }
+    await harnessRoute(owner, `${origin}/api/glove/**`, async route => {
+      const request = route.request(), url = new URL(request.url())
+      const response = await h.request(url.pathname + url.search, { method: request.method(), ...(request.postData() ? { body: request.postDataJSON() } : {}) })
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+    })
+    await gotoHarness(owner, `${origin}/app#team`)
+    const settings = owner.getByRole('region', { name: 'Automatic customer email', exact: true })
+    await settings.getByText('Edit templates and reminder schedules', { exact: true }).click()
+    const optIn = settings.getByRole('checkbox', { name: 'Include a private reply link in booking, move and reminder emails' })
+    await expect(optIn).not.toBeChecked()
+    await optIn.check()
+    await settings.getByRole('button', { name: 'Preview all messages', exact: true }).click()
+    await settings.getByText('Visit confirmation preview', { exact: true }).click()
+    await expect(settings.getByRole('region', { name: 'Automatic email previews' })).toContainText('[Private visit response link]')
+    await settings.getByRole('checkbox', { name: 'I approve these exact templates and reminder schedules.' }).check()
+    await settings.getByRole('button', { name: 'Approve changes to automatic email', exact: true }).click()
+    await expect(settings.getByRole('status')).toContainText('Saved.')
+
+    const customer = await customerContext.newPage()
+    await harnessRoute(customer, `${origin}/api/glove/public/visit-response`, async route => {
+      const request = route.request()
+      const response = await h.request('/api/glove/public/visit-response', { as: '', method: request.method(), headers: { authorization: request.headers().authorization ?? '' }, ...(request.postData() ? { body: request.postDataJSON() } : {}) })
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+    })
+    const mailLink = (opening: string) => {
+      const sent = h.email.sent.find((m: any) => m.body.content[0].value.startsWith(opening))
+      const link = sent?.body.content[0].value.match(/https?:\/\/[^\s]+\/visit#token=glv_[A-Za-z0-9_-]{43}/)?.[0]
+      if (!link) throw new Error(`Missing reply link in ${opening} email.`)
+      return new URL(link)
+    }
+    const open = async (link: URL) => {
+      await customer.goto('about:blank')
+      await gotoHarness(customer, `${origin}${link.pathname}${link.hash}`)
+    }
+    const job = await h.command('job.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Annual service visit' })
+    const booked = await h.command('visit.book', { jobId: job.id, technicianId: b.priya.id, date: bookedDay, start: '11:00', end: '12:00' })
+    await h.scheduled(`${today}T09:00:00Z`)
+    const bookingLink = mailLink('Booked for')
+    await open(bookingLink)
+    await expect(customer.getByRole('heading', { name: job.title })).toBeVisible()
+    await customer.getByRole('button', { name: 'Confirm this visit', exact: true }).click()
+    await expect(customer.getByRole('status')).toContainText('Your confirmation is recorded.')
+
+    const current = (await h.state()).visits.find((v: any) => v.id === booked.id)
+    const moved = await h.command('visit.change', { visitId: booked.id, version: current.version, date: movedDay, start: '13:00', end: '14:00', reason: 'Office arranged a different window' })
+    await open(bookingLink)
+    await expect(customer.getByRole('alert')).toContainText('This visit link is unavailable.')
+    await expect(customer.getByRole('button', { name: 'Ask to reschedule', exact: true })).toHaveCount(0)
+    await h.scheduled(`${today}T09:00:00Z`)
+    const movedLink = mailLink('Moved to')
+    const reminderAt = `${day(3)}T13:00:00Z`
+    await h.setTime(reminderAt)
+    await h.scheduled(reminderAt)
+    const reminderLink = mailLink('Upcoming visit')
+
+    await open(movedLink)
+    await expect(customer.getByText(/1:00 PM/)).toBeVisible()
+    await customer.getByRole('button', { name: 'Ask to reschedule', exact: true }).click()
+    await expect(customer.getByRole('status')).toContainText('The existing booking remains in place')
+    await open(reminderLink)
+    await expect(customer.getByRole('status')).toContainText('Your reschedule request is with the office')
+    const replayStatus = await customer.evaluate(async () => {
+      const token = new URLSearchParams(location.hash.slice(1)).get('token')
+      const response = await fetch('/api/glove/public/visit-response', { method: 'POST', credentials: 'omit', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'reschedule' }) })
+      return response.status
+    })
+    expect(replayStatus).toBe(200)
+
+    const state = await h.state()
+    expect(state.enquiries.filter((e: any) => e.visitId === moved.id)).toMatchObject([{ jobId: job.id, source: 'email', status: 'new' }])
+    expect(state.notices.filter((n: any) => n.visitId === moved.id && n.enquiryId)).toHaveLength(1)
+    expect(state.visits.find((v: any) => v.id === moved.id)).toMatchObject({ status: 'booked', startAt: moved.startAt, endAt: moved.endAt, technicianId: moved.technicianId })
+    await gotoHarness(owner, `${origin}/app#jobs/${job.id}`)
+    await expect(owner.locator('.job-detail')).toContainText('Customer asked to reschedule; existing booking unchanged')
+    const exported = await h.request('/api/glove/export').then((r: Response) => r.text())
+    expect([bookingLink, movedLink, reminderLink].some(link => exported.includes(link.hash.slice('#token='.length)))).toBe(false)
+  } finally {
+    try { await closeHarnessContext(ownerContext) } finally {
+      try { await closeHarnessContext(customerContext) } finally { await h.close() }
+    }
+  }
+})
+
 test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text consent, visit replies, report notices and stopped states at 1440 and 390', async ({ browser }) => {
   // Visit-link commit fences use SQLite's real clock. Keep the fixture's
   // visits ahead of it, while the provider scenarios retain a controlled clock.

@@ -900,6 +900,7 @@ Booking, moving or canceling a visit (a `BOOK-005` service call's included) send
 the owner previews plain-text templates through `reminder.preview`, then explicitly approves templates and the schedule through `reminder.configure`.
 
 The immutable footer adds the business name and office-handled stop instructions.
+With separate owner approval, automatic booking, move and reminder emails include a private link to confirm the visit or ask the office for a new time. Links for the same schedule share one response, and a move invalidates links for the previous schedule. A reschedule request leaves the booking in place.
 
 No links or markup are accepted in templates.
 
