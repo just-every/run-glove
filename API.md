@@ -630,7 +630,10 @@ The shared MCP and company-policy door is documented in
 [Company agent door](docs/agent-door.md). Price-book reads expose the native `businessRevision` for category and bulk-price
 preconditions, and service `version` for item preconditions. The declared scope currently covers
 internal price-book inspection and updates, category markup and bulk price
-adjustment, using the sponsor's current native authority. Customer, provider,
+adjustment, using the sponsor's current native authority. The
+`glove.events.list` tool exposes `job.completed` handoffs with a resource URI
+and exact unbilled job ID for sponsors who may prepare invoices in that branch.
+Customer, provider,
 payment and coordinator-week work is not yet registered. Native integration
 tokens retain the API-002 door and its original purpose; no email match turns
 one into a Business sponsor. `/agents` is the signed-in person's policy,

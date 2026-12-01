@@ -6,6 +6,7 @@ import { commitPrivacy } from './privacy'
 import { branchState } from './branch-access'
 import { recordChanges, mergeChanges } from './timeline'
 import { authority } from './access'
+import { completionHandoff } from './agent-door/completion-event'
 import { visibleOutcome } from './view'
 import { collections, fail, type Collection, type Context, type State, type Actor } from './model'
 
@@ -81,7 +82,11 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
   // A move-in journal writes its records before this commit; the event that settles it brings those changes with it.
   const journaled = c.events[0]?.data && typeof c.events[0].data === 'object' && Array.isArray((c.events[0].data as any).recordChanges) ? (c.events[0].data as any).recordChanges : []
   const changes = mergeChanges(journaled, recordChanges(before, c.s))
-  for (const [index, e] of c.events.entries()) statements.push(db.prepare("INSERT INTO glove_events(id,sequence,at,actor_id,actor_name,actor_role,command_id,job_id,subject_kind,subject_id,kind,summary,data) VALUES(?,(SELECT COALESCE(MAX(sequence),0)+1 FROM glove_events),?,?,?,?,?,?,?,?,?,?,?)").bind(e.id, c.now, e.actor.id, e.actor.name, e.actor.role, c.commandId, e.jobId, e.subjectKind, e.subjectId, e.kind, e.summary, JSON.stringify(index === 0 ? { ...(e.data && typeof e.data === 'object' && !Array.isArray(e.data) ? e.data : { detail: e.data ?? null }), recordChanges: changes } : e.data ?? null)))
+  for (const [index, e] of c.events.entries()) {
+    statements.push(db.prepare("INSERT INTO glove_events(id,sequence,at,actor_id,actor_name,actor_role,command_id,job_id,subject_kind,subject_id,kind,summary,data) VALUES(?,(SELECT COALESCE(MAX(sequence),0)+1 FROM glove_events),?,?,?,?,?,?,?,?,?,?,?)").bind(e.id, c.now, e.actor.id, e.actor.name, e.actor.role, c.commandId, e.jobId, e.subjectKind, e.subjectId, e.kind, e.summary, JSON.stringify(index === 0 ? { ...(e.data && typeof e.data === 'object' && !Array.isArray(e.data) ? e.data : { detail: e.data ?? null }), recordChanges: changes } : e.data ?? null)))
+    const handoff = completionHandoff(db, e, c.now)
+    if (handoff) statements.push(handoff)
+  }
   statements.push(db.prepare('UPDATE glove_meta SET version=version+1 WHERE id=1 AND version=?').bind(before.version))
   statements.push(db.prepare('INSERT INTO glove_guard(id,ok) VALUES(?,CASE WHEN changes()=1 THEN 1 ELSE 0 END)').bind(crypto.randomUUID()))
   const response = { ok: true, result, version: before.version + 1 }

@@ -23,7 +23,7 @@ export async function nativeActor(env: Bindings, ctx: Pick<ToolContext, 'person'
   const access = limit && JSON.parse(limit.data)
   const state = await env.DB.prepare('SELECT envelope,local_document,local_revision,local_paused FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_revision: number; local_paused: number }>()
   const policy = state?.envelope && JSON.parse(state.envelope)
-  if (state?.local_paused || policy?.paused || (await load(env.DB)).business[0]?.agentsPaused) throw new ToolRefusal('agents_paused')
+  if (state?.local_paused || policy?.paused || await env.DB.prepare("SELECT 1 FROM glove_records WHERE kind='business' AND json_extract(data,'$.agentsPaused')=1").first()) throw new ToolRefusal('agents_paused')
   if (policy && policy.exp * 1000 <= Date.now()) throw new ToolRefusal('policy_unavailable')
   if (policy?.revoked?.agents?.includes(ctx.agent.id)) throw new ToolRefusal('unauthenticated')
   if (ctx.consent && policy?.revoked?.consents?.includes(ctx.consent)) throw new ToolRefusal('consent_revoked')

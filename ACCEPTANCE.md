@@ -9,9 +9,9 @@ The primary journey: Capture the customer request, quote and book the work, disp
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 46 | 175 | 16 | 237 |
-| Agent surface | 1 | 12 | 13 | 26 |
+| Agent surface | 1 | 13 | 12 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 47 | 188 | 28 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -3956,7 +3956,7 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-011
 
 #### SURFACE-010 — Service-work event handoffs
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-010, BASE-ROLE-001
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-010, BASE-ROLE-001
 
 **Requirement.** The event graph lets the coordinator resume the specific service-work record that changed.
 
@@ -3966,8 +3966,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-010, BASE
 3. Consent withdrawal and an invoice reaching zero make later purpose-bound outreach ineligible before the next send.
 4. A ledger or payroll handoff carries the owning record and actual outcome without granting authority to unrelated customer records.
 
-**Evidence.** None.
-**Gap.** The service-work MCP mapping, computed-class fixtures and company-policy conformance journey are unbuilt.
+**Evidence.** `src/glove/agent-door/completion-event.ts`, `src/glove/agent-door/unbilled-jobs.ts`, `tests/api/completion-handoff.test.mjs` (visit completion and replay leave one exact unbilled-job handoff; current role, scope and branch govern access)
+**Gap.** Point 2 covers the completed-job handoff. Due entitlements and the quote, payment, outreach, ledger and payroll handoffs remain open.
 
 #### SURFACE-011 — A stranger coordinator runs a seeded service week
 
@@ -4047,7 +4047,7 @@ Agent surface · target · **partial** · From BASE-AGENT-003 · Cites BASE-AGEN
 1. Read an item and the catalogue as the permitted native roles, with category markups visible only to roles that read costs.
 
 **Evidence.** `agent-surface.json`, `tests/initialize-agent-owner.mjs`, `tests/agent-native-journey.mjs`; normal rer 0.2.87 verify with the foundation shard passed 700/700 BASE-AGENT points, including native person/tool readback under both policies, current native revision preconditions, independent audit targets, revision/key conflicts, once-only replay, measured bulk effects, Pause, resource policy and attributable Activity.
-**Gap.** Only native price-book item and catalogue resources are declared. Client-bearing record resources and the optional resource-refresh family are undeclared pending custody integration.
+**Gap.** The declared resources are price-book items, the catalogue and the unbilled-job reference. Client-bearing record resources and the optional resource-refresh family are undeclared pending custody integration.
 
 #### SURFACE-017 — Native sponsor identity binding
 
@@ -4131,7 +4131,7 @@ Agent surface · target · **partial** · From BASE-AGENT-010 · Cites BASE-AGEN
 1. Read retained price-book and shared-door event identities after the declared catalogue changes; full service-work subscriptions retain their separate target.
 
 **Evidence.** `agent-surface.json`, `tests/initialize-agent-owner.mjs`, `tests/agent-native-journey.mjs`; normal rer 0.2.87 verify with the foundation shard passed 700/700 BASE-AGENT points, including native person/tool readback under both policies, current native revision preconditions, independent audit targets, revision/key conflicts, once-only replay, measured bulk effects, Pause, resource policy and attributable Activity.
-**Gap.** The events/subscriptions family is undeclared. Base forces the compatibility events.list entry; only internal price-book and shared-door events are visible. The full Glove service-work event graph, handoffs and subscriptions are not adopted.
+**Gap.** The built-in events.list entry exposes price-book, shared-door and authorized unbilled-job completion events. The remaining service-work event graph and subscription conformance are open.
 
 #### SURFACE-024 — Native price-book Pause fences
 

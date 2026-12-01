@@ -9,7 +9,7 @@ never grants authority. Native sessions retain their Origin and CSRF checks.
 
 ## Current service-coordinator scope
 
-The current registry is deliberately limited to internal price-book work:
+The coordinator can maintain the price book and find completed jobs ready for invoicing.
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ The current registry is deliberately limited to internal price-book work:
 | `glove.pricebook.update` | `service.save` for an existing item | standard | MONEY-003, FIELD-002, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.category` | `pricebook.category` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.adjust` | `pricebook.adjust` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
-| `glove.events.list` | Base's built-in retained-door events | standard | BASE-AGENT-010 |
+| `glove.events.list` | Retained changes, including completed-job invoicing handoffs | standard | SURFACE-010, BASE-AGENT-010 |
 
 The price-book records are `glove://services/{id}` and
 `glove://pricebook/catalogue`. Every read uses the current native role and cost
@@ -43,6 +43,21 @@ If native storage preparation would also stop expired client follow-up tasks,
 the tool refuses with `native_housekeeping_required` and changes nothing. A
 person completes that native housekeeping before retrying the price-book work.
 
+## Completed-job handoffs
+
+Poll `glove.events.list` with `events:read` and `unbilled-jobs:read` and pass the
+returned `cursor` as `after` on the next poll. A visit that completes its job
+records one `job.completed` event with the same `id` and `at` as the native
+Activity entry. Its `jobId` and `uri` identify the exact job. Replaying the
+completion command retains the original handoff.
+
+Follow the URI `glove://unbilled-jobs/{id}` with `resources/read` for the current
+`{jobId, version}`. Both doors check the sponsor's current branch and
+`invoice.prepare` permission. A handoff is available while the completed job
+has no invoice or recurring invoicing rule. Erasure withdraws the link.
+Use the returned `jobId` with the native `invoice.prepare` command to draft
+the invoice.
+
 ## People and approvals
 
 Signed Business `owner_id` binds to the native setup owner's immutable operator
@@ -64,22 +79,19 @@ present. No native approval or reversal is fabricated by an adapter.
 
 ## Remaining coordinator work
 
-This is a partial adoption, not the full coordinator surface. Customer, request,
-quote, job, dispatch, field evidence, invoice, payment, agreement, conversation,
-privacy, payroll and provider-bearing work remains outside this registry. The
-existing native doors keep their own authority; their existence is not MCP
-support. The ct surface's broader tool names, classes, resource graph and seeded
-service-week journey are not claimed here.
+The native doors handle customer, request, quote, dispatch, field evidence,
+invoice drafting, payment, agreement, conversation, privacy, payroll and
+provider-bearing work. The broader coordinator tools, resource graph and
+service-week journey remain open.
 
 Base's adoption contract requires a client-custody mapping and an agreed
 redaction and atomic erasure fence before retaining client-bearing arguments,
 results, summaries, audit and replay content. It supplies no generic client
 custody adapter at this runtime revision. Those tools must remain closed until
 the custody integration preserves DATA-001's native erasure obligations.
-Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
-and spend enforcement are undeclared optional families. The pinned Base runtime
-unconditionally installs `glove.events.list`; this compatibility entry is not a
-claim that Glove's full service-work event graph or subscriptions are adopted.
+The built-in `glove.events.list` entry carries completed-job handoffs. The optional
+subscriptions, resource refresh, provider mail and spend enforcement families
+remain undeclared in the conformance manifest.
 
 The conformance declaration is `agent-surface.json`; its initializer drives the
 real setup-token POST at `/auth/bootstrap`, then native business and service

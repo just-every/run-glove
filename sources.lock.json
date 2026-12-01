@@ -156,11 +156,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "51038de7c48fd7fd76732caed67c5753f1c7ccc4faa4710d67b8d611bc6cf72e",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "dfbfaf986474577b627dcab1f1ef7ba0345ab8b67a0faccbce3af9d14ec45e24",
+      "sha256": "bc347d2935b8a1a17cd24f7e871d6f0106a6c0c319ec73a91f52ee8f0c9a5c7f",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "7a44c49f686ff13a7e75a31242a9894d5b09a8e32092d4bbfbd100bd67dc998b",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "1e16fc2eec5612ec08d222001014c8bbf07859d146c107b1c63ee7499622740f",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "5c6bd8cd427b4d351ea65ba9681e40097db023d0776b46742139b2ea5a8c048d",
+      "sha256": "6deec0caa4e065cfcf8b41b99c92fa6a676d88ba58ddedb2805cc69c0e981a65",
       "executable": false
     },
     "docs/agents.md": {
@@ -1855,12 +1855,16 @@
       "sha256": "a4c6d0b10844148ab55826b84bf901ce4d7fab049e6eee2ec2892fdd738169e4",
       "executable": false
     },
+    "src/glove/agent-door/completion-event.ts": {
+      "sha256": "5b67c0f2b79f5a8bff1d9bf69dea642d4532eedf57710f70fa789b36c5a58353",
+      "executable": false
+    },
     "src/glove/agent-door/index.ts": {
-      "sha256": "4e2c9a4e907032386754b2325d0dfa4e581480348b9c7acd30117cf11199eccd",
+      "sha256": "8ed3808769c83a3c60267aa15b476f33fae04898d85d399aa8e8b621c4f81a4a",
       "executable": false
     },
     "src/glove/agent-door/native.ts": {
-      "sha256": "0cd7302acbae4e5da77e2ca4b3db306cefe080ca3089411551933f6d33e51673",
+      "sha256": "f4d442938cd1102b4999a7a64760538f6888b3ab8d621033a41bcf4380d808cc",
       "executable": false
     },
     "src/glove/agent-door/people.ts": {
@@ -1869,6 +1873,10 @@
     },
     "src/glove/agent-door/tools.ts": {
       "sha256": "b6e5e98f924d1d5f28eb4cac0b8ba3ec13f21b8b1ee5b05e89f17554bbb31271",
+      "executable": false
+    },
+    "src/glove/agent-door/unbilled-jobs.ts": {
+      "sha256": "ae099afc798cc7166f38f1c844d1e05e2e3be7cfe7c21bab6f29621aa2c4f9a1",
       "executable": false
     },
     "src/glove/agreement-agent.ts": {
@@ -2344,7 +2352,7 @@
       "executable": false
     },
     "src/glove/privacy.ts": {
-      "sha256": "19ca391bca1b8821536601fc730a6bf726ca3f12fa9de7eb182a2bf7db62707e",
+      "sha256": "387c2f3ec68241cb0d1bf26585ba531ccb109d63915163f8dfa7ca6f6da79afd",
       "executable": false
     },
     "src/glove/progress-invoices.ts": {
@@ -2516,7 +2524,7 @@
       "executable": false
     },
     "src/glove/storage.ts": {
-      "sha256": "6446e749e1dbfbcad1c6899d8aa314d6155a1147becdececcf9f036971f3f6df",
+      "sha256": "e861a18fad175e4773a8e84abe8bdb669e7a14197ca8aa5a0ff642894a21815d",
       "executable": false
     },
     "src/glove/subcontract.ts": {
@@ -5659,6 +5667,10 @@
       "sha256": "89a01712a0ded5e411992c7ab55b17bebbaaca99ee6d4cb4788caae4e20ed803",
       "executable": false
     },
+    "tests/api/completion-handoff.test.mjs": {
+      "sha256": "75ce79458bfb0a9d8eb3e1bb5dd400dab6cd82bafbb2fa40af73a2ade170ff70",
+      "executable": false
+    },
     "tests/api/conversation.test.mjs": {
       "sha256": "b26511c13794591e41a97774b968ef1f1acf304d014c0ea0899194b4061a6530",
       "executable": false
@@ -5748,7 +5760,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "1989c2356f265bb550218e981681e0fcf89f72a5cf53caa6f010195f230b9d08",
+      "sha256": "62bb08686e632f128d8785d004b35364cf3a85083929aa461efe53286514dc7c",
       "executable": false
     },
     "tests/api/installment-ledger.mjs": {
@@ -5988,7 +6000,7 @@
       "executable": false
     },
     "tests/api/worker.ts": {
-      "sha256": "7421cd46b51d137e29666720bd0d23b23acbaf80f24d018b276f690d11c82fb7",
+      "sha256": "ab2bb3eb4b234e000fc34e3d2b1d8e7656a4f0639901d6c701a21c231db31dc0",
       "executable": false
     },
     "tests/api/xero.test.mjs": {

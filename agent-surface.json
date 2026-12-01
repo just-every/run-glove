@@ -110,7 +110,8 @@
   ],
   "resources": [
     "glove://services/{id}",
-    "glove://pricebook/catalogue"
+    "glove://pricebook/catalogue",
+    "glove://unbilled-jobs/{id}"
   ],
   "witness": {
     "tool": "glove.pricebook.read",
