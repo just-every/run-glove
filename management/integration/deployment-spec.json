@@ -354,6 +354,12 @@
       "name": "0061_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0062_webhooks.sql",
+      "sha256": "0e0b08dab90c39feaf43e23dad94d7b3bebb86faffff0a189006963f1c6f8f4a",
+      "sql": "-- API-007: installation-owned destinations and at-least-once delivery custody.\nCREATE TABLE glove_webhook_subscriptions (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  endpoint TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  event_types TEXT NOT NULL,\n  branch_id TEXT,\n  signing_secret TEXT,\n  created_at TEXT NOT NULL,\n  disabled_at TEXT\n);\n\nCREATE TABLE glove_webhook_deliveries (\n  id INTEGER PRIMARY KEY,\n  subscription_id TEXT NOT NULL REFERENCES glove_webhook_subscriptions(id),\n  event_id TEXT NOT NULL,\n  event_type TEXT NOT NULL,\n  body TEXT NOT NULL,\n  created_at TEXT NOT NULL,\n  state TEXT NOT NULL DEFAULT 'queued',\n  due_at TEXT,\n  lease_id TEXT,\n  attempts INTEGER NOT NULL DEFAULT 0,\n  UNIQUE (subscription_id, event_id)\n);\nCREATE INDEX glove_webhook_due ON glove_webhook_deliveries(due_at) WHERE due_at IS NOT NULL;\n\nCREATE TABLE glove_webhook_attempts (\n  delivery_id INTEGER NOT NULL REFERENCES glove_webhook_deliveries(id),\n  attempt INTEGER NOT NULL,\n  started_at TEXT NOT NULL,\n  outcome TEXT NOT NULL,\n  http_status INTEGER,\n  PRIMARY KEY (delivery_id, attempt)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
