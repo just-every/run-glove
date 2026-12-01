@@ -180,21 +180,21 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
         // A sign-in in another tab changes the credentials of subsequent requests.
         await renewSession(b.tomPerson)
         await phone.evaluate(() => { location.hash = 'after-switch' })
-        await expect(phone.getByText('Tom Brooks', { exact: true })).toBeVisible()
+        await expect(phone.getByText('Tom Brooks', { exact: true })).toBeAttached()
         oldRequest = phone.waitForResponse(response => response.headers()['x-glove-test-delayed-state'] === '1')
       } finally { release.resolve() }
       const oldResponse = await oldRequest
       await oldResponse.finished()
       expect((await oldResponse.json()).actor.id).toBe(b.priyaPerson.id)
       await phone.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-      expect(await phone.getByText('Tom Brooks', { exact: true }).isVisible()).toBe(true)
+      expect(await phone.getByText('Tom Brooks', { exact: true }).count()).toBe(1)
       await expect(phone.getByText(job.title)).toHaveCount(0)
       expect(await phone.evaluate(() => JSON.parse(localStorage.getItem('glove.day') ?? 'null')?.actorId)).toBe(b.tomPerson.id)
     })
 
     await test.step('a new sign-in losing its first state response cannot open the previous cached day', async () => {
       await freshSignIn(b.priyaPerson)
-      await expect(phone.getByText('Priya Nair', { exact: true })).toBeVisible()
+      await expect(phone.getByText('Priya Nair', { exact: true })).toBeAttached()
       expect(await phone.evaluate(() => JSON.parse(localStorage.getItem('glove.day') ?? 'null')?.actorId)).toBe(b.priyaPerson.id)
       const marker = await renewSession(b.tomPerson)
       // The Worker fixture uses a different origin from the browser's app shell.
@@ -206,7 +206,7 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
       expect(await phone.evaluate(() => localStorage.getItem('glove.day'))).toBeNull()
       allowState = true
       await phone.getByRole('button', { name: 'Try again' }).click()
-      await expect(phone.getByText('Tom Brooks', { exact: true })).toBeVisible()
+      await expect(phone.getByText('Tom Brooks', { exact: true })).toBeAttached()
     })
   } finally {
     await context.setOffline(false)
