@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { installation } from './harness.mjs'
+import { readinessDate, readinessFixture } from '../fixtures/dispatch-readiness.mjs'
+
+const path = '/api/glove/dispatch-readiness'
+
+test('AGENT-002 checks five next-day visits against van stock, purchase orders and recorded SMS replies', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const f = await readinessFixture(h)
+  const read = async () => {
+    const response = await h.request(path, { as: f.dispatcher.cookie })
+    assert.equal(response.status, 200, await response.clone().text())
+    return response.json()
+  }
+  const before = await h.state(), outbound = h.outbound.attempts
+  const first = await read()
+  assert.equal(first.date, readinessDate, 'UTC has already rolled over, but the business is still on the previous day')
+  assert.equal(first.timezone, 'America/Chicago')
+  assert.deepEqual(first.visits.map(v => [v.id, v.ready, v.access, v.shortParts.map(p => p.name), v.openOrders.map(o => o.number)]), [
+    [f.booked[0].visit.id, true, 'confirmed', [], []],
+    [f.booked[1].visit.id, true, 'confirmed', [], []],
+    [f.booked[2].visit.id, false, 'confirmed', [f.capacitor.name], []],
+    [f.booked[3].visit.id, false, 'awaiting', [], []],
+    [f.booked[4].visit.id, false, 'confirmed', [], [f.order.number]],
+  ])
+  assert.deepEqual(await h.state(), before, 'reading the board changes no records')
+  assert.equal(h.outbound.attempts, outbound, 'reading the board sends no mail, text or supplier order')
+  assert.equal((await h.request(path, { as: '' })).status, 401)
+  assert.equal((await h.request(path, { as: f.priyaPerson.cookie })).status, 403)
+
+  await f.office.run('stock.transfer', { fromId: f.warehouse.id, toId: f.van.id, serviceId: f.capacitor.id, quantity: '1' })
+  const receive = (order, quantity) => f.office.run('po.receive', { poId: order.id, version: order.version, lines: [{ lineId: order.lines[0].id, quantity }] })
+  const partial = await receive(f.order, '1')
+  let rows = (await read()).visits
+  assert.equal(rows[2].ready, true)
+  assert.equal(rows[4].ready, false)
+  assert.equal(rows[4].openOrders[0].status, 'partly received')
+  await receive(partial, '1')
+  await f.reply(3, 'RESCHEDULE')
+  rows = (await read()).visits
+  assert.deepEqual(rows.map(v => v.ready), [true, true, true, false, true])
+  assert.equal(rows[3].access, 'reschedule')
+
+  const [confirmed, cancelled] = [f.booked[1], f.booked[2]].map(x => before.visits.find(v => v.id === x.visit.id))
+  await f.dispatcher.run('visit.change', { visitId: confirmed.id, version: confirmed.version, date: readinessDate, start: '14:00', end: '15:00', reason: 'Customer asked the desk for a later time' })
+  await f.dispatcher.run('visit.cancel', { visitId: cancelled.id, version: cancelled.version, reason: 'Customer cancelled' })
+  rows = (await read()).visits
+  assert.equal(rows.some(v => v.id === cancelled.id), false)
+  assert.equal(rows.find(v => v.id === confirmed.id).access, 'awaiting', 'the old reply cannot confirm the moved booking')
+})
+
+test('AGENT-002 selects tomorrow per branch and refuses reads outside the person’s branch', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const b = await h.command('business.save', { name: 'Readiness business', currency: 'USD', timezone: 'America/Chicago', paymentTermsDays: 14 })
+  const branch = await h.command('branch.save', { name: 'Pacific branch', prefix: 'PAC', timezone: 'America/Los_Angeles', zips: [] })
+  const dispatcher = await h.person('Pacific dispatcher', 'dispatcher')
+  await h.command('branch.limit', { operatorId: dispatcher.id, branchId: branch.id })
+  const book = async (title, date, branchId) => {
+    const customer = await h.command('customer.save', { name: title, branchId })
+    const site = await h.command('site.save', { customerId: customer.id, address: '100 Service Street', branchId })
+    const tech = await h.command('technician.save', { name: title, branchId })
+    const job = await h.command('job.create', { customerId: customer.id, siteId: site.id, title })
+    return h.command('visit.book', { jobId: job.id, technicianId: tech.id, date, start: '10:00', end: '11:00' })
+  }
+  const main = await book('Main visit', '2026-11-03')
+  const pacific = await book('Pacific visit', readinessDate, branch.id)
+  await h.setTime('2026-11-02T06:30:00.000Z')
+  const own = await h.request(path, { as: dispatcher.cookie })
+  assert.equal(own.status, 200)
+  const board = await own.json()
+  assert.deepEqual([board.date, board.timezone, board.visits.map(v => v.id)], [readinessDate, branch.timezone, [pacific.id]])
+  assert.equal((await h.request(`${path}?branch=main`, { as: dispatcher.cookie })).status, 404)
+  assert.equal((await h.request(`${path}?branch=unknown`)).status, 404)
+  const owner = await h.request(path).then(r => r.json())
+  assert.deepEqual([owner.date, owner.timezone, owner.visits.map(v => v.id)], ['2026-11-03', b.timezone, [main.id]])
+  assert.deepEqual(await h.request(`${path}?branch=${branch.id}`).then(r => r.json()), board)
+})
