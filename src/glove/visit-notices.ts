@@ -1,4 +1,4 @@
-import type { Context, State } from './model'
+import type { Context, Row, State } from './model'
 
 /** Address-free visit intent; older schedules are superseded before any send. */
 export function visitNotices(c: Context, before: State) {
@@ -9,6 +9,16 @@ export function visitNotices(c: Context, before: State) {
     const kind = visit.status === 'cancelled' && old?.status !== 'cancelled' ? 'cancelled' : !old ? 'confirmation' : moved ? 'moved' : null
     if (!kind) continue
     // Adding a note is part of the existing audited visit command.
-    visit.notice = { kind, at: c.now, key: c.commandId, startAt: visit.startAt }
+    visit.notice = { kind, at: c.now, key: c.commandId, startAt: visit.startAt, arrivalWindow: visit.arrivalWindow ?? null }
   }
+}
+
+export function matchesVisitNotice(message: Row, visit: Row) {
+  // Older texts have only the time and technician snapshot. Keep them valid
+  // for unchanged legacy notices, whose arrival window was not versioned.
+  const matchesNotice = message.visitNoticeKey === undefined
+    ? !Object.hasOwn(visit.notice ?? {}, 'arrivalWindow')
+    : message.visitNoticeKey === (visit.notice?.key ?? null)
+  return matchesNotice && message.visitStartAt === visit.startAt && message.visitEndAt === visit.endAt
+    && message.visitTechnicianId === visit.technicianId
 }

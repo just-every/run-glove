@@ -63,6 +63,9 @@ async function fiveVisits(t) {
   const windowRow = (await read()).visits.find(v => v.id === windowVisit.id)
   assert.deepEqual([windowRow.start, windowRow.access, windowRow.bookingResponse, windowRow.ready],
     ['08:00', 'unrecorded', null, false], 'changing the arrival window alone invalidates both confirmations')
+  await f.reply(0, 'CONFIRM')
+  assert.equal((await read()).visits.find(v => v.id === windowVisit.id).bookingResponse, null,
+    'a reply before a current booking text is sent cannot confirm the changed window')
 
   const [confirmed, cancelled] = [f.booked[1], f.booked[2]].map(x => before.visits.find(v => v.id === x.visit.id))
   await f.dispatcher.run('visit.change', { visitId: confirmed.id, version: confirmed.version, date: readinessDate, start: '14:00', end: '15:00', reason: 'Customer asked the desk for a later time' })

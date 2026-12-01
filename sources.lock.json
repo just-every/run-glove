@@ -2488,7 +2488,7 @@
       "executable": false
     },
     "src/glove/sms-delivery.ts": {
-      "sha256": "515c9dd8142e9d60fc02620883c2c1e36f3c9f43aa316c1f2ee1441448e7e19c",
+      "sha256": "1ffb87fc7cf79ad1f156b27ed54696436c6a0c4697c89c71165ec04c5686d903",
       "executable": false
     },
     "src/glove/sms-events.ts": {
@@ -2508,7 +2508,7 @@
       "executable": false
     },
     "src/glove/sms-visit-responses.ts": {
-      "sha256": "575ab6930cb1631f0eababdc7a6d82bf3ee6ce00af427cd49aa0bed7a4be5b8d",
+      "sha256": "aa208ba82989e3f422a6908e8e9d02e91e2a0250e6c41e0623f8c79a1f84e393",
       "executable": false
     },
     "src/glove/statements.ts": {
@@ -2556,7 +2556,7 @@
       "executable": false
     },
     "src/glove/visit-notices.ts": {
-      "sha256": "cfc929ff4c6eb9dd2c85afae30815e94eb7514675f6b83f4a897c3471ff53308",
+      "sha256": "aa01ab4f0be7d65096f321fcfc7a568fbc033414b35d0af4f29915256566c71d",
       "executable": false
     },
     "src/glove/visit-responses.ts": {
@@ -5704,7 +5704,7 @@
       "executable": false
     },
     "tests/api/dispatch-readiness-flow.mjs": {
-      "sha256": "657e7670e0b55e3fddd5c22a2979d35139a7cea7b633677aa8502f305c532233",
+      "sha256": "255805f1b5bf91bdc023c33bbf5f51099d34fc90eeeec65f9d3846fa58601c27",
       "executable": false
     },
     "tests/api/document-presentation.test.mjs": {
