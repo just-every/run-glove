@@ -88,6 +88,7 @@ export function ExpiringWarranties({ s }: { s: Glove }) {
 }
 
 type Queue = (type: string, payload: Record<string, any>, label: string) => void
+const blankCharge = { equipmentId: '', refrigerant: '', added: '', recovered: '' }
 
 /** The phone's equipment card for a visit's site: units from the loaded records, adding one, and refrigerant added or recovered. */
 export function PhoneEquipment({ s, visit, siteId, queue, queued }: { s: Glove; visit: Rec; siteId: string; queue: Queue; queued: Queued[] }) {
@@ -96,7 +97,7 @@ export function PhoneEquipment({ s, visit, siteId, queue, queued }: { s: Glove; 
   const charges = s.captures.filter(x => x.visitId === visit.id && x.kind === 'refrigerant'), pendingCharges = queued.filter(q => q.payload.kind === 'refrigerant')
   const empty = { type: '', make: '', model: '', serial: '', location: '' }
   const [form, setForm] = useState(false), [adding, setAdding] = useState(empty), [editing, setEditing] = useState<Rec | null>(null), [photo, setPhoto] = useState<{ mediaType: string; base64: string } | null>(null)
-  const [charge, setCharge] = useState({ equipmentId: '', added: '', recovered: '' })
+  const [charge, setCharge] = useState(blankCharge)
   const set = (key: keyof typeof adding) => (e: { target: { value: string } }) => setAdding({ ...adding, [key]: e.target.value })
   return <section className="card equipment" aria-labelledby="equipment-title">
     <h2 id="equipment-title" className="section-title">Equipment</h2>
@@ -122,14 +123,24 @@ export function PhoneEquipment({ s, visit, siteId, queue, queued }: { s: Glove; 
       <button type="submit">{editing ? 'Save equipment' : 'Add equipment'}</button>
       <button type="button" className="quiet" onClick={() => { setForm(false); setEditing(null); setPhoto(null) }}>Cancel</button>
     </form>}
-    {units.some(e => e.refrigerant) && <>
+    {units.length > 0 && <>
       <h3 className="section-title">Refrigerant</h3>
       <div className="material-list">
         {charges.map(x => <div className="material-row" key={x.id}>{x.refrigerant.type} · {x.refrigerant.added} lb added · {x.refrigerant.recovered} lb recovered</div>)}
         {pendingCharges.map(q => <div className="material-row" key={q.commandId}>{q.label} · waiting to send</div>)}
       </div>
-      <form className="material-form" onSubmit={e => { e.preventDefault(); const unit = byId(s.equipment, charge.equipmentId); queue('visit.capture', { visitId: visit.id, kind: 'refrigerant', equipmentId: charge.equipmentId, added: charge.added || '0', recovered: charge.recovered || '0' }, `${unit?.refrigerant ?? 'Refrigerant'}: ${charge.added || '0'} lb added, ${charge.recovered || '0'} lb recovered`); setCharge({ equipmentId: '', added: '', recovered: '' }) }}>
-        <Field label="Unit">{p => <select {...p} value={charge.equipmentId} onChange={e => setCharge({ ...charge, equipmentId: e.target.value })} required><option value="">Choose the unit</option>{units.filter(e => e.refrigerant).map(e => <option key={e.id} value={e.id}>{equipmentLabel(e)} ({e.refrigerant})</option>)}</select>}</Field>
+      <form className="material-form" onSubmit={e => {
+        e.preventDefault()
+        const { equipmentId, refrigerant } = charge
+        const added = charge.added || '0', recovered = charge.recovered || '0'
+        queue('visit.capture', { visitId: visit.id, kind: 'refrigerant', equipmentId, refrigerant, added, recovered }, `${refrigerant}: ${added} lb added, ${recovered} lb recovered`)
+        setCharge(blankCharge)
+      }}>
+        <Field label="Unit">{p => <select {...p} value={charge.equipmentId} onChange={e => {
+          const equipmentId = e.target.value
+          setCharge({ ...charge, equipmentId, refrigerant: byId(units, equipmentId)?.refrigerant ?? '' })
+        }} required><option value="">Choose the unit</option>{units.map(e => <option key={e.id} value={e.id}>{[equipmentLabel(e), e.serial, e.location].filter(Boolean).join(' · ')}</option>)}</select>}</Field>
+        <Field label="Refrigerant type">{p => <input {...p} value={charge.refrigerant} maxLength={40} onChange={e => setCharge({ ...charge, refrigerant: e.target.value })} required />}</Field>
         <Field label="Added (lb)">{p => <input {...p} inputMode="decimal" value={charge.added} onChange={e => setCharge({ ...charge, added: e.target.value })} />}</Field>
         <Field label="Recovered (lb)">{p => <input {...p} inputMode="decimal" value={charge.recovered} onChange={e => setCharge({ ...charge, recovered: e.target.value })} />}</Field>
         <button type="submit">Record refrigerant</button>

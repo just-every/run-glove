@@ -9,7 +9,7 @@ test('FIELD-007 an owner sets certification, a technician records two visits, an
   const contexts: BrowserContext[] = []
   try {
     const b = await business(h)
-    const condenser = await h.command('equipment.save', { siteId: b.site.id, type: 'AC condenser', serial: 'C-608', refrigerant: 'R-410A' })
+    const condenser = await h.command('equipment.save', { siteId: b.site.id, type: 'AC condenser', serial: 'C-608' })
     const dates = ['2026-10-27', '2026-11-03']
     const visits = []
     for (const date of dates) {
@@ -29,7 +29,7 @@ test('FIELD-007 an owner sets certification, a technician records two visits, an
     await reloadHarness(owner)
     await expect(certification).toHaveValue('608-UNIV-0042')
 
-    const { context: phoneContext, page: phone } = await deskPage(browser, h, 390, b.priyaPerson.cookie)
+    const { context: phoneContext, page: phone } = await deskPage(browser, h, 390, b.priyaPerson.cookie, 'technician')
     contexts.push(phoneContext)
     for (const [index, visit] of visits.entries()) {
       await gotoHarness(phone, `${origin}/app?job=${visit.jobId}`)
@@ -39,6 +39,9 @@ test('FIELD-007 an owner sets certification, a technician records two visits, an
       const equipment = phone.getByRole('region', { name: 'Equipment', exact: true })
       const [added, recovered] = index === 0 ? ['2.5', '0.5'] : ['0.75', '1.25']
       await equipment.getByLabel('Unit', { exact: true }).selectOption(condenser.id)
+      const refrigerant = equipment.getByLabel('Refrigerant type', { exact: true })
+      await expect(refrigerant).toHaveValue('')
+      await refrigerant.fill('R-410A')
       await equipment.getByLabel('Added (lb)', { exact: true }).fill(added)
       await equipment.getByLabel('Recovered (lb)', { exact: true }).fill(recovered)
       await equipment.getByRole('button', { name: 'Record refrigerant', exact: true }).click()

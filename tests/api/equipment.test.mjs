@@ -111,4 +111,33 @@ describe('CUST-002 and FIELD-007: equipment, warranties and service history at a
     const after = await (await h.request('/api/glove/reports/refrigerant?from=2026-10-01&to=2026-11-30', { as: h.owner() })).json()
     assert.deepEqual(after.entries, both.entries, 'recorded certifications stay with their captures')
   })
+
+  await test('FIELD-007 a one-day report uses each visit’s recorded zone and respects branch scope', async () => {
+    const branch = await h.command('branch.save', { name: 'Los Angeles', prefix: 'LA', timezone: 'America/Los_Angeles', zips: [] })
+    const customer = await h.command('customer.save', { name: 'Westside Dental' })
+    const site = await h.command('site.save', { customerId: customer.id, branchId: branch.id, address: '40 Main St, Los Angeles CA 90012' })
+    const unit = await h.command('equipment.save', { siteId: site.id, type: 'AC condenser', serial: 'WEST', refrigerant: 'R-32' })
+    const tech = await h.command('technician.save', { ...b.tom, branchId: branch.id, epa608: '608-WEST-0042' })
+    const quote = await acceptedQuote(h, { ...b, customer, site })
+    const job = await b.dispatcher.run('job.create', { quoteId: quote.id, equipmentIds: [unit.id] })
+    const visit = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-27', start: '09:00', end: '10:00' })
+    await b.tomPerson.run('visit.arrive', { visitId: visit.id, deviceTime: visit.startAt })
+    await b.tomPerson.run('visit.capture', { visitId: visit.id, deviceTime: visit.startAt, kind: 'refrigerant', equipmentId: unit.id, recovered: '1.5' })
+    const savedBranch = (await h.state()).branches.find(x => x.id === branch.id)
+    await h.command('branch.save', { ...savedBranch, timezone: 'Australia/Sydney' })
+
+    const report = '/api/glove/reports/refrigerant?from=2026-10-27&to=2026-10-27'
+    const all = await (await h.request(report)).json()
+    assert.deepEqual([all.added, all.recovered, all.entries.length], ['2.5', '1.5', 2])
+    const west = await (await h.request(`${report}&branchId=${branch.id}`)).json()
+    assert.deepEqual(west.entries.map(x => [x.date, x.equipmentId, x.certification]), [['2026-10-27', unit.id, '608-WEST-0042']])
+    const unitLog = (await (await h.request(`/api/glove/equipment/${unit.id}`)).json()).refrigerant
+    assert.deepEqual(unitLog.entries, west.entries)
+
+    await h.command('branch.limit', { operatorId: b.office.id, branchId: 'main' })
+    const main = await (await h.request(report, { as: b.office.cookie })).json()
+    assert.deepEqual(main.entries.map(x => x.equipmentId), [condenser.id])
+    assert.equal((await h.request(`${report}&branchId=${branch.id}`, { as: b.office.cookie })).status, 404)
+    assert.equal((await h.request(`/api/glove/equipment/${unit.id}`, { as: b.office.cookie })).status, 404)
+  })
 })

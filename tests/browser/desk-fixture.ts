@@ -3,7 +3,7 @@ import { expect, type Browser, type Page, type Locator } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 export const origin = process.env.GLOVE_BASE_URL || 'http://127.0.0.1:8787'
-export async function deskPage(browser: Browser, h: any, width: number, cookie?: string) {
+export async function deskPage(browser: Browser, h: any, width: number, cookie?: string, view: 'desk' | 'technician' = 'desk') {
   const context = await browser.newContext({ viewport: { width, height: 1050 } }), page = await context.newPage()
   // Attach this installation before sign-in can hydrate /app and fetch state.
   // A URL alone is not readiness: navigating its hash during hydration can be
@@ -17,7 +17,8 @@ export async function deskPage(browser: Browser, h: any, width: number, cookie?:
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
     if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
-    await expect(page.locator('.glove-app[aria-busy="false"], .tech-app')).toBeVisible()
+    if (view === 'technician') await expect(page.locator('.tech-app')).toBeVisible()
+    else await expect(page.locator('.glove-app')).toHaveAttribute('aria-busy', 'false')
     return { context, page }
   } catch (error) {
     await unrouteHarness(page)

@@ -34,10 +34,20 @@ export function serviceHistory(s: State, e: Row, jobs: Row[]) {
   }))
 }
 
-/** Refrigerant entries (pounds in integer thousandths) and their totals. */
-function refrigerantLog(s: State, entries: Row[]) {
-  const zone = s.business[0]?.timezone ?? 'UTC'
-  const rows = entries.map(x => ({ captureId: x.id, equipmentId: x.equipmentId, jobId: x.jobId, visitId: x.visitId, date: localParts(x.deviceTime, zone).date, technician: s.technicians.find(t => t.id === x.technicianId)?.name ?? '', ...x.refrigerant }))
+/** Use the visit's recorded zone to turn the phone's capture time into a date. */
+function refrigerantEntries(s: State, captures: Row[]): Row[] {
+  const businessZone = s.business[0]?.timezone ?? 'UTC'
+  const zones = new Map(s.visits.map(v => [v.id, v.local?.timezone]))
+  const names = new Map(s.technicians.map(t => [t.id, t.name]))
+  return captures.map(x => ({
+    captureId: x.id, equipmentId: x.equipmentId, jobId: x.jobId, visitId: x.visitId,
+    date: localParts(x.deviceTime, zones.get(x.visitId) ?? businessZone).date,
+    technician: names.get(x.technicianId) ?? '', ...x.refrigerant,
+  }))
+}
+
+/** Refrigerant totals (pounds summed in integer thousandths). */
+function refrigerantLog(rows: Row[]) {
   const sum = (key: 'added' | 'recovered', list: Row[]) => quantity(list.reduce((n, r) => n + Number(r[`${key}Thousandths`]), 0))
   const byType = [...new Set(rows.map(r => r.type))].sort().map(type => { const list = rows.filter(r => r.type === type); return { type, added: sum('added', list), recovered: sum('recovered', list) } })
   return { entries: rows.map(({ addedThousandths: _a, recoveredThousandths: _r, ...rest }) => rest), byType, added: sum('added', rows), recovered: sum('recovered', rows) }
@@ -49,7 +59,7 @@ export function equipmentRecord(s: State, e: Row, jobs: Row[], now: string) {
   return {
     equipment: e, site: site ? { id: site.id, address: site.address } : null, warranty: warranties(e, today(s, now)),
     history: serviceHistory(s, e, jobs),
-    refrigerant: refrigerantLog(s, s.captures.filter(x => x.kind === 'refrigerant' && x.equipmentId === e.id && visibleJobs.has(x.jobId))),
+    refrigerant: refrigerantLog(refrigerantEntries(s, s.captures.filter(x => x.kind === 'refrigerant' && x.equipmentId === e.id && visibleJobs.has(x.jobId)))),
   }
 }
 
@@ -62,9 +72,8 @@ export function warrantyReport(s: State, now: string) {
 }
 
 export function refrigerantReport(s: State, from: string, to: string) {
-  const zone = s.business[0]?.timezone ?? 'UTC'
-  const inPeriod = s.captures.filter(x => x.kind === 'refrigerant' && (d => d >= from && d <= to)(localParts(x.deviceTime, zone).date))
-  const log = refrigerantLog(s, inPeriod)
-  const byEquipment = [...new Set(inPeriod.map(x => x.equipmentId))].map(id => { const e = s.equipment.find(x => x.id === id)!; const one = refrigerantLog(s, inPeriod.filter(x => x.equipmentId === id)); return { equipmentId: id, label: [e.type, e.make, e.model].filter(Boolean).join(' '), serial: e.serial, added: one.added, recovered: one.recovered } })
+  const inPeriod = refrigerantEntries(s, s.captures.filter(x => x.kind === 'refrigerant')).filter(x => x.date >= from && x.date <= to)
+  const log = refrigerantLog(inPeriod)
+  const byEquipment = [...new Set(inPeriod.map(x => x.equipmentId))].map(id => { const e = s.equipment.find(x => x.id === id)!; const one = refrigerantLog(inPeriod.filter(x => x.equipmentId === id)); return { equipmentId: id, label: [e.type, e.make, e.model].filter(Boolean).join(' '), serial: e.serial, added: one.added, recovered: one.recovered } })
   return { from, to, ...log, byEquipment }
 }

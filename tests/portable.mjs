@@ -454,7 +454,7 @@ try {
     const priya = await running.persona('member')
     const member = (await owner.get('/api/glove/state')).operators.find(o => o.email === 'member@dev.localhost')
     await owner.cmd('role.set', { operatorId: member.id, role: 'technician' })
-    const tech = await owner.cmd('technician.save', { name: 'Priya N.', operatorId: member.id })
+    const tech = await owner.cmd('technician.save', { name: 'Priya N.', operatorId: member.id, epa608: '608-PORTABLE' })
     // DISP-004: the secret calendar address is a credential and never travels in the archive.
     await owner.cmd('technician.calendar', { technicianId: tech.id, url: 'https://calendar.google.com/calendar/ical/priya/private-portable-secret/basic.ics' })
     let quote = await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Service', lines: [{ description: 'Split system service', quantity: '1', unitPrice: '189.00', serviceId: service.id }] })
@@ -464,6 +464,11 @@ try {
     const visit = await owner.cmd('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-15', start: '09:00', end: '10:30' })
     await priya.cmd('visit.arrive', { visitId: visit.id, deviceTime: '2026-10-14T22:03:00Z' })
     const photo = await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:10:00Z', kind: 'photo', photo: { mediaType: 'image/jpeg', base64: jpeg } })
+    const condenser = await owner.cmd('equipment.save', { siteId: site.id, type: 'AC condenser', serial: 'ARCHIVE-608' })
+    await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:11:00Z', kind: 'refrigerant', equipmentId: condenser.id, refrigerant: 'R-410A', added: '2.125', recovered: '0.5' })
+    const refrigerantDoor = '/api/glove/reports/refrigerant?from=2026-10-15&to=2026-10-15'
+    const refrigerantLog = await owner.get(refrigerantDoor)
+    assert.deepEqual(refrigerantLog.entries.map(x => [x.equipmentId, x.type, x.added, x.recovered, x.certification]), [[condenser.id, 'R-410A', '2.125', '0.5', '608-PORTABLE']])
     const retainedMaterial = await owner.cmd('service.save', { code: 'SYNTHETIC-ARCHIVE-MATERIAL', name: 'Synthetic archive material', kind: 'material', unit: 'each', unitCost: '7.00', unitPrice: '14.00', tax: 'GST' })
     await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:11:00Z', kind: 'material', serviceId: retainedMaterial.id, quantity: '2', description: 'Synthetic portable private material' })
     const files = await Promise.all(['company', 'companycontact', 'staff', 'job', 'jobactivity', 'jobmaterial', 'attachment'].map(async k => ({ name: `${k}.json`, text: await readFile(`${fixture}${k}.json`, 'utf8') })))
@@ -677,6 +682,7 @@ try {
     const oldCapture = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'location.phone', payload: locationCapture }, priya.cookie)
     assert.equal(oldCapture.status, 401, 'DISP-005 source sign-in cannot write in the restored installation')
     const after = await running.owner.get('/api/glove/export')
+    assert.deepEqual(await running.owner.get(refrigerantDoor), refrigerantLog, 'FIELD-007 the restored installation reproduces the original refrigerant report')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
     for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
     for (const original of before.quotes) {

@@ -1863,7 +1863,7 @@ Core · target · **done**
 **Acceptance.**
 1. A fixture records refrigerant added and recovered on two visits to one condenser and reads the equipment log and the period total.
 
-**Evidence.** `tests/api/equipment.test.mjs` — “FIELD-007 refrigerant added and recovered on two visits to the condenser, in its log and the period total”; `tests/browser/refrigerant.spec.ts` — from a fresh installation, the owner saves the technician’s EPA 608 certification in Team, the technician records added and recovered pounds on two visits from the phone, and the owner reads equipment history and inclusive date-range totals in Reports.
+**Evidence.** `tests/api/equipment.test.mjs` — two visits to one condenser, visit-local report dates and branch permissions. `tests/browser/refrigerant.spec.ts` — on a fresh installation, the owner saves the technician’s EPA 608 certification in Team, the technician records refrigerant type and pounds added and recovered on two visits, and the owner reads the equipment history and date-range totals. `tests/portable.mjs` — a native export and restore preserves the certification, capture records and resulting report.
 **Gap.** None.
 
 #### FIELD-008 — The whole office on the owner's phone
