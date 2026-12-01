@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 175 | 16 | 237 |
+| Core | 47 | 174 | 16 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 187 | 29 | 263 |
+| Full target | 48 | 186 | 29 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -949,13 +949,13 @@ Core · target · **partial** · From QUOTE-006 · Cites BASE-AUDIT-001
 1. A technician explicitly drafts additions with field quote draft action; an assessment can only produce a new quote.
 2. The signed-in unscoped owner explicitly invokes field quote apply action with the current quote and source-job versions.
 3. The current revision needs its desk price approval, winning customer acceptance and frozen QUOTE-002, QUOTE-008, QUOTE-009, QUOTE-010, QUOTE-011, QUOTE-012, QUOTE-013 signature, disclosure and signed-copy evidence.
-4. The selected lines append once to the same open source job, with their applicable checklists and forms; its ordinary completion and invoice preparation carry those lines while invoice approval remains separate.
+4. The selected lines append once to the same source job, with their applicable checklists and forms; its ordinary completion and invoice preparation carry those lines while invoice approval remains separate. The source job is open or is reopened by the owner's PAY-014 review before any final stage exists.
 5. A field change order cannot create another job.
 6. Replays return the receipt only.
 7. Activity and export retain the quote revision, signed-copy hash and application actor and time.
 
-**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`
-**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for existing invoices, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
+**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`, `tests/api/progress-change.test.mjs`
+**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for job-wide invoices, existing final stages, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
 
 #### QUOTE-018 — Change-order reconciliation and authority
 
@@ -964,12 +964,12 @@ Core · target · **partial** · From QUOTE-006 · Cites BASE-ROLE-001
 **Requirement.** Change-order reconciliation and authority supports the service business with the outcomes below. The [operating rules](docs/service-work-rules.md#quote-006-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
-1. Existing invoices, recurring billing, discounts, deposits, mismatched frozen tax or a combined rounding difference refuse for explicit desk reconciliation; they are named engineering gaps, never silently repriced.
+1. Jobs with progress invoices use the owner's explicit PAY-014 review before a final stage exists. Job-wide invoices, final stages, recurring billing, discounts, deposits, mismatched frozen tax or a combined rounding difference refuse for separate desk reconciliation.
 2. Field drafts without the explicit change-order flag retain the ordinary new-job path.
 3. Only a signed-in Owner without branch limits explicitly applies the change order under RL-29; scoped or non-owner sessions and unsigned or desk-unapproved changes refuse, and signing alone never amends a job.
 
-**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`
-**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for existing invoices, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
+**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`, `tests/api/progress-change.test.mjs`
+**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for job-wide invoices, existing final stages, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
 
 #### QUOTE-007 — Discounts on quotes and invoices
 
@@ -2085,26 +2085,28 @@ Core · target · **partial** · From PAY-001 · Cites BASE-ROLE-001
 1. Existing invoice preparers explicitly name each stage and enter its priced lines for an accepted quoted job.
 2. Every stage is a distinct draft under the existing exact-revision human approval, PO, terms, tax and correction controls.
 3. Earlier stages require approval before the next stage; names are unique within the job.
-4. The first stage freezes the accepted gross contract cap.
+4. The first stage freezes the accepted gross contract cap until a PAY-014 review applies a signed change.
 5. Drafts and corrections reserve their current gross amounts within that cap, and a final stage requires a completed job and exactly the remaining amount including tax.
 6. Only a final stage export finishes invoicing the completed job.
 7. No percentage, material, expense, discount allocation or charge is inferred; the preparer reconciles the explicit stage lines, including agreed discounts, against the accepted scope.
 8. Job-held deposits attach only to the final stage.
 
 **Evidence.** `src/glove/statements.ts`, `src/glove/unbilled-reminders.ts`, `src/glove/commands/invoices.ts`, `tests/api/flows.test.mjs`, `tests/api/email.test.mjs`, `tests/browser/invoice-batch.spec.ts`
-**Gap.** External invoice delivery on reconnect remains unbuilt; its preparatory reconnect action creates a draft only. Customer-facing payment links remain engineering work under PAY-002 and RL-106. Progress invoices use explicitly priced stages within the frozen accepted gross cap; changed scope requires reviewed reconciliation before later stages. RL-105 resolves the separate field grant and offline approved-invoice custody policy hold.
+**Gap.** External invoice delivery on reconnect remains unbuilt; its preparatory reconnect action creates a draft only. Customer-facing payment links remain engineering work under PAY-002 and RL-106. Progress invoices use explicitly priced stages. PAY-014 records the reviewed cap for a signed scope change. RL-105 resolves the separate field grant and offline approved-invoice custody policy hold.
 
 #### PAY-014 — Progress-invoice changed-scope reconciliation
 
-Core · target · **partial** · From PAY-001 · Cites BASE-ROLE-001
+Core · target · **done** · From PAY-001 · Cites BASE-ROLE-001
 
 **Requirement.** Progress-invoice changed-scope reconciliation supports the service business with the outcomes below. The [operating rules](docs/service-work-rules.md#pay-001-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
-1. Changed progress-invoice scope is reconciled explicitly before further stages; no automatic allocation silently reprices the accepted work.
+1. A signed field change order leaves staged invoices and the gross contract amount unchanged until the signed-in unscoped Owner approves a review showing the signed change, reserved stage amounts, revised gross contract and revised remaining amount.
+2. Preparing another stage waits for review. Applying the current review amends the cap once, preserves all existing invoice stages and their approvals, and leaves later stage pricing and approval explicit.
+3. A completed staged job reopens for the added work on application. The final stage requires completion and exactly the revised remaining amount including tax.
 
-**Evidence.** `src/glove/statements.ts`, `src/glove/unbilled-reminders.ts`, `src/glove/commands/invoices.ts`, `tests/api/flows.test.mjs`, `tests/api/email.test.mjs`, `tests/browser/invoice-batch.spec.ts`
-**Gap.** External invoice delivery on reconnect remains unbuilt; its preparatory reconnect action creates a draft only. Customer-facing payment links remain engineering work under PAY-002 and RL-106. Progress invoices use explicitly priced stages within the frozen accepted gross cap; changed scope requires reviewed reconciliation before later stages. RL-105 resolves the separate field grant and offline approved-invoice custody policy hold.
+**Evidence.** `tests/api/progress-change.test.mjs` (customer signing, role and stale review refusals, concurrent replay, preserved stages and exports, and the exact revised final remainder); `tests/browser/invoice-batch.spec.ts` (owner review at 1440 and 390, with the revised amount retained after reload)
+**Gap.** None.
 
 #### PAY-015 — Field invoice draft permission
 

@@ -563,7 +563,7 @@ The signed-in unscoped owner explicitly invokes `fieldQuote.apply` with the curr
 
 The current revision needs its desk price approval, winning customer acceptance and frozen QUOTE-002 signature, disclosure and signed-copy evidence.
 
-The selected lines append once to the same open source job, with their applicable checklists and forms; its ordinary completion and invoice preparation carry those lines while invoice approval remains separate.
+The selected lines append once to the same source job with their applicable checklists and forms. The job must be open, or the owner must reopen it for the added work by applying a PAY-014 review before a final stage exists. Job completion and invoice approval remain separate.
 
 A field change order cannot create another job.
 
@@ -571,7 +571,7 @@ Replays return the receipt only.
 
 Activity and export retain the quote revision, signed-copy hash and application actor and time.
 
-Existing invoices, recurring billing, discounts, deposits, mismatched frozen tax or a combined rounding difference refuse for explicit desk reconciliation; they are named engineering gaps, never silently repriced.
+Jobs with progress invoices use the explicit PAY-014 review. Job-wide invoices, final stages, recurring billing, discounts, deposits, mismatched frozen tax or a combined rounding difference refuse for separate desk reconciliation.
 
 Field drafts without the explicit change-order flag retain the ordinary new-job path.
 
@@ -1267,7 +1267,7 @@ Every stage is a distinct draft under the existing exact-revision human approval
 
 Earlier stages require approval before the next stage; names are unique within the job.
 
-The first stage freezes the accepted gross contract cap.
+The first stage freezes the accepted gross contract cap until the owner applies a signed change order through Progress invoices.
 
 Drafts and corrections reserve their current gross amounts within that cap, and a final stage requires a completed job and exactly the remaining amount including tax.
 
@@ -1277,7 +1277,7 @@ No percentage, material, expense, discount allocation or charge is inferred; the
 
 Job-held deposits attach only to the final stage.
 
-Changed scope and automatic allocations remain separate unfinished work.
+Customer signing holds the change for the owner's explicit review before another stage can be prepared. The review shows the signed change, reserved stage amounts, revised gross contract and revised remaining amount including tax. The command checks the current quote, job and amounts before updating the cap once. Existing invoice stages retain their amounts, approvals and exports. A completed job reopens for the added work when this review is applied. Enter all later stage lines explicitly under the revised cap.
 
 a signed-in Owner without branch limits explicitly allows or withdraws invoice preparation and approved invoice presentation for one active technician linked to their current sign-in.
 

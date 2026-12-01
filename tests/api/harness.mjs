@@ -333,6 +333,27 @@ export async function acceptedQuote(h, b, title = 'Split system service') {
 
 export const id = () => randomUUID()
 
+/** A desk-approved field addition signed through the customer's private quote door. */
+export async function signedFieldChange(h, b, visit) {
+  await h.command('fieldQuote.configure', { technicianId: b.priya.id, version: b.priya.version, enabled: true, minPercent: 100, maxPercent: 100 })
+  const draft = await b.priyaPerson.run('fieldQuote.draft', {
+    visitId: visit.id, title: 'Additional split system service', changeOrder: true,
+    options: [{ name: 'Additional service', lines: [{ serviceId: b.service.id, quantity: '1' }] }],
+  })
+  const approved = await h.command('quote.approve', { quoteId: draft.id, version: draft.version, revision: 1 })
+  await h.command('quote.consent', { version: (await h.state()).business[0].version, text: 'I consent to sign the selected work electronically for this installation test.', accept: true })
+  const link = await h.command('quote.link', { quoteId: draft.id, version: approved.version })
+  const post = body => h.request('/api/glove/public/quote', { as: '', method: 'POST', headers: { authorization: `Bearer ${link.token}` }, body })
+  const choice = { optionId: 'option-1', addOnIds: [] }
+  const response = await post({ action: 'choose', choice })
+  assert.equal(response.status, 200)
+  const selection = await response.json()
+  const signed = await post({ action: 'approve', name: 'Mei Lin', capacity: 'Owner', choice, documentHash: selection.documentHash, selectionHash: selection.selection.hash, consent: { version: selection.disclosure.version, hash: selection.disclosure.hash, affirmed: true }, signature: { kind: 'typed', text: 'Mei Lin' } })
+  assert.equal(signed.status, 200)
+  assert.equal((await signed.json()).decision, 'accepted')
+  return (await h.state()).quotes.find(q => q.id === draft.id)
+}
+
 /** A job booked for Priya, arrived, its required checklist done and completed without a signature. */
 export async function completedJob(h, b, date = '2026-10-20') {
   const quote = await acceptedQuote(h, b, `Service ${date}`)

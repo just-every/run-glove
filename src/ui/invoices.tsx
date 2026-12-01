@@ -84,7 +84,7 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
   const customer = byId(s.customers, invoice.customerId), [po, setPo] = useState(invoice.poNumber ?? '')
   return <section className="panel" aria-labelledby="invoice-title">
     {invoice.recurring && <p role="status">{invoice.status === 'draft' ? 'Proposed — not approved, not sent' : 'Recurring invoice'}{invoice.recurring.periodStart ? ` · ${invoice.recurring.periodStart} to ${invoice.recurring.periodEnd} · proposed issue ${invoice.recurring.proposedIssuedOn}` : ` · billing date ${invoice.recurring.dueDate}`}</p>}
-    {invoice.progress && <p>Stage {invoice.progress.sequence} · {invoice.progress.name}{invoice.progress.final ? ' · final' : ''} · contract {money(invoice.progress.sourceTotal)}</p>}
+    {invoice.progress && <p>Stage {invoice.progress.sequence} · {invoice.progress.name}{invoice.progress.final ? ' · final' : ''} · contract at preparation {money(invoice.progress.sourceTotal)}</p>}
     <h2 id="invoice-title">{invoice.number} · {byId(s.customers, invoice.customerId)?.name}</h2>
     {invoice.dates?.approvedAfterPeriodEnd && <p>Approved after period end on {invoice.dates.approvedOn}; payment terms start on that approval date.</p>}
     <p className="muted">Job {invoice.importedJobIds?.length ? invoice.importedJobIds.map((id: string) => byId(s.jobs, id)?.number).join(', ') : byId(s.jobs, invoice.jobId)?.number} · revision {rev.n} prepared by {rev.preparedBy.name} ({roleName(rev.preparedBy.role, s.roles)}){rev.approval ? ` · approved by ${rev.approval.name}` : ''}</p>

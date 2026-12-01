@@ -5,6 +5,7 @@ import { canonicalJson } from '../modules/import-kit/src/d1/index'
 import { formsFor } from './forms'
 import { quotes } from './commands/quotes'
 import { visibleCosts } from './view'
+import { progressChangeReview } from './progress-invoices'
 import type { Handler } from './commands/types'
 
 /** Price access is an explicit, current-person grant, separate from the offline day. */
@@ -36,13 +37,18 @@ export const fieldQuotes: Handler = async (c, type, p, db) => {
     if (quote.fieldQuote?.kind !== 'changeOrder') fail('FIELD_QUOTE', 'Choose an explicitly drafted field change order.', null, 409)
     const job = find(c.s, 'jobs', quote.fieldQuote.jobId)
     expectVersion(job, p.jobVersion)
-    if (job.kind === 'assessment' || job.status !== 'open' || job.erasedAt) fail('JOB_STATE', 'Apply a change order to its open source job.', null, 409)
+    const stages = c.s.invoices.filter(i => i.jobId === job.id)
+    const staged = stages.length > 0 && stages.every(i => i.progress)
+    const reopening = staged && job.status === 'completed'
+    if (job.kind === 'assessment' || (job.status !== 'open' && !reopening)) fail('JOB_STATE', 'Apply a change order to its open source job or a completed job with unfinished progress invoicing.', null, 409)
     if (quote.jobId || (job.changeOrders ?? []).some((x: Row) => x.quoteId === quote.id)) fail('DUPLICATE', 'This field quote has already been applied.', null, 409)
     if (quote.customerId !== job.customerId || quote.siteId !== job.siteId) fail('FIELD_QUOTE', 'The field quote must retain its source customer and site.', null, 409)
     const rev = quote.revisions.at(-1), accepted = quote.acceptance
     if (quote.status !== 'accepted' || !rev?.approval || accepted?.revision !== rev.n) fail('NOT_ACCEPTED', 'The current desk-approved revision must be accepted first.', null, 409)
     if (!accepted.signing?.signedCopy || !accepted.signing?.consent) fail('CONSENT_GATE', 'A field change order requires the frozen QUOTE-002 signature and consent evidence.', null, 409)
-    if (c.s.invoices.some(i => i.jobId === job.id)) fail('INVOICE_STATE', 'An existing invoice needs an explicit desk revision; no invoice is silently changed.', null, 409)
+    if (stages.length && !staged) fail('INVOICE_STATE', 'An existing job-wide invoice needs an explicit desk revision.', null, 409)
+    if (stages.some(i => i.progress.final)) fail('PROGRESS_FINAL', 'A final stage already exists. Review the final invoice before changing scope.', null, 409)
+    if (staged && !p.progressReview) fail('PROGRESS_REVIEW', 'Review the revised contract and remaining amount in Progress invoices before applying this change.', null, 409)
     if (job.series || job.discount || accepted.discount || rev.deposit) fail('FIELD_QUOTE_REVIEW', 'Recurring billing, discounts and deposits need separate desk reconciliation before application.', null, 409)
     const added: Line[] = accepted.lines
     if (!Array.isArray(added) || !added.length) fail('INPUT', 'The accepted change order has no lines.', null, 400)
@@ -52,15 +58,21 @@ export const fieldQuotes: Handler = async (c, type, p, db) => {
     const extraTotals = priceTax(c.s, job, added, c.now, job.totals?.taxContext)
     if (canonicalJson(extraTotals) !== canonicalJson(accepted.totals)) fail('TAX_REVIEW', 'The accepted change and source job tax must agree before application.', null, 409)
     if (cents(totals.total, 'amended total') !== cents(job.totals.total, 'original total') + cents(accepted.totals.total, 'accepted change')) fail('TAX_REVIEW', 'Combined tax rounding needs desk reconciliation before application.', null, 409)
+    const review = staged ? progressChangeReview(job, stages, accepted.totals.total) : null
+    if (review && (review.revisedTotal !== totals.total || canonicalJson(p.progressReview) !== canonicalJson(review))) fail('PROGRESS_REVIEW', 'The contract or stage amounts changed. Review the current amounts before applying this change.', null, 409)
+    const progressReview = review && { ...review, jobVersion: job.version + 1 }
     const serviceIds = added.map(l => l.serviceId).filter(Boolean) as string[]
     const existingForms = new Set((job.forms ?? []).map((f: Row) => `${f.formId}:${f.equipmentId}`))
     const forms = formsFor(c.s, serviceIds, job.equipmentIds ?? []).filter(f => !existingForms.has(`${f.formId}:${f.equipmentId}`))
     const checklist = serviceIds.flatMap(id => c.s.services.find(s => s.id === id)?.checklist ?? []).map(item => ({ id: newId(), ...item }))
-    const change = { quoteId: quote.id, revision: rev.n, signatureHash: accepted.signing.signedCopy.sha256, by: c.actor.id, at: c.now }
-    const amended = bump(c.s, 'jobs', job, { lines: combined, totals, checklist: [...job.checklist, ...checklist], forms: [...(job.forms ?? []), ...forms], changeOrders: [...(job.changeOrders ?? []), change] })
+    const change = { quoteId: quote.id, revision: rev.n, signatureHash: accepted.signing.signedCopy.sha256, by: c.actor.id, at: c.now, ...(progressReview ? { progressReview } : {}) }
+    const amended = bump(c.s, 'jobs', job, {
+      lines: combined, totals, checklist: [...job.checklist, ...checklist], forms: [...(job.forms ?? []), ...forms],
+      ...(reopening ? { status: 'open', completedAt: null } : {}), changeOrders: [...(job.changeOrders ?? []), change],
+    })
     bump(c.s, 'quotes', quote, { jobId: job.id })
-    event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'fieldQuote.applied', summary: `${quote.number} signed change order applied to ${job.number}; invoice approval remains separate`, data: change })
-    return { id: amended.id, version: amended.version, quoteId: quote.id }
+    event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'fieldQuote.applied', summary: `${quote.number} signed change order applied to ${job.number}${reopening ? ' and reopened the job for the added work' : ''}; invoice approval remains separate`, data: change })
+    return { id: amended.id, version: amended.version, quoteId: quote.id, ...(review ? { progressReview: review } : {}) }
   }
   if (type === 'fieldQuote.configure') {
     if (c.actor.role !== 'owner' || c.actor.branch || c.actor.token) fail('FORBIDDEN', 'Only the signed-in unscoped owner enables field pricing.', null, 403)

@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { action } from './desk-fixture'
 // @ts-expect-error Production HTTP Worker/native sessions/D1 fixture.
-import { installation, business, completedJob } from '../api/harness.mjs'
+import { acceptedQuote, installation, business, completedJob, signedFieldChange } from '../api/harness.mjs'
 const origin = process.env.GLOVE_BASE_URL || 'http://127.0.0.1:8787'
 test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 })
 async function screen(page: Page, width: number, name: string, anchor: Locator) {
@@ -101,6 +101,46 @@ async function ownerEntry(page: Page) {
     await finishHarnessSetup(page)
   }
 }
+
+test('PAY-014 owner reviews a signed change against existing progress invoices at 1440 and 390', async ({ browser }) => {
+  for (const width of [1440, 390]) {
+    const h = await installation(), context = await browser.newContext({ viewport: { width, height: 1050 } }), page = await context.newPage()
+    try {
+      const b = await business(h, { currency: 'USD', timezone: 'UTC' })
+      const quote = await acceptedQuote(h, b)
+      const job = await h.command('job.create', { quoteId: quote.id })
+      const visit = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-10-20', start: '09:00', end: '10:00' })
+      const draft = await b.office.run('invoice.prepare', { jobId: job.id, progress: { name: 'Rough in', final: false }, lines: [{ description: 'Installation rough in', quantity: '1', unitPrice: '60.00', tax: 'FREE' }] })
+      const first = await b.office.run('invoice.approve', { invoiceId: draft.id, version: draft.version, revision: 1 })
+      const change = await signedFieldChange(h, b, visit)
+      await ownerEntry(page)
+      await harnessRoute(page, `${origin}/api/glove/**`, async route => {
+        const req = route.request(), url = new URL(req.url())
+        const response = await h.request(url.pathname + url.search, { method: req.method(), ...(req.postData() ? { body: JSON.parse(req.postData()!) } : {}) })
+        await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+      })
+      await gotoHarness(page, `${origin}/app#invoices`)
+      const form = page.getByRole('form', { name: 'Prepare progress invoice' })
+      await form.getByLabel('Progress job', { exact: true }).selectOption(job.id)
+      await expect(form).toContainText('Contract $189.00 · Remaining $129.00')
+      await expect(form.getByRole('button', { name: 'Prepare stage draft' })).toHaveCount(0)
+      const review = page.getByRole('region', { name: `Review signed change order ${change.number}` })
+      await expect(review).toContainText('Signed change $189.00 · Stages reserved $60.00')
+      await expect(review).toContainText('Revised contract $378.00 · Revised remaining $318.00')
+      await screen(page, width, 'progress-change-review', review)
+      await action(page, review.getByRole('button', { name: 'Approve and apply change order' }))
+      await expect(review).toHaveCount(0)
+      await expect(form).toContainText('Contract $378.00 · Remaining $318.00')
+      await expect(form.getByLabel('Progress invoice stages')).toContainText(`${first.number} · Rough in · $60.00 · approved`)
+      await expect(form.getByRole('button', { name: 'Prepare stage draft' })).toBeVisible()
+      expect((await h.state()).invoices).toEqual([first])
+      await reloadHarness(page)
+      await form.getByLabel('Progress job', { exact: true }).selectOption(job.id)
+      await expect(form).toContainText('Contract $378.00 · Remaining $318.00')
+      await expect(review).toHaveCount(0)
+    } finally { await unrouteHarness(page); await closeHarnessContext(context); await h.close() }
+  }
+})
 
 test('PAY-001, PAY-010, PAY-011, PAY-012, PAY-013, PAY-014, PAY-015, PAY-016 office stages a long job, sees the remaining contract amount and approves the exact final invoice at 1440 and 390', async ({ browser }) => {
   for (const width of [1440, 390]) {
