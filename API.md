@@ -631,6 +631,7 @@ The shared MCP and company-policy door is documented in
 preconditions, and service `version` for item preconditions. The registry covers
 internal price-book work and `glove.quotes.prepare`. The quote tool requires
 `quotes:write`, `enquiryId`, `title`, and the desk's `lines`, `options` or `templateId`.
+Use `siteId` to choose one of the request customer's sites.
 Send an `idempotency_key` and use the request's version as `expected_revision`
 when drafting from a previously read request. The tool returns the draft ID,
 revision, currency and priced options and add-ons. The desk uses its existing

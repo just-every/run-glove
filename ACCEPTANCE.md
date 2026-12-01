@@ -3834,8 +3834,8 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-002, BASE
 2. Quote, dispatch, invoice and maintenance fixtures yield the same Glove revision and business outcome through their UI action and tool.
 3. The existing embedded front-office, collection, quote, callback and brief workflows identify their calls by these registry jobs.
 
-**Evidence.** `src/glove/agent-door/quotes.ts`, `agent-surface.json`, `tests/agent-native-quotes.mjs`
-**Gap.** A scoped coordinator drafts a quote from a request under company policy. Native parity checks cover line totals, sales tax and one replay-safe draft awaiting price approval. Full Core discovery, dispatch, invoice and maintenance parity, and the embedded workflow mappings remain open.
+**Evidence.** `src/glove/agent-door/quotes.ts`, `agent-surface.json`, `tests/agent-native-quotes.mjs`, `tests/api/agent-quotes.test.mjs`
+**Gap.** A scoped coordinator drafts a quote from a request under company policy. Native parity checks cover line totals, sales tax and one replay-safe draft awaiting price approval. Remaining coverage includes full Core discovery, field quotes and change orders, dispatch, invoice and maintenance parity, and the embedded workflow mappings.
 
 #### SURFACE-002 — The linked service-work resources
 

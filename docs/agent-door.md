@@ -47,6 +47,7 @@ person completes that native housekeeping before retrying the price-book work.
 Quote preparation requires `quotes:write` and the sponsor's current `quote.draft`
 permission for the request's branch. Pass the request's `enquiryId`, a `title`,
 the same `lines`, `options` or `templateId` the desk uses, and an `idempotency_key`.
+Pass `siteId` to choose a site for a request that needs one.
 `expected_revision` checks the request's version. Native pricing applies the
 company's tax settings and discount rules. The result includes the draft ID,
 revision and totals per option and add-on. The desk can open the draft and
@@ -100,6 +101,11 @@ the door audit. The contained native journey reads back the person's actual
 Pause, replay, changed-argument and stale-revision refusals, measured bulk effects
 and separate agent/sponsor activity. Browser proof opens the real `/agents`
 page at 1440 and 390; captures remain outside product source.
+
+The native quote journey compares line totals and tax with the desk command
+and replays the tool call to check that one draft awaits price approval. The API
+test exercises scoped access, company-policy denial and approval, and replay
+after native customer erasure.
 
 The same journey awaits `tests/agent-native-pause.mjs` once. Through the signed-in
 Owner's person doors it sets native Pause, shared local Pause and both controls,

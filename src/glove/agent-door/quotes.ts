@@ -4,7 +4,7 @@ import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { allow, authority } from '../access'
 import { branchState, inBranch } from '../branch-access'
 import { quotes } from '../commands/quotes'
-import { collections, find, Problem, type Context, type Row } from '../model'
+import { collections, fail, find, Problem, type Context, type Row } from '../model'
 import { refuseUndoing } from '../movein/kit'
 import { commit, load, prepareCommit, saved } from '../storage'
 import { nativeActor } from './native'
@@ -13,15 +13,16 @@ export const quoteToolName = 'glove.quotes.prepare'
 const command = 'quote.draft'
 const string = { type: 'string', minLength: 1 }
 const text = (maxLength: number) => ({ ...string, maxLength })
+const optionalText = (maxLength: number) => ({ type: 'string', maxLength })
 const object = (properties: JsonSchemaObject['properties'], required: string[]): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
 const list = (items: JsonSchemaObject, maxItems: number) => ({ type: 'array', items, minItems: 1, maxItems })
 const line = object({ description: text(500), quantity: text(11), unitPrice: text(17), serviceId: string, tax: { type: 'string', enum: ['TAXABLE', 'FREE', 'GST'] } }, ['description', 'quantity', 'unitPrice'])
 const discount = object({ kind: { type: 'string', enum: ['percent', 'amount'] }, value: text(16), reason: text(100) }, ['kind', 'value', 'reason'])
 const input = object({
-  enquiryId: string, title: text(200), lines: list(line, 100), discount,
-  options: list(object({ name: text(100), lines: list(line, 100), discount }, ['lines']), 5),
-  addOns: list(object({ name: text(100), lines: list(line, 100) }, ['name', 'lines']), 10),
-  templateId: string, notes: text(4000), terms: text(4000), validUntil: text(10),
+  enquiryId: string, siteId: string, title: text(200), lines: list(line, 100), discount,
+  options: list(object({ name: optionalText(100), lines: list(line, 100), discount }, ['lines']), 5),
+  addOns: { type: 'array', items: object({ name: text(100), lines: list(line, 100) }, ['name', 'lines']), maxItems: 10 },
+  templateId: string, notes: optionalText(4000), terms: optionalText(4000), validUntil: text(10),
 }, ['enquiryId', 'title'])
 
 const pricedOption = object({ id: string, lineTotals: { type: 'array', items: string }, subtotal: string, tax: string, total: string }, ['id', 'lineTotals', 'subtotal', 'tax', 'total'])
@@ -48,6 +49,8 @@ async function requestSnapshot(env: Bindings, args: Record<string, unknown>, ctx
     const before = await load(env.DB), scoped = branchState(before, actor)
     const request = find(scoped, 'enquiries', args.enquiryId)
     find(scoped, 'customers', request.customerId)
+    const site = find(scoped, 'sites', args.siteId ?? request.siteId)
+    if (site.customerId !== request.customerId) fail('SITE', 'That site belongs to another customer.')
     return { actor, before, request }
   } catch (cause) { refuseNative(cause) }
 }
@@ -95,9 +98,12 @@ export function prepareQuoteTool(env: Bindings): ToolDefinition {
     async summary(_args, ctx) {
       const proposal = proposals.get(ctx.operationId)
       if (!proposal) throw new ToolRefusal('revision_conflict')
-      const draft = pricedDraft(proposal.quote)
-      const options = [...proposal.quote.revisions[0].options, ...proposal.quote.revisions[0].addOns] as Row[]
-      return { items: [proposal.quote.title, ...options.map(option => `${option.name || 'Quote'} (${draft.currency} ${option.totals.total})`)] }
+      const revision = proposal.quote.revisions[0], currency = revision.totals.currency ?? 'AUD'
+      const options = [...revision.options, ...revision.addOns] as Row[]
+      return { items: [proposal.quote.title, ...options.flatMap(option => [
+        `${option.name || 'Quote'} (${currency} ${option.totals.total}, tax ${option.totals.gst})`,
+        ...option.lines.map((line: Row) => `${line.description} · ${line.quantity} × ${line.unitPrice} = ${line.total}`),
+      ])] }
     },
     async run(_args, ctx) {
       const proposal = proposals.get(ctx.operationId)

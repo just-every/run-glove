@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "859b0f0b4d1258a55c018ffda1cbed9d84c20b9bd61e65d4fc634b8d1b8e74b7",
+      "sha256": "68edb510d028b89c5ce40e971357c3a4e5e84a60c959d6ccdddc854d8cdee9a8",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "9fdc00418368b7991a401db3fb972374ddfe322ec8b819df1a9c233650a6c0bc",
+      "sha256": "97375bf6e5711b719dab2329dfd7b58d2bc19130010bf21bc6982e14ec26ed35",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0b6bd5a1f283047b3b5ce102dceafbc4378e486e1010341d2627a5130b41ab91",
+      "sha256": "efa0038ff1e443a4c026beb8879082b940a4c27bcee6d635c21d577657412635",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "db0a54c3236d25e7d6fa466bd02ca1e4a85a75cbbd3d14f75a00a27e72f5ecdf",
+      "sha256": "9e8de923de71735dd94d49fad2a4295b9bf00e9bbe48be3a39170524576f12be",
       "executable": false
     },
     "docs/agents.md": {
@@ -320,7 +320,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3f9a08faca16cec0fe0fbf8e1ab5bc1b538f0490799c779e045e04f653ad88a6",
+      "sha256": "46b4b3a8206bfc32d73765427c084a8c93b65de54aaa95109fc84033ad3c0e14",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1876,7 +1876,7 @@
       "executable": false
     },
     "src/glove/agent-door/quotes.ts": {
-      "sha256": "097b8307df175678fab354f2026526530f6cf8c515a729e749c6c90a6bb492b8",
+      "sha256": "c2efc2d57da0b9d704eae96588a3015011e994e930e0ba985c1314059690fc5c",
       "executable": false
     },
     "src/glove/agent-door/tools.ts": {
@@ -1908,7 +1908,7 @@
       "executable": false
     },
     "src/glove/background.ts": {
-      "sha256": "461af57899c175bf2ad084d0fd9235cd9c2953e377f283e447cac48bb881c1b5",
+      "sha256": "8cb7fc6760d8328c3e006e6a9713bb186e654c865689162b75a5f6a6ad62e3e4",
       "executable": false
     },
     "src/glove/balances.ts": {
@@ -5628,11 +5628,15 @@
       "executable": false
     },
     "tests/agent-native-quotes.mjs": {
-      "sha256": "1c95b64d047e04c511bbe48850574ef66b8330ecd09f49da5af85eb5fc1bf7ce",
+      "sha256": "8bc74e5b65ee25d7647574d3c40f2d46acc7432149da0d112fc65282f7b3f67f",
       "executable": false
     },
     "tests/agent-quote-fixtures.mjs": {
-      "sha256": "c538a8f98a48e88f60149c7a97c5b54ceeb6d6d796d1b16a421fb3bc20db7367",
+      "sha256": "fc8b086c3e4081d973cc988eab18a613db25b6c174206013ddb05a817fe7e50a",
+      "executable": false
+    },
+    "tests/api/agent-quotes.test.mjs": {
+      "sha256": "970454e95f0936fd50e68c62a8a83587d61da190eafd4344d63f19f904e2fd27",
       "executable": false
     },
     "tests/api/agreements.test.mjs": {
@@ -5768,7 +5772,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "1989c2356f265bb550218e981681e0fcf89f72a5cf53caa6f010195f230b9d08",
+      "sha256": "f53e48627de9d93413e86fb2b17da5c4c075cfe843b62ba41c4e70b2f0aee944",
       "executable": false
     },
     "tests/api/installment-ledger.mjs": {
@@ -6008,7 +6012,7 @@
       "executable": false
     },
     "tests/api/worker.ts": {
-      "sha256": "7421cd46b51d137e29666720bd0d23b23acbaf80f24d018b276f690d11c82fb7",
+      "sha256": "5097c60b2f845c75b87b03546ae8690134ce9e3c02fe693fd437f63fe75006e7",
       "executable": false
     },
     "tests/api/xero.test.mjs": {

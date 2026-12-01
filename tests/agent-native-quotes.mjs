@@ -10,7 +10,7 @@ export async function quoteParity({ request, origin, cookie, tool }) {
   }
   const state = () => get('/api/glove/state')
   const desk = await quoteRequest(command, 'Desk quote customer')
-  const agent = await quoteRequest(command, 'Agent quote customer')
+  const agent = await quoteRequest(command, 'Agent quote customer', { linkSite: false })
   const { services } = await state()
   const filter = services.find(row => row.code === 'FILTER')
   const payload = { title: 'Replace air filter', lines: [
@@ -18,7 +18,7 @@ export async function quoteParity({ request, origin, cookie, tool }) {
     { description: 'Intake inspection', quantity: '2', unitPrice: '13.05', tax: 'FREE' },
   ] }
   const deskDraft = await command('quote.draft', { enquiryId: desk.enquiry.id, ...payload })
-  const args = { ...payload, enquiryId: agent.enquiry.id, expected_revision: agent.enquiry.version, idempotency_key: crypto.randomUUID() }
+  const args = { ...payload, enquiryId: agent.enquiry.id, siteId: agent.site.id, expected_revision: agent.enquiry.version, idempotency_key: crypto.randomUUID() }
   const first = await tool('glove.quotes.prepare', args)
   assert.equal(first.result?.isError, false)
   assert.deepEqual(first.decision.classes.map(({ class: cls, facts }) => [cls, facts]), [['standard', { measure: 1 }]])
@@ -48,5 +48,4 @@ export async function quoteParity({ request, origin, cookie, tool }) {
   const drafted = events.filter(event => event.subjectId === saved.id && event.kind === 'quote.drafted')
   assert.equal(drafted.length, 1)
   assert.equal(drafted[0].actorRole, 'agent')
-
 }

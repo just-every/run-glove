@@ -354,6 +354,12 @@
       "name": "0061_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0062_agent_quote_custody.sql",
+      "sha256": "f47c65daca3bc141f624fca7ab0ce6a6f017cc6942ac4f89d7ec7a6c4b0862c0",
+      "sql": "-- Customer erasure removes requests in the same transaction that tombstones\n-- existing agent decisions. Abort any late admission that already resolved\n-- a removed request, so it cannot claim a key or retain approval arguments.\nCREATE TRIGGER glove_agent_quote_live_request BEFORE INSERT ON agent_door_audit\nWHEN json_extract(NEW.row,'$.tool')='glove.quotes.prepare'\n AND json_extract(NEW.row,'$.resource.kind')='enquiry'\n AND json_extract(NEW.row,'$.tombstone') IS NULL\n AND NOT EXISTS (\n   SELECT 1 FROM glove_records request JOIN glove_records customer\n     ON customer.kind='customers' AND customer.id=json_extract(request.data,'$.customerId')\n   WHERE request.kind='enquiries' AND request.id=json_extract(NEW.row,'$.resource.id')\n     AND json_extract(customer.data,'$.erasedAt') IS NULL\n )\nBEGIN\n  SELECT RAISE(ABORT,'agent_quote_request_unavailable');\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

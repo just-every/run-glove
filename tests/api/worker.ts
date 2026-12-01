@@ -1,5 +1,6 @@
 export { MailRejections } from '../../src/glove/mail-rejections'
 import { runBackground } from '../../src/glove/background'
+import { gloveAgentResponse } from '../../src/glove/agent-door'
 import { gloveResponse } from '../../src/glove/api'
 import { authResponse } from '../../src/auth.server'
 import { scheduled as morningScheduled } from '../../src/glove/morning-email'
@@ -54,7 +55,7 @@ export default {
     const headers = new Headers(request.headers)
     headers.set('host', new URL(request.url).host)
     request = new Request(request, { headers })
-    return (await gloveResponse(request, env)) ?? (await authResponse(request, env)) ?? new Response('Not found', { status: 404 })
+    return (await gloveAgentResponse(request, env)) ?? (await gloveResponse(request, env)) ?? (await authResponse(request, env)) ?? new Response('Not found', { status: 404 })
   },
   scheduled(controller: { scheduledTime: number }, env: any, execution: { waitUntil(p: Promise<unknown>): void }) {
     morningScheduled(controller, env, execution)

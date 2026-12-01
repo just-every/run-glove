@@ -10,11 +10,11 @@ export function deskCommands({ request, origin, cookie }) {
   }
 }
 
-export async function quoteRequest(command, name) {
+export async function quoteRequest(command, name, { linkSite = true } = {}) {
   const customer = await command('customer.save', { name })
   const site = await command('site.save', { customerId: customer.id, address: '17 Workshop Lane, Austin TX 78704', zip: '78704' })
-  const enquiry = await command('enquiry.create', { customerId: customer.id, siteId: site.id, description: 'Replace the air filter and inspect the intake' })
-  return { customer, enquiry }
+  const enquiry = await command('enquiry.create', { customerId: customer.id, ...(linkSite ? { siteId: site.id } : {}), description: 'Replace the air filter and inspect the intake' })
+  return { customer, site, enquiry }
 }
 
 export default async function prepare(context) {
