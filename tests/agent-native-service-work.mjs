@@ -124,6 +124,11 @@ export async function serviceWorkJourney({ request, origin, cookie }) {
   assert.equal((await mcp('resources/read', { uri: start }, { Cookie: cookie })).status, 401)
   assert.equal((await mcp('resources/read', { uri: start }, { Origin: 'https://outside.example' })).status, 401)
   assert.equal((await mcp('tools/call', { name: 'glove.pricebook.read', arguments: {} })).body.error.data.code, 'insufficient_scope')
+  const customerLink = await desk('quote.link', { quoteId: accepted.id, version: accepted.version })
+  assert.equal(typeof customerLink.token, 'string')
+  const customerBearer = { Authorization: `Bearer ${customerLink.token}` }
+  assert.equal((await mcp('resources/read', { uri: start }, { ...customerBearer, Cookie: '' })).status, 401)
+  assert.equal((await mcp('resources/read', { uri: start }, customerBearer)).status, 401)
 
   await desk('branch.limit', { operatorId: agent.id, branchId: 'main' })
   assert.deepEqual(await unavailable(start), missing)

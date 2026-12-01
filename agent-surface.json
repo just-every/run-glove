@@ -272,7 +272,11 @@
   ],
   "verification": {
     "owner": {
-      "initializer": "tests/initialize-agent-owner.mjs"
+      "initializer": "tests/initialize-agent-owner.mjs",
+      "bindings": {
+        "MAIL_FROM": "email",
+        "MAIL_API_KEY": "sessionSecret"
+      }
     },
     "sponsors": [
       { "label": "owner" },

@@ -94,12 +94,10 @@ present. No native approval or reversal is fabricated by an adapter.
 
 ## Remaining coordinator work
 
-This is a partial adoption, not the full coordinator surface. Customer, request,
-quote, job, dispatch, field evidence, invoice, payment, agreement, conversation,
-privacy, payroll and provider-bearing work remains outside this registry. The
-existing native doors keep their own authority; their existence is not MCP
-support. The ct surface's broader tool names, classes, resource graph and seeded
-service-week journey are not claimed here.
+The coordinator's broader tool registry, resource graph and service-week journey
+remain targets in the contract. Customer, request, quote, job, dispatch, field
+evidence, invoice, payment, agreement, conversation, privacy, payroll and
+provider actions continue through their existing native doors.
 
 Base's adoption contract requires a client-custody mapping and an agreed
 redaction and atomic erasure fence before retaining client-bearing arguments,

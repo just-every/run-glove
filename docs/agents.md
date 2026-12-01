@@ -20,4 +20,4 @@ Under **More → Activity**, **Approvals** lists decisions with what was prepare
 
 ## Connecting to the current door
 
-Invite the agent under **More → Team → People and roles** with the Agent role. Its sign-in reads `GET /api/glove/state` and sends commands to `POST /api/glove/commands`. The same account can follow linked service-work records through `/mcp` under the company's policy and its current branch limit. See [Company agent door](agent-door.md#follow-a-service-request) and the [API reference](../API.md).
+Invite the agent under **More → Team → People and roles** with the Agent role. Its sign-in reads `GET /api/glove/state` and sends commands to `POST /api/glove/commands`. The same account can follow linked service-work records through `/mcp` under the company's policy and its current branch limit. See [Company agent door](https://github.com/just-every/run-glove/blob/main/docs/agent-door.md#follow-a-service-request) and the [API reference](https://github.com/just-every/run-glove/blob/main/API.md).
