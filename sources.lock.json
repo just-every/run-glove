@@ -6128,7 +6128,7 @@
       "executable": false
     },
     "tests/browser/reminders.spec.ts": {
-      "sha256": "fe91d3364e6b068d3faadd16df772d8dff39ca6aac65c7300e936d783acf039f",
+      "sha256": "4be5e9882fabed9bba9a15ceb66c537e8f12323a81c38f650464b1027eaea44e",
       "executable": false
     },
     "tests/browser/revenue.spec.ts": {

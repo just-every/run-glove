@@ -33,14 +33,17 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
     try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
     if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
+    const resaveReview = async () => {
+      const current = (await h.state()).business[0]
+      const { automatic, ...settings } = current.reviewRequests
+      return h.command('review.configure', { ...settings, automatic: !!automatic, sendTime: automatic?.sendTime, version: current.version, approved: true })
+    }
     let changeBeforeReviewSend = false
     await harnessRoute(page, `${origin}/api/glove/**`, async route => {
       const req = route.request(), u = new URL(req.url())
       if (changeBeforeReviewSend && u.pathname === '/api/glove/commands' && req.postDataJSON()?.type === 'review.request') {
         changeBeforeReviewSend = false
-        const current = (await h.state()).business[0]
-        const { automatic, ...settings } = current.reviewRequests
-        await h.command('review.configure', { ...settings, automatic: !!automatic, sendTime: automatic?.sendTime, version: current.version, enabled: true, approved: true })
+        await resaveReview()
       }
       const response = await h.request(u.pathname + u.search, { method: req.method(), ...(u.pathname.startsWith('/api/glove/public/') ? { as: '', headers: { authorization: req.headers().authorization ?? '' } } : {}), ...(req.postData() ? { body: JSON.parse(req.postData()!) } : {}) })
       await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
@@ -280,8 +283,7 @@ test('PAY-005, QUOTE-004 and COMM-003, COMM-019, COMM-020 owner templates, text 
     expect(choices.sort()).toEqual([paid.jobId, secondPaid.jobId].sort())
     await review.getByLabel('Completed and paid job', { exact: true }).selectOption(paid.jobId)
     await review.getByRole('checkbox', { name: `Send the saved uniform request to ${b.customer.email} for this job.` }).check()
-    const configured = (await h.state()).business[0]
-    await h.command('review.configure', { ...configured.reviewRequests, version: configured.version, enabled: true, approved: true })
+    await resaveReview()
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(review.getByRole('checkbox', { name: `Send the saved uniform request to ${b.customer.email} for this job.` })).not.toBeChecked()
     await expect(review.getByRole('button', { name: 'Send one review email', exact: true })).toBeDisabled()
