@@ -1,6 +1,6 @@
 import { eraseLocalCopies, refersErased } from './privacy-cache'
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
-import { forgetDay, keepDay, readDay } from './offline-day'
+import { forgetDay, keepDay, offlineSession, readDay } from './offline-day'
 
 export type Rec = { id: string; version: number; [key: string]: any }
 export type Glove = {
@@ -38,7 +38,7 @@ export function useGlove() {
   const [keptAt, setKeptAt] = useState<string | null>(null)
   const [sessionExpired, setSessionExpired] = useState(false)
   const fieldSession = useRef<'active' | 'expired' | null>(null)
-  const stateReads = useRef({ started: 0, accepted: 0 })
+  const stateReads = useRef<{ started: number; accepted: number; session?: string }>({ started: 0, accepted: 0 })
   const flight = useRef(false)
   const expireFieldSession = useCallback(() => {
     fieldSession.current = 'expired'
@@ -49,9 +49,16 @@ export function useGlove() {
   const refresh = useCallback(async () => {
     const reads = stateReads.current
     const sequence = ++reads.started
+    const session = offlineSession()
     // A delayed reply from before an account switch must not restore that person's records.
-    const stale = () => fieldSession.current === 'expired' || sequence < reads.accepted
+    const stale = () => fieldSession.current === 'expired' || sequence < reads.accepted || session !== offlineSession()
     if (stale()) return
+    if (reads.session !== session) {
+      reads.session = session
+      fieldSession.current = null
+      setState(null)
+      setKeptAt(null)
+    }
     let response: Response
     try { response = await fetch('/api/glove/state', { credentials: 'same-origin', cache: 'no-store' }) }
     catch (error) {

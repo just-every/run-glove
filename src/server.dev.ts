@@ -4,7 +4,7 @@ export { MailRejections } from './glove/mail-rejections'
 // contains the dev layer. It adds dev sign-in, personas and the Dev product label.
 import worker from './server'
 import { withDevIdentity } from './modules/operator-auth/dev/index.mjs'
-import { authConfig, runtimeBindings, type Bindings } from './auth.server'
+import { authConfig, changesNativeSession, renewOfflineSession, runtimeBindings, type Bindings } from './auth.server'
 import { devPersonas } from './dev-personas'
 import { withDevAi } from './modules/ai/dev/index.mjs'
 import { fontDocumentResponse } from './base/font-response'
@@ -19,8 +19,10 @@ const look = fontLinks.find(link => link.rel === 'stylesheet')!.href
 export default {
   ...dev,
   async fetch(request, env, execution) {
-    const response = await dev.fetch!(request, env, execution)
-    if (!['/signin', '/__dev/key', '/auth/dev/enter'].includes(new URL(request.url).pathname) || (await response.clone().text()).includes(look)) return response
+    const url = new URL(request.url)
+    let response = await dev.fetch!(request, env, execution)
+    if (url.pathname === '/auth/dev/enter' && changesNativeSession(response)) response = renewOfflineSession(response, url)
+    if (!['/signin', '/__dev/key', '/auth/dev/enter'].includes(url.pathname) || (await response.clone().text()).includes(look)) return response
     return (await fontDocumentResponse(response))!
   },
 } satisfies ExportedHandler<Bindings>

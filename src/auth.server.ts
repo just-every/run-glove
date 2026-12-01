@@ -4,6 +4,7 @@ import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { AuthError, createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
+import { offlineSessionCookie } from './glove/offline-session'
 import branding from './branding.json'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
@@ -67,6 +68,19 @@ export function operatorAuth(env: Bindings) {
 
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' }
 
+export function changesNativeSession(response: Response) {
+ return response.headers.getSetCookie().some(cookie => /^(?:__Host-operator_session|operator_session_local_\d+)=/.test(cookie))
+}
+
+export function renewOfflineSession(response: Response, url: URL) {
+ // This marker only invalidates the cached day. The native session remains
+ // the sole credential, and the outbox stays bound to its capturing operator.
+ const headers = new Headers(response.headers)
+ const secure = url.protocol === 'https:' ? '; Secure' : ''
+ headers.append('set-cookie', `${offlineSessionCookie(url)}=${crypto.randomUUID()}; Path=/; Max-Age=34560000; SameSite=Lax${secure}`)
+ return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  if (url.pathname.startsWith('/.well-known/rer-') || url.pathname.startsWith('/auth/dependencies/')) {
@@ -85,12 +99,17 @@ export async function authResponse(request: Request, original: Bindings): Promis
   const page = await createSignInHandler(operatorAuth(env), { defaultReturnTo: '/setup' })(request)
   if (page) return fontDocumentResponse(page)
  }
- if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
+ if (url.pathname.startsWith('/auth/')) {
+  const response = await fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
+  // A successful sign-in or sign-out can change who owns the current browser session.
+  if (response && changesNativeSession(response)) return renewOfflineSession(response, url)
+  return response
+ }
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (setup) return setup
  }
  // The app itself is the TanStack route; a signed-out visitor signs in first.
- if (url.pathname === '/app' && !await operatorAuth(env).getSession(request)) return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin?returnTo=%2Fapp' } })
+ if (url.pathname === '/app' && !await operatorAuth(env).getSession(request)) return renewOfflineSession(new Response(null, { status: 303, headers: { ...privateHeaders, location: '/signin?returnTo=%2Fapp' } }), url)
  return null
 }

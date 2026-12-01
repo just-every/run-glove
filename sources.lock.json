@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "fbbad4ee673b0e5dfaf5d5ec74fe36df9bb5f0668ae684bb7587f0879b29d851",
+      "sha256": "8521a84b0c3c82f33e07cdc4f8a82880941ba6d86478405fe30d8b910c2e8df9",
       "executable": false
     },
     "agent-surface.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7c69256752242e60c15ef5bfbfa65968d8631dc88677ba2464381fded5d53155",
+      "sha256": "0a9eadf075ad0d6c6ee0270e1ebebdc66087b0a9dde99d22eb75e333ef4b5b7d",
       "executable": false
     },
     "DEMO.md": {
@@ -1680,7 +1680,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "fc915583936dcbf7191e17deaf68b003c5764f86983261d35b0859cf03b3e016",
+      "sha256": "a69dd4d13c054beeaaf1f9d4f8acf66434567bc9180bdf04c6d046a79c92022b",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
@@ -2305,6 +2305,10 @@
     },
     "src/glove/movein/workiz.ts": {
       "sha256": "8486b02cf8932f0ad856c840e2b77e9e2427b2c7058af7a3b4e025ab4d2db353",
+      "executable": false
+    },
+    "src/glove/offline-session.ts": {
+      "sha256": "05490b136db1c212340ea3d7f1d7cd455bd794dcbb7f0edcef0bdd7a7ec1d687",
       "executable": false
     },
     "src/glove/payments.ts": {
@@ -4932,7 +4936,7 @@
       "executable": false
     },
     "src/server.dev.ts": {
-      "sha256": "64783514edb5c7da5e96fdacc71ff1187d37eacfcfec0c3fa89636f34d33cbc2",
+      "sha256": "37f78185b837b7b0627a6725f19693f6f03279846a8d809af618ebeb961bc2e1",
       "executable": false
     },
     "src/server.ts": {
@@ -5148,7 +5152,7 @@
       "executable": false
     },
     "src/ui/api.ts": {
-      "sha256": "9b7f84318224be43b1f93495175b6bcb5586776cd517047c72f0302b5fc26f1f",
+      "sha256": "e2020eeb8f6160dd4a6682cf647d9e9bce3c5ffb3ea237b8dd72e50c110ba655",
       "executable": false
     },
     "src/ui/app.tsx": {
@@ -5372,7 +5376,7 @@
       "executable": false
     },
     "src/ui/offline-day.ts": {
-      "sha256": "f9581ff22fc310e4d16f7d937346b9d3537de12adf55f14d6b66bdc47a2fdd4a",
+      "sha256": "56ed2605cb2a8557499890d556c4bd8c926f317c2e0e2233599f83ced95e9b03",
       "executable": false
     },
     "src/ui/options.tsx": {
@@ -6096,7 +6100,7 @@
       "executable": false
     },
     "tests/browser/offline-capture.spec.ts": {
-      "sha256": "229fb498969313baa5a22e045e54e35661cdaba4f4233f18218a87c2c0a8afc7",
+      "sha256": "6f165f9a14433ac1715778e6c065f5da181f49061a5001bb6b044540b7255ec4",
       "executable": false
     },
     "tests/browser/phone-desk.ts": {

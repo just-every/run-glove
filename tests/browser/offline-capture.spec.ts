@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { offlineSessionCookie } from '../../src/glove/offline-session'
 import type { Queued } from '../../src/ui/outbox'
 import { origin } from './desk-fixture'
 import { closeHarnessContext, finishHarnessSetup, gotoHarness, harnessRoute, reloadHarness } from './harness-route'
@@ -27,7 +28,11 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
       if (!link) throw new Error('The native sign-in email did not arrive.')
       const confirmed = await h.request('/auth/confirm', { method: 'POST', as: '', body: { token: decodeURIComponent(link[1]) } })
       expect(confirmed.status).toBe(303)
-      cookie = confirmed.headers.getSetCookie().map((value: string) => value.split(';')[0]).join('; ')
+      const cookies: string[] = confirmed.headers.getSetCookie().map((value: string) => value.split(';')[0])
+      cookie = cookies.join('; ')
+      const marker = cookies.find(value => /^glove_offline_session_\d+=/.test(value))?.split('=')[1]
+      expect(Boolean(marker), 'native confirmation marks the new session for offline cache custody').toBe(true)
+      return marker!
     }
     const freshSignIn = async (person: Parameters<typeof renewSession>[0]) => {
       await renewSession(person)
@@ -185,6 +190,23 @@ test('GLOVE-06 expired sign-in pauses offline captures until the original techni
       expect(await phone.getByText('Tom Brooks', { exact: true }).isVisible()).toBe(true)
       await expect(phone.getByText(job.title)).toHaveCount(0)
       expect(await phone.evaluate(() => JSON.parse(localStorage.getItem('glove.day') ?? 'null')?.actorId)).toBe(b.tomPerson.id)
+    })
+
+    await test.step('a new sign-in losing its first state response cannot open the previous cached day', async () => {
+      await freshSignIn(b.priyaPerson)
+      await expect(phone.getByText('Priya Nair', { exact: true })).toBeVisible()
+      expect(await phone.evaluate(() => JSON.parse(localStorage.getItem('glove.day') ?? 'null')?.actorId)).toBe(b.priyaPerson.id)
+      const marker = await renewSession(b.tomPerson)
+      // The Worker fixture uses a different origin from the browser's app shell.
+      await context.addCookies([{ name: offlineSessionCookie(new URL(origin)), value: marker, url: origin }])
+      allowState = false
+      await gotoHarness(phone, `${origin}/app`)
+      await expect(phone.getByRole('button', { name: 'Try again' })).toBeVisible()
+      await expect(phone.getByText('Priya Nair', { exact: true })).toHaveCount(0)
+      expect(await phone.evaluate(() => localStorage.getItem('glove.day'))).toBeNull()
+      allowState = true
+      await phone.getByRole('button', { name: 'Try again' }).click()
+      await expect(phone.getByText('Tom Brooks', { exact: true })).toBeVisible()
     })
   } finally {
     await context.setOffline(false)
