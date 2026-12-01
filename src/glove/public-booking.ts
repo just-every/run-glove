@@ -95,7 +95,7 @@ async function catalogue(request: Request, env: Bindings, action: string) {
   if (method === 'GET') {
     const state = await load(env.DB), business = state.business[0]
     const services = published(state, await bookingOwners(env.DB, state)).map(({ id, name }) => ({ id, name }))
-    return json({ business: business?.name, timezone: business?.timezone, services, maps: !!business?.maps, ...(business ? bookingDates(business, new Date().toISOString()) : {}) })
+    return json({ business: business?.name, timezone: business?.timezone, services, maps: !!await mapsKey(env.DB, state), ...(business ? bookingDates(business, new Date().toISOString()) : {}) })
   }
   if (request.headers.get('origin') !== new URL(env.AUTH_ORIGIN).origin) fail('ORIGIN', 'Book from this installation.', null, 403)
   const body = await publicJsonBody(request, 4096)
@@ -157,10 +157,13 @@ async function catalogue(request: Request, env: Bindings, action: string) {
       .map(window => ({ ...window, id: sha256(canonicalJson({ ...window, serviceId, version: service.version, address: fields.address, zip: fields.zip, zone: business.timezone })) }))
       .filter(window => !choice || (choice.slotId ? window.id === choice.slotId : duration == null && window.start === choice.start))
     if (choice && !windows.length) return taken()
-    await relocate(c, env.DB, undefined, site)
-    if (business.maps && !c.s.sites.find(row => row.id === site.id)?.location) fail('BOOKING_ADDRESS', 'The business could not verify this service address. Check the address or contact the business to book.', null, 400)
+    const key = await mapsKey(env.DB, c.s)
+    if (key) {
+      await relocate(c, env.DB, undefined, site)
+      if (!c.s.sites.find(row => row.id === site.id)?.location) fail('BOOKING_ADDRESS', 'The business could not verify this service address. Check the address or contact the business to book.', null, 400)
+    }
     const storedTechnicians = [...c.s.technicians]
-    const checks: PublicBookingChecks = { calendarUnavailable: await checkBookingCalendars(c, env.DB, service, date), mapsKey: await mapsKey(env.DB, c.s), routes: new Map() }
+    const checks: PublicBookingChecks = { calendarUnavailable: await checkBookingCalendars(c, env.DB, service, date), mapsKey: key, routes: new Map() }
     const available = []
     for (const window of windows) {
       try {

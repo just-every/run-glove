@@ -682,7 +682,9 @@ try {
     for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
     const catalogue = await running.request('/api/glove/public/booking/catalogue', 'GET')
     assert.equal(catalogue.status, 200)
-    assert.deepEqual((await catalogue.json()).services, [{ id: service.id, name: service.name }], 'BOOK-002 the published service and its publishing owner survive restore')
+    const restoredBooking = await catalogue.json()
+    assert.deepEqual(restoredBooking.services, [{ id: service.id, name: service.name }], 'BOOK-002 the published service and its publishing owner survive restore')
+    assert.equal(restoredBooking.maps, false, 'BOOK-002 restore preserves publication without carrying the Maps credential')
     assert.equal(after.services.find(item => item.id === service.id).onlineBookingDuration, 45)
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
