@@ -598,6 +598,16 @@ try {
     }
     assert.equal(marketingCalls.get('marketing-source').length, 3, 'real source commands reached both provider edges')
     for (const surface of [await owner.get('/api/glove/state'), await owner.get('/api/glove/activity'), await owner.get('/api/glove/export')]) for (const key of audienceKeys) assert.ok(!JSON.stringify(surface).includes(key))
+    const depot = await owner.cmd('branch.save', { name: 'Archive depot branch', prefix: 'ARC', timezone: 'UTC', zips: [] })
+    const depotTech = await owner.cmd('technician.save', { name: 'Archive depot technician', branchId: depot.id })
+    const depotCustomer = await owner.cmd('customer.save', { name: 'Archive depot customer' })
+    const depotSite = await owner.cmd('site.save', { customerId: depotCustomer.id, address: '50 Depot Street', branchId: depot.id })
+    const depotJob = await owner.cmd('job.create', { customerId: depotCustomer.id, siteId: depotSite.id, title: 'Portable stocked rebooking' })
+    const depotVisit = await owner.cmd('visit.book', { jobId: depotJob.id, technicianId: depotTech.id, date: '2099-10-15', start: '09:00', end: '10:00' })
+    const depotWarehouse = await owner.cmd('stock.location', { kind: 'warehouse', name: 'Archive warehouse', branchId: depot.id })
+    await owner.cmd('stock.count', { locationId: depotWarehouse.id, serviceId: retainedMaterial.id, quantity: '2' })
+    await owner.cmd('po.save', { jobId: depotJob.id, locationId: depotWarehouse.id, supplier: 'Archive supplier', lines: [{ serviceId: retainedMaterial.id, quantity: '1' }] })
+    const depotProposal = await owner.cmd('proposal.prepare', { kind: 'move', visitId: depotVisit.id, visitVersion: depotVisit.version, stockLocationId: depotWarehouse.id, plan: { technicianId: depotTech.id, date: '2099-10-15', start: '10:00', end: '11:00' }, rationale: 'Pickup at the archive warehouse' })
     // DISP-011: ordinary owner commands create a real route, and the actual
     // scheduled entry prepares it. Only Google Maps transport is replaced.
     const routeDay = '2026-11-10', mapsKey = 'synthetic-glove-82'
@@ -629,16 +639,6 @@ try {
     assert.deepEqual(chosenInspection.addOns.map(a => a.totals.total), ['25.00'])
     assert.doesNotMatch(JSON.stringify(inspection), /Private restored|accessNotes|files|signature|savedCards/)
     const previewToken = await owner.cmd('token.issue', { name: 'Portable preview refusal', role: 'office' })
-    const depot = await owner.cmd('branch.save', { name: 'Archive depot branch', prefix: 'ARC', timezone: 'UTC', zips: [] })
-    const depotTech = await owner.cmd('technician.save', { name: 'Archive depot technician', branchId: depot.id })
-    const depotCustomer = await owner.cmd('customer.save', { name: 'Archive depot customer' })
-    const depotSite = await owner.cmd('site.save', { customerId: depotCustomer.id, address: '50 Depot Street', branchId: depot.id })
-    const depotJob = await owner.cmd('job.create', { customerId: depotCustomer.id, siteId: depotSite.id, title: 'Portable stocked rebooking' })
-    const depotVisit = await owner.cmd('visit.book', { jobId: depotJob.id, technicianId: depotTech.id, date: '2099-10-15', start: '09:00', end: '10:00' })
-    const depotWarehouse = await owner.cmd('stock.location', { kind: 'warehouse', name: 'Archive warehouse', branchId: depot.id })
-    await owner.cmd('stock.count', { locationId: depotWarehouse.id, serviceId: retainedMaterial.id, quantity: '2' })
-    await owner.cmd('po.save', { jobId: depotJob.id, locationId: depotWarehouse.id, supplier: 'Archive supplier', lines: [{ serviceId: retainedMaterial.id, quantity: '1' }] })
-    const depotProposal = await owner.cmd('proposal.prepare', { kind: 'move', visitId: depotVisit.id, visitVersion: depotVisit.version, stockLocationId: depotWarehouse.id, plan: { technicianId: depotTech.id, date: '2099-10-15', start: '10:00', end: '11:00' }, rationale: 'Pickup at the archive warehouse' })
     const before = await owner.get('/api/glove/export')
     assert.deepEqual(before.proposals.find(p => p.id === depotProposal.id).stock, { locationId: depotWarehouse.id, name: depotWarehouse.name, kind: 'warehouse', parts: { [retainedMaterial.id]: 1000 } })
     assert.deepEqual(before.quoteLinks.map(link => link.id).sort(), sourceQuoteIssues.map(issue => issue.result.id).sort(), 'QUOTE-009 captures every issued source link, including replaced and earlier revisions')
