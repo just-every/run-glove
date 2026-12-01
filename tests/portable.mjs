@@ -493,6 +493,7 @@ try {
     const plan = await owner.cmd('plan.save', { name: 'Maintenance', price: '228.00', termMonths: 12, includedVisits: 2, visitServiceId: service.id })
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date())
     const agreement = await owner.cmd('agreement.sell', { planId: plan.id, customerId: customer.id, siteId: site.id, via: 'phone', startDate: today })
+    const renewal = await owner.cmd('agreement.renewalRecord', { agreementId: agreement.id, version: agreement.version, authorizedOn: today, authorizationReference: 'Customer accepted the saved plan by phone', noticeSentOn: today, noticeReference: 'Next-term dates and price sent by post' })
     const offerPayload = { agreementId: agreement.id, index: 0, slots: [{ technicianId: tech.id, date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), start: '11:00', end: '11:30' }] }
     const bookingCommandId = randomUUID()
     const bookingLink = await owner.cmd('agreement.offer', offerPayload, bookingCommandId)
@@ -679,6 +680,9 @@ try {
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
     for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    const restoredAgreement = (await running.owner.get(`/api/glove/agreements?customerId=${customer.id}`)).agreements.find(a => a.id === agreement.id)
+    assert.deepEqual(restoredAgreement.renewal, renewal.renewal, 'PLAN-003 all recorded renewal evidence survives the installation archive')
+    assert.equal(restoredAgreement.nextTerm.status, 'scheduled', 'PLAN-003 restored evidence still schedules the next term')
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')

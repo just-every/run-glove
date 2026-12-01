@@ -185,6 +185,8 @@ export const permissions: Record<string, Role[]> = {
   'agreement.prepare': ['agent', 'owner', 'dispatcher'],
   'agreement.sell': desk,
   'agreement.end': desk,
+  'agreement.renewalRecord': desk,
+  'agreement.renewalCancel': desk,
   // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: the desk records a customer's explicit decline of one included visit.
   'agreement.decline': desk,
   'booking.offer': ['owner'],
@@ -299,6 +301,7 @@ const holds = (actor: Actor, type: string) => !(actor.branch && branchReadOnly.h
 export const customerPreviewAuthorityMessage = 'An Owner without branch limits must sign in to inspect this customer preview'
 
 export function allow(actor: Actor, type: string) {
+  if ((type === 'agreement.renewalRecord' || type === 'agreement.renewalCancel') && (!actor.sessionId || actor.token || actor.agentDoor)) fail('FORBIDDEN', 'A signed-in staff member records renewal decisions.', null, 403)
   if (type === 'customer.hubPreview' && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', customerPreviewAuthorityMessage, null, 403)
   if (['payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge'].includes(type) && (!actor.sessionId || actor.role !== 'owner' || actor.branch || actor.token || actor.custom)) fail('FORBIDDEN', 'Owner access required', null, 403)
   if (actor.token && tokenNever.has(type)) fail('FORBIDDEN', 'Integration tokens never manage tokens, roles, grants, branch limits or keys.', { type }, 403)
@@ -339,6 +342,7 @@ export async function withRole(db: D1Database, base: Omit<Actor, 'role'>, role: 
 
 /** Scalar SQL: this exact session is live, the operator still holds the actor's role, and a custom role's permissions are unchanged. */
 export function authority(actor: Actor) {
+  if (actor.agreementRenewalRun) return { sql: "EXISTS(SELECT 1 FROM glove_records WHERE kind='business')", params: [] }
   if (actor.xeroProvider) return { sql: 'EXISTS(SELECT 1 FROM glove_xero_operations WHERE id=?)', params: [actor.xeroProvider] as unknown[] }
   if (actor.qboProvider) return { sql: 'EXISTS(SELECT 1 FROM glove_qbo_operations WHERE id=?)', params: [actor.qboProvider] as unknown[] }
   if (actor.paymentProvider) return { sql: `EXISTS(SELECT 1 FROM glove_records WHERE kind='business' AND json_extract(data,'$.stripe.connectionId')=?) AND EXISTS(SELECT 1 FROM glove_provider_keys WHERE provider='stripe-webhook')`, params: [actor.paymentProvider] as unknown[] }
