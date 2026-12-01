@@ -221,6 +221,7 @@ export const permissions: Record<string, Role[]> = {
   // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: Office books only jobs under a real agreement (checked in dispatch.ts).
   'visit.book': ['owner', 'dispatcher', 'office'],
   'visit.change': ['owner', 'dispatcher'],
+  'visit.recordAccess': ['owner', 'dispatcher'],
   // BOOK-006: an assessment visit on a request is booked like any visit.
   'assessment.book': ['owner', 'dispatcher'],
   // PLAN-001, PLAN-006: recurring jobs are booked like visits.

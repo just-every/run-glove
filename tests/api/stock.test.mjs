@@ -5,8 +5,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertTrail, installation, business } from './harness.mjs'
+import { dispatchReadinessFlow } from './dispatch-readiness-flow.mjs'
+import { scenario } from '../fixtures/scenario.mjs'
 
 test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used on two visits, a warehouse transfer, low stock and tomorrow\'s parts check', async (t) => {
+  await scenario(t, 'STOCK-001 checks tomorrow’s parts from van counts, usage and transfers', vanStock)
+  await dispatchReadinessFlow(t)
+})
+
+async function vanStock(t) {
   const h = await installation()
   t.after(() => h.close())
   const b = await business(h)
@@ -92,7 +99,7 @@ test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used
     [tomorrowB.job.id, false, [[cap.id, '1', '0.5', '0.5', false]]],
   ], 'an actual shortage still appears')
   await assertTrail(h, ['stock.location', 'stock.count', 'stock.restock', 'stock.transfer'])
-})
+}
 
 test('STOCK-001 a recurring job needs a fresh allocation for its next day', async t => {
   const h = await installation({ at: '2026-10-21T00:00:00Z' })

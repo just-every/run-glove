@@ -66,6 +66,7 @@ import { visible, visibleJobIds, visibleOutcome, visibleCosts } from './view'
 import { sourceReport } from './pipeline'
 import { dashboard } from './dashboard'
 import { morningBrief } from './morning-brief'
+import { dispatchReadiness, readinessCommands } from './dispatch-readiness'
 import { emailedBrief } from './morning-email'
 import { propertyHistory } from './history'
 import { branches } from './commands/branches'
@@ -149,7 +150,7 @@ import { tokens, tokenList } from './tokens'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
+const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
 
 function readRole(actor: Actor, door: Door) {
   if (!mayRead(actor, door)) fail('FORBIDDEN', `Your role (${actor.custom?.name ?? actor.role}) cannot read this.`, null, 403)
@@ -432,6 +433,15 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(at) || Number.isNaN(Date.parse(at))) fail('INPUT', 'Give at as a UTC time such as 2026-10-21T13:00:00Z.', null, 400)
     const brief = morningBrief(s, new Date(at).toISOString())
     return json({ ...brief, emailed: await emailedBrief(db, s.business[0]?.mail, brief.date) })
+  }
+  if (url.pathname === '/api/glove/dispatch-readiness') {
+    readRole(actor, 'reports')
+    const selected = url.searchParams.get('branch')
+    const id = selected === null ? actor.branch?.id ?? null : selected === 'main' ? null : selected
+    const branch = s.branches.find(b => b.id === id)
+    if ((actor.branch && actor.branch.id !== id) || (id !== null && !branch)) fail('NOT_FOUND', 'No such branch for you.', null, 404)
+    const scoped = actor.branch || !s.branches.length ? s : branchState(s, { ...actor, branch: { id, version: 0 } })
+    return json(dispatchReadiness(scoped, branch?.timezone ?? s.business[0]?.timezone ?? 'America/Chicago', new Date().toISOString()))
   }
   if (url.pathname === '/api/glove/delays') {
     // AGENT-003, AGENT-010: visits likely to be missed today and feasible moves, as of now or an explicit moment.

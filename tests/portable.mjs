@@ -469,6 +469,12 @@ try {
     quote = await owner.cmd('quote.approve', { quoteId: quote.id, version: quote.version, revision: 1 })
     quote = await owner.cmd('quote.accept', { quoteId: quote.id, version: quote.version, revision: 1, method: 'phone', customerName: 'Dr Mei Lin' })
     const job = await owner.cmd('job.create', { quoteId: quote.id })
+    const accessDay = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+    const accessJob = await owner.cmd('job.create', { customerId: customer.id, siteId: site.id, title: 'Confirmed site access' })
+    const accessVisit = await owner.cmd('visit.book', { jobId: accessJob.id, technicianId: tech.id, date: accessDay, start: '09:00', end: '10:30' })
+    const accessPayload = { visitId: accessVisit.id, version: accessVisit.version, status: 'confirmed' }
+    const accessCommandId = randomUUID()
+    const recordedAccess = await owner.cmd('visit.recordAccess', accessPayload, accessCommandId)
     const visit = await owner.cmd('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-15', start: '09:00', end: '10:30' })
     const fieldDraft = await priya.cmd('fieldQuote.draft', { visitId: visit.id, title: 'Field change order for archive restore', changeOrder: true, options: [
       { name: 'Standard service', lines: [{ serviceId: service.id, quantity: '1' }] },
@@ -716,6 +722,9 @@ try {
     assert.deepEqual(restoredBooking.services, [{ id: service.id, name: service.name }], 'BOOK-002 the published service and its publishing owner survive restore')
     assert.equal(restoredBooking.maps, false, 'BOOK-002 restore preserves publication without carrying the Maps credential')
     assert.equal(after.services.find(item => item.id === service.id).onlineBookingDuration, 45)
+    assert.deepEqual(after.visits.find(v => v.id === accessVisit.id)?.access, recordedAccess.access, 'AGENT-002 recorded access survives the installation archive')
+    assert.equal(after.timeline.find(e => e.command_id === accessCommandId)?.kind, 'visit.accessRecorded', 'AGENT-002 access audit survives restore')
+    assert.deepEqual(await running.owner.cmd('visit.recordAccess', accessPayload, accessCommandId), recordedAccess, 'AGENT-002 the saved access outcome replays without a second write')
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')

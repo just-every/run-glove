@@ -1,6 +1,7 @@
 import { load } from './storage'
 import { newId, type Row } from './model'
 import type { SmsReplyHandler } from './sms-channel'
+import { matchesVisitNotice } from './visit-notices'
 
 /** A bare text reply has no visit token. Only one current visit with an actual
  * sent notice can be answered; ambiguity never changes a booking or a job. */
@@ -10,7 +11,7 @@ export const prepareSmsVisitReply: SmsReplyHandler = async (reply, db) => {
   const consent = customer?.automaticSms?.visits
   if (!customer || customer.erasedAt || !consent?.enabled || consent.address !== customer.phone || customer.smsOptOut?.blocked || customer.doNotContact) return { statements: [] }
   const attempted = new Set((await db.prepare('SELECT message_id FROM glove_sms_attempts WHERE provider_message_id IS NOT NULL').all<{ message_id: string }>()).results.map(r => r.message_id))
-  const visits = s.visits.filter(v => v.status === 'booked' && !v.erasedAt && v.startAt > reply.at && s.jobs.some(j => j.id === v.jobId && j.customerId === customer.id && !j.erasedAt) && s.messages.some(m => attempted.has(m.id) && m.channel === 'sms' && m.direction === 'outbound' && m.subjectKind === 'visit' && m.subjectId === v.id && m.customerId === customer.id && m.visitStartAt === v.startAt && m.visitEndAt === v.endAt && m.visitTechnicianId === v.technicianId))
+  const visits = s.visits.filter(v => v.status === 'booked' && !v.erasedAt && v.startAt > reply.at && s.jobs.some(j => j.id === v.jobId && j.customerId === customer.id && !j.erasedAt) && s.messages.some(m => attempted.has(m.id) && m.channel === 'sms' && m.direction === 'outbound' && m.subjectKind === 'visit' && m.subjectId === v.id && m.customerId === customer.id && matchesVisitNotice(m, v)))
   if (visits.length !== 1) return { statements: [] }
   const visit = visits[0], job = s.jobs.find(j => j.id === visit.jobId)!
   if (!visit.notice?.key || (visit.customerResponses ?? []).some((r: Row) => r.noticeKey === visit.notice.key)) return { statements: [] }
