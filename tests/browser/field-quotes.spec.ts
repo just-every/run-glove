@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { action, deskPage, origin } from './desk-fixture'
 import { closeHarnessContext, gotoHarness, harnessRoute, reloadHarness } from './harness-route'
 // @ts-expect-error This fixture uses real native sessions and production Worker routes.
@@ -22,9 +22,11 @@ test('QUOTE-006 phone drafts reach the desk for approval and withdrawal closes t
     await b.priyaPerson.run('visit.complete', { visitId: assessment.visit.id, deviceTime: at, summary: 'Assessment complete', signoff: { absentReason: 'Customer away' } })
 
     const { context, page: desk } = await deskPage(browser, h, 1440)
+    let phoneContext: BrowserContext | undefined
     try {
-      const phone = await context.newPage()
-      await phone.setViewportSize({ width: 390, height: 844 })
+      // Separate browser storage so the desk's refresh cannot clear the phone's kept day.
+      phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await context.storageState() })
+      const phone = await phoneContext.newPage()
       let loseDraftReply = false
       await harnessRoute(phone, `${origin}/api/glove/**`, async route => {
         const req = route.request(), url = new URL(req.url())
@@ -81,16 +83,18 @@ test('QUOTE-006 phone drafts reach the desk for approval and withdrawal closes t
       const [committed] = (await h.state()).quotes
       expect(committed.title).toBe('Additional cooling work')
 
-      await context.setOffline(true)
+      await phoneContext.setOffline(true)
       await expect(composer.getByRole('status')).toHaveText('Field pricing requires a connection.')
       await expect(composer.getByLabel('Price-book item')).toHaveCount(0)
       expect(await phone.evaluate(() => {
         const day = JSON.parse(localStorage.getItem('glove.day') ?? 'null')
-        return day?.state.quotes.length === 0 && day.state.services.every((service: { unitPrice?: string }) => service.unitPrice === undefined)
-          && !(localStorage.getItem('glove.outbox') ?? '').includes('fieldQuote.draft')
-          && sessionStorage.getItem('glove.pending-command') === null
-      })).toBe(true)
-      await context.setOffline(false)
+        return {
+          unpricedDay: !!day && day.state.quotes.length === 0 && day.state.services.every((service: { unitPrice?: string }) => service.unitPrice === undefined),
+          outboxHasDraft: (localStorage.getItem('glove.outbox') ?? '').includes('fieldQuote.draft'),
+          sessionHasPendingCommand: sessionStorage.getItem('glove.pending-command') !== null,
+        }
+      })).toEqual({ unpricedDay: true, outboxHasDraft: false, sessionHasPendingCommand: false })
+      await phoneContext.setOffline(false)
       await expect(retry).toBeVisible()
       const posted = responseFor(phone, 'fieldQuote.draft')
       await retry.click()
@@ -149,6 +153,8 @@ test('QUOTE-006 phone drafts reach the desk for approval and withdrawal closes t
       await reloadHarness(desk)
       await expect(desk.getByRole('row').filter({ hasText: 'Draft after withdrawal' })).toHaveCount(0)
       expect((await h.state()).quotes.map((quote: { id: string }) => quote.id)).toEqual([draft.result.id, assessmentDraft.result.id])
-    } finally { await closeHarnessContext(context) }
+    } finally {
+      try { if (phoneContext) await closeHarnessContext(phoneContext) } finally { await closeHarnessContext(context) }
+    }
   } finally { await h.close() }
 })

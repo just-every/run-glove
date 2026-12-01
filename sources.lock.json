@@ -6068,7 +6068,7 @@
       "executable": false
     },
     "tests/browser/field-quotes.spec.ts": {
-      "sha256": "13fe94b0afa9720ed8a4d1af113fa7238ac7dec66dc427b505bb31cb6ee72c86",
+      "sha256": "3d0267721e14df51ba22ca1a15b9f0cf1d1ccc1f8cbc567ff6f4c56ce089303b",
       "executable": false
     },
     "tests/browser/fresh-install.spec.ts": {
