@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "77fa0ea21e9785bb9672f555b95c79a9018352566c99ad7a205692e53a889819",
+      "sha256": "808f59ac7e37e7bff100a5330ed1738a30cb01730c1bff52230cece7c303cf05",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "556f6901644f145f2c72496465c2daf65520fd092c41d87dd036b33c86b8724a",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f3ca42f18923bac38e8f96c9e28290a23f7c82afa5e9201928878cd3d7790bf8",
+      "sha256": "8a0f2875f67e9052db537096dbcfab7455f51236d864a1cef3dd6b90a7ccc45c",
       "executable": false
     },
     "DEMO.md": {
@@ -1884,7 +1884,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "c2f62b586193960aa055bfba27adc4d8bb6aebfbe02e883e051eab3cf83ed169",
+      "sha256": "de22f8b0d72eec90791cad94a45dbdb23c72bd792d865a4241b315744d8c8dd0",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -2164,7 +2164,7 @@
       "executable": false
     },
     "src/glove/equipment.ts": {
-      "sha256": "552e870d572e346e1a8598aba5a7a9bf845260a25a924e35c9b56aeda9cc867b",
+      "sha256": "f1eade0ce6ceba645812a7ea6a3c1a6e5256006c3c4375ad18d445d979c1d472",
       "executable": false
     },
     "src/glove/field-invoices.ts": {
@@ -5288,7 +5288,7 @@
       "executable": false
     },
     "src/ui/equipment.tsx": {
-      "sha256": "789ac78f355da5d4c793e999b33eb7216824750bd8f4cccae66ee0ba9809d95a",
+      "sha256": "085f1f3828e3c5577f7fd9b77b5f9f2c6d6da864ef461b95e5002120dacfb75d",
       "executable": false
     },
     "src/ui/expenses.tsx": {
@@ -5720,7 +5720,7 @@
       "executable": false
     },
     "tests/api/equipment.test.mjs": {
-      "sha256": "4296cc61e4679d232f3c88d2123f185b54d88383c8c043045b2fe8147e07d4c9",
+      "sha256": "6de9fac8abba718aef586116103917284a5c18eb85008859ac3a42abe453413a",
       "executable": false
     },
     "tests/api/expenses.test.mjs": {
@@ -6064,7 +6064,7 @@
       "executable": false
     },
     "tests/browser/equipment-history.spec.ts": {
-      "sha256": "01db4aca09a73d3325888a152228417df8eac7f34545a9989380ffd28d5c98c1",
+      "sha256": "43a2ade796d5464e81fc12b36372cdfddafbe2e6c91bb7158552eeb41afcbcd6",
       "executable": false
     },
     "tests/browser/fresh-install.spec.ts": {

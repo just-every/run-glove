@@ -337,7 +337,7 @@ Core · target · **done**
 **Acceptance.**
 1. A fixture adds a furnace and an AC condenser to a site, records a visit against the condenser, and reads the condenser's service history and warranty state; the technician's phone shows them offline.
 
-**Evidence.** `tests/api/equipment.test.mjs` adds a furnace and condenser, records work against the condenser, and verifies the visit history and warranty state through the equipment route. `tests/browser/equipment-history.spec.ts` opens the condenser from an assigned visit after an offline reload at 390 px and verifies both warranty states, the completed visit, its pressure reading and the absence of the unrelated site's records from the screen and day cache.
+**Evidence.** `tests/api/equipment.test.mjs` adds a furnace and condenser, records work against the condenser, and verifies the visit history and warranty state through the equipment route. `tests/browser/equipment-history.spec.ts` signs in as the assigned technician, reloads offline at 390 px and verifies both warranty states, the completed visit, its pressure reading and the absence of the unrelated site's records from the screen and day cache. The equipment API test also checks the visit scope when two technicians share a job.
 **Gap.** None.
 
 #### CUST-003 — Customer CSV import and export

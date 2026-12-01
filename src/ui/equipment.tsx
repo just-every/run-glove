@@ -129,7 +129,7 @@ export function PhoneEquipment({ s, visit, siteId, queue, queued }: { s: Glove; 
           </div>
           {open && <section aria-labelledby={heading}>
             <h3 id={heading}>{label} service history</h3>
-            <ServiceHistory history={serviceHistory(s, e, s.jobs)} />
+            <ServiceHistory history={serviceHistory(s, e)} />
           </section>}
         </div>
       })}

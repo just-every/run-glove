@@ -397,7 +397,7 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     readRole(actor, 'state')
     const view = visible(s, actor)
     const row = view.equipment.find(x => x.id === unit[1]) ?? fail('NOT_FOUND', 'No such equipment for you.', null, 404)
-    return json(equipmentRecord(s, row, view.jobs, new Date().toISOString()))
+    return json(equipmentRecord(view, row, new Date().toISOString()))
   }
   if (url.pathname === '/api/glove/reports/warranties') {
     readRole(actor, 'reports')

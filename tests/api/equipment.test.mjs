@@ -105,4 +105,17 @@ describe('CUST-002 and FIELD-007: equipment, warranties and service history at a
     assert.deepEqual(both.byEquipment.map(e => [e.serial, e.added, e.recovered]), [['C-7788-B', '3.25', '1.25']])
     assert.equal((await h.request('/api/glove/reports/refrigerant?from=2026-11-30&to=2026-10-01', { as: h.owner() })).status, 400)
   })
+
+  await test('CUST-002 unit history uses the same visit scope as the technician day', async () => {
+    const quote = await acceptedQuote(h, b, 'Two appointments for one condenser')
+    const job = await b.dispatcher.run('job.create', { quoteId: quote.id, equipmentIds: [condenser.id] })
+    const priya = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-11-12', start: '09:00', end: '10:00' })
+    const tom = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.tom.id, date: '2026-11-12', start: '11:00', end: '12:00' })
+    for (const [as, visits] of [[b.office.cookie, [priya, tom]], [b.priyaPerson.cookie, [priya]], [b.tomPerson.cookie, [tom]]]) {
+      const response = await h.request(`/api/glove/equipment/${condenser.id}`, { as })
+      assert.equal(response.status, 200)
+      const { history } = await response.json()
+      assert.deepEqual(history.find(entry => entry.jobId === job.id).visits.map(v => v.visitId), visits.map(v => v.id))
+    }
+  })
 })

@@ -16,7 +16,7 @@ function warranty(until: string, today: string) {
   return { until, state: daysLeft < 0 ? 'expired' : daysLeft <= expiringDays ? 'expiring' : 'active', daysLeft }
 }
 
-export const today = (s: State, now: string) => localParts(now, s.business[0]?.timezone ?? 'UTC').date
+export const today = (s: Pick<State, 'business'>, now: string) => localParts(now, s.business[0]?.timezone ?? 'UTC').date
 
 export function warranties(e: Row, today: string) {
   return { manufacturer: warranty(e.manufacturerWarrantyUntil, today), labor: warranty(e.laborWarrantyUntil, today) }
@@ -25,10 +25,10 @@ export function warranties(e: Row, today: string) {
 export const touched = (s: Pick<State, 'captures'>, e: Row) => (job: Row) => (job.equipmentIds ?? []).includes(e.id) || s.captures.some(x => x.jobId === job.id && x.equipmentId === e.id)
 
 /** Service history from the records the caller can read, in job order. */
-export function serviceHistory(s: Pick<State, 'visits' | 'captures' | 'technicians'>, e: Row, jobs: Row[]) {
+export function serviceHistory(s: Pick<State, 'jobs' | 'visits' | 'captures' | 'technicians'>, e: Row) {
   const technician = (id: string) => s.technicians.find(t => t.id === id)?.name ?? ''
   const touchedUnit = touched(s, e)
-  return jobs.filter(job => job.siteId === e.siteId && touchedUnit(job)).map(job => ({
+  return s.jobs.filter(job => job.siteId === e.siteId && touchedUnit(job)).map(job => ({
     jobId: job.id, number: job.number, title: job.title, status: job.status,
     visits: s.visits.filter(v => v.jobId === job.id).map(v => ({ visitId: v.id, date: v.local.date, start: v.local.start, technician: technician(v.technicianId), status: v.status })),
     captures: s.captures.filter(x => x.jobId === job.id && x.equipmentId === e.id).map(({ id, kind, deviceTime, visitId, label, result, note, text, caption, description, quantity, unit, refrigerant, formName, answers, flagged }) => ({ id, kind, deviceTime, visitId, label, result, note, text, caption, description, quantity, unit, refrigerant, formName, answers, flagged })),
@@ -36,7 +36,7 @@ export function serviceHistory(s: Pick<State, 'visits' | 'captures' | 'technicia
 }
 
 /** Refrigerant entries (pounds in integer thousandths) and their totals. */
-function refrigerantLog(s: State, entries: Row[]) {
+function refrigerantLog(s: Pick<State, 'business' | 'technicians'>, entries: Row[]) {
   const zone = s.business[0]?.timezone ?? 'UTC'
   const rows = entries.map(x => ({ captureId: x.id, equipmentId: x.equipmentId, jobId: x.jobId, visitId: x.visitId, date: localParts(x.deviceTime, zone).date, technician: s.technicians.find(t => t.id === x.technicianId)?.name ?? '', ...x.refrigerant }))
   const sum = (key: 'added' | 'recovered', list: Row[]) => quantity(list.reduce((n, r) => n + Number(r[`${key}Thousandths`]), 0))
@@ -44,12 +44,12 @@ function refrigerantLog(s: State, entries: Row[]) {
   return { entries: rows.map(({ addedThousandths: _a, recoveredThousandths: _r, ...rest }) => rest), byType, added: sum('added', rows), recovered: sum('recovered', rows) }
 }
 
-export function equipmentRecord(s: State, e: Row, jobs: Row[], now: string) {
+export function equipmentRecord(s: Pick<State, 'business' | 'sites' | 'jobs' | 'visits' | 'captures' | 'technicians'>, e: Row, now: string) {
   const site = s.sites.find(x => x.id === e.siteId)
-  const visibleJobs = new Set(jobs.map(j => j.id))
+  const visibleJobs = new Set(s.jobs.map(j => j.id))
   return {
     equipment: e, site: site ? { id: site.id, address: site.address } : null, warranty: warranties(e, today(s, now)),
-    history: serviceHistory(s, e, jobs),
+    history: serviceHistory(s, e),
     refrigerant: refrigerantLog(s, s.captures.filter(x => x.kind === 'refrigerant' && x.equipmentId === e.id && visibleJobs.has(x.jobId))),
   }
 }
