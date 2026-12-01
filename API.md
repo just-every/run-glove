@@ -247,6 +247,9 @@ state. Booking and term end never remove an outstanding entitlement.
 zero-based unclaimed included-visit ordinal. Omission takes the first available
 ordinal. Dispatch batches use existing job.create and visit.book commands and
 permissions, with independent outcomes and ordinary conflict refusals.
+After a native term expires naturally, specify the outstanding visit's ordinal
+to book it against that term. An agreement explicitly ended by staff still
+refuses new included jobs.
 
 `agreement.decline {agreementId, version, index, method, customerName, reason}`
 (desk) records the customer's explicit decline of one included visit; method is

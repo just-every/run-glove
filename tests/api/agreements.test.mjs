@@ -943,6 +943,17 @@ async function renewalEvidence(t) {
   const due = (await read('due-visits')).visits
   assert.deepEqual(due.filter(v => v.agreementId === a.id), oldDue, 'every outstanding old visit keeps its identity and due date')
   assert.deepEqual(due.filter(v => v.agreementId === next.id).map(v => v.due), ['2030-03-01'])
+  const oldVisit = oldDue[0]
+  const jobPayload = { customerId: customer.id, siteId: site.id, agreementId: a.id, title: 'Outstanding tune-up' }
+  await office.run('job.create', jobPayload, { error: 'AGREEMENT' })
+  const job = await office.run('job.create', { ...jobPayload, agreementVisitIndex: oldVisit.index })
+  assert.deepEqual([job.agreementId, job.agreementVisitIndex, job.totals.total], [a.id, oldVisit.index, '0.00'])
+  await office.run('job.create', { ...jobPayload, agreementVisitIndex: oldVisit.index }, { error: 'ENTITLEMENT' })
+  const tech = await h.command('technician.save', { name: 'Renewal Technician' })
+  const booking = await office.run('visit.book', { jobId: job.id, technicianId: tech.id, date: '2030-03-01', start: '09:00', end: '09:30' })
+  const afterBooking = (await read('due-visits', office.cookie)).visits
+  assert.deepEqual(afterBooking.find(v => v.id === oldVisit.id), { ...oldVisit, jobId: job.id, visitId: booking.id, booked: true })
+  assert.deepEqual(afterBooking.filter(v => v.agreementId === next.id), due.filter(v => v.agreementId === next.id), 'booking old work leaves the next term untouched')
   assert.equal((await read(`documents/agreement/${next.id}`)).status, 'renewed')
   assert.ok((await read(`sites/${site.id}/history`)).entries.some(e => e.id === next.id && e.status === 'renewed'))
   assert.equal((await read('reports/agreements.json?from=2030-03-01&to=2030-03-01')).sold, 0)

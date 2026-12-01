@@ -39,6 +39,7 @@ export function UpcomingRenewals({ s, openCustomer }: { s: Glove; openCustomer: 
     <ul className="rows">{data?.agreements.map(a => a.nextTerm && <li key={a.id}><div>
       <button type="button" className="link-button" onClick={() => openCustomer(a.customerId)}>{s.customers.find(c => c.id === a.customerId)?.name ?? a.plan.name}</button>
       <p>{a.plan.name} · {day(a.nextTerm.startDate)} · {renewalLabels[a.nextTerm.status]}</p>
+      <p className="muted">{s.sites.find(site => site.id === a.siteId)?.address}</p>
     </div></li>)}</ul>
   </section>
 }
@@ -70,7 +71,7 @@ function Renewal({ a, today, run, s }: { a: Agreement; today: string; run: Run; 
       void submit('agreement.renewalRecord', evidence)
     }}>
       <p>Next term ends {day(next.endDate)} · {money(a.plan.price)} · {a.plan.includedVisits} included visits</p>
-      <p className="muted">Record the customer's authorization for these terms and the notice you already sent before the current term ends.</p>
+      <p className="muted">Record the customer's authorization for these terms and the notice you sent before the last day of the current term.</p>
       <div className="form-grid">
         <Field label="Authorization date">{p => <input {...p} type="date" value={form.authorizedOn} max={today} onChange={set('authorizedOn')} required />}</Field>
         <Field label="Authorization details" hint="How the customer agreed, or where their approval is kept.">{p => <input {...p} value={form.authorizationReference} maxLength={500} onChange={set('authorizationReference')} required />}</Field>
@@ -129,6 +130,7 @@ export function CustomerAgreements({ s, run, customer }: { s: Glove; run: Run; c
     {rows && (!rows.length ? <Empty title="No agreement">Sell a maintenance plan to give included visits and the member discount.</Empty>
       : <ul className="rows">{rows.map(a => <li key={a.id}><div>
         <p><a href={`/document?kind=agreement&id=${a.id}`}>Open agreement document</a></p><strong>{a.plan.name}</strong> <Badge tone={a.active ? 'green' : 'grey'}>{a.active ? 'active' : a.endedAt ? 'ended' : 'not in term'}</Badge>{a.plan.priorityBooking && a.active && <> <Badge tone="gold">priority booking</Badge></>}
+        {!a.imported && <p className="muted">{sites.find(site => site.id === a.siteId)?.address}</p>}
         <p>{a.entitlements.left} of {a.entitlements.included} visit{a.entitlements.included === 1 ? '' : 's'} left{a.entitlements.next ? `, next ${day(a.entitlements.next)}` : ''}{a.entitlements.booked ? ` · ${a.entitlements.booked} booked` : ''} · {a.plan.sourceBenefitsUnavailable ? 'other source member benefits need review' : `${a.plan.repairDiscountPercent}% off repairs`}</p>
         <p className="muted">{day(a.startDate)} to {a.endDate ? day(a.endDate) : 'ongoing'} · {a.imported ? `moved in from ${a.source.system}` : a.renewedFromId ? 'renewed from the previous term' : `sold ${a.via === 'phone' ? 'by phone' : a.via === 'quote' ? 'on a quote' : 'in person'} by ${a.soldBy.name}`}{a.soldByTechnicianId ? ` (credited to ${s.technicians.find(t => t.id === a.soldByTechnicianId)?.name ?? 'a technician'})` : ''}{a.endReason ? ` · ended: ${a.endReason}` : ''}</p>
         {a.imported && <p>Source billing template {money(a.plan.price)} · {a.sourceTerms.billingFrequency}. {a.sourceTerms.priceBasis}{a.entitlements.sourceClosed ? ` ${a.entitlements.sourceClosed} source-closed visits are kept apart from customer declines.` : ''}</p>}

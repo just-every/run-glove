@@ -1720,6 +1720,10 @@ Booking, cancellation, term expiry and ending an agreement do not silently remov
 
 New included jobs keep `agreementVisitIndex`; older jobs take the first unclaimed ordinal in stored order.
 
+For a naturally expired native term, dispatch can still book each outstanding
+visit by its original ordinal. An explicitly ended term still refuses new
+included jobs.
+
 An existing job is retained when its booking is cancelled, so the desk can rebook it.
 
 Dispatch offers consecutive-slot batches through the existing `job.create` and `visit.book` doors, with their current authority and conflicts: each success and refusal is shown, and a refused or interrupted booking remains due.

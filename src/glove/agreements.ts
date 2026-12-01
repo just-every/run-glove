@@ -117,7 +117,10 @@ export const isMemberDiscount = (s: State, customerId: string, now: string, d: D
 export function agreementVisit(s: State, agreementId: unknown, customerId: string, siteId: string, now: string, index?: unknown) {
   const a = find(s, 'agreements', agreementId)
   if (a.customerId !== customerId || a.siteId !== siteId && !(a.siteIds ?? []).includes(siteId)) fail('AGREEMENT', 'That agreement covers another customer or site.')
-  if (!active(a, localDate(s, now))) fail('AGREEMENT', `This agreement is ${a.endedAt ? 'ended' : 'outside its term'}.`)
+  const today = localDate(s, now)
+  // Due Visits and booking offers identify old work by its original ordinal.
+  const expiredVisit = Number.isInteger(index) && !a.endedAt && !a.erasedAt && !a.imported && !a.importedInactive && a.endDate && a.endDate < today
+  if (!active(a, today) && !expiredVisit) fail('AGREEMENT', `This agreement is ${a.endedAt ? 'ended' : 'outside its term'}.`)
   const e = entitlements(s, a)
   if (a.importedEntitlements && !agreementVisits(s, a).some(v => !v.completed && !v.declined && !v.booked && !v.jobId && !('sourceClosed' in v && v.sourceClosed) && (!('siteId' in v) || v.siteId === siteId))) fail('ENTITLEMENT', 'No outstanding imported entitlement remains at this site.')
   if (index !== undefined && (!Number.isInteger(index) || !agreementVisits(s, a).some(v => v.index === index && !v.jobId && !v.declined && !v.completed && !('sourceClosed' in v && v.sourceClosed) && (!('siteId' in v) || v.siteId === siteId)))) fail('ENTITLEMENT', 'Choose an included visit not already used, reserved or declined.')
