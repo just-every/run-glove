@@ -503,6 +503,38 @@ adopted policy defaults remain pending ct approval; no live activation is added.
 `review.configure {version, enabled, approved, trigger, periodDays, template, url, postalAddress?}` records the owner’s uniform review request, Google review link and customer-wide period. The optional postalAddress updates the business postal address used in mandatory email footers. Team and settings contains the manual review editor, separate current-email permission and withdrawal, eligible completed-and-paid job selection and explicit send with provider outcomes. Owner state includes reviewJobs with workReady and the current send refusal reason, using the same gates as the command; other roles and scoped credentials receive no such projection. The trigger is `completion` or `payment` for owner review; automatic execution is not implemented. `review.consent {customerId, version, enabled, reference, address?}` records separate consent bound to the current email address; a supplied address must still match when permission is recorded. The browser binds permission confirmation to the displayed customer revision and email; changing customer details requires fresh confirmation even if an earlier email address is restored. It invalidates send confirmation after the customer or saved business settings change. Failed review attempts show that the shared customer period is consumed and that Glove will not retry. `review.request {jobId, confirmation: {businessVersion, customerVersion, address}}` is an explicit owner act and sends only after all noncancelled visits are complete and every approved invoice is paid. The confirmation must match the current business and customer versions and email at the command boundary; a missing or stale confirmation refuses without creating a message or consuming the period. Existing opt-outs win. One attempt consumes the customer’s period even when the provider outcome is uncertain. The existing email-preference door stops the review purpose independently of quote follow-up email. Text requests and Google Business Profile review retrieval are not implemented.
 
 
+### Customer-selected online booking (BOOK-002)
+
+From **Team → Price book → Online booking**, an unscoped signed-in
+Owner can publish an active service for instant booking without a deposit.
+`service.onlineBooking {id, version, enabled, durationMinutes?}` publishes or
+unpublishes the service. If supplied, visit length is 15 to 480 whole minutes.
+A deposit configured with `service.deposit` excludes the service. The owner can share
+`/book` with customers.
+
+- `GET /api/glove/public/booking/catalogue` returns the installation’s published
+  service names and IDs, business name, time zone and date range.
+- Same-origin `POST /api/glove/public/booking/availability` accepts
+  `{serviceId, address, zip?, date}` and returns eligible arrival windows with no
+  technician or competing-job details. Supply a ZIP code in the address or
+  separately. Dates run from tomorrow to 14 days ahead in the business zone.
+  With a configured duration, windows start every 30 minutes from 8 AM and
+  must end by 6 PM. Published services without a duration keep their hourly
+  windows from 8 AM to 5 PM. The original branch's skills, service area, hours,
+  time off, current calendar busy time, visits and verified travel can narrow
+  those windows. If Google Maps is connected, the address must resolve.
+  The ZIP must also resolve to an applicable tax jurisdiction when the
+  business configures jurisdiction rules.
+- Same-origin `POST /api/glove/public/booking/reserve` takes the same fields
+  plus `{slotId, name, email, submissionId}` (a new UUID). For services
+  without a configured duration, `start` is also accepted instead of
+  `slotId`. A stale window returns `409 SLOT_TAKEN`. The same submission and
+  details return the original confirmation while a changed submission using
+  the same ID is refused. Each POST door allows 20 new requests per source
+  address per minute. Replaying a recorded confirmation uses no allowance.
+  The native customer, site, service call, visit, activity and desk
+  confirmation task commit together. The browser shows the confirmed window.
+
 ### Preparatory service booking links (BOOK-002)
 
 `booking.offer {jobId, slots: [{date, start, end, window: {start, end}}]}`
@@ -530,8 +562,8 @@ a missing connection, location, route or failed provider response makes that
 technician unavailable. The same site needs no relocation, and a day without
 adjacent visits needs no inter-visit drive. Another eligible technician may
 serve a window that one technician cannot reach. Current schedule and Owner
-authority are fenced again at the atomic booking commit. Customer service
-selection and priority treatment remain gaps.
+authority are fenced again at the atomic booking commit. Priority treatment
+remains a gap.
 
 The existing public booking endpoint rechecks real capacity and assigns an
 eligible technician automatically at choice. It returns no technician ID or

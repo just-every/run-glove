@@ -448,6 +448,7 @@ try {
     const owner = running.owner
     await owner.cmd('business.save', { name: 'Harbour Air & Electrical', currency: 'AUD', timezone: 'Australia/Sydney' })
     const service = await owner.cmd('service.save', { code: 'SVC', name: 'Split system service', description: 'Customer-facing restored inspection', unitPrice: '189.00', checklist: [{ label: 'Clean filters', required: true }] })
+    await owner.cmd('service.onlineBooking', { id: service.id, version: service.version, enabled: true, durationMinutes: 45 })
     const customer = await owner.cmd('customer.save', { name: 'Harbourview Dental' })
     const site = await owner.cmd('site.save', { customerId: customer.id, address: '14 Harbour St, Balmain NSW 2041' })
     // The local member persona is the technician on the visit.
@@ -683,6 +684,12 @@ try {
     const restoredAgreement = (await running.owner.get(`/api/glove/agreements?customerId=${customer.id}`)).agreements.find(a => a.id === agreement.id)
     assert.deepEqual(restoredAgreement.renewal, renewal.renewal, 'PLAN-003 all recorded renewal evidence survives the installation archive')
     assert.equal(restoredAgreement.nextTerm.status, 'scheduled', 'PLAN-003 restored evidence still schedules the next term')
+    const catalogue = await running.request('/api/glove/public/booking/catalogue', 'GET')
+    assert.equal(catalogue.status, 200)
+    const restoredBooking = await catalogue.json()
+    assert.deepEqual(restoredBooking.services, [{ id: service.id, name: service.name }], 'BOOK-002 the published service and its publishing owner survive restore')
+    assert.equal(restoredBooking.maps, false, 'BOOK-002 restore preserves publication without carrying the Maps credential')
+    assert.equal(after.services.find(item => item.id === service.id).onlineBookingDuration, 45)
     for (const original of before.quotes) {
       const restoredQuote = after.quotes.find(quote => quote.id === original.id)
       assert.deepEqual(restoredQuote, original, 'QUOTE-009 every native and imported quote record survives the real archive')

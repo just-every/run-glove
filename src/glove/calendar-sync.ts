@@ -93,16 +93,21 @@ export const calendarSync: Handler = async (c, type, p, db) => {
   return row
 }
 
+export async function bookingCalendarBusy(db: D1Database, tech: Row, date: string, days: number) {
+  const secret = await credential(db, tech)
+  const from = new Date(Date.parse(date + 'T00:00:00Z') - 86400000).toISOString()
+  const to = new Date(Date.parse(from) + days * 86400000).toISOString()
+  return busyRead(secret, from, to, db)
+}
+
 /** Live calendar reads precede booking and movement, including automatic assignment. */
 export async function refreshBookingCalendars(c: Context, db: D1Database, type: string, p: any) {
   if (!['visit.book', 'visit.change', 'assessment.book', 'proposal.approve', 'route.accept', 'series.create', 'series.change'].includes(type)) return
   for (const tech of c.s.technicians.filter(t => t.calendarSync)) {
-    const secret = await credential(db, tech)
     const visit = p.visitId ? c.s.visits.find(v => v.id === p.visitId) : null
     const route = type === 'route.accept' ? c.s.routes.find(r => r.id === p.routeId) : null
     const date = p.date ?? visit?.local.date ?? route?.date ?? c.now.slice(0, 10)
-    const from = new Date(Date.parse(date + 'T00:00:00Z') - 86400000).toISOString(), to = new Date(Date.parse(from) + 92 * 86400000).toISOString()
-    const busy = await busyRead(secret, from, to, db)
+    const busy = await bookingCalendarBusy(db, tech, date, 92)
     // A fresh read with unchanged busy time must not invalidate the reviewed route
     // by changing only the technician version and read timestamp. Changed busy
     // time still changes the dependency and requires a new route review.

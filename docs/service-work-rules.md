@@ -294,7 +294,11 @@ Each arrival window spans its planned visit.
 
 Generation grants no customer catalogue, priority, payment, sending or cancellation authority.
 
-Travel currently participates only in existing DISP-006 assignment ranking, not a proved travel-feasibility boundary.
+Both adjacent visits must allow enough verified directed travel when their sites differ. A technician with no adjacent visits needs no inter-visit route.
+
+Separately, the owner may publish an active service for instant booking without a deposit. At `/book`, the customer chooses a published service, enters a ZIP-bearing address and selects a date from tomorrow through 14 days ahead in the business zone. With a configured visit length, the public schedule checks the original branch’s capacity using DISP-006 every half hour from 8 AM for visits ending by 6 PM. Earlier publications without a configured length keep their hourly windows from 8 AM to 5 PM. The page discloses address checks with Google Maps when connected.
+
+Confirming the chosen window rechecks capacity and the publishing owner’s authority. A stale window writes no records. A successful booking atomically records the supplied customer and site, creates a service call and assigns a visit, and queues a desk confirmation task. Repeating the same submission returns the same confirmation. Customer email supplies contact for the visit and does not authenticate an existing account.
 
 ## BOOK-003 operating rules
 

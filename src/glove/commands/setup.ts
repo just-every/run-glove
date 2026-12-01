@@ -7,7 +7,7 @@ import { chosenBranch, siteBranch } from '../branches'
 import { payee } from '../subcontract'
 import { taxCodes, cents, dollars } from '../money'
 import { validZone } from '../time'
-import { grantable } from '../access'
+import { allow, grantable } from '../access'
 import { availability, rules, siteZip, skills } from '../eligibility'
 import { duplicatesOf } from '../duplicates'
 import { itemFields, reprice } from '../pricebook'
@@ -107,6 +107,19 @@ export const setup: Handler = async (c, type, p, db) => {
       reprice(c.s, c.now)
       row = find(c.s, 'services', row.id)
       event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.saved', summary: `Price book: ${row.code} ${row.name} at $${row.unitPrice} before tax (cost $${row.unitCost})`, data: null })
+      return row
+    }
+    case 'service.onlineBooking': {
+      allow(c.actor, type)
+      if (!c.actor.sessionId || c.actor.role !== 'owner' || c.actor.token || c.actor.branch) fail('FORBIDDEN', 'Only the signed-in unscoped owner publishes services for online booking.', null, 403)
+      const service = find(c.s, 'services', p.id)
+      expectVersion(service, p.version)
+      if (typeof p.enabled !== 'boolean') fail('INPUT', 'Choose whether to publish this service.', null, 400)
+      if (p.enabled && (service.archived || (service.kind ?? 'service') !== 'service' || service.deposit)) fail('SERVICE', 'Publish an active service with no deposit.')
+      const duration = p.durationMinutes === undefined ? service.onlineBookingDuration ?? null : p.durationMinutes
+      if (p.enabled && p.durationMinutes !== undefined && (!Number.isInteger(duration) || duration < 15 || duration > 480)) fail('INPUT', 'Visit length is a whole number of minutes from 15 to 480.', null, 400)
+      const row = bump(c.s, 'services', service, { onlineBookingBy: p.enabled ? c.actor.id : null, onlineBookingDuration: p.enabled ? duration : null })
+      event(c, { jobId: null, subjectKind: 'service', subjectId: row.id, kind: 'service.onlineBooking', summary: `${p.enabled ? 'Published' : 'Unpublished'} ${row.name} for online booking`, data: null })
       return row
     }
     case 'technician.save': {
