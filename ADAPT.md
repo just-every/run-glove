@@ -18,9 +18,10 @@ of sample choices.
 | Dispatch rules | **More → Team → Business → When booking a technician who…** | Set skills, availability and service area independently to warn or refuse. Set a technician's ZIP codes under **Availability** and book a test visit to check the result |
 
 The **Export CSV** button in the customer list produces the customer, contact
-and site move-in format. Use the segment CSV for custom-field reporting and
-`rer export` for an installation archive that retains field definitions and
-values.
+and site move-in format. Segment CSVs are for reporting. The customer CSV
+import maps only its documented move-in fields and lists unused columns in
+the preview. Use `rer export` for an installation archive that retains tags,
+field definitions and values.
 
 For API-driven setup, read [API.md](API.md). Send commands with the signed-in
 owner's authority, read the current record version before an update, and use

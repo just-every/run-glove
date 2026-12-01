@@ -84,6 +84,7 @@ export function readCsv(s: State, batch: Row) {
   if (body.length > MAX_ROWS) fail('IMPORT_SIZE', `A customer CSV has at most ${MAX_ROWS} rows.`, null, 400)
   const mapping: ColumnMapping = batch.mapping
   const at = Object.fromEntries(Object.entries(mapping).map(([f, h]) => [f, headers.indexOf(h!)])) as Record<CsvField, number>
+  const usedColumns = new Set(Object.values(at))
   const artifactHash = sha256(bytes)
   const source = (kind: string, sourceId: string, payload: any, row: number): SourceRecord => ({ namespace: CSV_NAMESPACE, kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash, location: { artifact: name, row } })
   const stamp = { createdAt: batch.stagedAt, createdBy: batch.stagedBy.id }
@@ -124,7 +125,10 @@ export function readCsv(s: State, batch: Row) {
       const ownSites = s.sites.filter(x => x.customerId === id)
       const differs = [
         ...customerKeys.filter(k => k in mapping && comparable(k, existing[k]) !== comparable(k, g.customer[k])),
-        ...(g.contacts.some(x => !(existing.contacts ?? []).some((y: Row) => ['name', 'phone', 'email'].every(k => String(y[k] ?? '') === x[k]))) ? ['contacts'] : []),
+        ...(g.contacts.some(x => !(existing.contacts ?? []).some((y: Row) =>
+          Object.entries(contactKeys).every(([column, key]) => !(column in mapping) ||
+            String((key === 'role' ? y.role ?? y.type : y[key]) ?? '') === x[key])
+        )) ? ['contacts'] : []),
         ...[...g.sites.values()].filter(x => { const held = ownSites.find(y => sameAddress(y.address) === sameAddress(x.fields.address)); return held && Object.entries(siteKeys).some(([f, k]) => f in mapping && String(held[k] ?? '') !== x.fields[k]) }).map(x => `site ${x.fields.address}`),
       ]
       matched.push({ rows: g.rows, customerId: id, name: existing.name, newSites: sites.length, differs })
@@ -146,7 +150,7 @@ export function readCsv(s: State, batch: Row) {
 
   const flagged = batchDuplicates(s, fresh.map(x => ({ customer: x.value, addresses: x.sites.map(y => y.address) })))
   const review = {
-    file: name, headers, mapping, unusedColumns: headers.filter(h => !Object.values(mapping).includes(h)),
+    file: name, headers, mapping, unusedColumns: headers.filter((_, index) => !usedColumns.has(index)),
     rows: { total: body.length, new: fresh.reduce((n, x) => n + x.group.rows.length, 0), matched: matched.reduce((n, x) => n + x.rows.length, 0), rejected: rejected.length },
     new: fresh.map(x => ({ rows: x.group.rows, customerId: x.value.id, name: x.value.name, sites: x.sites.length, contacts: x.group.contacts.length })),
     matched, rejected: rejected.sort((a, b) => a.row - b.row),

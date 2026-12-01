@@ -160,7 +160,7 @@
       "executable": false
     },
     "ADAPT.md": {
-      "sha256": "4a6159f868cc8d5cb760ebe99af74a9317223c76228a366c68439945b80db5ca",
+      "sha256": "ed59d07a4ab428dfd59a2f439329bd9f9f2d4e526cc56e01ed6c31ba8327371c",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "6dac5eb98ea51d5a0c45f4ca5a950a930e124ba33a4f008ef6e7ade3805ea2ca",
+      "sha256": "6c98117e581be97648ceae377367ff5194b71ef9257c0c25302547d357445192",
       "executable": false
     },
     "base-copies.json": {
@@ -332,7 +332,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "38ae9ca8d9099ea465ac8ba8fe7c0529caf1d7d91fe60591bfb02b5c28091365",
+      "sha256": "46ff449722f412a6442984f2ae48a8833d8cb603971e9d8c9920106a8a707c08",
       "executable": false
     },
     "LICENSE": {
@@ -2280,7 +2280,7 @@
       "executable": false
     },
     "src/glove/movein/csv.ts": {
-      "sha256": "0e5d67e08bbf2865d2ded588a19ebd50940f2138ebd87e68e74a83da21e81732",
+      "sha256": "6cdbe343990943b10fe8f2f03b7026509a79963629fcf3e09c7ce234ce7cad84",
       "executable": false
     },
     "src/glove/movein/export-mapping.ts": {
@@ -2492,7 +2492,7 @@
       "executable": false
     },
     "src/glove/segments.ts": {
-      "sha256": "95a9e37d7311cff47f472811bdfe51ba32d45d6dccbc9eeba6749fa31567bb47",
+      "sha256": "3c51fcc61bb2feb85feb2858ee18ddbf35ab658012bce5e5308c8e94b40dd3c2",
       "executable": false
     },
     "src/glove/service-reports.ts": {
@@ -5216,7 +5216,7 @@
       "executable": false
     },
     "src/ui/csv-import.tsx": {
-      "sha256": "e2786898cd0c6bafce1bbd54487f711eeb78028beb8e5e4230ded2b7f9041201",
+      "sha256": "c5a565cdfe3461203c0ed11b6090d18dcb45fa7f0c24dc501e8f203ac6771cbd",
       "executable": false
     },
     "src/ui/custom-fields.tsx": {
@@ -5692,7 +5692,7 @@
       "executable": false
     },
     "tests/api/csv.test.mjs": {
-      "sha256": "73ac1ef231f0963dc7e1b4b7dcc465b7e496dc82bcc8ab1d56ed7b23be2ee981",
+      "sha256": "a613db9c5126476c643e5088d62a6ab4180391df97e4aa6df7c4a8b55d7d50d6",
       "executable": false
     },
     "tests/api/customer-quotes.test.mjs": {
