@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation, business, id } from './harness.mjs'
+import { exportedFixture } from '../fixtures/movein.mjs'
 
 test('COST-004 a job keeps a versioned labor estimate and totals only its finished work timers', async (t) => {
   const h = await installation({ at: '2026-10-20T20:00:00Z' })
@@ -68,6 +69,26 @@ test('COST-004 a job keeps a versioned labor estimate and totals only its finish
   await figures(240, 270, false)
   const otherCosting = (await h.request(otherPath).then(r => r.json())).costing
   assert.deepEqual([otherCosting.estimate.laborMinutes, otherCosting.actual.laborMinutes], [null, 60])
+})
+
+test('COST-004 a completed unscheduled visit brought in from Jobber locks an open job estimate', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await business(h)
+  const files = await exportedFixture('jobber')
+  const visits = files.find(file => file.name === 'visits.json')
+  const source = JSON.parse(visits.text)
+  for (const visit of source.data.visits.nodes) visit.isComplete = visit.startAt === null
+  visits.text = JSON.stringify(source)
+  const staged = await h.command('import.stage', { format: 'jobber', files, balanceAsOf: '2026-10-22' })
+  assert.deepEqual(staged.preview.rejections, [])
+  await h.command('import.commit', { batchId: staged.id, version: staged.version, fingerprint: staged.preview.fingerprint })
+  const job = (await h.state()).jobs.find(row => row.source?.id === 'synthetic-glove-job')
+  assert.equal(job.status, 'open')
+  const response = await h.request(`/api/glove/jobs/${job.id}/cost`)
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).laborEstimateEditable, false)
+  await h.command('job.laborEstimate', { jobId: job.id, version: job.version, laborMinutes: 240 }, { error: 'WORK_STARTED' })
 })
 
 test('COST-004 a $1,850 job retains frozen estimates and approved revenue through actual costs and restart', async (t) => {

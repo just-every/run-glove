@@ -45,7 +45,9 @@ function laborEstimateEditable(s: State, job: Row) {
   return job.status === 'open' && !job.erasedAt
     && !s.times.some(entry => entry.jobId === job.id && entry.kind !== 'shift')
     && !s.visits.some(visit => visit.jobId === job.id && (visit.arrival || visit.completion))
-    && !s.captures.some(capture => capture.jobId === job.id && capture.visitId && capture.technicianId && !capture.source)
+    && !s.captures.some(capture => capture.jobId === job.id && (
+      (capture.visitId && capture.technicianId && !capture.source) || (capture.kind === 'source-visit' && capture.sourceComplete)
+    ))
 }
 
 export const costingCommands: Handler = async (c, type, p) => {

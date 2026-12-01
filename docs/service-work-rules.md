@@ -1211,7 +1211,7 @@ revenue is the latest person-approved invoice revision's subtotal before tax, el
 
 The estimated cost is each accepted line's unit cost (kept when the line was priced from the price book, `MONEY-003`) × its quantity; a line without one counts at $0.00 and is named.
 
-The owner, dispatcher, office, or a custom role with the command and report permissions can save a labor-hours estimate on an open job. The estimate locks when a work timer starts or Glove receives field evidence such as arrival, material use, or completion. The hours form rounds to whole minutes. The job compares that estimate with the total whole minutes from stopped travel and on-job timers. Both figures follow job-costing report permissions.
+The owner, dispatcher, office, or a custom role with the command and report permissions can save a labor-hours estimate on an open job. The estimate locks when a work timer starts or Glove receives field evidence such as arrival, material use, or completion. A visit marked completed in a move-in also locks the estimate. The hours form rounds to whole minutes. The job compares that estimate with the total whole minutes from stopped travel and on-job timers. Both figures follow job-costing report permissions.
 
 Actual labor is every travel and on-job entry (`COST-001`) at its whole minutes × that technician's loaded cost per hour ÷ 60; materials are the price-book materials recorded on the job at the item's unit cost now, beyond what the job's own purchase orders received (`STOCK-002`), whose received lines count at the order's unit cost; expenses and subcontractors are `COST-003`'s amounts, subcontractor bills apart.
 

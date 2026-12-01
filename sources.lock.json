@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "166f952bf6b5d73a1c546e309f01f2f3caf57bd1fc82331e1e74b5bbe4630821",
+      "sha256": "68b2ad04c8fe443c72b1c79c0cd2c7983b6429741ef9f9ebd2fe2de8154ed657",
       "executable": false
     },
     "docs/site.json": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/glove/costing.ts": {
-      "sha256": "d3dfdf112ccb62f29822dff3025c40fcbe9959b0128cec31e032d57592492552",
+      "sha256": "4b8d7644c4cd36cf5bf857639bca7c443fb29db8722372da8676099ee50cee00",
       "executable": false
     },
     "src/glove/csv-format.ts": {
@@ -5744,7 +5744,7 @@
       "executable": false
     },
     "tests/api/costing.test.mjs": {
-      "sha256": "37c0c47ce9e0c640a46ea9e885a131178f5e13438d2b35bed968119ce890a46f",
+      "sha256": "02ac65aed301e91a1ab57f1a7c659c7911f1067df675b77aeb6ae90d79f1af08",
       "executable": false
     },
     "tests/api/crews.test.mjs": {
