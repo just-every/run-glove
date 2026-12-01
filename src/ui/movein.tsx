@@ -15,6 +15,11 @@ const uuid = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/
 async function readFiles(files: FileList, format: string) {
   const out: { name: string; text?: string; base64?: string }[] = [], skipped: string[] = []
   for (const file of Array.from(files)) {
+    if (format === 'jobber-clients') {
+      if (/\.csv$/i.test(file.name)) out.push({ name: file.name, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(await file.arrayBuffer()) })
+      else skipped.push(file.name)
+      continue
+    }
     const name = file.name.toLowerCase(), list = providerLists[format].find(k => new RegExp(`^${k}(?:-\\d+)?\\.json$`).test(name))
     if (list || format === 'housecallpro' && /^job-invoices-[a-zA-Z0-9_-]+\.json$/.test(name) || format === 'jobber' && (/^(?:products-services(?:-\d+)?|invoice-balances)\.csv$/.test(name)) || format === 'servicetitan' && /^job-(?:notes|attachments)-[a-zA-Z0-9_-]+\.json$/.test(file.name) || format === 'fieldpulse' && ['invoice-balances.csv', 'recurring-jobs.csv'].includes(name)) { out.push({ name, text: await file.text() }); continue }
     if (format !== 'servicem8') {
@@ -46,16 +51,19 @@ export function MoveIn({ s, run }: { s: Glove; run: Run }) {
   const [balanceAsOf, setBalanceAsOf] = useState('')
   const { error, act } = useAction()
   const owner = can(s.actor, 'import.stage')
+  const jobberClients = format === 'jobber-clients'
   return <div className="page">
     <section className="titlebar"><div><h1>Move in</h1><p className="subtitle">Bring saved records from Housecall Pro, Jobber, ServiceM8, FieldPulse, Workiz or ServiceTitan, or customers from a CSV</p></div></section>
     <div className="two-col">
       <div>
-        {owner ? <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('import.stage', { label, files, format, ...(balanceAsOf ? { balanceAsOf } : {}) }), () => { setFiles([]); setLabel('') }) }}>
+        {owner ? <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('import.stage', { label, files, format, ...(balanceAsOf && !jobberClients ? { balanceAsOf } : {}) }), () => { setFiles([]); setLabel('') }) }}>
           <h2>Preview a move-in</h2>
-          <Field label="Move-in source">{p => <select {...p} value={format} onChange={e => { setFormat(e.target.value); setFiles([]); setSkipped([]) }}><option value="housecallpro">Housecall Pro</option><option value="jobber">Jobber</option><option value="servicem8">ServiceM8</option><option value="fieldpulse">FieldPulse</option><option value="workiz">Workiz</option><option value="servicetitan">ServiceTitan</option></select>}</Field>
-          <p>Choose saved API responses: {providerLists[format].map(l => `${l}.json`).join(', ')}. {format === 'housecallpro' && 'Include job-invoices-JOBID.json for each job. Service plans, estimates and future recurring rules are not mapped yet.'} {format === 'jobber' && 'Also include products-services.csv from Products & Services. For invoices include invoice-balances.csv from the invoice report. Notes stay on their original source records; downloaded attachments and priced or text-only quote rows are retained as read-only history. Missing attachment bytes, optional priced quote lines and future recurring rules need review.'} {format === 'fieldpulse' && 'For invoices, also include invoice-balances.csv from the invoice report. For recurring definitions, include recurring-jobs.csv from the Recurring Jobs report.'} Nothing is written until you commit the preview. <a href="/docs/move-in">File formats and limits</a></p>
-          <><p>Keep downloaded attachments named attachment-ID.ext. Staff move in without a sign-in. Imports do not send messages, charge customers or post invoices to accounting.</p><Field label="Balances as of" hint="The date of the source balance snapshot; defaults to today in your business timezone.">{p => <input {...p} type="date" value={balanceAsOf} onChange={e => setBalanceAsOf(e.target.value)} />}</Field></>
-          <Field label="Export files">{p => <input {...p} type="file" multiple key={format} accept=".json,.csv,image/*,application/pdf" onChange={async e => { if (e.target.files) { const r = await readFiles(e.target.files, format); setFiles(r.out); setSkipped(r.skipped) } }} />}</Field>
+          <Field label="Move-in source">{p => <select {...p} value={format} onChange={e => { setFormat(e.target.value); setFiles([]); setSkipped([]) }}><option value="housecallpro">Housecall Pro</option><option value="jobber-clients">Jobber client CSV</option><option value="jobber">Jobber (saved API responses)</option><option value="servicem8">ServiceM8</option><option value="fieldpulse">FieldPulse</option><option value="workiz">Workiz</option><option value="servicetitan">ServiceTitan</option></select>}</Field>
+          {jobberClients ? <p>In Jobber, go to Clients → More Actions → Export Clients and select CSV. Add the files Jobber emails you, then preview the customers and properties before committing. <a href="/docs/move-in#jobber-client-csv">File formats and limits</a></p> : <>
+            <p>Choose saved API responses: {providerLists[format].map(l => `${l}.json`).join(', ')}. {format === 'housecallpro' && 'Include job-invoices-JOBID.json for each job. Service plans, estimates and future recurring rules are not mapped yet.'} {format === 'jobber' && 'Also include products-services.csv from Products & Services. For invoices include invoice-balances.csv from the invoice report. Notes stay on their original source records; downloaded attachments and priced or text-only quote rows are retained as read-only history. Missing attachment bytes, optional priced quote lines and future recurring rules need review.'} {format === 'fieldpulse' && 'For invoices, also include invoice-balances.csv from the invoice report. For recurring definitions, include recurring-jobs.csv from the Recurring Jobs report.'} Nothing is written until you commit the preview. <a href="/docs/move-in">File formats and limits</a></p>
+            <p>Keep downloaded attachments named attachment-ID.ext. Staff move in without a sign-in. Imports do not send messages, charge customers or post invoices to accounting.</p><Field label="Balances as of" hint="The date of the source balance snapshot; defaults to today in your business timezone.">{p => <input {...p} type="date" value={balanceAsOf} onChange={e => setBalanceAsOf(e.target.value)} />}</Field>
+          </>}
+          <Field label="Export files">{p => <input {...p} type="file" multiple key={format} accept={jobberClients ? '.csv' : '.json,.csv,image/*,application/pdf'} onChange={async e => { if (e.target.files) { const r = await readFiles(e.target.files, format); setFiles(r.out); setSkipped(r.skipped) } }} />}</Field>
           {files.length > 0 && <p className="muted">{files.length} file{files.length === 1 ? '' : 's'} ready: {files.map(f => f.name).join(', ')}</p>}
           {skipped.length > 0 && <p className="field-error">Not a supported list or attachment, so left out: {skipped.join(', ')}</p>}
           <Field label="Name this move-in (optional)">{p => <input {...p} value={label} onChange={e => setLabel(e.target.value)} placeholder="ServiceM8 export, October" />}</Field>
@@ -113,6 +121,7 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
     {p.alreadyMovedIn > 0 && <p>{p.alreadyMovedIn} of these were moved in before and will be left exactly as they are.</p>}
     {p.possibleDuplicates?.length > 0 && <><h3>Possible duplicates of your customers ({p.possibleDuplicates.length})</h3><p className="muted">These move in as new customers; review and merge them on the Customers screen afterwards.</p><ul>{p.possibleDuplicates.map((d: Rec) => <li key={d.sourceId ?? d.name}>{d.name}: shares a {[...new Set(d.duplicates.flatMap((x: Rec) => x.matches))].join(', ')} with {d.duplicates.map((x: Rec) => x.name).join(', ')}</li>)}</ul></>}
     {p.rejections.length > 0 && <><h3>Rejected ({p.rejections.length})</h3><ul>{p.rejections.map((r: Rec) => <li key={r.kind + r.sourceId}>{r.kind} {r.location?.artifact} item {r.location?.row}: {r.reason}</li>)}</ul></>}
+    {p.diagnostics?.filter((d: Rec) => d.code === 'UNMAPPED_COLUMNS').map((d: Rec) => <p key={d.message}>{d.message}</p>)}
     {p.missingAttachments.length > 0 && <><h3>Attachments not included ({p.missingAttachments.length})</h3><p className="muted">These stay listed on their original source records as missing until you add the files.</p><ul>{p.missingAttachments.map((a: Rec) => <li key={a.sourceId}>{a.name}</li>)}</ul></>}
     {Object.keys(p.unmappedFields).length > 0 && <details className="details"><summary>{batch.system} fields Glove does not use</summary><ul>{Object.entries(p.unmappedFields as Record<string, string[]>).map(([k, f]) => <li key={k}>{k}: {f.join(', ')}</li>)}</ul></details>}
     </>}

@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "44e159795e4f64429442ed8e764a25eab89deffcb469cf29f1a109e36b0d3433",
       "executable": false
     },
     "base-copies.json": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "1d243ce293cf8593c1c17f7940bef07e1fe768dbae5ac4fb50602146de9fc23f",
+      "sha256": "fe34189e52b018c8881a961003582cb8f07bfd4c326266ed341e968e2dc171bb",
       "executable": false
     },
     "docs/on-site.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "38ae9ca8d9099ea465ac8ba8fe7c0529caf1d7d91fe60591bfb02b5c28091365",
+      "sha256": "2a6d5a86d38dfb94921b97db7b1b90428c0bbee4b0eed5b658e55a33178cb990",
       "executable": false
     },
     "LICENSE": {
@@ -2283,6 +2283,10 @@
       "sha256": "622029d61f2ba90d21e36b61e01e2fe61bbb488a2abf8f84a89b0b1efe993a5b",
       "executable": false
     },
+    "src/glove/movein/jobber-clients.ts": {
+      "sha256": "e333b7b270ad81657b4e5f0817afa2b298f87db59b41077a8ef3facec9d78f46",
+      "executable": false
+    },
     "src/glove/movein/jobber-notes.ts": {
       "sha256": "48886626e86c83e33fb8f1b48cde8f355f1007c1619750a341f6ed1ef239fc81",
       "executable": false
@@ -2292,7 +2296,7 @@
       "executable": false
     },
     "src/glove/movein/kit.ts": {
-      "sha256": "772ad5ab59bacab0778f49bc3f56301408649fbcbd2ee396ce7b1fb672fafd30",
+      "sha256": "f3e00305da9e71c99c05e7ca0b86708cfd2c3440edba55b86e85e9e47bada11b",
       "executable": false
     },
     "src/glove/movein/servicem8.ts": {
@@ -2328,7 +2332,7 @@
       "executable": false
     },
     "src/glove/privacy-imports.ts": {
-      "sha256": "ca3bf54b1bf3bea2ee1188ff3ce1a5919148eef3259cae828059d5741b5f4e1c",
+      "sha256": "2fb0f289693e6be7b9f53ea8a47f9fc034a686031bf969b01645cda034631a66",
       "executable": false
     },
     "src/glove/privacy-preview.ts": {
@@ -5364,7 +5368,7 @@
       "executable": false
     },
     "src/ui/movein.tsx": {
-      "sha256": "4378a7f813e938cbf6ff1ab98b3bd94ffc6c3faa772f4f75274a9f1791d38c4d",
+      "sha256": "c4606a1268ac6e0bcb66a31919721ee125cad15fc1d67b7ed3eaed1faf4bf3da",
       "executable": false
     },
     "src/ui/nameplates.tsx": {

@@ -96,6 +96,12 @@ does not specify a recurrence export encoding. Workiz future rules remain an
 explicit MOVE-004, MOVE-010 gap pending that source schema; no account, inferred pattern or
 invented export shape is claimed by this implementation.
 
+## Jobber client CSV
+
+In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **More → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
+
+Glove uses `J_ID` to group properties under their client and imports names, contact details, billing addresses and archive status. Tags, custom fields and communication preferences stay in the retained source files. Use CSV or the saved-response path below for a given set of clients, since their identifiers use separate namespaces. Job history uses the saved-response path.
+
 ## Jobber saved responses and product CSV
 
 Choose **Jobber** under **Move-in source**. Using your own Jobber access, save
