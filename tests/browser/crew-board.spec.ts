@@ -230,6 +230,90 @@ test('DISP-007 points 1 and 7: crew bookings stay single on every board and drag
       }
       await screen(page, 'activity')
     })
+
+    await step('DISP-007 point 4: a job dropped on a crew row waits for the busy member’s conflict review, then books one group', async () => {
+      const date = '2026-11-05'
+      const jobDetails = { customerId: b.customer.id, siteId: b.site.id }
+      const busyJob = await b.dispatcher.run('job.create', { ...jobDetails, title: 'Existing service visit' })
+      const local = { date, start: '09:00', end: '10:00' }
+      await b.dispatcher.run('visit.book', { jobId: busyJob.id, technicianId: b.priya.id, ...local })
+      const waitingJob = await b.dispatcher.run('job.create', { ...jobDetails, title: 'Install from the dispatch board' })
+      const before = (await b.dispatcher.state()).visits
+
+      acting = b.dispatcher.cookie
+      await gotoHarness(page, `${origin}/app#dispatch`)
+      await page.getByLabel('Day', { exact: true }).fill(date)
+      await view('Week')
+      await board.getByRole('combobox', { name: 'Rows', exact: true }).selectOption('crews')
+      const waiting = page.getByRole('listitem').filter({ hasText: waitingJob.title })
+      const target = cell(date)
+      const bookedChip = target.getByRole('button', { name: new RegExp(`^${waitingJob.number} ${waitingJob.title},`) })
+      await waiting.dragTo(target)
+
+      const conflict = page.getByRole('region', { name: 'Dispatch conflict', exact: true })
+      await expect(conflict).toContainText(`Booking ${waitingJob.number} for crew ${crew.name}`)
+      await expect(conflict.getByRole('listitem')).toHaveCount(1)
+      await expect(conflict.getByRole('listitem')).toContainText(`${b.priya.name} already has ${busyJob.number}`)
+      expect((await b.dispatcher.state()).visits).toEqual(before)
+      await expect(bookedChip).toHaveCount(0)
+      await expect(waiting).toBeVisible()
+
+      const newlyBusy = await b.dispatcher.run('job.create', { ...jobDetails, title: 'Newly booked maintenance' })
+      await b.dispatcher.run('visit.book', { jobId: newlyBusy.id, technicianId: b.tom.id, ...local })
+      const beforeRetry = (await b.dispatcher.state()).visits
+      const confirm = conflict.getByRole('button', { name: 'Review and confirm change' })
+      await confirm.click()
+      await expect(conflict.getByRole('listitem')).toHaveCount(2)
+      await expect(conflict.getByRole('listitem').filter({ hasText: b.tom.name })).toContainText(`already has ${newlyBusy.number}`)
+      expect((await b.dispatcher.state()).visits).toEqual(beforeRetry)
+      await expect(bookedChip).toHaveCount(0)
+
+      const booked = await send(page, confirm, 'visit.book')
+      const visits = (await b.dispatcher.state()).visits.filter((v: Row) => v.jobId === waitingJob.id)
+      expect(visits.map((v: Row) => v.technicianId).sort()).toEqual([b.priya.id, b.tom.id].sort())
+      for (const visit of visits) {
+        expect(visit).toMatchObject({ local, status: 'booked', crew: { crewId: crew.id, groupId: booked.result.id } })
+      }
+      await expect(conflict).toHaveCount(0)
+      await expect(waiting).toHaveCount(0)
+      await expect(bookedChip).toHaveCount(1)
+    })
+
+    await step('DISP-007 point 4: Month guides crew selection and displays a refused drop before a successful booking', async () => {
+      const date = '2026-11-07'
+      const job = await b.dispatcher.run('job.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Install from the month calendar' })
+      await reloadHarness(page)
+      await page.getByLabel('Day', { exact: true }).fill(date)
+      await view('Month')
+      await board.getByRole('combobox', { name: 'Rows', exact: true }).selectOption('crews')
+      const filter = board.getByRole('combobox', { name: 'Crew', exact: true })
+      await expect(filter).toHaveValue('')
+      const source = page.getByRole('listitem').filter({ hasText: job.title })
+      const target = board.getByRole('gridcell', { name: short(date), exact: true })
+      const visits = async () => (await b.dispatcher.state()).visits.filter((v: Row) => v.jobId === job.id)
+      const problem = board.getByRole('alert')
+      await source.dragTo(target)
+      await expect(problem).toContainText('Choose a crew above the month calendar')
+      expect(await visits()).toEqual([])
+
+      await filter.selectOption(crew.id)
+      await expect(problem).toHaveCount(0)
+      const inactive = await h.command('technician.save', { ...b.tom, active: false })
+      await source.dragTo(target)
+      await expect(problem).toContainText(`${b.tom.name} is not an active technician`)
+      expect(await visits()).toEqual([])
+      await expect(source).toBeVisible()
+
+      await h.command('technician.save', { ...inactive, active: true })
+      await source.dragTo(target)
+      await expect(source).toHaveCount(0)
+      await expect(problem).toHaveCount(0)
+      const members = await visits()
+      expect(members.map((v: Row) => v.technicianId).sort()).toEqual([b.priya.id, b.tom.id].sort())
+      const groupId = members[0].crew.groupId
+      for (const member of members) expect(member).toMatchObject({ local: { date, start: '09:00', end: '10:00' }, crew: { crewId: crew.id, groupId } })
+      await expect(target.getByRole('button', { name: new RegExp(`^${job.number} ${job.title},`) })).toHaveCount(1)
+    })
   } finally {
     try { if (!page.isClosed()) await closeHarnessContext(context) } finally { await h.close() }
   }

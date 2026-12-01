@@ -179,6 +179,33 @@ test('DISP-007 crews retain multi-day work, authority, atomic review and evidenc
     t.diagnostic('PROBE DISP-007 4: book with two overlaps -> both conflicts; partial ack no writes; full ack exactly two visits; replay unchanged')
   })
 
+  await scenario(t, 'point 4: acknowledging one member’s time off does not cover a second member’s time off', async () => {
+    const work = await job('Crew time off review')
+    const date = '2026-11-21'
+    const payload = { jobId: work.id, crewId: crew.id, date, start: '10:00', end: '11:00' }
+    const company = (await h.state()).business[0]
+    const technicians = (await h.state()).technicians
+    const tom = technicians.find(v => v.id === b.tom.id)
+    const subcontractor = technicians.find(v => v.id === sid.id)
+    const takeTimeOff = technician => h.command('technician.save', { ...technician, timeOff: [{ from: date, to: date }] })
+    await h.command('business.save', { ...company, eligibility: { ...company.eligibility, availability: 'warn' } })
+    const tomOff = await takeTimeOff(tom)
+    const first = await b.dispatcher.run('visit.book', payload, { error: 'CONFLICT_REVIEW' })
+    const tomCode = `member:${tom.id}:off:${date}`
+    const subcontractorCode = `member:${subcontractor.id}:off:${date}`
+    assert.deepEqual(first.details.conflicts.map(c => c.code), [tomCode])
+    const subcontractorOff = await takeTimeOff(subcontractor)
+    let fresh
+    await unchanged(async () => { fresh = await b.dispatcher.run('visit.book', { ...payload, acknowledge: [tomCode] }, { error: 'CONFLICT_REVIEW' }) })
+    const codes = fresh.details.conflicts.map(c => c.code)
+    assert.deepEqual(codes.sort(), [tomCode, subcontractorCode].sort())
+    const confirmed = await run(b.dispatcher, 'visit.book', { ...payload, acknowledge: codes }, 'visit.booked')
+    assert.deepEqual(confirmed.result.visits.map(v => [v.technicianId, v.assignments[0].reviewedConflicts.map(c => c.code)]).sort(), [[tom.id, [tomCode]], [subcontractor.id, [subcontractorCode]]].sort())
+    await h.command('technician.save', { ...tom, version: tomOff.version })
+    await h.command('technician.save', { ...subcontractor, version: subcontractorOff.version })
+    await h.command('business.save', { ...company, version: (await h.state()).business[0].version })
+  })
+
   await scenario(t, 'point 5: any open member moves the group after one review; completed and canceled visits and stale attempts stay unchanged', async () => {
     const work = await job('Open members travel together')
     const three = (await run(null, 'crew.save', { name: 'Three stage crew', memberIds: [b.priya.id, b.tom.id, sid.id] }, 'crew.saved')).result

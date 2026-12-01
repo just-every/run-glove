@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3c2641f7bcb082cb830591d6110bf0c66cbcc5f0aeb9c8455b955bf774fa701a",
+      "sha256": "3ef35a7051dcc2b76402da5ad786b9ea353d14c8319c0494ede6b9b864f1f00c",
       "executable": false
     },
     "ADAPT.md": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "8703e52db0b0dc7b3ab56cceb054d8055893f813562389d4ea5c42cd335c8ded",
+      "sha256": "39c216be2365be3bc9c11a9427779bb135ccd5f3e5e362f08391b90fad90ee12",
       "executable": false
     },
     "base-copies.json": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fa888a18506745554eb998c396e820448535fd5fa976e7fb32c3275ec5fc4cbf",
+      "sha256": "ef1d6ca9016c50093cce5fce5df03a03135515f50756846c30c7968111055150",
       "executable": false
     },
     "DEMO.md": {
@@ -1996,7 +1996,7 @@
       "executable": false
     },
     "src/glove/commands/dispatch.ts": {
-      "sha256": "a41414b245b78eb0c5f15b392428b1ad597e474ec0505d1641707b0bc24c15ba",
+      "sha256": "6f0907a059f8f54c827be6156f2ca56f20451f71ad1cee34654832f82c244bd8",
       "executable": false
     },
     "src/glove/commands/equipment.ts": {
@@ -5308,7 +5308,7 @@
       "executable": false
     },
     "src/ui/dispatch-board.tsx": {
-      "sha256": "abdf4b8643d96d0ec1c843fd7622e2edd3ed15ad858847e4d3064f389de28c64",
+      "sha256": "a2a7a271929ffbf4693fa73d3b7206cacdd340cbb7ee712acb61574bfd59278f",
       "executable": false
     },
     "src/ui/dispatch-cards.tsx": {
@@ -5324,7 +5324,7 @@
       "executable": false
     },
     "src/ui/dispatch.tsx": {
-      "sha256": "7a203bbebd3375081130524530c100aa8cfd102c52a32d98c803586f6144cac6",
+      "sha256": "ee79188a0be948cd4b4d48e25a684bb08875ef2cdc1b3769fd559cc8c1184604",
       "executable": false
     },
     "src/ui/document-email.tsx": {
@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "tests/api/crews.test.mjs": {
-      "sha256": "65e60f593271040f82d127bbc17e9d785e8741df6be6d073738a15792a1968d2",
+      "sha256": "0fd5aa4a00a0cff71c647ec22ed57c23d555aa097902cd9c8e60768aab1ad863",
       "executable": false
     },
     "tests/api/csv.test.mjs": {
@@ -6136,7 +6136,7 @@
       "executable": false
     },
     "tests/browser/crew-board.spec.ts": {
-      "sha256": "3a9fdedb0e9fd5cc30e303cb483ec1095bdc9967a586af94ab0ba571f948b682",
+      "sha256": "798ee541b9a10207adf80aea85a668f66f4542226c167a207af841c5f3e4c410",
       "executable": false
     },
     "tests/browser/custom-roles.spec.ts": {
