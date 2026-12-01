@@ -20,6 +20,7 @@ export function DueVisits({ s, run }: { s: Glove; run: Run }) {
   const zone = s.business[0]?.timezone ?? 'America/Chicago'
   const [through, setThrough] = useState(today(zone)), [from, setFrom] = useState(''), [area, setArea] = useState('')
   const [maintenance, setMaintenance] = useState<Rec[]>([])
+  const [followUps, setFollowUps] = useState<Set<string>>(new Set())
   const [rows, setRows] = useState<Rec[]>([]), [selected, setSelected] = useState<string[]>([]), [error, setError] = useState('')
   const [date, setDate] = useState(today(zone)), [start, setStart] = useState('08:00'), [duration, setDuration] = useState('30'), [tech, setTech] = useState('')
   const [running, setRunning] = useState(false), [outcomes, setOutcomes] = useState<BatchResult[]>([])
@@ -28,9 +29,15 @@ export function DueVisits({ s, run }: { s: Glove; run: Run }) {
     const query = new URLSearchParams({ through, ...(from ? { from } : {}), ...(area ? { area } : {}) })
     fetch(`/api/glove/due-visits?${query}`, { credentials: 'same-origin', cache: 'no-store' }).then(async r => {
       const b: any = await r.json(); if (!r.ok) throw new Error(b.error?.message ?? 'Due visits could not load.'); return b
-    }).then(visits => { if (live) { setRows(visits.visits); setMaintenance(visits.maintenance ?? []); setError('') } }, e => { if (live) setError(e.message) })
+    }).then(result => {
+      if (!live) return
+      setRows(result.visits)
+      setMaintenance(result.maintenance ?? [])
+      setFollowUps(new Set((result.followUps ?? []).map((flag: { entitlementId: string }) => flag.entitlementId)))
+      setError('')
+    }, e => { if (live) setError(e.message) })
     return () => { live = false }
-  }, [s.version, through, from, area])
+  }, [s, through, from, area])
   const available = rows.filter(v => !v.booked)
   const batch = async () => {
     if (recovering) return
@@ -87,6 +94,7 @@ export function DueVisits({ s, run }: { s: Glove; run: Run }) {
       {can(s.actor, 'visit.book') && !v.booked && <label><input type="checkbox" aria-label={`Select ${v.customer} visit ${v.index + 1}`} disabled={running || recovering} checked={selected.includes(v.id)} onChange={e => setSelected(e.target.checked ? [...selected, v.id] : selected.filter(id => id !== v.id))} /> </label>}
       <a href={`#customers/${v.customerId}`}>{v.customer} · {v.plan}</a><p className="muted">Visit {v.index + 1} · due {v.due} · {v.address}</p>
       <p>{pendingRow(v) ? 'Outcome unconfirmed; use Retry to recover this visit.' : v.booked ? 'Booked, awaiting completion' : 'Awaiting booking'}{v.jobId && <> · <a href={`#jobs/${v.jobId}`}>Open job</a></>}</p>
+      {followUps.has(v.id) && <p><strong>Booking offer needs follow-up</strong></p>}
       {can(s.actor, 'agreement.decline') && !v.booked && <DeclineVisit s={s} run={run} visit={v} />}
       <BookingOffers s={s} run={run} visit={v} />
     </div></li>)}</ul>

@@ -3756,9 +3756,10 @@ Core · push-further · **partial** · From AGENT-007 · Cites BASE-ROLE-001
 6. Unchanged inspection and command replay create no duplicate preparation.
 7. Current role, branch and global Agent pause apply, including replay; the atomic commit rechecks authority and the installation revision.
 8. The desk's completed-maintenance section links to the actual job evidence.
+9. Dispatch suggests eligible open times for an outstanding included visit and issues a shareable link. A newly conflicted time is refused and the customer can choose a remaining time. After 48 hours, the latest recorded outreach for an unbooked due visit appears once for desk follow-up.
 
-**Evidence.** `tests/api/agreements.test.mjs`, `tests/browser/due-visits.spec.ts`
-**Gap.** Agent-originated offers, the 20-visit outreach journey, 12 bookings by customer reply, remaining chases and renewal outreach are unbuilt. Their standard, external, commitment and money calls must follow the company policy; RL-102 supplies the shared messaging rule. Existing agreement.offer remains desk-only. Imported completion evidence without attributable native captures remains unavailable.
+**Evidence.** `tests/api/agreements.test.mjs`, `tests/browser/due-visits.spec.ts`, `tests/api/due-visit-offers.test.mjs`, `tests/browser/due-visit-offers.spec.ts`
+**Gap.** Dispatch can suggest times, issue booking links and see one follow-up flag per unbooked due visit after recorded outreach. Agent-originated outreach, the 20-visit outreach journey with 12 bookings by customer reply, automated chases and renewal outreach remain unproved. Their standard, external, commitment and money calls must follow the company policy; RL-102 supplies the shared messaging rule. Existing agreement.offer remains desk-only. Imported completion evidence without attributable native captures remains unavailable.
 
 #### AGENT-015 — Maintenance inspection custody
 

@@ -1,4 +1,4 @@
-import { agreementAgent, maintenanceVisits } from './agreement-agent'
+import { agreementAgent, maintenanceFollowUps, maintenanceVisits } from './agreement-agent'
 import { voiceCommands, voiceEvents } from './voice'
 import { xeroAfterCommit } from './xero/outcome'
 import { xero } from './xero/commands'
@@ -46,7 +46,7 @@ import { mail } from './commands/mail'
 import { deliverMail, emailWarnings, messageStates } from './mail'
 import { mailEvents } from './mail-events'
 import { callbackAuth } from './mail-callbacks'
-import { bookingOffers } from './booking-offers'
+import { bookingOffers, suggestAgreementSlots } from './booking-offers'
 import { publicServiceReport } from './service-reports'
 import { serviceReports } from './commands/service-reports'
 import { receivables, receivablesCsv } from './receivables'
@@ -501,15 +501,25 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const v = visible(s, actor) as typeof s
     return json({ entries: stream(v, events, jobId ? { jobId } : { customerId: customerId! }, await messageStates(db, v.messages)) })
   }
+  if (url.pathname === '/api/glove/due-visits/suggestions') {
+    readRole(actor, 'state')
+    if (fieldRole(actor)) fail('FORBIDDEN', 'Agreement scheduling is the desk’s.', null, 403)
+    const index = url.searchParams.get('index')
+    if (index === null || !/^\d+$/.test(index)) fail('INPUT', 'Choose an included visit ordinal.', null, 400)
+    const c: Context = { s, actor, now: new Date().toISOString(), commandId: '', events: [], files: [], sql: [] }
+    return json({ slots: suggestAgreementSlots(c, url.searchParams.get('agreementId'), Number(index), url.searchParams.get('date')) })
+  }
   // PLAN-002: agreements with their included visits used and left and the next due date, for the desk roles that read records.
   if (url.pathname === '/api/glove/due-visits') {
     readRole(actor, 'state')
     if (fieldRole(actor)) fail('FORBIDDEN', 'Agreement scheduling is the desk’s.', null, 403)
     const view = visible(s, actor) as typeof s
-    const through = url.searchParams.get('through') ?? localDate(s, new Date().toISOString()), from = url.searchParams.get('from') ?? undefined
+    const now = new Date().toISOString()
+    const through = url.searchParams.get('through') ?? localDate(s, now), from = url.searchParams.get('from') ?? undefined
     for (const d of [through, from].filter(Boolean)) if (!/^\d{4}-\d{2}-\d{2}$/.test(d!) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)) || new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) !== d) fail('INPUT', 'Give real YYYY-MM-DD dates.', null, 400)
     if (from && from > through) fail('INPUT', 'from is on or before through.', null, 400)
-    return json({ through, visits: dueVisits(view, through, from, url.searchParams.get('area') ?? undefined), maintenance: maintenanceVisits(view) })
+    const visits = dueVisits(view, through, from, url.searchParams.get('area') ?? undefined)
+    return json({ through, visits, maintenance: maintenanceVisits(view), followUps: maintenanceFollowUps(view, visits, now) })
   }
   if (url.pathname === '/api/glove/agreements') {
     readRole(actor, 'state')
