@@ -316,7 +316,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "395b0255d3df07b917f8095e3a1555f2096d8b55a378a6c4b86b7ba37d0bca4a",
+      "sha256": "e7b9c3f046f56790e4a54d1d8b9f1e22b5e8ec46439d60507595a332c0d34878",
       "executable": false
     },
     "examples/atlas-robotics/settings.json": {
@@ -5940,7 +5940,7 @@
       "executable": false
     },
     "tests/api/segments.test.mjs": {
-      "sha256": "8696f15b941971dc14e2bf3bc4b93bf53126f52204756bd1a949ac0b3843251e",
+      "sha256": "7423d9f790280b18319adc5f567358d4de932cffd153727358143ea5b9eef1d8",
       "executable": false
     },
     "tests/api/series.test.mjs": {
@@ -6024,7 +6024,7 @@
       "executable": false
     },
     "tests/browser/atlas-robotics.spec.ts": {
-      "sha256": "216c646ebe88dcee60a50c1d40463750d0f1af74ac74ae997a0fe0a43d892e81",
+      "sha256": "0936bc58a6b958a02208ce1303988e5d8982d9f1afeba6c51ea59944589ad545",
       "executable": false
     },
     "tests/browser/branches.spec.ts": {
@@ -6172,7 +6172,7 @@
       "executable": false
     },
     "tests/browser/run.mjs": {
-      "sha256": "a37e982bc6f03e88812bf5b622beb6921315bb1d916130b4325e9a289571163c",
+      "sha256": "c4a123083ee1e3d0383aee3323b283442ec435056e3fbb1df41af772130368e8",
       "executable": false
     },
     "tests/browser/runtime.mjs": {
@@ -6720,7 +6720,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "0222cdb32802494f0059f0f89b2361e8019152d7c3439400e0988bd1e929a305",
+      "sha256": "985849666c8f65ea55399770c5723f859e95b268947d1312c43cdbef4d918a23",
       "executable": false
     },
     "tests/runtime.mjs": {

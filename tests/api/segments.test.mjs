@@ -40,6 +40,7 @@ test('customer creation validates and saves active custom fields in the same com
   assert.deepEqual(customer.custom, payload.custom)
   assert.equal(customer.version, 1)
   await unchanged(h, async () => assert.deepEqual(await office.run('customer.save', payload, { commandId }), customer))
+  await unchanged(h, () => office.run('customer.save', { ...payload, id: customer.id, version: customer.version }, { error: 'INPUT' }))
   const updated = await office.run('customer.save', { id: customer.id, version: customer.version, name: 'Updated centre' })
   assert.deepEqual(updated.custom, payload.custom)
   await h.command('field.save', { ...field, archived: true })

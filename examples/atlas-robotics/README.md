@@ -24,7 +24,7 @@ rer dev
 ```
 
 Open the private `RER_OPEN` URL on the same computer and complete first-run
-setup. The installed Lobby now shows **Atlas Robotics** with the
+setup. The development Lobby shows **Atlas Robotics Dev** with the
 `#2346A0` accent. The example's answers file contains a fictional mailbox and
 branding values. Setup generates its own private credentials.
 
@@ -60,3 +60,6 @@ The complete values are in [settings.json](settings.json).
 The example uses the setup manifest, business settings, document templates,
 custom fields, segments and eligibility rules. Its brand, copy, field
 definition and dispatch settings are local to this installation.
+
+Run `node tests/browser/run.mjs tests/browser/atlas-robotics.spec.ts` from
+the seed checkout to repeat the journey against a fresh local installation.

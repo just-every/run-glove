@@ -579,7 +579,8 @@ try {
     await owner.cmd('conversation.log', { customerId: customer.id, kind: 'note', text: 'Private restored conversation' })
     await owner.cmd('equipment.save', { siteId: site.id, type: 'Restored heat pump', model: 'Permitted restored model', serial: 'Private restored serial' })
     // CUST-006 archive custody uses actual provider work and saved command outcomes.
-    const audienceCustomer = await owner.cmd('customer.save', { name: 'Portable audience contact', email: ['synthetic-glove-portable', 'example.test'].join('@') })
+    const audienceField = await owner.cmd('field.save', { record: 'customers', label: 'Service tier', type: 'choice', choices: ['Standard', 'Priority'] })
+    const audienceCustomer = await owner.cmd('customer.save', { name: 'Portable audience contact', email: ['synthetic-glove-portable', 'example.test'].join('@'), custom: { [audienceField.id]: 'Priority' } })
     await owner.cmd('customer.tags', { customerId: audienceCustomer.id, version: audienceCustomer.version, tags: ['Portable audience'] })
     const audience = await owner.cmd('segment.save', { name: 'Portable service audience', filter: { tagsAll: ['Portable audience'] } })
     const audienceKeys = ['synthetic-glove-101', 'synthetic-glove-102-us21']
@@ -702,6 +703,8 @@ try {
     assert.deepEqual(replayedBusiness, restoredBusiness, 'QUOTE-009 replaying all imported issuances creates no links, records or Activity')
     assert.deepEqual(after.pushes, before.pushes, 'CUST-006 exact push counts and provider history survive a real archive')
     assert.deepEqual(after.segments, before.segments)
+    assert.deepEqual(after.customFields.find(f => f.id === audienceField.id), audienceField, 'CUST-004 customer field definitions survive a real archive')
+    assert.deepEqual(after.customers.find(c => c.id === audienceCustomer.id).custom, { [audienceField.id]: 'Priority' })
     for (const replay of audienceReplays) {
       const response = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'segment.push', payload: replay.payload }, running.owner.cookie)
       assert.equal(response.status, 409)
