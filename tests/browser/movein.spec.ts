@@ -72,7 +72,16 @@ test('MOVE-003, MOVE-009 servicetitan: owner previews, commits, reads the import
       if (system === 'servicetitan' || system === 'fieldpulse') {
         const at = '2026-11-09T12:00:00.000Z'
         await h.setTime(at)
-        await page.clock.setFixedTime(new Date(at))
+        // Pin the scheduling date while keeping the browser's Performance API
+        // available to Vite and the router's development instrumentation.
+        await page.addInitScript(now => {
+          const NativeDate = Date
+          globalThis.Date = new Proxy(NativeDate, {
+            apply: target => new target(now).toString(),
+            construct: (target, args, newTarget) => Reflect.construct(target, args.length ? args : [now], newTarget),
+            get: (target, key, receiver) => key === 'now' ? () => now : Reflect.get(target, key, receiver),
+          })
+        }, Date.parse(at))
       }
       if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
       try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app','/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
