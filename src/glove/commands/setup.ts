@@ -1,3 +1,4 @@
+import { defaultTaxCode, currencies } from '../currency'
 import { calendarDate } from './equipment'
 import { relocate } from '../maps'
 import { normalizeTaxSettings } from '../sales-tax'
@@ -67,7 +68,7 @@ export const siteFields = (p: any) => ({ address: text(p.address, 'address', { m
 export const setup: Handler = async (c, type, p, db) => {
   switch (type) {
     case 'business.save': {
-      const fields = { name: text(p.name, 'name', { max: 200 }), abn: p.abn === undefined ? c.s.business[0]?.abn ?? '' : text(p.abn, 'abn', { optional: true, max: 20 }), timezone: validZone(p.timezone), email: text(p.email, 'email', { optional: true, max: 200 }), phone: text(p.phone, 'phone', { optional: true, max: 50 }), address: text(p.address, 'address', { optional: true, max: 500 }), paymentTermsDays: Number.isInteger(p.paymentTermsDays) && p.paymentTermsDays >= 0 && p.paymentTermsDays <= 120 ? p.paymentTermsDays : 14, currency: c.s.business[0]?.currency ?? oneOf(p.currency ?? 'USD', ['USD', 'AUD'] as const, 'currency'), ...(p.taxSettings !== undefined ? { taxSettings: normalizeTaxSettings(p.taxSettings) } : {}), eligibility: rules(p.eligibility ?? c.s.business[0]?.eligibility), marginWatch: watchSettings(p.marginWatch ?? c.s.business[0]?.marginWatch) }
+      const fields = { name: text(p.name, 'name', { max: 200 }), abn: p.abn === undefined ? c.s.business[0]?.abn ?? '' : text(p.abn, 'abn', { optional: true, max: 20 }), timezone: validZone(p.timezone), email: text(p.email, 'email', { optional: true, max: 200 }), phone: text(p.phone, 'phone', { optional: true, max: 50 }), address: text(p.address, 'address', { optional: true, max: 500 }), paymentTermsDays: Number.isInteger(p.paymentTermsDays) && p.paymentTermsDays >= 0 && p.paymentTermsDays <= 120 ? p.paymentTermsDays : 14, currency: c.s.business[0]?.currency ?? oneOf(p.currency ?? 'USD', currencies, 'currency'), ...(p.taxSettings !== undefined ? { taxSettings: normalizeTaxSettings(p.taxSettings) } : {}), eligibility: rules(p.eligibility ?? c.s.business[0]?.eligibility), marginWatch: watchSettings(p.marginWatch ?? c.s.business[0]?.marginWatch) }
       const existing = c.s.business[0]
       Object.assign(fields, await identity(c, p, existing))
       // QUOTE-007, QUOTE-019: each role's maximum discount; the owner is unlimited.
@@ -109,7 +110,7 @@ export const setup: Handler = async (c, type, p, db) => {
       if (c.s.services.some(s => s.code === code && s.id !== p.id)) fail('DUPLICATE', `Service code ${code} is already used.`)
       // MONEY-003, MONEY-006: kind, cost, category and markup or fixed price, supplier part numbers, the customer's description, a task's contents and images.
       const existing = p.id === undefined ? null : find(c.s, 'services', p.id)
-      let row = save(c, 'services', p, { code, name: text(p.name, 'name', { max: 200 }), unit: text(p.unit, 'unit', { optional: true, max: 20 }) || 'each', ...itemFields(c.s, p, existing), tax: oneOf(p.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE'), taxCodes, 'tax'), checklist: checklist(p.checklist), requiredSkills: p.requiredSkills === undefined ? [] : skills(p.requiredSkills, 'requiredSkills'), archived: p.archived === true, images: existing?.images ?? [] })
+      let row = save(c, 'services', p, { code, name: text(p.name, 'name', { max: 200 }), unit: text(p.unit, 'unit', { optional: true, max: 20 }) || 'each', ...itemFields(c.s, p, existing), tax: oneOf(p.tax ?? defaultTaxCode(c.s.business[0]?.currency), taxCodes, 'tax'), checklist: checklist(p.checklist), requiredSkills: p.requiredSkills === undefined ? [] : skills(p.requiredSkills, 'requiredSkills'), archived: p.archived === true, images: existing?.images ?? [] })
       if (p.image) row = put(c.s, 'services', { ...row, images: [...row.images, await image(c, p.image, row.id, 'image')] })
       reprice(c.s, c.now)
       row = find(c.s, 'services', row.id)

@@ -1,3 +1,4 @@
+import { defaultTaxCode } from '../currency'
 import { visibleCostRecord } from '../view'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, type Context, type Row } from '../model'
 import { cents, dollars, taxCodes } from '../money'
@@ -27,7 +28,7 @@ export const billedCents = (e: Row) => Number((BigInt(cents(e.amount, 'amount'))
 
 /** Invoice lines for the job's billable expenses that no invoice carries yet. */
 export function expenseLines(c: Context, job: Row) {
-  return c.s.expenses.filter(e => e.jobId === job.id && e.billable && !e.invoiceId).map(e => ({ expense: e, line: { description: `${e.vendor}: ${e.description}${e.markupBasisPoints ? ` (cost $${e.amount} + ${percent(e.markupBasisPoints)}%)` : ''}`, quantity: '1', unitPrice: dollars(billedCents(e)), tax: e.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE'), serviceId: null } }))
+  return c.s.expenses.filter(e => e.jobId === job.id && e.billable && !e.invoiceId).map(e => ({ expense: e, line: { description: `${e.vendor}: ${e.description}${e.markupBasisPoints ? ` (cost $${e.amount} + ${percent(e.markupBasisPoints)}%)` : ''}`, quantity: '1', unitPrice: dollars(billedCents(e)), tax: e.tax ?? defaultTaxCode(c.s.business[0]?.currency), serviceId: null } }))
 }
 
 export const expenses: Handler = async (c, type, p) => {
@@ -40,7 +41,7 @@ export const expenses: Handler = async (c, type, p) => {
       const row = put(c.s, 'expenses', {
         id, version: 1, createdAt: c.now, jobId: job.id, visitId: technician ? p.visitId : null,
         category: oneOf(p.category, categories, 'category'), vendor: text(p.vendor, 'vendor', { max: 200 }), description: text(p.description, 'description', { optional: true, max: 500 }),
-        amount: dollars(cents(p.amount, 'amount')), billable: p.billable === true, markupBasisPoints: markup(p.markupPercent), tax: oneOf(p.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE'), taxCodes, 'tax'),
+        amount: dollars(cents(p.amount, 'amount')), billable: p.billable === true, markupBasisPoints: markup(p.markupPercent), tax: oneOf(p.tax ?? defaultTaxCode(c.s.business[0]?.currency), taxCodes, 'tax'),
         receipt: p.receipt ? await image(c, p.receipt, id, 'receipt') : null, invoiceId: null,
         recordedBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, ...(technician ? { deviceTime: typeof p.deviceTime === 'string' ? p.deviceTime : null } : {}),
       })

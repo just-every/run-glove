@@ -1,3 +1,4 @@
+import { gstRate, type Currency } from './currency'
 import { branchIdOf, branchZone } from './branches'
 import { business, fail, find, text, type Row, type State } from './model'
 import { cents, dollars, signedCents, type DiscountAllocation, type DocumentDiscount, type Line, type Totals } from './money'
@@ -6,12 +7,12 @@ import { localParts } from './time'
 export type TaxJurisdiction = { id: string; name: string; rate: string; zips: string[]; taxLabor: boolean }
 export type TaxSettings = { jurisdictions: TaxJurisdiction[]; defaultJurisdictionId?: string }
 export type TaxContext = {
-  currency: 'USD' | 'AUD'; branchId: string | null; jurisdictionId: string | null; jurisdiction: string
+  currency: Currency; branchId: string | null; jurisdictionId: string | null; jurisdiction: string
   rate: string; taxLabor: boolean; laborServiceIds: string[]; exempt: boolean
   exemption: { certificateNumber: string; expires: string; fileId: string | null } | null
 }
 export type TaxBreakdown = { branchId: string | null; jurisdictionId: string; jurisdiction: string; rate: string; taxable: string; tax: string }
-export type TaxTotals = Totals & { currency: 'USD' | 'AUD'; taxBreakdown: TaxBreakdown[]; taxContext: TaxContext }
+export type TaxTotals = Totals & { currency: Currency; taxBreakdown: TaxBreakdown[]; taxContext: TaxContext }
 
 /** Percentages are decimal text with up to four places; 8.25 means 8.25%. */
 const rateUnits = (value: unknown): bigint => {
@@ -45,9 +46,10 @@ export function taxContext(s: State, record: Row, now: string): TaxContext {
   const b = business(s), job = record.jobId ? find(s, 'jobs', record.jobId) : record
   const site = job.siteId ? find(s, 'sites', job.siteId) : record.customerId && record.address ? record : null
   const branchId = branchIdOf(s, job), branch = branchId ? find(s, 'branches', branchId) : null
-  const currency = b.currency === 'AUD' ? 'AUD' : 'USD'
+  const currency = b.currency ?? 'USD'
   const base: TaxContext = { currency, branchId, jurisdictionId: null, jurisdiction: '', rate: '0', taxLabor: true, laborServiceIds: s.services.filter(x => !['material', 'task', 'discount'].includes(x.kind)).map(x => x.id), exempt: false, exemption: null }
-  if (currency === 'AUD') return { ...base, jurisdictionId: 'GST', jurisdiction: 'GST', rate: '10' }
+  const gst = gstRate(currency)
+  if (gst) return { ...base, jurisdictionId: 'GST', jurisdiction: 'GST', rate: String(gst) }
   const settings: TaxSettings = branch?.taxSettings ?? b.taxSettings ?? { jurisdictions: [] }
   const explicit = site?.taxJurisdictionId
   let jurisdiction: TaxJurisdiction | undefined
@@ -90,8 +92,8 @@ function allocate(rows: Line[], taxed: (l: Line) => boolean, d: DocumentDiscount
 
 /** Round the combined jurisdiction rate once on the document's discounted taxable cents. */
 export function priceTax(s: State, record: Row, rows: Line[], now: string, snapshot?: TaxContext, discount?: DocumentDiscount | null): TaxTotals | Totals {
-  const context = snapshot ?? taxContext(s, record, now), aud = context.currency === 'AUD'
-  const taxed = (line: Line) => line.tax !== 'FREE' && (aud || (!context.exempt && (context.taxLabor || !line.serviceId || !context.laborServiceIds.includes(line.serviceId))))
+  const context = snapshot ?? taxContext(s, record, now)
+  const taxed = (line: Line) => line.tax !== 'FREE' && !context.exempt && (context.taxLabor || !line.serviceId || !context.laborServiceIds.includes(line.serviceId))
   let nonTaxable = 0n, taxable = 0n
   for (const line of rows) {
     const amount = BigInt(signedCents(line.total, 'total'))
@@ -101,10 +103,10 @@ export function priceTax(s: State, record: Row, rows: Line[], now: string, snaps
   if (nonTaxable < 0n || taxable < 0n) fail('DISCOUNT', 'Discount lines cannot exceed the lines that share their tax treatment.', null, 400)
   const subtotal = nonTaxable + taxable, allocation = discount ? allocate(rows, taxed, discount, subtotal, nonTaxable) : null
   const base = taxable - (allocation ? BigInt(cents(allocation.taxable, 'taxable')) : 0n), net = subtotal - (allocation ? BigInt(cents(allocation.amount, 'discount')) : 0n)
-  // Existing Australian documents keep their original public totals shape and 10% GST.
-  const rate = aud ? 100000n : context.jurisdictionId ? rateUnits(context.rate) : 0n, tax = (base * rate + 500000n) / 1000000n
+  const rate = context.jurisdictionId ? rateUnits(context.rate) : 0n, tax = (base * rate + 500000n) / 1000000n
   const plain = { subtotal: dollars(subtotal), gst: dollars(tax), total: dollars(net + tax), ...(allocation ? { discount: allocation } : {}) }
-  if (aud) return plain
+  // Preserve the public shape of existing Australian documents.
+  if (context.currency === 'AUD') return plain
   const taxBreakdown = context.jurisdictionId ? [{ branchId: context.branchId, jurisdictionId: context.jurisdictionId, jurisdiction: context.jurisdiction, rate: context.rate, taxable: dollars(base), tax: dollars(tax) }] : []
   return { ...plain, currency: context.currency, taxBreakdown, taxContext: context }
 }

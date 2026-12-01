@@ -1,3 +1,4 @@
+import { defaultTaxCode, gstRate } from '../currency'
 import { allow } from '../access'
 import { checkProgress, progressStage } from '../progress-invoices'
 import { configureFieldInvoices, fieldInvoiceVisit } from '../field-invoices'
@@ -54,12 +55,12 @@ function revision(c: Context, job: Row, priced: Line[], n: number, extra: Record
 }
 
 /** Explicit invoice edits default to the referenced item's tax treatment. */
-const invoiceLines = (c: Context, value: unknown) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE') })) : value)
+const invoiceLines = (c: Context, value: unknown) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) })) : value)
 
 const csvCell = (v: string) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
-const auDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+const dayFirstDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
-/** Xero's documented sales-invoice import columns (AU), one row per line. */
+/** Xero's documented sales-invoice import columns (AU and NZ), one row per line. */
 export const exportColumns = ['*ContactName', 'EmailAddress', 'POAddressLine1', '*InvoiceNumber', 'Reference', '*InvoiceDate', '*DueDate', '*Description', '*Quantity', '*UnitAmount', '*AccountCode', '*TaxType', 'Currency']
 // US exports carry recorded tax amounts, rather than asking an AU import to
 // recalculate them. Document tax columns are written on the first line only.
@@ -185,14 +186,19 @@ export const invoices: Handler = async (c, type, p) => {
       const included = ready.map(inv => {
         const rev = current(inv), customer = find(c.s, 'customers', inv.customerId), job = find(c.s, 'jobs', inv.jobId)
         const currency = rev.totals.currency ?? b.currency ?? 'AUD', dates = invoiceDates(c.s, inv)!, date = dates.issuedOn
-        const displayDate = currency === 'AUD' ? auDate : (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`
+        const displayDate = gstRate(currency) ? dayFirstDate : (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`
         const context = rev.totals.taxContext, breakdown = rev.totals.taxBreakdown ?? []
+        const exportTaxType = (taxable: boolean) => {
+          if (currency === 'NZD') return taxable ? '15% GST on Income' : 'No GST'
+          if (currency === 'AUD') return taxable ? 'GST on Income' : 'GST Free Income'
+          return taxable ? context?.jurisdiction || 'No sales tax configured' : 'Tax exempt'
+        }
         const branchId = branchIdOf(c.s, job), branch = c.s.branches.find(x => x.id === branchId)?.name ?? 'Main business'
         const invoiceNumber = rev.corrects ? `${inv.number}-R${rev.n}` : inv.number
         const reference = (inv.poNumber ? `PO ${inv.poNumber} · ` : '') + (rev.corrects ? `${job.number} corrects ${inv.number} rev ${rev.corrects.revision} (${rev.corrects.exportNumber}): ${rev.reason}` : job.number)
         for (const [index, line] of (rev.lines as Line[]).entries()) {
           const taxable = line.tax !== 'FREE' && !context?.exempt && (context?.taxLabor !== false || !line.serviceId || !context.laborServiceIds.includes(line.serviceId))
-          const taxType = currency === 'AUD' ? taxable ? 'GST on Income' : 'GST Free Income' : taxable ? context?.jurisdiction || 'No sales tax configured' : 'Tax exempt'
+          const taxType = exportTaxType(taxable)
           const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), line.description, line.quantity, line.unitPrice, '200', taxType, currency]
           if (us) row.push(branch, index === 0 ? breakdown.map((x: Row) => x.jurisdiction).join('; ') : '', index === 0 ? breakdown.map((x: Row) => x.rate).join('; ') : '', index === 0 ? breakdown.map((x: Row) => x.taxable).join('; ') : '', index === 0 ? rev.totals.gst : '', index === 0 ? rev.totals.total : '')
           rows.push(row)
@@ -201,7 +207,7 @@ export const invoices: Handler = async (c, type, p) => {
         const d = rev.totals.discount
         if (d) for (const [part, taxable] of [[d.nonTaxable, false], [d.taxable, true]] as const) {
           if (cents(part, 'discount') === 0) continue
-          const taxType = currency === 'AUD' ? taxable ? 'GST on Income' : 'GST Free Income' : taxable ? context?.jurisdiction || 'No sales tax configured' : 'Tax exempt'
+          const taxType = exportTaxType(taxable)
           const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), `Discount: ${d.reason} (${d.kind === 'percent' ? `${d.value}%` : `$${d.value}`}) on ${taxable ? 'taxable' : 'non-taxable'} lines`, '1', `-${part}`, '200', taxType, currency]
           if (us) row.push(branch, '', '', '', '', '')
           rows.push(row)

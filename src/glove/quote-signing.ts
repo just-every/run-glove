@@ -45,7 +45,7 @@ export function quoteSelection(c: Context, link: Row, value: any) {
   const extras: Row[] = r.addOns ?? []
   if (value.addOnIds.some((id: string) => !extras.some(a => a.id === id))) fail('CHOICE', 'Choose add-ons from this revision.', null, 400)
   const chosen = extras.filter(a => value.addOnIds.includes(a.id)), lines = [...option.lines, ...chosen.flatMap(a => a.lines)], discount = option.discount ?? null
-  const priced = r.totals.taxContext || discount ? priceTax(c.s, q, lines, c.now, r.totals.taxContext, discount) : totals(lines)
+  const priced = r.totals.taxContext || r.totals.currency === 'NZD' || discount ? priceTax(c.s, q, lines, c.now, r.totals.taxContext, discount) : totals(lines)
   const choice = { optionId: option.id, optionName: option.name, addOnIds: chosen.map(a => a.id), addOnNames: chosen.map(a => a.name) }
   const { options: _options, addOns: _addOns, files: _files, ...revisionDocument } = link.document
   const projectedLines = customerLines(lines)
