@@ -14,13 +14,24 @@ const KEY = 'glove.outbox'
 
 const all = (): Queued[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { return [] } }
 
-export function useOutbox(onSent: () => Promise<void>, actorId: string) {
-  const mine = (x: Queued) => !x.actorId || x.actorId === actorId
-  const read = () => all().filter(mine)
+export function useOutbox(onSent: () => Promise<void>, actorId: string, onSessionExpired: () => void) {
+  const mine = (x: Queued) => x.actorId === actorId
+  const read = (): Queued[] => {
+    const owned = all().filter(mine)
+    if (!owned.some(x => x.refused?.code === 'AUTH')) return owned
+    // Older clients moved session refusals to the end. Recover their original order and retry them.
+    return owned.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt)).map(item => {
+      if (item.refused?.code !== 'AUTH') return item
+      const { refused, ...pending } = item
+      return pending
+    })
+  }
   const [items, setItems] = useState<Queued[]>([])
   const [online, setOnline] = useState(true)
   const [storageError, setStorageError] = useState('')
   const sending = useRef(false)
+  const mounted = useRef(false)
+  const paused = useRef(false)
   const save = (next: Queued[]) => {
     try { localStorage.setItem(KEY, JSON.stringify([...all().filter(x => !mine(x)), ...next])); setStorageError('') }
     catch { setStorageError('This phone is out of space for waiting items. Reconnect to send them before adding more photos.'); return false }
@@ -28,15 +39,23 @@ export function useOutbox(onSent: () => Promise<void>, actorId: string) {
     return true
   }
   const flush = useCallback(async () => {
-    if (sending.current || !navigator.onLine) return
+    const canSend = () => mounted.current && !paused.current && navigator.onLine
+    if (sending.current || !canSend()) return
     sending.current = true
     let changed = false
     try {
       // Items queued while this flush is sending are sent by it too, in order.
       let item: Queued | undefined
-      while ((item = read().find(x => !x.refused))) {
+      while (canSend() && (item = read().find(x => !x.refused))) {
         let reply
-        try { reply = await send(item.commandId, item.type, item.payload) } catch { setOnline(false); break }
+        try { reply = await send(item.commandId, item.type, item.payload, actorId) } catch { setOnline(false); break }
+        if (!mounted.current) break
+        if (reply.status === 401) {
+          paused.current = true
+          onSessionExpired()
+          break
+        }
+        setOnline(navigator.onLine)
         if (!read().some(x => x.commandId === item!.commandId)) continue
         if (reply.status >= 500) break
         const rest = read().filter(x => x.commandId !== item!.commandId)
@@ -45,9 +64,10 @@ export function useOutbox(onSent: () => Promise<void>, actorId: string) {
         if (!save(reply.body.ok ? rest : [...rest, { ...item, refused: reply.body.error }])) break
       }
     } finally { sending.current = false }
-    if (changed) await onSent().catch(() => {})
-  }, [onSent, actorId])
+    if (changed && mounted.current && !paused.current) await onSent().catch(() => {})
+  }, [onSent, actorId, onSessionExpired])
   useEffect(() => {
+    mounted.current = true
     setItems(read()); setOnline(navigator.onLine)
     const erased = () => setItems(read())
     window.addEventListener('glove-privacy-erased', erased)
@@ -55,7 +75,7 @@ export function useOutbox(onSent: () => Promise<void>, actorId: string) {
     window.addEventListener('online', up); window.addEventListener('offline', down)
     void flush()
     const timer = window.setInterval(() => void flush(), 15000)
-    return () => { window.removeEventListener('glove-privacy-erased', erased); window.removeEventListener('online', up); window.removeEventListener('offline', down); window.clearInterval(timer) }
+    return () => { mounted.current = false; window.removeEventListener('glove-privacy-erased', erased); window.removeEventListener('online', up); window.removeEventListener('offline', down); window.clearInterval(timer) }
   }, [flush])
   const queue = (type: string, payload: Record<string, any>, label: string) => {
     const item: Queued = { commandId: crypto.randomUUID(), type, payload: { ...payload, deviceTime: new Date().toISOString() }, label, queuedAt: new Date().toISOString(), actorId }

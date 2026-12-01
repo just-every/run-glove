@@ -576,7 +576,9 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
   if (raw.length > 14_100_000) fail('SIZE', 'The command is too large.', null, 413)
   let body: any
   try { body = JSON.parse(raw) } catch { return fail('JSON', 'Malformed JSON.', null, 400) }
-  const { commandId, type, payload } = body ?? {}
+  const { commandId, type, payload, expectedActorId } = body ?? {}
+  // A stale field tab can share cookies with a new sign-in. Its outbox remains bound to the capturing operator.
+  if (expectedActorId !== undefined && (!actor.sessionId || !fieldRole(actor) || actor.id !== expectedActorId)) fail('AUTH', 'Sign in with the account that recorded this work.', null, 401)
   if (type !== 'customer.certificate' && raw.length > 2_500_000) fail('SIZE', 'A command is at most 2.5 MB.', null, 413)
   if (typeof commandId !== 'string' || !/^[-a-zA-Z0-9_]{8,100}$/.test(commandId) || typeof type !== 'string') fail('COMMAND', 'Send a unique commandId and a command type.', null, 400)
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) fail('INPUT', 'payload is an object.', null, 400)

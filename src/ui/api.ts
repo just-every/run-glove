@@ -1,6 +1,6 @@
 import { eraseLocalCopies, refersErased } from './privacy-cache'
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
-import { keepDay, readDay } from './offline-day'
+import { forgetDay, keepDay, readDay } from './offline-day'
 
 export type Rec = { id: string; version: number; [key: string]: any }
 export type Glove = {
@@ -18,8 +18,8 @@ export const PendingCommandContext = createContext<PendingCommand | null>(null)
 
 const PENDING = 'glove.pending-command'
 
-export async function send(commandId: string, type: string, payload: object): Promise<{ status: number; body: any }> {
-  const response = await fetch('/api/glove/commands', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ commandId, type, payload }) })
+export async function send(commandId: string, type: string, payload: object, expectedActorId?: string): Promise<{ status: number; body: any }> {
+  const response = await fetch('/api/glove/commands', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ commandId, type, payload, expectedActorId }) })
   return { status: response.status, body: await response.json() as any }
 }
 
@@ -36,26 +36,44 @@ export function useGlove() {
   const [unconfirmed, setUnconfirmed] = useState<PendingCommand | null>(null)
   /** When the shown records are the phone's kept day rather than fresh ones. */
   const [keptAt, setKeptAt] = useState<string | null>(null)
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const fieldSession = useRef<'active' | 'expired' | null>(null)
   const flight = useRef(false)
+  const expireFieldSession = useCallback(() => {
+    fieldSession.current = 'expired'
+    forgetDay()
+    setSessionExpired(true)
+    setState(null)
+  }, [])
   const refresh = useCallback(async () => {
+    const expired = () => fieldSession.current === 'expired'
+    if (expired()) return
     let response: Response
     try { response = await fetch('/api/glove/state', { credentials: 'same-origin', cache: 'no-store' }) }
     catch (error) {
+      if (expired()) return
       // FIELD-001: with no signal a technician's phone opens the day it kept.
       const kept = readDay()
-      if (kept) { setState(current => current ?? kept.state); setKeptAt(kept.savedAt); return }
+      if (kept) { fieldSession.current = 'active'; setState(current => current ?? kept.state); setKeptAt(kept.savedAt); return }
       throw error
     }
-    if (response.status === 401) { window.location.href = '/signin?returnTo=%2Fapp'; return }
-    const body: any = await response.json()
+    if (expired()) return
+    if (response.status === 401) {
+      if (fieldSession.current === 'active') expireFieldSession()
+      else window.location.href = '/signin?returnTo=%2Fapp'
+      return
+    }
+    const body = await response.json() as Glove & { error?: Failure }
     if (!response.ok) throw new Error(body?.error?.message ?? 'Records could not load.')
     await eraseLocalCopies(body.privacyFences ?? [])
+    if (expired()) return
     setUnconfirmed(prior => prior && refersErased(prior, body.privacyFences ?? []) ? null : prior)
+    fieldSession.current = body.actor.role === 'technician' || body.actor.role === 'subcontractor' ? 'active' : null
     setState(body)
     keepDay(body)
     setKeptAt(null)
     setLoadError('')
-  }, [])
+  }, [expireFieldSession])
   useEffect(() => {
     try { const saved = sessionStorage.getItem(PENDING); if (saved) setUnconfirmed(JSON.parse(saved)) } catch { sessionStorage.removeItem(PENDING) }
     refresh().catch(error => setLoadError(error.message))
@@ -86,7 +104,7 @@ export function useGlove() {
   }
   const run: Run = (type, payload) => attempt(crypto.randomUUID(), type, payload)
   const retry = () => unconfirmed ? attempt(unconfirmed.commandId, unconfirmed.type, unconfirmed.payload) : Promise.resolve(null)
-  return { state, loadError, busy, notice, setNotice, run, refresh, unconfirmed, retry, keptAt }
+  return { state, loadError, busy, notice, setNotice, run, refresh, unconfirmed, retry, keptAt, sessionExpired, expireFieldSession }
 }
 
 export const byId = (rows: Rec[], id: string | null | undefined) => rows.find(r => r.id === id)

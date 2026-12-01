@@ -24,8 +24,18 @@ import { PhoneOnMyWay } from './visit-status-notices'
 // Each record goes into the phone's outbox first (outbox.ts) and shows
 // "Waiting to send" until the server has it, so a lost signal loses nothing.
 
-export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refresh: () => Promise<void>; signOut: () => void; keptAt: string | null }) {
-  const box = useOutbox(refresh, s.actor.id)
+export function TechnicianSignIn() {
+  return <div className="tech-app"><main className="tech-main">
+    <section className="card">
+      <h1 className="tech-title" role="alert">Your sign-in expired</h1>
+      <p>Any waiting items are saved on this phone. Sign in with the same account to send them.</p>
+      <a className="button" href="/signin?returnTo=%2Fapp">Sign in again</a>
+    </section>
+  </main></div>
+}
+
+export function TechnicianApp({ s, refresh, signOut, keptAt, onSessionExpired }: { s: Glove; refresh: () => Promise<void>; signOut: () => void; keptAt: string | null; onSessionExpired: () => void }) {
+  const box = useOutbox(refresh, s.actor.id, onSessionExpired)
   const [open, setOpen] = useState<string | null>(null)
   const me = s.technicians.find(t => t.operatorId === s.actor.id)
   const zone = recordZone(s, me)

@@ -19,7 +19,7 @@ import { forgetDay } from './offline-day'
 import { forgetPush, OwnerPush } from './push'
 import { Rules, RuleNotices } from './rules'
 import { MarginWarnings } from './costing'
-import { TechnicianApp } from './technician'
+import { TechnicianApp, TechnicianSignIn } from './technician'
 import './style'
 
 // The desk (owner, dispatcher, office, agent, viewer) and the technician's
@@ -40,7 +40,7 @@ async function signOut() {
 }
 
 export function GloveApp() {
-  const { state: s, loadError, busy, notice, setNotice, run, refresh, unconfirmed, retry, keptAt } = useGlove()
+  const { state: s, loadError, busy, notice, setNotice, run, refresh, unconfirmed, retry, keptAt, sessionExpired, expireFieldSession } = useGlove()
   const [hashView, setView] = useState(''), [focus, setFocus] = useState('')
   const [date, setDate] = useState(''), [menu, setMenu] = useState(false)
   useEffect(() => {
@@ -50,8 +50,9 @@ export function GloveApp() {
   // The saved toast leaves after a few seconds.
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 4000); return () => window.clearTimeout(timer) }, [notice])
   useEffect(() => { if (s && !date) setDate(today(s.business[0]?.timezone ?? 'America/Chicago')) }, [s, date])
+  if (sessionExpired) return <TechnicianSignIn />
   if (!s) return <main className="glove-app loading" aria-busy="true"><p role="status">{loadError || 'Loading your work…'}</p>{loadError && <button onClick={() => void refresh()}>Try again</button>}</main>
-  if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} />
+  if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <TechnicianApp key={s.actor.id} s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} onSessionExpired={expireFieldSession} />
   const setup = !s.business.length, reports = s.actor.reads.includes('reports')
   // Before the business exists, /app opens on Team, where setup starts; after it, the owner's home is Today (REPORT-001).
   const view = hashView || (s.actor.role === 'owner' ? (setup ? 'team' : 'today') : 'dispatch')
