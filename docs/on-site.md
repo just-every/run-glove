@@ -10,9 +10,13 @@ Open a visit to see the address, time, customer and the site's access notes. The
 - **Photos**: taken with the camera and shrunk on the phone to at most 1600 px before they are sent.
 - **Materials used**: from the price book, or described, with a quantity.
 
+## Draft a field quote
+
+When the owner has enabled online field pricing for your sign-in, open **Field quotes** on an assigned visit for an open job or completed assessment. Build your options from the price book and submit them for desk approval. For extra work on an open job, choose **Change order** as the draft type. Prices outside the owner's bounds are flagged on the desk's Quotes screen. The composer requires a connection.
+
 ## When the signal drops
 
-Every item goes into the phone's outbox first and shows **Waiting to send** until Glove has it. With no signal the screen says, for example, **Offline — 5 items waiting to send.** They are kept on this phone and send when you reconnect; **Send now** sends them straight away once you are back online. An item that was already received is never recorded twice.
+Visit records go into the phone's outbox first and show **Waiting to send** until Glove has them. With no signal the screen says, for example, **Offline — 5 items waiting to send.** They are kept on this phone and send when you reconnect; **Send now** sends them straight away once you are back online. An item that was already received is never recorded twice.
 
 Keep using the same phone and browser until everything has sent: the items are stored in that browser.
 

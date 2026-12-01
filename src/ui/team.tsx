@@ -115,8 +115,32 @@ function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
     <p className="muted">{[t.operatorId ? `Signs in as ${s.operators.find(o => o.id === t.operatorId)?.name ?? 'a team member'}` : 'Not linked to a sign-in yet', t.skills?.length ? `Skills: ${t.skills.join(', ')}` : '', t.zips?.length ? `ZIP codes: ${t.zips.join(', ')}` : '', t.costRate ? `Loaded cost $${t.costRate} per hour` : ''].filter(Boolean).join(' · ')}</p>
     <div className="technician-controls"><CostRate s={s} t={t} run={run} /><Payee s={s} t={t} run={run} /><PayrollId key={`payroll-${t.version}`} s={s} t={t} run={run} />{s.actor.role === 'owner' && <><CalendarLink key={t.version} t={t} run={run} /><CalendarSync key={`sync-${t.version}`} t={t} run={run} /></>}</div>
     {can(s.actor, 'invoice.fieldConfigure') && !s.actor.branch && <FieldInvoicePermission t={t} run={run} />}
+    {s.actor.role === 'owner' && !s.actor.branch && can(s.actor, 'fieldQuote.configure') && <FieldPricing t={t} run={run} />}
     <Problem error={error} />{editing && <Availability t={t} run={run} done={() => setEditing(false)} />}
   </li>
+}
+
+function FieldPricing({ t, run }: { t: Rec; run: Run }) {
+  const policy = t.fieldPricing
+  const granted = policy?.enabled === true && policy.operatorId === t.operatorId
+  const [enabled, setEnabled] = useState(granted)
+  const [minPercent, setMinPercent] = useState(String(policy?.minPercent ?? 100))
+  const [maxPercent, setMaxPercent] = useState(String(policy?.maxPercent ?? 100))
+  const { error, act } = useAction()
+  return <form aria-label={`Field pricing for ${t.name}`} onSubmit={e => {
+    e.preventDefault()
+    void act(run('fieldQuote.configure', { technicianId: t.id, version: t.version, enabled, minPercent: Number(minPercent), maxPercent: Number(maxPercent) }))
+  }}>
+    <h3>Field pricing</h3>
+    <p className="muted">{granted ? 'Allowed for the linked sign-in.' : 'Off.'} Drafts require desk approval. Unit prices outside the bounds are flagged.</p>
+    <label className="check-line"><input type="checkbox" checked={enabled} disabled={!granted && (!t.operatorId || t.active === false)} onChange={e => setEnabled(e.target.checked)} /> Allow online field pricing</label>
+    <div className="form-grid two">
+      <Field label="Minimum (% of book price)">{p => <input {...p} type="number" min="0" max="1000" step="1" required value={minPercent} onChange={e => setMinPercent(e.target.value)} />}</Field>
+      <Field label="Maximum (% of book price)">{p => <input {...p} type="number" min="0" max="1000" step="1" required value={maxPercent} onChange={e => setMaxPercent(e.target.value)} />}</Field>
+    </div>
+    <Problem error={error} />
+    <button type="submit">Save field pricing</button>
+  </form>
 }
 
 function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise<void> }) {

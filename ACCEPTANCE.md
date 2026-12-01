@@ -919,8 +919,8 @@ Core · target · **partial** · From QUOTE-006
 6. A price outside those bounds is flagged for the desk; every draft remains subject to ordinary desk price approval.
 7. Drafting from a completed assessment retains its notes, photos and form results.
 
-**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`
-**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for existing invoices, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
+**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`, `tests/browser/field-quotes.spec.ts` (owner pricing controls, phone quote and change-order drafts, desk range flag and withdrawal)
+**Gap.** Offline pricing custody and two-option signing with QUOTE-002 consent and document evidence remain. Applying a change order with an existing invoice, recurring billing, discounts, deposits or differing tax snapshots remains. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
 
 #### QUOTE-016 — Field-quote custody and selling figures
 
@@ -937,8 +937,8 @@ Core · target · **partial** · From QUOTE-006
 6. A desk-recorded acceptance defaults its commission seller to the originating technician, retaining the existing explicit desk override.
 7. The remaining phone, signing and change-order work retains QUOTE-002, QUOTE-008, QUOTE-009, QUOTE-010, QUOTE-011, QUOTE-012, QUOTE-013, GLOVE-06, TEAM-003, TEAM-006 and DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 obligations.
 
-**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`
-**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for existing invoices, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
+**Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`, `tests/browser/field-quotes.spec.ts` (withdrawal refuses a new submission from a composer already open on the phone)
+**Gap.** Offline pricing custody and two-option signing with QUOTE-002 consent and document evidence remain. Applying a change order with an existing invoice, recurring billing, discounts, deposits or differing tax snapshots remains. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
 
 #### QUOTE-017 — Apply the signed change order
 
@@ -956,7 +956,7 @@ Core · target · **partial** · From QUOTE-006 · Cites BASE-AUDIT-001
 7. Activity and export retain the quote revision, signed-copy hash and application actor and time.
 
 **Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`
-**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for existing invoices, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
+**Gap.** Offline pricing custody and two-option signing with QUOTE-002 consent and document evidence remain. Applying a change order with an existing invoice, recurring billing, discounts, deposits or differing tax snapshots remains. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
 
 #### QUOTE-018 — Change-order reconciliation and authority
 
@@ -970,7 +970,7 @@ Core · target · **partial** · From QUOTE-006 · Cites BASE-ROLE-001
 3. Only a signed-in Owner without branch limits explicitly applies the change order under RL-29; scoped or non-owner sessions and unsigned or desk-unapproved changes refuse, and signing alone never amends a job.
 
 **Evidence.** `tests/api/options.test.mjs`, `tests/browser/customer-quotes.spec.ts`
-**Gap.** phone controls and offline pricing custody, offline two-option signing with QUOTE-002 consent and document evidence, change-order application for existing invoices, recurring billing, discounts, deposits or differing tax snapshots, and full phone browser proof remain. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
+**Gap.** Offline pricing custody and two-option signing with QUOTE-002 consent and document evidence remain. Applying a change order with an existing invoice, recurring billing, discounts, deposits or differing tax snapshots remains. Online grant approved by ct 24 October 2026 14:50Z; off by default, current sign-in and assignment, selling prices only, desk approval for every draft, next-request WITHDRAWAL asserted. Owner-only application approved by ct 24 October 2026 16:35Z; scoped-owner refusal and no amendment before the explicit owner act are asserted
 
 #### QUOTE-007 — Discounts on quotes and invoices
 

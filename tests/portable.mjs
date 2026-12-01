@@ -462,6 +462,7 @@ try {
     const member = (await owner.get('/api/glove/state')).operators.find(o => o.email === 'member@dev.localhost')
     await owner.cmd('role.set', { operatorId: member.id, role: 'technician' })
     const tech = await owner.cmd('technician.save', { name: 'Priya N.', operatorId: member.id })
+    const pricing = await owner.cmd('fieldQuote.configure', { technicianId: tech.id, version: tech.version, enabled: true, minPercent: 90, maxPercent: 110 })
     // DISP-004: the secret calendar address is a credential and never travels in the archive.
     await owner.cmd('technician.calendar', { technicianId: tech.id, url: 'https://calendar.google.com/calendar/ical/priya/private-portable-secret/basic.ics' })
     let quote = await owner.cmd('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Service', lines: [{ description: 'Split system service', quantity: '1', unitPrice: '189.00', serviceId: service.id }] })
@@ -469,6 +470,11 @@ try {
     quote = await owner.cmd('quote.accept', { quoteId: quote.id, version: quote.version, revision: 1, method: 'phone', customerName: 'Dr Mei Lin' })
     const job = await owner.cmd('job.create', { quoteId: quote.id })
     const visit = await owner.cmd('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-10-15', start: '09:00', end: '10:30' })
+    const fieldDraft = await priya.cmd('fieldQuote.draft', { visitId: visit.id, title: 'Field change order for archive restore', changeOrder: true, options: [
+      { name: 'Standard service', lines: [{ serviceId: service.id, quantity: '1' }] },
+      { name: 'Extended service', lines: [{ serviceId: service.id, quantity: '2', unitPrice: '230.00' }] },
+    ] })
+    assert.equal(fieldDraft.outsideRange, true)
     await priya.cmd('visit.arrive', { visitId: visit.id, deviceTime: '2026-10-14T22:03:00Z' })
     const photo = await priya.cmd('visit.capture', { visitId: visit.id, deviceTime: '2026-10-14T22:10:00Z', kind: 'photo', photo: { mediaType: 'image/jpeg', base64: jpeg } })
     const retainedMaterial = await owner.cmd('service.save', { code: 'SYNTHETIC-ARCHIVE-MATERIAL', name: 'Synthetic archive material', kind: 'material', unit: 'each', unitCost: '7.00', unitPrice: '14.00', tax: 'GST' })
@@ -646,6 +652,10 @@ try {
     assert.ok(!JSON.stringify(before).includes(customerHub.token), 'COMM-006 business export excludes the hub credential')
     assert.deepEqual(before.timeline.filter(event => event.command_id === hubCommandId).map(event => event.kind), ['hub.linkIssued'])
     assert.ok(before.timeline.some(event => event.kind === 'hub.opened' && event.subject_id === customer.id), 'COMM-006 exported history includes customer hub access')
+    assert.deepEqual(before.technicians.find(row => row.id === tech.id).fieldPricing, pricing.fieldPricing)
+    const exportedDraft = before.quotes.find(row => row.id === fieldDraft.id)
+    assert.deepEqual(exportedDraft.revisions[0].options.map(option => option.lines[0].unitPrice), ['189.00', '230.00'])
+    assert.deepEqual(exportedDraft.fieldQuote, { kind: 'changeOrder', technicianId: tech.id, visitId: visit.id, jobId: job.id, outsideRange: true, policy: { minPercent: 90, maxPercent: 110 }, recordedAt: exportedDraft.createdAt })
     assert.deepEqual(before.quoteLinks.map(link => link.id).sort(), sourceQuoteIssues.map(issue => issue.result.id).sort(), 'QUOTE-009 captures every issued source link, including replaced and earlier revisions')
     for (const link of before.quoteLinks) assert.equal(documentHash(link.document), link.documentHash, 'QUOTE-009 source hash independently names the exact stored document')
     for (const issue of sourceQuoteIssues) assert.ok(!JSON.stringify(before).includes(issue.result.token), 'QUOTE-009 no issued bearer enters the business export')
