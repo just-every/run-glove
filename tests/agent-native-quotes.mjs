@@ -48,12 +48,14 @@ export async function quoteParity({ request, origin, cookie, tool }) {
   const drafted = events.filter(event => event.subjectId === saved.id && event.kind === 'quote.drafted')
   assert.equal(drafted.length, 1)
   assert.equal(drafted[0].actorRole, 'agent')
-  assert.equal(drafted[0].data.preparedBy.agent.id, saved.revisions[0].preparedBy.id)
-  assert.notEqual(drafted[0].data.preparedBy.for.id, drafted[0].data.preparedBy.agent.id)
+  const { timeline } = await get('/api/glove/export')
+  const preparation = JSON.parse(timeline.find(event => event.id === drafted[0].id).data).preparedBy
+  assert.equal(preparation.agent.id, saved.revisions[0].preparedBy.id)
+  assert.notEqual(preparation.for.id, preparation.agent.id)
 
   const approved = await command('quote.approve', { quoteId: saved.id, version: saved.version, revision: draft.revision })
   assert.equal(approved.status, 'approved')
   assert.deepEqual(approved.revisions[0].preparedBy, saved.revisions[0].preparedBy)
-  assert.equal(approved.revisions[0].approval.id, drafted[0].data.preparedBy.for.id)
+  assert.equal(approved.revisions[0].approval.id, preparation.for.id)
   assert.equal(approved.revisions[0].approval.role, 'owner')
 }

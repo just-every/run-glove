@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "4fcc85bec83da812f044c61496b8e2ae1a0ee7e4477019a96eb990cf9ad5cf00",
+      "sha256": "bcc09a492d111c238c1c9da4db370d98f13b17d359bce7bcc70f6e839e7251db",
       "executable": false
     },
     "docs/agents.md": {
@@ -5628,7 +5628,7 @@
       "executable": false
     },
     "tests/agent-native-quotes.mjs": {
-      "sha256": "ebf9513f531e759847fa6c7d1d72f7dd7a4ad1fc8f533ad2cebcfea6f8d9c399",
+      "sha256": "2060c5672ea5d63a39d9d168dd787f2e185d61d1dc3d91f70fbebb1728f20e08",
       "executable": false
     },
     "tests/agent-quote-fixtures.mjs": {

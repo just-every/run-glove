@@ -58,6 +58,10 @@ Customer exports include that customer's quote decisions, approval inputs and
 review summaries in `agentQuotes`.
 Customer erasure redacts shared quote decisions and receipts in the native
 privacy transaction. Erased calls replay as tombstones during the replay window.
+Installation restores retain the draft, its history and the redacted records.
+The private lookup that maps an erased replay key to its tombstone stays on the
+original installation. A restored installation refuses calls for erased requests
+through its native record checks.
 
 ## People and approvals
 
