@@ -1,4 +1,5 @@
-import { customerPlanEntries, servicem8Owners, sourceAttachmentNames } from './privacy-imports'
+import { customerPlanEntries, jobberClientOwner, servicem8Owners, sourceAttachmentNames } from './privacy-imports'
+import { JOBBER_CLIENTS_SYSTEM } from './movein/jobber-clients'
 import { sharedSignedQuotes } from './privacy-signed-quotes'
 import { Buffer } from 'node:buffer'
 import { loadPlans } from '../modules/import-kit/src/d1/plans'
@@ -26,6 +27,7 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
   }
   // A peer owns a source record by its mapped customer effect or by the typed provider relationship that already scopes the export.
   const serviceM8Customers = new Map(s.customers.filter(c => c.source?.system === 'ServiceM8').map(c => [c.source.id, c.id]))
+  const jobberClients = new Map(s.customers.filter(c => c.source?.system === JOBBER_CLIENTS_SYSTEM).map(c => [c.source.id, c.id]))
   const sharedOriginals: { jobId: string; operationKey: string; name: string; peers: number; peerIds: string[]; sha256: string }[] = []
   const peers = new Set<string>()
   for (const row of rows) {
@@ -38,7 +40,11 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
       const affected = sourceOriginalHashes.includes(artifact.sha256) || tombstoned.has(artifact.sha256) || retiring.jobs.includes(row.id) || plan.entries.some(e => !e.erased && e.source.artifactHash === artifact.sha256 && e.effects.some(f => scope.ids.has(f.targetId))) || scope.matches(artifact.name) || scope.matches(Buffer.from(artifact.original.base64, 'base64').toString('utf8'))
       if (!affected) continue
       const owners = servicem8Owners(plan)
-      const affectedPeers = new Set(plan.entries.filter(e => !e.erased && (e.source.artifactHash === artifact.sha256 || sourceAttachmentNames([e]).has(artifact.name))).flatMap(e => [...e.effects.filter(f => f.targetKind === 'customers').map(f => f.targetId), ...owners(e).map(company => serviceM8Customers.get(company))].filter((id): id is string => !!id && !scope.customers.has(id))))
+      const affectedPeers = new Set(plan.entries.filter(e => !e.erased && (e.source.artifactHash === artifact.sha256 || sourceAttachmentNames([e]).has(artifact.name))).flatMap(e => [
+        ...e.effects.filter(f => f.targetKind === 'customers').map(f => f.targetId),
+        ...owners(e).map(company => serviceM8Customers.get(company)),
+        jobberClients.get(jobberClientOwner(e)),
+      ].filter((id): id is string => !!id && !scope.customers.has(id))))
       for (const id of affectedPeers) peers.add(id)
       sharedOriginals.push({ jobId: row.id, operationKey: row.operation_key, name: artifact.name, sha256: artifact.sha256, peers: affectedPeers.size, peerIds: [...affectedPeers].sort() })
     }

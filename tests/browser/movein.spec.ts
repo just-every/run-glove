@@ -18,6 +18,39 @@ async function send(page: Page, button: Locator) {
   await expect(page.locator('.glove-app')).toHaveAttribute('aria-busy', 'false')
   return body.result
 }
+
+test('Jobber client CSV can be uploaded from the Move in screen', async ({ browser }) => {
+  const h = await installation(), context = await browser.newContext({ viewport: { width: 390, height: 900 } }), page = await context.newPage()
+  try {
+    await business(h)
+    if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
+    try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app','/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
+    if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
+    await harnessRoute(page, `${origin}/api/glove/**`, async route => {
+      const req = route.request(), u = new URL(req.url())
+      const response = await h.request(u.pathname + u.search, { method: req.method(), ...(req.postData() ? { body: JSON.parse(req.postData()!) } : {}) })
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+    })
+    await gotoHarness(page, `${origin}/app#move-in`)
+    await page.getByLabel('Move-in source', { exact: true }).selectOption({ label: 'Jobber client CSV' })
+    await expect(page.getByText('In Jobber, go to Clients', { exact: false })).toBeVisible()
+    const files = page.getByLabel('Export files', { exact: true })
+    await files.setInputFiles({ name: 'Invalid.csv', mimeType: 'text/csv', buffer: Buffer.from([0xff]) })
+    await expect(page.getByText(/Invalid\.csv.*could not read as UTF-8/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled()
+    await files.setInputFiles('tests/fixtures/jobber-client-export/Client Export.csv')
+    await send(page, page.getByRole('button', { name: 'Preview', exact: true }))
+    const batch = page.getByRole('region', { name: 'Jobber client CSV move-in', exact: true })
+    await expect(batch.getByRole('heading', { name: 'Rejected (5)', exact: true })).toBeVisible()
+    await expect(batch.getByText(/retained source columns.*Last service date/)).toBeVisible()
+    await send(page, batch.getByRole('button', { name: 'Commit exactly this preview', exact: true }))
+    await expect(batch).toContainText('Committed')
+    expect((await h.state()).customers.some((c: { name: string }) => c.name === 'Café "Pilot", LLC')).toBe(true)
+  } finally {
+    try { await closeHarnessContext(context) } finally { await h.close() }
+  }
+})
+
 async function shot(page: Page, system: string, width: number, name: string, region?: Locator) {
   if (process.env.GLOVE_SCREENSHOTS) {
     await mkdir(process.env.GLOVE_SCREENSHOTS, { recursive: true })

@@ -1,9 +1,15 @@
 import { Buffer } from 'node:buffer'
 import { loadPlans } from '../modules/import-kit/src/d1/plans'
 import { importTargets } from './movein/kit'
+import { JOBBER_CLIENTS_NAMESPACE, JOBBER_CLIENTS_SYSTEM } from './movein/jobber-clients'
 import { canonicalJson, sha256, type ImportPlan } from '../modules/import-kit/src/d1/index'
 import { formatCsv, parseCsv } from './csv-format'
 import type { privacyScope } from './privacy'
+
+export function jobberClientOwner(entry: ImportPlan['entries'][number]) {
+  if (entry.erased || entry.source.namespace !== JOBBER_CLIENTS_NAMESPACE) return undefined
+  return entry.source.kind === 'client' ? entry.source.sourceId : (entry.source.payload as { clientId?: string }).clientId
+}
 
 /** The ServiceM8 companies that own each retained source record, followed only
  * through typed provider relationships (job to company, payment to job,
@@ -38,10 +44,12 @@ export function servicem8Owners(plan: ImportPlan) {
  * relationships, never arbitrary UUID mentions or another provider's IDs. */
 export function customerPlanEntries(plan: ImportPlan, scope: ReturnType<typeof privacyScope>) {
   const companies = new Set(scope.records.customers.filter(c => c.source?.system === 'ServiceM8').map(c => c.source.id))
+  const jobberClients = new Set(scope.records.customers.filter(c => c.source?.system === JOBBER_CLIENTS_SYSTEM).map(c => c.source.id))
   const owners = servicem8Owners(plan)
   return plan.entries.filter(e => {
     if (e.erased) return false
     if (e.effects.some(effect => scope.ids.has(effect.targetId))) return true
+    if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE) return jobberClients.has(jobberClientOwner(e))
     if (e.source.namespace !== 'servicem8') return scope.matches(e.source.payload)
     return owners(e).some(company => companies.has(company))
   })
@@ -105,7 +113,7 @@ export async function customerImportData(db: D1Database, scope: ReturnType<typeo
       const all = plan.entries.filter(e => !e.erased && e.source.artifactHash === artifact.sha256)
       let bytes: Buffer, projection = chosen.length !== all.length
       if (!projection && artifact.original?.status === 'available') bytes = Buffer.from(artifact.original.base64, 'base64')
-      else if (chosen.every(e => e.source.namespace === 'csv') && artifact.original?.status === 'available') {
+      else if (chosen.every(e => e.source.namespace === 'csv' || e.source.namespace === JOBBER_CLIENTS_NAMESPACE) && artifact.original?.status === 'available') {
         const original = parseCsv(Buffer.from(artifact.original.base64, 'base64').toString('utf8'))
         const indices = new Set(chosen.flatMap(e => (e.source.payload as any).rows ?? [e.source.location.row]))
         bytes = Buffer.from(formatCsv([original[0], ...original.slice(1).filter((_, index) => indices.has(index + 2))]))

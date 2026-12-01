@@ -2,7 +2,7 @@ import { readD1ImportOriginals, planD1Import, createD1ImportJob, applyD1ImportBa
 import { authority } from '../access'
 import { load } from '../storage'
 import { recordChanges, type RecordChange } from '../timeline'
-import { duplicatesOf } from '../duplicates'
+import { batchDuplicates, duplicatesOf } from '../duplicates'
 import { fail, text, find, expectVersion, put, bump, event, newId, business, collections, type Context, type Row, type Collection, type State } from '../model'
 import { readBundle, mapping, MAPPING_VERSION, NAMESPACE, JOB_TARGET } from './servicem8'
 import { readCsv, columnMapping, CSV_NAMESPACE, CSV_MAPPING_VERSION } from './csv'
@@ -14,6 +14,7 @@ import { readWorkiz, workizMapping } from './workiz'
 import { readFieldPulse, fieldpulseMapping } from './fieldpulse'
 import { readHousecall, housecallMapping } from './housecall'
 import { readJobber, jobberMapping } from './jobber'
+import { JOBBER_CLIENTS_NAMESPACE, JOBBER_CLIENTS_SYSTEM, JOBBER_CLIENTS_VERSION, readJobberClients } from './jobber-clients'
 
 // Glove's side of Base's import kit: a dry-run preview of a ServiceM8 move-in
 // or a customer CSV (CUST-003, movein/csv.ts), then a journaled commit (each batch writes Glove records, source identities,
@@ -63,6 +64,7 @@ const systems: Record<string, { namespace: string; mappingVersion: string; read(
   FieldPulse: { namespace: 'fieldpulse', mappingVersion: 'fieldpulse-v1-1', read: batch => { const bundle = readFieldPulse(batch.files); return { bundle, mapping: fieldpulseMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   HousecallPro: { namespace: 'housecallpro', mappingVersion: 'housecallpro-v1-1', read: batch => { const bundle = readHousecall(batch.files); return { bundle, mapping: housecallMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   Jobber: { namespace: 'jobber', mappingVersion: 'jobber-v1-2', read: batch => { const bundle = readJobber(batch.files); return { bundle, mapping: jobberMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
+  [JOBBER_CLIENTS_SYSTEM]: { namespace: JOBBER_CLIENTS_NAMESPACE, mappingVersion: JOBBER_CLIENTS_VERSION, read: batch => readJobberClients(batch.files) },
   CSV: { namespace: CSV_NAMESPACE, mappingVersion: CSV_MAPPING_VERSION, read: (batch, s) => readCsv(s ?? fail('IMPORT_STATE', 'A CSV plans against the current Glove records.'), batch) },
 }
 const systemOf = (batch: Row) => systems[batch.system] ?? fail('IMPORT_STATE', `Unknown import source ${batch.system}.`)
@@ -107,8 +109,22 @@ async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
 
 /** Source records an earlier move-in already brought in (the kit reuses them unchanged). */
 async function claimed(db: D1Database, p: ImportPlan) {
-  const ids = p.entries.map(e => e.identity), found = new Set<string>()
-  for (let i = 0; i < ids.length; i += 90) for (const row of (await db.prepare(`SELECT identity FROM ik_sources WHERE identity IN (${ids.slice(i, i + 90).map(() => '?').join(',')})`).bind(...ids.slice(i, i + 90)).all<{ identity: string }>()).results) found.add(row.identity)
+  const entries = new Map(p.entries.map(e => [e.identity, e]))
+  const ids = [...entries.keys()], found = new Set<string>()
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90)
+    const rows = await db.prepare(`SELECT identity, source_hash, effects_hash, mapping_version FROM ik_sources WHERE identity IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ identity: string; source_hash: string; effects_hash: string; mapping_version: string }>()
+    for (const row of rows.results) {
+      if (p.namespace === JOBBER_CLIENTS_NAMESPACE) {
+        const entry = entries.get(row.identity)!
+        if (row.source_hash !== entry.source.payloadHash || row.effects_hash !== sha256(canonicalJson(entry.effects)) || row.mapping_version !== p.mappingVersion) {
+          const location = entry.source.location
+          fail('IMPORT_SOURCE_CONFLICT', `${location.artifact}, item ${location.row}: This Jobber record differs from an earlier move-in. Review the earlier batch and remove the changed row from this file or undo the earlier move-in before trying again.`, location)
+        }
+      }
+      found.add(row.identity)
+    }
+  }
   return found
 }
 
@@ -155,6 +171,7 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
   const unmappedFields = new Map<string, Set<string>>()
   const missingAttachments: { sourceId: string; name: string }[] = []
   const incoming: Row[] = []
+  const incomingSites = new Map<string, string[]>()
   let alreadyMovedIn = 0
   for (const [index, e] of p.entries.entries()) {
     if (already.has(e.identity)) alreadyMovedIn++
@@ -169,10 +186,18 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
       if (value.importedRecurrence?.unmapped) (unmappedFields.get(e.source.kind) ?? unmappedFields.set(e.source.kind, new Set()).get(e.source.kind)!).add(`recurrence: ${value.importedRecurrence.unmapped}`)
     }
     for (const u of e.unmapped) if (u.field) (unmappedFields.get(e.source.kind) ?? unmappedFields.set(e.source.kind, new Set()).get(e.source.kind)!).add(u.field)
-    if (!already.has(e.identity)) for (const effect of e.effects) if (effect.targetKind === 'customers') incoming.push(effect.value as Row)
+    if (!already.has(e.identity)) for (const effect of e.effects) {
+      const value = effect.value as Row
+      if (effect.targetKind === 'customers') incoming.push(value)
+      if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE && effect.targetKind === 'sites') {
+        const addresses = incomingSites.get(value.customerId) ?? []
+        addresses.push(value.address)
+        incomingSites.set(value.customerId, addresses)
+      }
+    }
     for (const attachment of records[index].missingAttachments) missingAttachments.push({ sourceId: e.source.sourceId, name: attachment.name })
   }
-  return { records, incoming, fingerprint: p.fingerprint, counts: p.counts, alreadyMovedIn, byKind, effects: p.counts.byKind, rejections, unmappedFields: Object.fromEntries([...unmappedFields].map(([k, v]) => [k, [...v].sort()])), missingAttachments, diagnostics: p.diagnostics.map(d => ({ severity: d.severity, code: d.code, message: d.message, sourceId: d.sourceId })) }
+  return { records, incoming, incomingSites, fingerprint: p.fingerprint, counts: p.counts, alreadyMovedIn, byKind, effects: p.counts.byKind, rejections, unmappedFields: Object.fromEntries([...unmappedFields].map(([k, v]) => [k, [...v].sort()])), missingAttachments, diagnostics: p.diagnostics.map(d => ({ severity: d.severity, code: d.code, message: d.message, sourceId: d.sourceId })) }
 }
 
 /** The dry run of a staged batch: what it would write, already moved in, rejected or unmapped. */
@@ -189,6 +214,7 @@ export async function applyMoveIn(db: D1Database, batch: Row, guard: Guard, fing
   if (!jobId) {
     const reviewed = await plan(db, batch, guard, s)
     if (reviewed.fingerprint !== fingerprint) fail('IMPORT_STALE', `The ${noun(batch).toLowerCase()} plans differently now (Glove records changed since the preview). Stage it again.`)
+    if (batch.system === JOBBER_CLIENTS_SYSTEM) await claimed(db, reviewed)
     jobId = (await createD1ImportJob(reviewed, { ...context, reviewedFingerprint: reviewed.fingerprint })).id
   }
   const done = await applyD1ImportBatches(jobId, context)
@@ -199,12 +225,15 @@ export async function applyMoveIn(db: D1Database, batch: Row, guard: Guard, fing
 /** import.stage: the dry run. Nothing but the batch record is written. */
 export async function stage(db: D1Database, c: Context, p: any) {
   if (p.format === 'csv') return stageCsv(db, c, p)
-  const system = p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
+  const system = p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : p.format === 'jobber-clients' ? JOBBER_CLIENTS_SYSTEM : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
-  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
-  const { incoming, ...reviewed } = await previewMoveIn(db, batch, authority(c.actor))
+  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system !== JOBBER_CLIENTS_SYSTEM ? { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) } : {}), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
+  const { incoming, incomingSites, ...reviewed } = await previewMoveIn(db, batch, authority(c.actor))
   // CUST-005: incoming customers that share a phone, email or address with a Glove customer, for review before commit.
-  const possibleDuplicates = incoming.map(x => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: duplicatesOf(c.s, x) })).filter(x => x.duplicates.length)
+  const matches = system === JOBBER_CLIENTS_SYSTEM
+    ? batchDuplicates(c.s, incoming.map(customer => ({ customer, addresses: incomingSites.get(customer.id) ?? [] })))
+    : incoming.map(customer => duplicatesOf(c.s, customer))
+  const possibleDuplicates = incoming.map((x, i) => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: matches[i] })).filter(x => x.duplicates.length)
   put(c.s, 'imports', { ...batch, preview: { ...reviewed, possibleDuplicates }, fileSummary: systemOf(batch).read(batch, c.s).bundle.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) })
   event(c, { jobId: null, subjectKind: 'import', subjectId: batch.id, kind: 'import.previewed', summary: `${system} move-in previewed: ${reviewed.counts.input} source records (${reviewed.alreadyMovedIn} already moved in), ${reviewed.counts.effects} Glove records, ${reviewed.rejections.length} rejected, ${reviewed.missingAttachments.length} attachment${reviewed.missingAttachments.length === 1 ? '' : 's'} missing`, data: { fingerprint: reviewed.fingerprint } })
   const { files: _files, ...visible } = c.s.imports.find(i => i.id === batch.id)!
