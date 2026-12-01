@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "047bb9876cbe06d3869f09dbef36131409cb13172f64d0ece4baaefd70fa7f16",
+      "sha256": "cfc399ad601ebd924d8b256d6217b302f0e1160ebf06095bdb0e0b7e00e040fa",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c35c7392b144a50b86ef5aae704ad14c648ee042648dbf283320040f55a5783e",
+      "sha256": "ccf1dd6e19155aacceb807c54434a77212bf50628ef65274d1111cfd20036d81",
       "executable": false
     },
     "base-copies.json": {
@@ -188,7 +188,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc5b7600332a6c3fed46ae0643322e3f63d646bdb01f57a706113126d1602a8b",
+      "sha256": "492ccebffc2c36d2da17da6eb8bb9476a96e5c800487a583c86d8e4fecea57b3",
       "executable": false
     },
     "DEMO.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "54aba088614354121f257270efd985b23a9983dc0c861c4b19d6491efd21933a",
+      "sha256": "8344c6f2353cbf9300c0e4e0c0cba2adadd6afd05ce4986663500cd8662e821e",
       "executable": false
     },
     "docs/site.json": {
@@ -2512,7 +2512,7 @@
       "executable": false
     },
     "src/glove/stock.ts": {
-      "sha256": "2d730e898e9fd1a80a7f4a665fce3079123670ad4d3a5c9a1ea6c04d4bbb2ef2",
+      "sha256": "a95f5a6a85753448592f3dc993f4c4de68dd571bf60eeb75cdfdd43f2de34712",
       "executable": false
     },
     "src/glove/storage.ts": {
@@ -5512,7 +5512,7 @@
       "executable": false
     },
     "src/ui/stock.tsx": {
-      "sha256": "873bea43eaa08b92735119aed63120995d0742b1aef4edd69af518d5b5328a22",
+      "sha256": "e5b9ab74dbf0786ef768b08ff1f2e4fa24cb5f8975f9a23f8985c26cb3ef86bf",
       "executable": false
     },
     "src/ui/style/controls.css": {
@@ -5944,7 +5944,7 @@
       "executable": false
     },
     "tests/api/stock.test.mjs": {
-      "sha256": "7a0e2a37f8daf0bbf96a38d3ce2dded2e85dd36e8ddb714ec14856f96b197fd1",
+      "sha256": "fd39028714bc62759f4de5307bd7962c0bffcac63f8aa57b2a10be30e5ad806b",
       "executable": false
     },
     "tests/api/subcontract.test.mjs": {

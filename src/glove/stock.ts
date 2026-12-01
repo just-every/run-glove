@@ -6,9 +6,8 @@ import { quantity, thousandths } from './money'
 // is used than was counted, and shows so. An item is low when its count is at
 // or below the location's par level for it. The parts a job needs are its lines'
 // price-book materials, and a task line's material contents, at quantity ×
-// the line's quantity. The day's parts check walks one technician's visits on a
-// local date in start order: a part is on board for a job when the van holds
-// enough for that job and every earlier job that day.
+// the line's quantity. The day's parts check reserves current van stock for
+// the remaining parts of unfinished work in visit start order.
 
 export const count = (loc: Row, serviceId: string) => Number(loc.counts?.[serviceId] ?? 0)
 
@@ -42,17 +41,29 @@ export function partsNeeded(s: State, job: Row) {
 
 export function partsCheck(s: State, technicianId: string, date: string) {
   const van = s.stock.find(l => l.kind === 'van' && l.technicianId === technicianId && !l.archived) ?? null
-  const visits = s.visits.filter(v => v.technicianId === technicianId && v.status !== 'cancelled' && v.local?.date === date).sort((a, b) => a.startAt < b.startAt ? -1 : 1)
-  const used = new Map<string, number>(), seen = new Set<string>()
+  const dayVisits = s.visits.filter(v => v.local?.date === date)
+  const dayVisitIds = new Set(dayVisits.map(v => v.id))
+  const visits = dayVisits.filter(v => v.technicianId === technicianId && v.status !== 'cancelled' && v.status !== 'completed').sort((a, b) => a.startAt.localeCompare(b.startAt))
+  const reserved = new Map<string, number>(), seen = new Set<string>()
   const jobs = visits.flatMap(v => {
     if (seen.has(v.jobId)) return []
     seen.add(v.jobId)
     const job = s.jobs.find(j => j.id === v.jobId)
-    if (!job) return []
-    const parts = [...partsNeeded(s, job)].map(([serviceId, q]) => {
-      used.set(serviceId, (used.get(serviceId) ?? 0) + q)
+    if (!job || job.status !== 'open') return []
+    const need = partsNeeded(s, job)
+    for (const capture of s.captures) {
+      if (capture.jobId !== job.id || capture.kind !== 'material' || !need.has(capture.serviceId)) continue
+      // A recurring job reuses its lines on each date.
+      if (job.series && !dayVisitIds.has(capture.visitId)) continue
+      need.set(capture.serviceId, need.get(capture.serviceId)! - thousandths(capture.quantity, 'quantity'))
+    }
+    const parts = [...need].flatMap(([serviceId, q]) => {
+      if (q <= 0) return []
       const item = s.services.find(x => x.id === serviceId)!, have = van ? count(van, serviceId) : 0
-      return { serviceId, code: item.code, name: item.name, unit: item.unit, needed: quantity(q), onVan: quantity0(have), onBoard: have >= used.get(serviceId)! }
+      const earlier = reserved.get(serviceId) ?? 0
+      const availableForJob = Math.max(0, have - earlier)
+      reserved.set(serviceId, earlier + q)
+      return [{ serviceId, code: item.code, name: item.name, unit: item.unit, needed: quantity(q), onVan: quantity0(have), availableForJob: quantity(availableForJob), onBoard: availableForJob >= q }]
     })
     return [{ jobId: job.id, number: job.number, title: job.title, start: v.local.start, parts, ready: parts.every(p => p.onBoard) }]
   })

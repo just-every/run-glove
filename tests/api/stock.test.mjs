@@ -1,7 +1,7 @@
 // STOCK-001 van and warehouse stock through the command, state and parts doors:
 // counts and par levels, materials used on visits coming off the van, a
 // transfer from the warehouse, the low-stock flag and the parts check for
-// tomorrow's jobs.
+// tomorrow's jobs and their remaining demand once work starts.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertTrail, installation, business } from './harness.mjs'
@@ -50,9 +50,9 @@ test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used
   const tomorrowB = await jobFor('Capacitor swap', [{ description: 'Run capacitor', quantity: '1', unitPrice: '38.00', serviceId: cap.id }, ...service], '2026-10-22', '13:00')
   const parts = async (as) => (await h.request(`/api/glove/parts?date=2026-10-22&technicianId=${b.priya.id}`, { as })).json()
   let check = await parts(b.office.cookie)
-  assert.deepEqual(check.jobs.map(j => [j.number, j.ready, j.parts.map(p => [p.code, p.needed, p.onVan, p.onBoard])]), [
-    [tomorrowA.job.number, true, [['CAP-455', '2', '2', true], ['FLT-1620', '1', '1', true]]],
-    [tomorrowB.job.number, false, [['CAP-455', '1', '2', false]]],
+  assert.deepEqual(check.jobs.map(j => [j.number, j.ready, j.parts.map(p => [p.code, p.needed, p.onVan, p.availableForJob, p.onBoard])]), [
+    [tomorrowA.job.number, true, [['CAP-455', '2', '2', '2', true], ['FLT-1620', '1', '1', '1', true]]],
+    [tomorrowB.job.number, false, [['CAP-455', '1', '2', '0', false]]],
   ])
   // Low stock: two capacitors is at or below the par of three.
   const low = async () => (await h.state()).stock.find(l => l.id === van.id)
@@ -68,5 +68,27 @@ test('DATA-002, DATA-009, DATA-010 / STOCK-001 van stock: counts, materials used
   const seen = await b.priyaPerson.state()
   assert.deepEqual(seen.stock.map(l => l.name), ['Van 2 (Priya)'], 'a technician sees only their van')
   assert.equal((await h.request(`/api/glove/parts?date=2026-10-22&technicianId=${b.tom.id}`, { as: b.priyaPerson.cookie }).then(r => r.json())).technicianId, b.priya.id)
+
+  // Start the booked day with exactly enough capacitors for both jobs.
+  await b.office.run('stock.count', { locationId: van.id, serviceId: cap.id, quantity: '3' })
+  await b.priyaPerson.run('visit.arrive', { visitId: tomorrowA.visit.id, deviceTime: tomorrowA.visit.startAt })
+  const capture = (serviceId, quantity) => b.priyaPerson.run('visit.capture', { visitId: tomorrowA.visit.id, deviceTime: tomorrowA.visit.startAt, kind: 'material', serviceId, quantity })
+  await capture(cap.id, '1.5')
+  await capture(filter.id, '1')
+  const remaining = async () => (await parts(b.priyaPerson.cookie)).jobs.map(j => [j.jobId, j.ready, j.parts.map(p => [p.serviceId, p.needed, p.onVan, p.availableForJob, p.onBoard])])
+  assert.deepEqual(await remaining(), [
+    [tomorrowA.job.id, true, [[cap.id, '0.5', '1.5', '1.5', true]]],
+    [tomorrowB.job.id, true, [[cap.id, '1', '1.5', '1', true]]],
+  ], 'only outstanding parts reserve stock while a visit is in progress')
+
+  await b.priyaPerson.run('visit.complete', { visitId: tomorrowA.visit.id, deviceTime: tomorrowA.visit.endAt, summary: 'Replaced the filter and capacitor', signoff: { absentReason: 'Customer away' } })
+  assert.deepEqual(await remaining(), [
+    [tomorrowB.job.id, true, [[cap.id, '1', '1.5', '1.5', true]]],
+  ], 'completing a job releases its unused allowance')
+
+  await b.office.run('stock.count', { locationId: van.id, serviceId: cap.id, quantity: '0.5' })
+  assert.deepEqual(await remaining(), [
+    [tomorrowB.job.id, false, [[cap.id, '1', '0.5', '0.5', false]]],
+  ], 'an actual shortage still appears')
   await assertTrail(h, ['stock.location', 'stock.count', 'stock.restock', 'stock.transfer'])
 })

@@ -67,7 +67,7 @@ export function Stock({ s, run }: { s: Glove; run: Run }) {
   </div>
 }
 
-/** The phone's van: low items, and today's jobs with the parts each needs and whether they are on board. */
+/** The phone's van shows low items and parts still needed for today's work. */
 export function PhoneVan({ s }: { s: Glove }) {
   const van = s.stock.find(l => l.kind === 'van' && !l.archived)
   const [check, setCheck] = useState<Rec | null>(null)
@@ -79,10 +79,12 @@ export function PhoneVan({ s }: { s: Glove }) {
   }, [van?.id, s.version, date])
   if (!van) return null
   const low = items(s, van).filter(isLow)
+  const jobs = check?.jobs.filter((j: Rec) => j.parts.length)
   return <section className="card van" aria-labelledby="van-title">
     <h2 id="van-title" className="section-title">{van.name}</h2>
     {low.length ? <p className="field-error">Low: {low.map(x => `${x.item!.name} (${units(x.count)} ${x.item!.unit})`).join(', ')}</p> : <p className="muted">Nothing below par</p>}
-    {check?.jobs.filter((j: Rec) => j.parts.length).map((j: Rec) => <div key={j.jobId} className="parts"><p><strong>{ampm(j.start)} {j.number}</strong> · {j.ready ? 'All parts on board' : 'Short of parts'}</p>
-      <ul className="answers">{j.parts.map((p: Rec) => <li key={p.serviceId} className={p.onBoard ? undefined : 'flagged'}>{p.name} × {p.needed} — {p.onBoard ? 'on board' : `short (van has ${p.onVan})`}</li>)}</ul></div>)}
+    {jobs?.length === 0 && <p className="muted">No parts still needed for today's jobs</p>}
+    {jobs?.map((j: Rec) => <div key={j.jobId} className="parts"><p><strong>{ampm(j.start)} {j.number}</strong> · {j.ready ? 'All remaining parts on board' : 'Short of parts'}</p>
+      <ul className="answers">{j.parts.map((p: Rec) => <li key={p.serviceId} className={p.onBoard ? undefined : 'flagged'}>{p.name} × {p.needed} — {p.onBoard ? 'on board' : `short (${p.availableForJob} available for this job)`}</li>)}</ul></div>)}
   </section>
 }

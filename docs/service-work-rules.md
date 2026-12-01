@@ -1810,7 +1810,7 @@ No charge, receipt or dunning is added by this slice; PAY-008, PLAN-003 and COMM
 
 ## STOCK-001 operating rules
 
-Each van and warehouse holds stock of price-book materials with counts; materials used on a visit come off that technician's van; transfers and restocks are recorded; low stock against a par level shows on the van; the day's jobs list the parts they need and whether the van has them.
+Each van and warehouse holds stock of price-book materials with counts; materials used on a visit come off that technician's van; transfers and restocks are recorded; low stock against a par level shows on the van. The day's unfinished jobs list the parts they still need and whether the van has enough for them.
 
 the owner and office keep stock locations (a van per technician, and warehouses) holding price-book materials only, counted in the material's unit to a thousandth; par levels are set per location and material.
 
@@ -1820,7 +1820,7 @@ Every movement is a stock-move record with who, when, the change and the count a
 
 An item is low when its count is at or below its par.
 
-The parts a job needs are its lines' materials, and a task line's material contents, at their quantity times the line's quantity; the day's parts check walks one technician's visits on a local date in start order, and a part is on board for a job when the van holds enough for that job and every earlier job that day.
+The parts a job needs are its lines' materials and each task line's material contents multiplied by the line quantity. Recorded material use reduces remaining demand for the job, and recurring jobs use the material records from visits on the selected date. The parts check walks one technician's unfinished visits on that date in start order and reserves current van stock for each unfinished job once. Completed jobs release any unused allowance. A part is on board when the van holds enough after reserving the earlier jobs' remaining demand.
 
 A technician reads only their own van and their own day.
 

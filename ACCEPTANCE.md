@@ -2934,7 +2934,7 @@ Core · target · **done** · From PLAN-005
 
 Core · target · **partial** · Cites BASE-AUDIT-001
 
-**Requirement.** Each van and warehouse holds stock of price-book materials with counts; materials used on a visit come off that technician's van; transfers and restocks are recorded; low stock against a par level shows on the van; the day's jobs list the parts they need and whether the van has them. The [operating rules](docs/service-work-rules.md#stock-001-operating-rules) retain the record formats and calculations.
+**Requirement.** Each van and warehouse holds stock of price-book materials with counts; materials used on a visit come off that technician's van; transfers and restocks are recorded; low stock against a par level shows on the van. The day's unfinished jobs list the parts they still need and whether the van has enough for them. The [operating rules](docs/service-work-rules.md#stock-001-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. A fixture sets van stock, records materials used on two visits, transfers from the warehouse, and checks counts, a low-stock flag and the parts-on-board check for tomorrow's jobs.
@@ -2942,11 +2942,11 @@ Core · target · **partial** · Cites BASE-AUDIT-001
 3. A stocktake sets a count, a restock adds, a transfer moves between two locations and is refused when the source holds less; a material from the price book that a technician records on a visit (`GLOVE-06`, so also offline) comes off that technician's van, and a count may go below zero, shown as such.
 4. Every movement is a stock-move record with who, when, the change and the count after, and a timeline entry.
 5. An item is low when its count is at or below its par.
-6. The parts a job needs are its lines' materials, and a task line's material contents, at their quantity times the line's quantity; the day's parts check walks one technician's visits on a local date in start order, and a part is on board for a job when the van holds enough for that job and every earlier job that day.
+6. The parts a job needs are its lines' materials and each task line's material contents multiplied by the line quantity. The parts check walks one technician's unfinished visits on a local date in start order and reserves current van stock for each unfinished job once. Recorded material use reduces that job's remaining demand. A part is on board when the van holds enough for the job after reserving the earlier jobs' remaining demand. Completed jobs release any unused allowance.
 7. A technician reads only their own van and their own day.
 
-**Evidence.** `src/glove/stock.ts`, `src/glove/commands/stock.ts`, `src/glove/commands/field.ts`, `src/ui/stock.tsx`, `tests/api/stock.test.mjs`, `tests/browser/journey.spec.ts`
-**Gap.** The audit records 5 separately asserted outcome(s). Complete proof is not located for point 1 — A fixture sets van stock, records materials used on two visits, transfers from the warehouse, and checks counts, a low-stock flag and the parts-on-board check for tomorrow's jobs.; point 2 — The owner and office keep stock locations (a van per technician, and warehouses) holding price-book materials only, counted in the material's unit to a thousandth; par levels are set per location and material.; point 3 — A stocktake sets a count, a restock adds, a transfer moves between two locations and is refused when the source holds less; a material from the price book that a technician records on a visit (GLOVE-06, so also offline) comes off that technician's van, and a count may go below zero, shown as such.; point 4 — Every movement is a stock-move record with who, when, the change and the count after, and a timeline entry.; point 5 — An item is low when its count is at or below its par.; point 6 — The parts a job needs are its lines' materials, and a task line's material contents, at their quantity times the line's quantity; the day's parts check walks one technician's visits on a local date in start order, and a part is on board for a job when the van holds enough for that job and every earlier job that day. See docs/contract/DONE-AUDIT.md for each named outcome.
+**Evidence.** `src/glove/stock.ts`, `src/glove/commands/stock.ts`, `src/glove/commands/field.ts`, `src/ui/stock.tsx`, `tests/browser/journey.spec.ts`; `tests/api/stock.test.mjs` proves that two jobs sharing a material stay ready after partial use and completion when stock suffices, and that real shortages are reported.
+**Gap.** Point-by-point proof is still incomplete for the broader stock and movement rules in points 1–5 and for task-component quantities in point 6. See docs/contract/DONE-AUDIT.md for the earlier audit.
 
 #### STOCK-002 — Purchase orders to suppliers
 
