@@ -27,6 +27,9 @@ importers:
       react-dom:
         specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
+      xlvane:
+        specifier: 1.3.4
+        version: 1.3.4
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 1.54.5
@@ -920,6 +923,9 @@ packages:
   fetchdts@0.1.7:
     resolution: {integrity: sha512-YoZjBdafyLIop9lSxXVI33oLD5kN31q4Td+CasofLLYeLXRFeOsuOw0Uo+XNRi9PZlbfdlN2GmRtm4tCEQ9/KA==}
 
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
@@ -1326,6 +1332,11 @@ packages:
         optional: true
       utf-8-validate:
         optional: true
+
+  xlvane@1.3.4:
+    resolution: {integrity: sha512-taketcrUooTKrlsGy4TmpH7prgTbge+HY3YSkRb6/syXK/9aQCQKZ5E5udzBqxlRgFr136ogP+pf2C3wgc1hSg==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   xmlbuilder2@4.0.3:
     resolution: {integrity: sha512-bx8Q1STctnNaaDymWnkfQLKofs0mGNN7rLLapJlGuV3VlvegD7Ls4ggMjE3aUSWItCCzU0PEv45lI87iSigiCA==}
@@ -2116,6 +2127,8 @@ snapshots:
 
   fetchdts@0.1.7: {}
 
+  fflate@0.8.3: {}
+
   fsevents@2.3.3:
     optional: true
 
@@ -2424,6 +2437,10 @@ snapshots:
       - utf-8-validate
 
   ws@8.21.0: {}
+
+  xlvane@1.3.4:
+    dependencies:
+      fflate: 0.8.3
 
   xmlbuilder2@4.0.3:
     dependencies:

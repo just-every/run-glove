@@ -14,6 +14,7 @@ import { readWorkiz, workizMapping } from './workiz'
 import { readFieldPulse, fieldpulseMapping } from './fieldpulse'
 import { readHousecall, housecallMapping } from './housecall'
 import { readJobber, jobberMapping } from './jobber'
+import { readServiceFusion, serviceFusion } from './service-fusion'
 
 // Glove's side of Base's import kit: a dry-run preview of a ServiceM8 move-in
 // or a customer CSV (CUST-003, movein/csv.ts), then a journaled commit (each batch writes Glove records, source identities,
@@ -64,6 +65,7 @@ const systems: Record<string, { namespace: string; mappingVersion: string; read(
   HousecallPro: { namespace: 'housecallpro', mappingVersion: 'housecallpro-v1-1', read: batch => { const bundle = readHousecall(batch.files); return { bundle, mapping: housecallMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   Jobber: { namespace: 'jobber', mappingVersion: 'jobber-v1-2', read: batch => { const bundle = readJobber(batch.files); return { bundle, mapping: jobberMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   CSV: { namespace: CSV_NAMESPACE, mappingVersion: CSV_MAPPING_VERSION, read: (batch, s) => readCsv(s ?? fail('IMPORT_STATE', 'A CSV plans against the current Glove records.'), batch) },
+  [serviceFusion.system]: { ...serviceFusion, read: batch => readServiceFusion(batch.files) },
 }
 const systemOf = (batch: Row) => systems[batch.system] ?? fail('IMPORT_STATE', `Unknown import source ${batch.system}.`)
 const noun = (batch: Row) => batch.system === 'CSV' ? 'Customer CSV import' : `${batch.system} move-in`
@@ -199,9 +201,10 @@ export async function applyMoveIn(db: D1Database, batch: Row, guard: Guard, fing
 /** import.stage: the dry run. Nothing but the batch record is written. */
 export async function stage(db: D1Database, c: Context, p: any) {
   if (p.format === 'csv') return stageCsv(db, c, p)
-  const system = p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
+  const system = p.format === serviceFusion.namespace ? serviceFusion.system
+    : p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
-  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
+  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system === serviceFusion.system ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
   const { incoming, ...reviewed } = await previewMoveIn(db, batch, authority(c.actor))
   // CUST-005: incoming customers that share a phone, email or address with a Glove customer, for review before commit.
   const possibleDuplicates = incoming.map(x => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: duplicatesOf(c.s, x) })).filter(x => x.duplicates.length)
