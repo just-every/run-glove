@@ -1,6 +1,7 @@
 import { TextInbox } from './sms-inbox'
 import { WebsiteRequestNotices } from './website-requests'
 import { useEffect, useState } from 'react'
+import branding from '../branding.json'
 import { PendingCommandContext, roleName, today, useGlove } from './api'
 import { Empty } from './controls'
 import { Glyph, type GlyphName } from './glyphs'
@@ -60,7 +61,7 @@ export function GloveApp() {
   const here = [...primary, ...more].find(([id]) => id === view)?.[1] ?? 'Menu'
   return <PendingCommandContext.Provider value={unconfirmed}><div className={`glove-app${menu ? ' menu-open' : ''}`} aria-busy={busy}>
     <aside className="rail">
-      <a className="brand" href="#dispatch"><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>Glove</span></a>
+      <a className="brand" href="#dispatch"><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>{branding.name}</span></a>
       <button className="menu-toggle" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}><Glyph name={menu ? 'close' : 'menu'} /><span>{here}</span></button>
       <nav className="nav" id="main-nav" aria-label="Main">
         <div className="nav-group">{shown.map(link)}</div>
@@ -78,7 +79,7 @@ export function GloveApp() {
       <MarginWarnings s={s} />
       <RuleNotices s={s} />
       <WebsiteRequestNotices s={s} />
-      {setup && <section className="first-run" aria-labelledby="first-run-title"><h2 id="first-run-title">Set up Glove</h2><ol>
+      {setup && <section className="first-run" aria-labelledby="first-run-title"><h2 id="first-run-title">Set up {branding.name}</h2><ol>
         <li><span>{s.actor.role === 'owner' ? <a href="#team">Add your business name and booking timezone</a> : 'The owner adds the business name and booking timezone'}</span></li>
         <li><span><a href="#team">Add your price book and technicians, and invite your team</a></span></li>
         <li><span><a href="#customers">Add a customer and site</a>, or <a href="#move-in">move in from ServiceM8</a></span></li>

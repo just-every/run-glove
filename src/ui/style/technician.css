@@ -3,9 +3,9 @@
 .tech-app { min-height: 100vh; color: var(--ink); background: var(--paper); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
 .tech-header, .tech-main { width: min(720px, calc(100% - 32px)); margin: 0 auto; }
 .tech-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
-.tech-app .brand { padding: 0; font-size: 26px; gap: 8px; }
+.tech-app .brand { padding: 0; font-size: 22px; gap: 8px; min-width: 0; }
 .tech-app .brand .brand-mark { width: 30px; height: 30px; }
-.tech-app .profile { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 15px; }
+.tech-app .profile { display: flex; flex: none; align-items: center; gap: 10px; font-weight: 500; font-size: 15px; }
 .tech-app .profile .avatar { width: 36px; height: 36px; font-size: 13px; }
 .tech-app .profile button { min-height: 40px; padding: 0 6px; border: 0; background: none; font-weight: 500; }
 .tech-app .banner { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 14px 18px; border-radius: 16px; background: var(--orange-tint); }
@@ -71,8 +71,8 @@
 .tech-app .field-quote-option .actions { margin-top: 8px; }
 @media (max-width: 599px) { .tech-app { font-size: 16px; } .tech-app .card { padding: 18px 16px; } .tech-app .material-form { grid-template-columns: 1fr; } }
 @media (max-width: 479px) {
-  /* The phone's header keeps the lockup, the person's initials and Sign out on one line. */
-  .tech-app .brand, .tech-app .profile button { white-space: nowrap; }
+  /* The phone's header keeps the person's initials and Sign out on one line while the wordmark wraps. */
+  .tech-app .profile button { white-space: nowrap; }
   .tech-app .profile > span:not(.avatar) { display: none; }
 }
 /* DISP-002: directions to the site in the technician's own navigation app. */

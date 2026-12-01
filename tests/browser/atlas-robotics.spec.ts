@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { finishHarnessSetup, gotoHarness } from './harness-route'
 import atlas from '../../examples/atlas-robotics/settings.json' with { type: 'json' }
 import answers from '../../examples/atlas-robotics/setup.answers.json' with { type: 'json' }
@@ -40,6 +41,18 @@ test('Atlas uses the customer directory, quote branding and dispatch eligibility
   await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev'))
   await page.getByRole('checkbox').check()
   await finishHarnessSetup(page, { timeout: 60_000 })
+  // The signed-in shell carries the name rer setup saved, not the seed's, and wraps at 390 px.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await expect(page.locator('.rail .brand [data-rer-name]')).toContainText(answers.APP_NAME)
+    expect(await page.title()).toContain(answers.APP_NAME)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+    if (process.env.GLOVE_SCREENSHOTS) {
+      await mkdir(process.env.GLOVE_SCREENSHOTS, { recursive: true })
+      await page.screenshot({ path: join(process.env.GLOVE_SCREENSHOTS, `${width}-atlas-signed-in.png`) })
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 })
 
   const state = async (): Promise<Glove> => {
     const response = await page.request.get(origin + '/api/glove/state')

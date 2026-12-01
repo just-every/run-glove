@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { shiftDate, today, type Glove, type Rec, type Run } from './api'
+import branding from '../branding.json'
 import { Badge, Empty, Field, Problem, money, useAction } from './controls'
 import { can } from './roles'
 
@@ -33,7 +34,7 @@ export function Timesheets({ s, run }: { s: Glove; run: Run }) {
   const period = `from=${start}&to=${shiftDate(start, 6)}`
   return <section className="panel" aria-labelledby="timesheets-title">
     <h2 id="timesheets-title">Timesheets</h2>
-    <p className="muted">Clock time by the local day each shift started. Overtime past 40 hours a week{data?.settings.dailyOvertime ? `, and past ${data.settings.dailyOvertime.afterHours} hours a day${data.settings.dailyOvertime.doubleAfterHours ? ` (double time past ${data.settings.dailyOvertime.doubleAfterHours})` : ''}` : ''}. Hours for your payroll provider; Glove pays no one and files nothing.</p>
+    <p className="muted">Clock time by the local day each shift started. Overtime past 40 hours a week{data?.settings.dailyOvertime ? `, and past ${data.settings.dailyOvertime.afterHours} hours a day${data.settings.dailyOvertime.doubleAfterHours ? ` (double time past ${data.settings.dailyOvertime.doubleAfterHours})` : ''}` : ''}. Hours for your payroll provider; {branding.name} pays no one and files nothing.</p>
     <div className="form-grid"><Field label="Week of" hint={`Weeks start on ${weekStart[0].toUpperCase()}${weekStart.slice(1)}.`}>{p => <input {...p} type="date" value={week} onChange={e => setWeek(e.target.value || week)} />}</Field></div>
     {failure && <p role="alert" className="problem">{failure}</p>}
     {!data && !failure && <p role="status">Loading timesheets…</p>}

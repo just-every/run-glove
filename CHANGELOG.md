@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3 (2 Dec 2026)
+
+- Signed-in screens, browser and home-screen titles, the technician header, staff push notifications, calendar visits and the morning brief show the business name rer setup saves in src/branding.json instead of "Glove"; long names wrap at 390 px.
+- Customer hub: an owner shares one link per customer; the link is withdrawn for good when the customer's contact details or issuer change or the customer is erased (migrations 0062 and 0063).
+- Customer-selected online booking, maintenance booking offers and office-managed plan renewals, with plan enrolment at invoice checkout.
+- Field quotes drafted on the phone with owner pricing and quote templates; next-day dispatch readiness, live van parts readiness and crew booking from dispatch board drops.
+- Move-in from Jobber client CSVs, Service Fusion workbooks and ServiceM8, with previews that report fields that cannot move.
+- Service jobs created from logged inbound calls, payment reminder consent, invoice dispute controls and automatic review email after completed, paid jobs.
+
 ## 0.1.2 (30 Nov 2026)
 
 - Release carries the site bundle.
