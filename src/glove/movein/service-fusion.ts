@@ -1,5 +1,6 @@
 import { readWorkbook, type Cell } from 'xlvane'
 import { canonicalJson, sha256, type ImportMapping, type MappingResult, type SourceBundle } from '../../modules/import-kit/src/d1/index'
+import { sourceIdentity } from '../../modules/import-kit/src/provenance/identity'
 import { customerFields, siteFields } from '../commands/setup'
 import { fail, Problem } from '../model'
 
@@ -25,6 +26,43 @@ const columns = {
 }
 const mapped = new Set<string>(Object.values(columns))
 const maxBytes = 1_400_000
+type WorkbookSource = ReturnType<typeof readServiceFusion>
+
+export const serviceFusionCustomerName = (payload: unknown) => (payload as Record<string, string>)[columns.name]
+
+/** A repeat can reuse a live, unchanged claim. Keep conflicting input in
+ * custody as rejected rows so it cannot block unrelated new customers. */
+export async function reviewServiceFusion(db: D1Database, destination: string, read: WorkbookSource): Promise<WorkbookSource> {
+  const identity = (record: SourceBundle['records'][number]) => sourceIdentity(destination, record.namespace, record.kind, record.sourceId)
+  const keys = read.bundle.records.map(identity)
+  const { results } = await db.prepare(`SELECT s.identity,s.source_hash,s.effects_hash,s.mapping_version,
+    EXISTS(SELECT 1 FROM ik_provenance p LEFT JOIN glove_records r ON r.kind=p.target_kind AND r.id=p.target_id
+      WHERE p.source_identity=s.identity AND p.reversed=0 AND
+      (r.revision IS NULL OR r.revision<>json_extract(p.record_json,'$.appliedRevision'))) AS edited
+    FROM ik_sources s WHERE s.identity IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(keys))
+    .all<{ identity: string; source_hash: string; effects_hash: string; mapping_version: string; edited: number }>()
+  const claims = new Map(results.map(row => [row.identity, row]))
+  const rejected = new Map<string, string>()
+  const records = read.bundle.records.map((record, index) => {
+    const claim = claims.get(keys[index])
+    if (!claim) return record
+    const result = read.mapping.map(record)
+    const changed = claim.source_hash !== record.payloadHash || claim.mapping_version !== read.mapping.version || claim.effects_hash !== sha256(canonicalJson(result.effects))
+    if (!changed && !claim.edited) return record
+    const sourceId = `${record.sourceId}:review:${record.location.row}:${record.payloadHash}`
+    rejected.set(sourceId, result.rejection ?? (claim.edited
+      ? 'This customer or property changed in Glove. Review the existing records before bringing in changes.'
+      : 'This row differs from an earlier move-in for the same customer. Review the existing records before bringing in changes.'))
+    return { ...record, sourceId }
+  })
+  return {
+    bundle: { ...read.bundle, records },
+    mapping: { ...read.mapping, map(record) {
+      const rejection = rejected.get(record.sourceId)
+      return rejection ? { effects: [], rejection } : read.mapping.map(record)
+    } },
+  }
+}
 
 function cellText(cell: Cell) {
   const { value, numFmt } = cell
@@ -45,7 +83,7 @@ function customerList(bytes: Uint8Array) {
   const reports = book.sheets.flatMap(sheet => {
     for (const row of sheet.rows()) {
       if (row[0].row > 20) break
-      const headers = row.filter(cell => !cell.formula && cell.type === 'string').map(cell => [cell.col, cellText(cell)] as const)
+      const headers = row.filter(cell => !cell.formula && cell.type === 'string' && cellText(cell)).map(cell => [cell.col, cellText(cell)] as const)
       const labels = new Set(headers.map(([, label]) => label))
       if (!labels.has(columns.name) || [...labels].filter(label => mapped.has(label)).length < 3) continue
       if (labels.size !== headers.length) fail('IMPORT_PARSE', 'The Customer List has repeated column headings. Export it with distinct columns.', null, 400)
@@ -79,11 +117,11 @@ export function readServiceFusion(files: unknown): { bundle: SourceBundle; mappi
   for (const cells of sheet.rows()) {
     const row = cells[0].row
     if (row <= headerRow) continue
-    const populated = cells.filter(cell => cell.formula || cellText(cell))
+    const populated = cells.filter(cell => cell.formula || cell.type === 'error' || cellText(cell))
     if (!populated.length) continue
     const payload = Object.fromEntries(populated.flatMap(cell => {
       const label = headers.get(cell.col)
-      return label ? [[label, cellText(cell)]] : []
+      return label && !cell.formula && cell.type !== 'error' ? [[label, cellText(cell)]] : []
     }))
     const payloadHash = sha256(canonicalJson(payload))
     // Account numbers can be shared. Never attach one account's property or

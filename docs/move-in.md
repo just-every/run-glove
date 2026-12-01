@@ -140,13 +140,17 @@ receipt. Compare the preview with the source before committing real records.
 ## Service Fusion Customer List
 
 In Service Fusion, open **Reports → Reports Dashboard → Customer List → Custom**.
-For a full list, clear the creation-date range and select all columns. Choose
+For a full list, clear the creation-date range, check **Include Inactive
+Customers** if you need them, and select all columns. Choose
 **Excel** and click **Generate Report**. Then open **More → Move in** in Glove,
 choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
-(up to 1.4 MB). Review the customer and property destinations and any rejected
-worksheet rows before committing. The batch retains the original and supports
-undo. The workbook contains customer details, active status, the primary
-contact and primary service property. [Service Fusion export instructions](https://servicefusion.zendesk.com/hc/en-us/articles/360024040191-Creating-a-Customer-List-Report)
+(up to 1.4 MB). Use smaller creation-date ranges if the workbook or preview is
+too large. Review the customer and property destinations, unused columns and
+rejected worksheet rows. Changed rows and records edited in Glove are flagged
+for manual review. The batch retains the original and supports undo. Glove
+maps customer names, active status, the primary contact and the primary service
+property. Billing details, additional properties, jobs and financial history
+are outside this move-in. [Service Fusion export instructions](https://servicefusion.zendesk.com/hc/en-us/articles/360024040191-Creating-a-Customer-List-Report)
 
 ## Housecall Pro saved responses
 

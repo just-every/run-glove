@@ -14,7 +14,7 @@ import { readWorkiz, workizMapping } from './workiz'
 import { readFieldPulse, fieldpulseMapping } from './fieldpulse'
 import { readHousecall, housecallMapping } from './housecall'
 import { readJobber, jobberMapping } from './jobber'
-import { readServiceFusion, serviceFusion } from './service-fusion'
+import { readServiceFusion, reviewServiceFusion, serviceFusion, serviceFusionCustomerName } from './service-fusion'
 
 // Glove's side of Base's import kit: a dry-run preview of a ServiceM8 move-in
 // or a customer CSV (CUST-003, movein/csv.ts), then a journaled commit (each batch writes Glove records, source identities,
@@ -84,7 +84,8 @@ function kitContext(db: D1Database, batch: Row, guard: Guard): D1ImportContext {
 }
 
 async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
-  const read = systemOf(batch).read(batch, s)
+  let read = systemOf(batch).read(batch, s)
+  if (batch.system === serviceFusion.system) read = await reviewServiceFusion(db, DESTINATION, read)
   if (batch.system === 'ServiceM8') {
     // Main-era journals predate price-line sourceId metadata. Reuse their exact
     // effects only when that old mapping hashes to the existing claim. The kit
@@ -146,9 +147,11 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
       const attachment = e.source.payload as any
       missingAttachments.push({ name: `${attachment.attachment_name?.trim() || 'attachment'}${attachment.file_type?.trim() || ''}`, reason: 'The file was not included with this move-in.' })
     }
+    const alreadyMovedIn = already.has(e.identity) && !(e.source.namespace === serviceFusion.namespace && e.rejection)
     return { sourceKind: e.source.kind, sourceId: e.source.sourceId, location: e.source.location,
-      status: already.has(e.identity) ? 'already-moved-in' : e.rejection ? 'rejected' : destinations.length ? 'mapped' : mergeTargets.length ? 'merged' : 'unused',
-      alreadyMovedIn: already.has(e.identity), destinations, mergeTargets, rejection: e.rejection ?? null,
+      ...(e.source.namespace === serviceFusion.namespace ? { sourceName: serviceFusionCustomerName(e.source.payload) ?? null } : {}),
+      status: alreadyMovedIn ? 'already-moved-in' : e.rejection ? 'rejected' : destinations.length ? 'mapped' : mergeTargets.length ? 'merged' : 'unused',
+      alreadyMovedIn, destinations, mergeTargets, rejection: e.rejection ?? null,
       unusedReason: !e.rejection && !destinations.length && !mergeTargets.length ? reasons.join('; ') || 'Retained in the source file; no Glove record is created.' : null,
       reasons, missingAttachments }
   })
@@ -159,7 +162,7 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
   const incoming: Row[] = []
   let alreadyMovedIn = 0
   for (const [index, e] of p.entries.entries()) {
-    if (already.has(e.identity)) alreadyMovedIn++
+    if (records[index].alreadyMovedIn) alreadyMovedIn++
     const k = (byKind[e.source.kind] ??= { input: 0, mapped: 0, merged: 0, rejected: 0 })
     k.input++
     if (e.rejection) { k.rejected++; rejections.push({ kind: e.source.kind, sourceId: e.source.sourceId, reason: e.rejection, location: e.source.location }) }
@@ -180,6 +183,10 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
 /** The dry run of a staged batch: what it would write, already moved in, rejected or unmapped. */
 export async function previewMoveIn(db: D1Database, batch: Row, guard: Guard) {
   const planned = await plan(db, batch, guard)
+  return reviewPlan(db, batch, planned)
+}
+
+async function reviewPlan(db: D1Database, batch: Row, planned: ImportPlan) {
   return preview(planned, await claimed(db, planned), batch.system === 'ServiceM8' ? systemOf(batch).read(batch).mapping : undefined)
 }
 
@@ -205,10 +212,15 @@ export async function stage(db: D1Database, c: Context, p: any) {
     : p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
   const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system === serviceFusion.system ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
-  const { incoming, ...reviewed } = await previewMoveIn(db, batch, authority(c.actor))
+  const planned = await plan(db, batch, authority(c.actor))
+  const { incoming, ...reviewed } = await reviewPlan(db, batch, planned)
   // CUST-005: incoming customers that share a phone, email or address with a Glove customer, for review before commit.
   const possibleDuplicates = incoming.map(x => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: duplicatesOf(c.s, x) })).filter(x => x.duplicates.length)
-  put(c.s, 'imports', { ...batch, preview: { ...reviewed, possibleDuplicates }, fileSummary: systemOf(batch).read(batch, c.s).bundle.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) })
+  const staged = { ...batch, preview: { ...reviewed, possibleDuplicates }, fileSummary: planned.source.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) }
+  if (system === serviceFusion.system && new TextEncoder().encode(JSON.stringify(staged)).length > 1_950_000) {
+    fail('IMPORT_SIZE', 'The Customer List is too large to store with its preview. Export smaller creation-date ranges.', null, 400)
+  }
+  put(c.s, 'imports', staged)
   event(c, { jobId: null, subjectKind: 'import', subjectId: batch.id, kind: 'import.previewed', summary: `${system} move-in previewed: ${reviewed.counts.input} source records (${reviewed.alreadyMovedIn} already moved in), ${reviewed.counts.effects} Glove records, ${reviewed.rejections.length} rejected, ${reviewed.missingAttachments.length} attachment${reviewed.missingAttachments.length === 1 ? '' : 's'} missing`, data: { fingerprint: reviewed.fingerprint } })
   const { files: _files, ...visible } = c.s.imports.find(i => i.id === batch.id)!
   return visible
@@ -328,7 +340,7 @@ export async function journal(db: D1Database, c: Context, type: 'import.commit' 
 
 export const committedSummary = (batch: Row) => batch.system === 'CSV'
   ? `Customer CSV committed: ${batch.preview.new.length} new customers and ${(batch.preview.effects.sites ?? 0)} sites from ${batch.preview.rows.total} rows (${batch.preview.rows.matched} matched and left as they were, ${batch.preview.rows.rejected} rejected)`
-  : `${batch.system} move-in committed: ${batch.preview.counts.input} source records journaled (${batch.preview.alreadyMovedIn} already moved in earlier and left as they were); every record keeps its ${batch.system} ID`
+  : `${batch.system} move-in committed: ${batch.preview.counts.input} source records journaled (${batch.preview.alreadyMovedIn} already moved in earlier and left as they were)${batch.system === serviceFusion.system ? '' : `; every record keeps its ${batch.system} ID`}`
 
 /** After the journal ran: the batch record and its timeline event, committed normally. */
 export function settle(c: Context, type: 'import.commit' | 'import.undo', outcome: { batch: Row; jobId: string; summary: string; reason?: string; changes: RecordChange[] }) {
@@ -336,6 +348,7 @@ export function settle(c: Context, type: 'import.commit' | 'import.undo', outcom
   // The column mapping a committed CSV used is remembered for the next file (CUST-003).
   if (type === 'import.commit' && batch.system === 'CSV') bump(c.s, 'business', business(c.s), { csvMapping: batch.mapping })
   const row = bump(c.s, 'imports', batch, type === 'import.commit' ? { status: 'committed', jobId: outcome.jobId, committedAt: c.now, committedBy: { id: c.actor.id, name: c.actor.name } } : { status: 'undone', undoneAt: c.now, undoneBy: { id: c.actor.id, name: c.actor.name }, undoReason: outcome.reason })
+  if (type === 'import.commit' && row.system === serviceFusion.system) delete row.files
   event(c, { jobId: null, subjectKind: 'import', subjectId: row.id, kind: type === 'import.commit' ? 'import.committed' : 'import.undone', summary: outcome.summary, data: { importJob: outcome.jobId, recordChanges: outcome.changes } })
   const { files: _files, ...visible } = row
   return visible
@@ -348,5 +361,6 @@ export async function moveInFile(db: D1Database, batch: Row, guard: Guard, hash:
   const file = originals.find(o => o.kind === 'artifact' && o.sha256 === hash)
   if (!file || file.original.status !== 'retained') return fail('NOT_FOUND', 'This original file is unavailable.', null, 404)
   const bytes = Uint8Array.from(atob(file.original.base64), ch => ch.charCodeAt(0))
-  return new Response(bytes, { headers: { 'content-type': ['application', 'octet-stream'].join('/'), 'content-disposition': 'attachment; filename="move-in-original"', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'", 'x-content-type-options': 'nosniff' } })
+  const filename = batch.system === serviceFusion.system ? 'move-in-original.xlsx' : 'move-in-original'
+  return new Response(bytes, { headers: { 'content-type': ['application', 'octet-stream'].join('/'), 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'", 'x-content-type-options': 'nosniff' } })
 }

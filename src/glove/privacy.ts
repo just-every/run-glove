@@ -111,6 +111,9 @@ export const privacy: Handler = async (c, type, p, db) => {
       c.s[kind] = c.s[kind].flatMap(r => {
         // A batch part-way through its first commit has no job id yet, only its operation key.
         const ofBatch = (b: { jobId: string; operationKey: string }) => b.jobId === r.jobId || b.operationKey === `glove-movein:${r.id}`
+        if (kind === 'imports' && preview.stagedWorkbooks.some(b => b.batchId === r.id) && !preview.retiredBatches.some(ofBatch) && !preview.sharedOriginals.some(ofBatch)) {
+          return [{ id: r.id, version: r.version + 1, status: 'privacy-withdrawn', system: r.system, createdAt: r.createdAt, label: 'Workbook preview withdrawn for customer privacy' }]
+        }
         if (kind === 'imports' && (scope.matches(r) || preview.sharedOriginals.some(ofBatch) || preview.retiredBatches.some(ofBatch))) {
           const retired = preview.retiredBatches.some(ofBatch)
           const privacyOmissions = preview.sharedOriginals.filter(ofBatch).map(a => ({ name: scope.redact(a.name), sha256: a.sha256, peerIds: a.peerIds }))

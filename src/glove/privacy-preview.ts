@@ -6,6 +6,7 @@ import { retirementScope } from '../modules/import-kit/src/d1/retirement-scope'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import type { privacyScope } from './privacy-scope'
 import { collections, type State } from './model'
+import { readServiceFusion, serviceFusion } from './movein/service-fusion'
 
 /** Preview the exact kit decisions, including its multi-target refusal. No
  * content is changed or held in a saved privacy-request record. */
@@ -17,6 +18,10 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
   const retiring = await retirementScope(db, 'glove', [...values, ...refusal.map(row => row.operation_key)])
   const retiredBatches = rows.filter(row => retiring.jobs.includes(row.id)).map(row => ({ jobId: row.id, operationKey: row.operation_key, name: s.imports.find(r => r.jobId === row.id)?.system ?? row.namespace, reason: refusal.includes(row) ? 'The import kit cannot tombstone this multi-target or attached source record.' : 'An exact subject identifier is in the batch header or its dependent custody.' }))
   const sourceIds = rows.flatMap(row => customerPlanEntries(plans.get(row.id)!, scope).filter(e => e.effects.every(f => scope.ids.has(f.targetId))).map(e => canonicalJson([e.source.namespace, e.source.kind, e.source.sourceId])))
+  const fusionIds = new Set(scope.records.customers.filter(c => c.source?.system === serviceFusion.system).map(c => c.source.id))
+  const stagedWorkbooks = s.imports.filter(batch => batch.system === serviceFusion.system && batch.status === 'previewed' && batch.files)
+    .filter(batch => readServiceFusion(batch.files).bundle.records.some(record => fusionIds.has(record.sourceId.split(':', 1)[0]) || scope.matches(record.payload)))
+    .map(batch => ({ batchId: batch.id, name: batch.fileSummary[0].name }))
   const sourceOriginalHashes = rows.flatMap(row => { const plan = plans.get(row.id)!, names = sourceAttachmentNames(customerPlanEntries(plan, scope).filter(e => e.effects.every(f => scope.ids.has(f.targetId)))); return plan.source.artifacts.filter(a => names.has(a.name)).map(a => a.sha256) })
   const fields = new Map<string, { path: (string | number)[]; value: string; optional: boolean }>()
   const discover = (v: any, path: (string | number)[] = []) => {
@@ -53,7 +58,7 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
     const data = (await db.prepare(`SELECT * FROM ${table}`).all<any>()).results
     counts[table] = data.filter(r => table === 'glove_quote_signed_chunks' ? signedQuoteIds.has(r.quote_id) : scope.matches(r) || table === 'glove_tax_certificate_chunks' && certificateIds.has(r.file_id)).length
   }
-  counts.importBatches = rows.filter(row => retiring.jobs.includes(row.id) || scope.matches(plans.get(row.id))).length
-  const visible = { customerIds: [...scope.customers].sort(), counts, retiredBatches, sharedOriginals, sharedSignedCopies, peersAffected: peers.size }
-  return { ...visible, sourceIds, sourceOriginalHashes, fields: [...fields.values()], fingerprint: sha256(canonicalJson({ version, customerIds: visible.customerIds, retiredBatches, sharedOriginals, sharedSignedCopies, imports: rows.map(r => [r.id, r.fingerprint]) })) }
+  counts.importBatches = stagedWorkbooks.length + rows.filter(row => retiring.jobs.includes(row.id) || scope.matches(plans.get(row.id))).length
+  const visible = { customerIds: [...scope.customers].sort(), counts, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, peersAffected: peers.size }
+  return { ...visible, sourceIds, sourceOriginalHashes, fields: [...fields.values()], fingerprint: sha256(canonicalJson({ version, customerIds: visible.customerIds, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, imports: rows.map(r => [r.id, r.fingerprint]) })) }
 }

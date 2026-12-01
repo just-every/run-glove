@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { writeTable } from 'xlvane'
 import { business, installation } from './harness.mjs'
 
 const name = 'Customer List.xlsx'
@@ -12,6 +13,7 @@ const stage = h => h.command('import.stage', input)
 const commit = (h, batch) => h.command('import.commit', { batchId: batch.id, version: batch.version, fingerprint: batch.preview.fingerprint })
 const undo = (h, batch) => h.command('import.undo', { batchId: batch.id, version: batch.version, reason: 'Reviewed workbook again' })
 const imported = state => state.customers.filter(customer => customer.source?.system === 'Service Fusion')
+const workbook = rows => ({ format: 'servicefusion', files: [{ name, base64: Buffer.from(writeTable(rows)).toString('base64') }] })
 
 test('Service Fusion Customer List workbook previews, commits, reuses source identities and undoes', async t => {
   const h = await installation()
@@ -59,6 +61,7 @@ test('Service Fusion Customer List workbook previews, commits, reuses source ide
   const original = `/api/glove/imports/${batch.id}/files/${digest}`
   const download = await h.request(original)
   assert.equal(download.status, 200)
+  assert.match(download.headers.get('content-disposition'), /\.xlsx"/)
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes)
   assert.equal((await h.request(original, { as: b.office.cookie })).status, 403)
 
@@ -92,4 +95,59 @@ test('Service Fusion Customer List workbook previews, commits, reuses source ide
   assert.deepEqual((await h.state()).customers, before.customers)
   assert.deepEqual((await h.state()).sites, before.sites)
   assert.deepEqual(imported(await other.state()), customers)
+})
+
+test('Service Fusion previews source changes and native edits while new rows can still commit', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await business(h)
+  const row = (name, account, email) => ({ 'Customer Name': name, 'Account Number': account, 'Primary Contact Email 1': email })
+  const source = row('Original Source', '01', 'original@example.test')
+  const native = row('Original Native', '02', 'native@example.test')
+  const first = await commit(h, await h.command('import.stage', workbook([source, native])))
+  const saved = imported(await h.state()).find(c => c.name === 'Original Native')
+  await h.command('customer.save', { ...saved, email: 'edited@example.test' })
+
+  const next = await h.command('import.stage', workbook([
+    { ...source, 'Primary Contact Email 1': 'changed@example.test' },
+    native,
+    row('New Customer', '03', 'new@example.test'),
+  ]))
+  assert.deepEqual(next.preview.records.map(r => [r.sourceName, r.status, r.location.row]), [
+    ['Original Source', 'rejected', 2], ['Original Native', 'rejected', 3], ['New Customer', 'mapped', 4],
+  ])
+  assert.match(next.preview.rejections[0].reason, /earlier move-in/)
+  assert.match(next.preview.rejections[1].reason, /changed in Glove/)
+  const second = await commit(h, next)
+  const emails = Object.fromEntries(imported(await h.state()).map(c => [c.name, c.email]))
+  assert.deepEqual(emails, { 'Original Source': 'original@example.test', 'Original Native': 'edited@example.test', 'New Customer': 'new@example.test' })
+  await undo(h, second)
+  assert.ok(!imported(await h.state()).some(c => c.name === 'New Customer'))
+  await h.command('import.undo', { batchId: first.id, version: first.version, reason: 'Preserve native edit' }, { error: 'NATIVE_EDIT_CONFLICT' })
+})
+
+test('Service Fusion erasure withdraws shared bytes and affected staged previews while peer records remain', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await business(h)
+  const batch = await commit(h, await stage(h))
+  const staged = await h.command('import.stage', workbook([
+    { 'Customer Name': 'Different spelling', 'Account Number': '00027', 'Primary Contact Email 1': 'zoe@example.test' },
+  ]))
+  const before = await h.state()
+  const subject = imported(before).find(c => c.email === 'zoe@example.test')
+  const peer = imported(before).find(c => c.name === 'Belltower Storage')
+  const request = { customerId: subject.id, version: subject.version }
+  const preview = await h.command('privacy.preview', request)
+  assert.deepEqual(preview.stagedWorkbooks, [{ batchId: staged.id, name }])
+  assert.ok(preview.sharedOriginals.some(original => original.sha256 === batch.fileSummary[0].sha256 && original.peerIds.includes(peer.id)))
+  await h.command('privacy.erase', { ...request, fingerprint: preview.fingerprint, confirm: 'ERASE' })
+
+  const after = await h.state()
+  assert.equal(after.customers.find(c => c.id === subject.id).name, 'Erased customer')
+  assert.deepEqual(after.customers.find(c => c.id === peer.id), peer)
+  const stagedRecord = await h.db.prepare("SELECT data FROM glove_records WHERE kind='imports' AND id=?").bind(staged.id).first('data')
+  assert.equal(JSON.parse(stagedRecord).status, 'privacy-withdrawn')
+  assert.equal(JSON.parse(stagedRecord).files, undefined)
+  assert.equal((await h.request(`/api/glove/imports/${batch.id}/files/${batch.fileSummary[0].sha256}`)).status, 404)
 })

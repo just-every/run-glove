@@ -179,20 +179,29 @@ The same reviewed fingerprint, retry journal and guarded Undo apply.
 ## Service Fusion Customer List
 
 In Service Fusion, open **Reports → Reports Dashboard → Customer List → Custom**.
-Clear the creation-date range for all customers, select all columns, choose
+Clear the creation-date range for all customers, check **Include Inactive Customers**
+if you need them, select all columns, choose
 **Excel**, and click **Generate Report**. In Glove, open **More → Move in**,
 choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
-(up to 1.4 MB). Review the destinations and rejected rows, then commit. The
+(up to 1.4 MB). Use smaller creation-date ranges if the workbook or its
+preview exceeds the limit. Review the destinations and rejected rows, then commit. The
 batch retains the original workbook and can be undone from the same screen.
 [Service Fusion export instructions](https://servicefusion.zendesk.com/hc/en-us/articles/360024040191-Creating-a-Customer-List-Report)
 
-The report brings over customers, their active status, primary contact details
-and primary service properties. Glove uses the account number and name together,
-or the name alone when the account number is blank. Repeat uploads reuse
-unchanged records. Repeated or conflicting rows are flagged by worksheet row.
-Report-only fields such as creation dates, tags and custom fields stay in source
-custody. Billing addresses, additional properties, jobs and invoices require
-other source data. The fixture is synthetic and no live account was reconciled.
+Glove maps `Customer Name`, `Is Active`, the primary contact's first and last
+names, `Phone 1` and `Email 1`, and the primary service location's two address
+lines, city, state or province, and postal code. It uses the account number
+and customer name together as the source identity, or the name alone if the
+account number is blank. Matching unchanged rows reuse prior records. Changed
+source rows and rows whose Glove records were edited are flagged by worksheet
+row and leave the current records intact. A changed customer name or account
+number may be reviewed as a new customer.
+
+The preview lists populated columns Glove leaves in the original workbook,
+including report-only fields such as creation dates, tags and custom fields.
+Billing details, secondary contacts and locations, jobs, balances, agreements,
+equipment and payment methods are outside this move-in. The workbook is
+synthetic fixture-tested. Reconciliation with a live export is pending.
 The same import can be staged with `import.stage {format: "servicefusion",
 files: [{name, base64}]}` using the original workbook bytes.
 
