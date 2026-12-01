@@ -449,6 +449,12 @@ try {
     await owner.cmd('business.save', { name: 'Harbour Air & Electrical', currency: 'AUD', timezone: 'Australia/Sydney' })
     const service = await owner.cmd('service.save', { code: 'SVC', name: 'Split system service', description: 'Customer-facing restored inspection', unitPrice: '189.00', checklist: [{ label: 'Clean filters', required: true }] })
     await owner.cmd('service.onlineBooking', { id: service.id, version: service.version, enabled: true, durationMinutes: 45 })
+    const template = await owner.cmd('template.save', {
+      name: 'Portable service options',
+      options: [{ name: 'Live service', lines: [{ serviceId: service.id }] }, { name: 'Fixed service', lines: [{ serviceId: service.id, description: 'Second system', quantity: '2', unitPrice: '150.00', tax: 'GST' }] }],
+      addOns: [{ name: 'Filter', lines: [{ description: 'Replacement filter', unitPrice: '25.00', tax: 'FREE' }] }],
+      notes: 'Ask for service access.', terms: 'Valid for 30 days.',
+    })
     const customer = await owner.cmd('customer.save', { name: 'Harbourview Dental' })
     const site = await owner.cmd('site.save', { customerId: customer.id, address: '14 Harbour St, Balmain NSW 2041' })
     // The local member persona is the technician on the visit.
@@ -632,6 +638,7 @@ try {
     assert.doesNotMatch(JSON.stringify(inspection), /Private restored|accessNotes|files|signature|savedCards/)
     const previewToken = await owner.cmd('token.issue', { name: 'Portable preview refusal', role: 'office' })
     const before = await owner.get('/api/glove/export')
+    assert.deepEqual(before.templates, [template], 'the business export retains the full quote template')
     assert.deepEqual(before.quoteLinks.map(link => link.id).sort(), sourceQuoteIssues.map(issue => issue.result.id).sort(), 'QUOTE-009 captures every issued source link, including replaced and earlier revisions')
     for (const link of before.quoteLinks) assert.equal(documentHash(link.document), link.documentHash, 'QUOTE-009 source hash independently names the exact stored document')
     for (const issue of sourceQuoteIssues) assert.ok(!JSON.stringify(before).includes(issue.result.token), 'QUOTE-009 no issued bearer enters the business export')
@@ -680,7 +687,7 @@ try {
     assert.equal(oldCapture.status, 401, 'DISP-005 source sign-in cannot write in the restored installation')
     const after = await running.owner.get('/api/glove/export')
     for (const e of locationHistory) assert.deepEqual(after.timeline.find(x => x.id === e.id), e, 'DISP-005 attributable history survives the real restore without private location material')
-    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
+    for (const key of ['business', 'customers', 'sites', 'services', 'technicians', 'templates', 'quotes', 'jobs', 'visits', 'captures', 'approvals', 'imports', 'timeline', 'files', 'serviceReports', 'serviceReportLinks', 'plans', 'agreements', 'bookingOffers', 'quoteLinks', 'enquiries', 'equipment', 'routes']) assert.deepEqual(after[key], before[key], `${key} restored exactly`)
     const restoredAgreement = (await running.owner.get(`/api/glove/agreements?customerId=${customer.id}`)).agreements.find(a => a.id === agreement.id)
     assert.deepEqual(restoredAgreement.renewal, renewal.renewal, 'PLAN-003 all recorded renewal evidence survives the installation archive')
     assert.equal(restoredAgreement.nextTerm.status, 'scheduled', 'PLAN-003 restored evidence still schedules the next term')

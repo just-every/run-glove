@@ -77,7 +77,12 @@ export const setup: Handler = async (c, type, p, db) => {
     }
     case 'role.save': {
       const permissions = Array.isArray(p.permissions) ? [...new Set(p.permissions)] : fail('INPUT', 'permissions is a list of named permissions.', { field: 'permissions' }, 400)
-      for (const name of permissions) oneOf(name, grantable, 'each permission')
+      const previous = p.id === undefined ? undefined : find(c.s, 'roles', p.id)
+      for (const permission of permissions) {
+        // Old role editors may send this retired permission back on an unrelated edit.
+        if (permission === 'template.save' && previous?.permissions.includes(permission)) continue
+        oneOf(permission, grantable, 'each permission')
+      }
       const name = text(p.name, 'name', { max: 60 })
       if ([...roles, 'custom'].includes(name.toLowerCase()) || c.s.roles.some(r => r.name.toLowerCase() === name.toLowerCase() && r.id !== p.id)) fail('DUPLICATE', `A role called ${name} already exists.`)
       const row = save(c, 'roles', p, { name, permissions: grantable.filter(g => permissions.includes(g)) })

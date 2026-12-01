@@ -134,7 +134,7 @@ function QuoteDraft({ s, run, enquiryId, done }: { s: Glove; run: Run; enquiryId
   const [options, setOptions] = useState<Block[]>(blocksOf(null).options), [addOns, setAddOns] = useState<Block[]>([])
   const [templateId, setTemplateId] = useState('')
   const { error, act } = useAction()
-  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('quote.draft', { ...form, validUntil: form.validUntil || undefined, enquiryId, ...(templateId ? { templateId, notes: form.notes || undefined } : optionsPayload(options, addOns)) }), q => done(q.id)) }}>
+  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('quote.draft', { ...form, validUntil: form.validUntil || undefined, enquiryId, ...(templateId ? { templateId } : optionsPayload(options, addOns)) }), q => done(q.id)) }}>
     <h2>{enquiry ? `Quote for ${byId(s.customers, enquiry.customerId)?.name}` : 'New quote'}</h2>
     <div className="form-grid">
       {!enquiry && <Field label="Customer">{p => <select {...p} value={form.customerId} onChange={e => setForm({ ...form, customerId: e.target.value, siteId: '' })} required><option value="">Choose a customer</option>{s.customers.filter(c => !c.archived).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>}
@@ -144,7 +144,7 @@ function QuoteDraft({ s, run, enquiryId, done }: { s: Glove; run: Run; enquiryId
     {s.templates.length > 0 && <Field label="Start from a template (optional)" hint="Today's price-book prices, unless the template fixes a price.">{p => <select {...p} value={templateId} onChange={e => setTemplateId(e.target.value)}><option value="">No template</option>{s.templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>}
     {!templateId && <OptionsEditor s={s} options={options} setOptions={setOptions} addOns={addOns} setAddOns={setAddOns} />}
     <Field label="Valid through (optional; business default when blank)">{p => <input {...p} type="date" value={form.validUntil} onChange={e => setForm({ ...form, validUntil: e.target.value })} />}</Field>
-    <Field label="Notes for the customer (optional)">{p => <textarea {...p} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />}</Field>
+    {!templateId && <Field label="Notes for the customer (optional)">{p => <textarea {...p} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />}</Field>}
     <Problem error={error} />
     <div className="actions"><button className="primary" type="submit">Save draft</button></div>
     {s.actor.role === 'agent' && <p className="muted">A dispatcher or the owner approves the price before it goes to the customer.</p>}
@@ -181,6 +181,7 @@ function QuoteDetail({ s, quote, run }: { s: Glove; quote: Rec; run: Run }) {
     <p className="muted">Prepared by {rev.preparedBy.name} ({roleName(rev.preparedBy.role, s.roles)})</p>
     <OptionsView rev={rev} />
     {rev.validUntil && <p>Valid through {rev.validUntil} ({rev.validityZone})</p>}
+    {rev.notes && <p>{rev.notes}</p>}
     {quote.drafted && rev.n === 1 && <div aria-label="Drafted by the model"><p className="muted">{quote.drafted.label}</p><ul>{quote.drafted.reasons.map((r: Rec) => <li key={r.optionId}><strong>{r.name}:</strong> {r.reason}</li>)}</ul></div>}
     {rev.terms && <p className="muted">Terms: {rev.terms}</p>}
     {quote.revisions.length > 1 && <p className="muted">Earlier revisions: {quote.revisions.slice(0, -1).map((r: Rec) => `${r.n} (${money(r.totals.total)}${r.approval ? `, approved by ${r.approval.name}` : ''})`).join('; ')}</p>}
