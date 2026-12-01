@@ -94,7 +94,7 @@ function JobDetail({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
       <div>
         <JobExpenses s={s} run={run} job={job} />
         <JobTime s={s} run={run} job={job} />
-        <JobCosting s={s} job={job} />
+        <JobCosting s={s} job={job} run={run} />
         <CustomValues key={`custom-${job.id}-${job.version}`} s={s} run={run} kind="jobs" row={job} title="Job fields" />
         <JobSeries key={job.id + job.version} s={s} run={run} job={job} />
         <JobCallback s={s} run={run} job={job} />

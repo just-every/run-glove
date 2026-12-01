@@ -14,12 +14,12 @@ const withoutFiles = (r: Row) => { const { files: _files, ...rest } = r; return 
 const withoutCsv = (r: Row) => { const { csv: _csv, ...rest } = r; return rest }
 /** A price-book item's or line's cost is a margin figure (MONEY-003, MONEY-006), like an expense's markup. */
 const uncosted = <T extends Row>({ unitCost: _c, ...rest }: T) => rest
-/** Every unit cost inside a quote or job: lines, each revision's options and add-ons, and the accepted choice. */
+/** Margin inputs inside quotes and jobs, including nested line costs. */
 const uncostedLines = (r: Row): Row => strip(r) as Row
-const strip = (v: unknown): unknown => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'unitCost' && k !== 'costRate').map(([k, x]) => [k, strip(x)])) : v
+const strip = (v: unknown): unknown => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'unitCost' && k !== 'costRate' && k !== 'laborEstimateMinutes').map(([k, x]) => [k, strip(x)])) : v
 /** A technician's loaded cost per hour is a margin figure too (COST-004). */
 const unrated = ({ costRate: _r, fieldPricing: _f, fieldInvoicing: _i, fleet: _fleet, locationConsent: _consent, portrait: _portrait, ...rest }: Row) => rest
-const unpriced = (job: Row) => { const { lines, totals: _totals, series, ...rest } = job; const { billing: _billing, ...schedule } = series ?? {}; return { ...rest, ...(series ? { series: schedule } : {}), lines: lines.map((l: Row) => ({ description: l.description, quantity: l.quantity })) } }
+const unpriced = (job: Row) => { const { lines, totals: _totals, laborEstimateMinutes: _laborEstimate, series, ...rest } = job; const { billing: _billing, ...schedule } = series ?? {}; return { ...rest, ...(series ? { series: schedule } : {}), lines: lines.map((l: Row) => ({ description: l.description, quantity: l.quantity })) } }
 
 /** The same bounded visit record is used for state and completion answers. */
 function subcontractorVisit(visit: Row, technicianId: string) {

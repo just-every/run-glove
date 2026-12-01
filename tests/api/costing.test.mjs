@@ -6,6 +6,56 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation, business, id } from './harness.mjs'
 
+test('COST-004 a job keeps a versioned labor estimate and totals only its finished work timers', async (t) => {
+  const h = await installation({ at: '2026-10-20T20:00:00Z' })
+  t.after(() => h.close())
+  const b = await business(h)
+  const create = title => b.dispatcher.run('job.create', { customerId: b.customer.id, siteId: b.site.id, title })
+  const job = await create('Estimated service call')
+  const other = await create('Other service call')
+  const book = (jobId, start, end) => b.dispatcher.run('visit.book', { jobId, technicianId: b.priya.id, date: '2026-10-21', start, end })
+  const visit = await book(job.id, '08:00', '12:30')
+  const otherVisit = await book(other.id, '13:00', '14:00')
+  const path = `/api/glove/jobs/${job.id}/cost`
+  const figures = async (expectedEstimate, expectedActual, editable) => {
+    const response = await h.request(path, { as: b.dispatcher.cookie })
+    assert.equal(response.status, 200)
+    const { costing, laborEstimateEditable } = await response.json()
+    assert.deepEqual([costing.estimate.laborMinutes, costing.actual.laborMinutes, laborEstimateEditable], [expectedEstimate, expectedActual, editable])
+  }
+  const payload = { jobId: job.id, version: job.version, laborMinutes: 240 }
+  await figures(null, 0, true)
+  await b.priyaPerson.run('job.laborEstimate', payload, { error: 'FORBIDDEN' })
+  for (const invalid of [-1, 1.5, '240', null]) {
+    await b.dispatcher.run('job.laborEstimate', { ...payload, laborMinutes: invalid }, { error: 'INPUT' })
+  }
+  const branch = await h.command('branch.save', { name: 'Other branch', prefix: 'OTH', timezone: 'UTC', zips: [] })
+  await h.command('branch.limit', { operatorId: b.office.id, branchId: branch.id })
+  await b.office.run('job.laborEstimate', payload, { error: 'NOT_FOUND' })
+  assert.equal((await h.request(path, { as: b.office.cookie })).status, 404)
+
+  const saved = await b.dispatcher.run('job.laborEstimate', payload)
+  await b.dispatcher.run('job.laborEstimate', { ...payload, laborMinutes: 300 }, { error: 'STALE' })
+  assert.equal((await h.request(path, { as: b.priyaPerson.cookie })).status, 403)
+  assert.equal((await b.priyaPerson.state()).jobs.find(j => j.id === job.id).laborEstimateMinutes, undefined)
+
+  const deviceTime = time => `2026-10-21T${time}:00+11:00`
+  const log = (type, time, fields = {}) => b.priyaPerson.run(type, { ...fields, deviceTime: deviceTime(time) })
+  await log('clock.in', '07:45')
+  await figures(240, 0, true)
+  await log('timer.start', '08:00', { visitId: visit.id, kind: 'travel' })
+  await figures(240, 0, false)
+  await b.dispatcher.run('job.laborEstimate', { ...payload, version: saved.version, laborMinutes: 300 }, { error: 'WORK_STARTED' })
+  await log('timer.start', '08:30', { visitId: visit.id, kind: 'job' })
+  await log('timer.stop', '12:30', { visitId: visit.id })
+  await log('timer.start', '13:00', { visitId: otherVisit.id, kind: 'job' })
+  await log('clock.out', '14:00')
+  await h.restart()
+  await figures(240, 270, false)
+  const otherCosting = (await h.request(`/api/glove/jobs/${other.id}/cost`).then(r => r.json())).costing
+  assert.deepEqual([otherCosting.estimate.laborMinutes, otherCosting.actual.laborMinutes], [null, 60])
+})
+
 test('COST-004 a $1,850 job retains frozen estimates and approved revenue through actual costs and restart', async (t) => {
   const h = await installation({ at: '2026-10-20T20:50:00Z' })
   t.after(() => h.close())

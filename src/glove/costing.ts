@@ -1,8 +1,10 @@
-import type { Row, State } from './model'
+import { bump, event, expectVersion, fail, find, type Row, type State } from './model'
+import { mayRead } from './access'
 import { cents, dollars, netCents, quantity, thousandths } from './money'
 import { localParts } from './time'
 import { minutes } from './commands/time'
 import { jobCost } from './commands/expenses'
+import type { Handler } from './commands/types'
 
 // Estimate versus actual job costing (COST-004). Revenue is the latest
 // person-approved invoice revision's subtotal before tax, else the accepted
@@ -39,6 +41,26 @@ export function jobType(s: State, job: Row) {
   return 'Uncategorized'
 }
 
+function laborEstimateEditable(s: State, job: Row) {
+  return job.status === 'open' && !job.erasedAt
+    && !s.times.some(entry => entry.jobId === job.id && entry.kind !== 'shift')
+    && !s.visits.some(visit => visit.jobId === job.id && (visit.arrival || visit.completion))
+    && !s.captures.some(capture => capture.jobId === job.id && capture.kind === 'arrival')
+}
+
+export const costingCommands: Handler = async (c, type, p) => {
+  if (type !== 'job.laborEstimate') return
+  if (!mayRead(c.actor, 'reports')) fail('FORBIDDEN', 'Saving a labor estimate requires access to job costing.', null, 403)
+  const job = find(c.s, 'jobs', p.jobId)
+  expectVersion({ id: job.id, version: job.version }, p.version)
+  if (!laborEstimateEditable(c.s, job)) fail('WORK_STARTED', 'Save the labor estimate before work starts.')
+  const { laborMinutes } = p
+  if (!Number.isSafeInteger(laborMinutes) || laborMinutes < 0) fail('INPUT', 'Enter a non-negative labor estimate in whole minutes.', { field: 'laborMinutes' }, 400)
+  const { id, version } = bump(c.s, 'jobs', job, { laborEstimateMinutes: laborMinutes })
+  event(c, { jobId: id, subjectKind: 'job', subjectId: id, kind: 'job.laborEstimateSaved', summary: `${c.actor.name} saved the labor estimate for ${job.number}`, data: null })
+  return { id, version }
+}
+
 export function costing(s: State, job: Row) {
   const revenue = revenueOf(s, job)
   const estimate = (job.lines ?? []).reduce((n: number, l: Row) => n + (l.unitCost ? lineCost(l.unitCost, l.quantity) : 0), 0)
@@ -68,13 +90,13 @@ export function costing(s: State, job: Row) {
   const em = margin(revenue, estimate), am = margin(revenue, actual)
   return {
     revenue: dollars(revenue),
-    estimate: { cost: dollars(estimate), margin: em, uncostedLines, uncostedLineItems },
-    actual: { labor: dollars(sum(labor)), materials: dollars(sum(materials)), purchases: dollars(sum(purchases)), expenses: dollars(expenses), subcontractors: dollars(subcontractors), cost: dollars(actual), margin: am, laborEntries: labor.map(l => ({ ...l, cost: dollars(l.cost) })), materialEntries: materials.map(m => ({ ...m, cost: dollars(m.cost) })), purchaseEntries: purchases.map(l => ({ ...l, cost: dollars(l.cost) })), uncostedMaterials: materials.filter(m => !m.unitCost).length, unratedTime: labor.filter(l => !l.rate).length },
+    estimate: { laborMinutes: job.laborEstimateMinutes ?? null, cost: dollars(estimate), margin: em, uncostedLines, uncostedLineItems },
+    actual: { laborMinutes: labor.reduce((total, entry) => total + entry.minutes, 0), labor: dollars(sum(labor)), materials: dollars(sum(materials)), purchases: dollars(sum(purchases)), expenses: dollars(expenses), subcontractors: dollars(subcontractors), cost: dollars(actual), margin: am, laborEntries: labor.map(l => ({ ...l, cost: dollars(l.cost) })), materialEntries: materials.map(m => ({ ...m, cost: dollars(m.cost) })), purchaseEntries: purchases.map(l => ({ ...l, cost: dollars(l.cost) })), uncostedMaterials: materials.filter(m => !m.unitCost).length, unratedTime: labor.filter(l => !l.rate).length },
     difference: { cost: dollars(actual - estimate), margin: em && am ? (Math.round((Number(am) - Number(em)) * 10) / 10).toFixed(1) : null },
   }
 }
 
-export const jobCosting = (s: State, job: Row) => ({ ...jobCost(s, job), costing: costing(s, job) })
+export const jobCosting = (s: State, job: Row) => ({ ...jobCost(s, job), laborEstimateEditable: laborEstimateEditable(s, job), costing: costing(s, job) })
 
 /** Completed jobs by their local completion date in [from, to], rolled up by job type and by technician. */
 export function costingReport(s: State, from: string, to: string, type?: string) {

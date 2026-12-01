@@ -10,33 +10,49 @@ import { can } from './roles'
 // read reports see them.
 
 const pct = (m: string | null) => m === null ? '—' : `${m}%`
+const hours = (minutes: number) => (minutes / 60).toFixed(2).replace(/0$/, '')
 
-export function JobCosting({ s, job }: { s: Glove; job: Rec }) {
+export function JobCosting({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
   const [c, setC] = useState<Rec | null>(null)
+  const { error, act } = useAction()
+  const canRead = s.actor.reads.includes('reports')
   useEffect(() => {
     let live = true
-    if (s.actor.reads.includes('reports')) void fetch(`/api/glove/jobs/${job.id}/cost`, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() as Promise<Rec> : null).then(b => { if (live) setC(b?.costing ?? null) })
+    if (canRead) void fetch(`/api/glove/jobs/${job.id}/cost`, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() as Promise<Rec> : null).then(b => { if (live) setC(b) })
     return () => { live = false }
-  }, [job.id, s.version])
-  if (!c) return null
+  }, [canRead, job.id, s.version])
+  if (!canRead || !c) return null
+  const { costing, laborEstimateEditable } = c
+  const estimatedHours = costing.estimate.laborMinutes === null ? '' : hours(costing.estimate.laborMinutes)
   const row = (label: string, value: string) => <tr><td>{label}</td><td className="num">{value}</td></tr>
   return <section className="job-costing" aria-labelledby={`costing-${job.id}`}>
     <h3 id={`costing-${job.id}`}>Estimate and actual</h3>
     <table className="table compact"><tbody>
-      {row('Revenue before tax', money(c.revenue))}
-      {row('Estimated cost', money(c.estimate.cost))}
-      {row('Estimated margin', pct(c.estimate.margin))}
-      {row('Labor', money(c.actual.labor))}
-      {row('Materials at cost', money(c.actual.materials))}
-      {row('Purchase orders received', money(c.actual.purchases))}
-      {row('Expenses', money(c.actual.expenses))}
-      {row('Subcontractors', money(c.actual.subcontractors))}
-      {row('Actual cost', money(c.actual.cost))}
-      {row('Actual margin', pct(c.actual.margin))}
-      {row('Against estimate', `${money(c.difference.cost)} cost · ${c.difference.margin === null ? '—' : `${c.difference.margin} points`}`)}
+      {row('Revenue before tax', money(costing.revenue))}
+      {row('Estimated cost', money(costing.estimate.cost))}
+      {row('Estimated margin', pct(costing.estimate.margin))}
+      {row('Estimated labor hours', estimatedHours || 'Not set')}
+      {row('Actual labor hours', hours(costing.actual.laborMinutes))}
+      {row('Labor', money(costing.actual.labor))}
+      {row('Materials at cost', money(costing.actual.materials))}
+      {row('Purchase orders received', money(costing.actual.purchases))}
+      {row('Expenses', money(costing.actual.expenses))}
+      {row('Subcontractors', money(costing.actual.subcontractors))}
+      {row('Actual cost', money(costing.actual.cost))}
+      {row('Actual margin', pct(costing.actual.margin))}
+      {row('Against estimate', `${money(costing.difference.cost)} cost · ${costing.difference.margin === null ? '—' : `${costing.difference.margin} points`}`)}
     </tbody></table>
-    {c.estimate.uncostedLineItems?.length > 0 && <div><p>Estimated lines without a unit cost count at $0.00:</p><ul>{c.estimate.uncostedLineItems.map((line: Rec, index: number) => <li key={index}>{line.description} · quantity {line.quantity}</li>)}</ul></div>}
-    {(c.estimate.uncostedLines > 0 || c.actual.uncostedMaterials > 0 || c.actual.unratedTime > 0) && <p className="muted">{[c.estimate.uncostedLines ? `${c.estimate.uncostedLines} quoted line(s) without a cost` : '', c.actual.uncostedMaterials ? `${c.actual.uncostedMaterials} material(s) not in the price book` : '', c.actual.unratedTime ? `${c.actual.unratedTime} time entr(ies) without a cost rate` : ''].filter(Boolean).join(' · ')} count at $0.00.</p>}
+    {laborEstimateEditable && can(s.actor, 'job.laborEstimate') && <form className="inline-form" onSubmit={e => {
+      e.preventDefault()
+      const laborMinutes = Math.round(Number(new FormData(e.currentTarget).get('hours')) * 60)
+      void act(run('job.laborEstimate', { jobId: job.id, version: job.version, laborMinutes }))
+    }}>
+      <Field label="Labor estimate (hours)" hint="Save before work starts.">{p => <input {...p} name="hours" type="number" min="0" step="any" required defaultValue={estimatedHours} />}</Field>
+      <button type="submit">Save labor estimate</button>
+    </form>}
+    <Problem error={error} />
+    {costing.estimate.uncostedLineItems?.length > 0 && <div><p>Estimated lines without a unit cost count at $0.00:</p><ul>{costing.estimate.uncostedLineItems.map((line: Rec, index: number) => <li key={index}>{line.description} · quantity {line.quantity}</li>)}</ul></div>}
+    {(costing.estimate.uncostedLines > 0 || costing.actual.uncostedMaterials > 0 || costing.actual.unratedTime > 0) && <p className="muted">{[costing.estimate.uncostedLines ? `${costing.estimate.uncostedLines} quoted line(s) without a cost` : '', costing.actual.uncostedMaterials ? `${costing.actual.uncostedMaterials} material(s) not in the price book` : '', costing.actual.unratedTime ? `${costing.actual.unratedTime} time entr(ies) without a cost rate` : ''].filter(Boolean).join(' · ')} count at $0.00.</p>}
   </section>
 }
 
