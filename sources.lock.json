@@ -5956,7 +5956,7 @@
       "executable": false
     },
     "tests/api/quote-approval.test.mjs": {
-      "sha256": "852c5a4106f0d6dba71351f895cab35d4990749be718d954177960a2c3f137af",
+      "sha256": "2b752d5bae24ac015a4320154156c2d8ef1f1ba1099ef6dad49856c91b277616",
       "executable": false
     },
     "tests/api/quote-link-custody.test.mjs": {
