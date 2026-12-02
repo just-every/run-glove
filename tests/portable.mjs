@@ -197,16 +197,20 @@ async function start(root, port) {
   try {
     // Cold Vite and Worker startup shares the same allowance as browser verification.
     const deadline = Date.now() + 10 * 60_000
-    while ((!runtime.output().includes('RER_READY') || !runtime.output().includes('RER_OPEN')) && Date.now() < deadline) {
-      if (runtime.proc.exitCode !== null) throw Error(clean(runtime.output()).slice(-3000))
+    let ready, open
+    while (Date.now() < deadline) {
+      const output = runtime.output()
+      ready = output.match(/^RER_READY (https?:\/\/\S+)$/m)?.[1]
+      open = output.match(/^RER_OPEN (https?:\/\/\S+)$/m)?.[1]
+      if (ready && open) break
+      if (runtime.proc.exitCode !== null) throw Error(clean(output).slice(-3000))
       await new Promise(r => setTimeout(r, 200))
     }
-    assert.ok(runtime.output().includes('RER_READY'), clean(runtime.output()).slice(-3000))
-    const origin = new URL(runtime.output().match(/^RER_READY\s+(\S+)/m)?.[1]).origin
+    assert.ok(ready, clean(runtime.output()).slice(-3000))
+    const origin = new URL(ready).origin
     let gate = ''
     const request = (path, method = 'GET', body, cookie = '', headers = {}) => fetch(origin + path, { method, redirect: 'manual', headers: { origin, 'content-type': 'application/json', cookie: [gate, cookie].filter(Boolean).join('; '), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
     // rer dev's private one-click link: trade its key for the gate cookie, then enter as a persona.
-    const open = runtime.output().match(/RER_OPEN (\S+)/)?.[1]
     assert.ok(open, 'rer dev supplies the private one-click sign-in link')
     const link = new URL(open), fragment = new URLSearchParams(link.hash.slice(1))
     const exchanged = await request(link.pathname, 'POST', { key: fragment.get('rer-dev') })
