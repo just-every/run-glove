@@ -1867,6 +1867,10 @@
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
       "executable": false
     },
+    "src/first-run.json": {
+      "sha256": "7a353c3fe8723a2d2e90e531c35f9fca36c3166a0acf7d606a3d9b76723c41c9",
+      "executable": false
+    },
     "src/foundation/runtime/icon-head.ts": {
       "sha256": "ce4fa9ca48534d926469829abd372d1c81c6de31fb18cb4df567bc84a598e86f",
       "executable": false
@@ -2213,6 +2217,10 @@
     },
     "src/glove/financing.ts": {
       "sha256": "58e9c48c2c2c9c74eab8fdd04fbfa76cec08a8d94e784479ee8c3d504f1866d3",
+      "executable": false
+    },
+    "src/glove/first-run.ts": {
+      "sha256": "c915cc57363506f821d978fff8f159c49d2831568a78bdccc871f1f61e54d404",
       "executable": false
     },
     "src/glove/followups.ts": {
