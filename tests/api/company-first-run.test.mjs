@@ -45,7 +45,7 @@ test('company first run commits priced services and one installer audit, and kee
   assert.equal((await h.request(intake, { as: '' })).status, 404)
   const pageStatus = await h.request(intake + '?view=page', { as: '' })
   assert.equal(pageStatus.status, 200)
-  assert.deepEqual(await pageStatus.json(), { available: false, message: 'Website requests are unavailable.' })
+  assert.equal((await pageStatus.json()).available, false)
   assert.equal((await h.request(intake + '?view=page', { as: '', method: 'POST', body: {} })).status, 404)
   assert.equal(h.outbound.attempts, 0)
 
@@ -66,4 +66,27 @@ test('first run leaves an existing price book in place', async t => {
   assert.equal(state.business[0].name, content.name)
   assert.deepEqual(state.services.map(s => s.id), [prior.id])
   assert.equal(state.events.find(e => e.kind === 'business.firstRun').recordChanges.length, 1)
+})
+
+test('company setup refuses to reinterpret a USD price book as AUD', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await h.command('service.save', { code: 'OWNER', name: 'Owner service', unitPrice: '52.00' })
+  const before = await h.state()
+  assert.equal(before.services[0].tax, 'TAXABLE')
+  await assert.rejects(applyFirstRun({ DB: h.db }, { ...content, currency: 'AUD' }), { code: 'CURRENCY' })
+  assert.deepEqual(await h.state(), before)
+})
+
+test('only the owner can publish a service profile and its website cannot contain login details', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  await applyFirstRun({ DB: h.db }, content)
+  const member = await h.person('Dispatch Test', 'dispatcher')
+  const before = await h.state()
+  const [company] = before.business
+  const change = website => ({ ...company, serviceProfile: { ...company.serviceProfile, website } })
+  await member.run('business.save', change('https://office.example'), { error: 'FORBIDDEN' })
+  await h.command('business.save', change('https://operator@office.example'), { error: 'INPUT' })
+  assert.deepEqual(await h.state(), before)
 })

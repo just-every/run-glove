@@ -3,7 +3,7 @@ import { roleName, when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { roleOptions } from './custom-roles'
 import { branchName } from './branches'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 
 // API-002, API-006, API-007 on the Team screen: the owner issues a named integration token acting
 // as one role (optionally for one branch), sees it once, and revokes it.

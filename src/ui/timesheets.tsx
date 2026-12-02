@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { shiftDate, today, type Glove, type Rec, type Run } from './api'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 import { Badge, Empty, Field, Problem, money, useAction } from './controls'
 import { can } from './roles'
 

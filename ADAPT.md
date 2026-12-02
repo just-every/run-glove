@@ -13,10 +13,12 @@ answers. Give the company name, booking time zone, billing currency (USD or
 AUD), public email or phone, website, description, offers and office hours
 when known. On a fresh database, the installer saves the business details and
 opens the customer service page at `/` (served at `/request`). Staff sign in
-to `/app`. Offers with an explicit numeric `price` in the billing currency
-also go into the price book. The owner can change the page and contact details
-under **More → Team → Business**. Office hours describe when customers can
-contact the business. Website form submissions require the owner to enable
+to `/app`. Enter an offer's price before tax, as a number with at most two
+decimal places in the billing currency, to add it to an empty price book.
+If you entered prices before setting up the business, review them and their
+currency in Business settings before applying company answers for AUD. The
+owner can change the page and contact details under **More → Team → Business**.
+Office hours describe when customers can contact the business. Website form submissions require the owner to enable
 Website requests with Turnstile. Staff invitations and available booking
 capacity are set by the owner.
 

@@ -349,7 +349,8 @@ The signed-in owner supplies `billing` to `series.create/change` or calls `serie
 
 For the customer service page, the owner may pass `serviceProfile:
 {enabled, about, services:[name,...], hours, website}` to `business.save`.
-The page uses the current business name, email, and phone when enabled.
+The page uses the current business name, email, and phone when enabled. A
+website must be a public HTTP or HTTPS URL without login details.
 The business street address stays in the staff workspace and on documents
 that already use it. Omit `serviceProfile` from unrelated saves to keep it.
 

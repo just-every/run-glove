@@ -10,13 +10,15 @@ type Photo = { mediaType: string; base64: string; caption: string }
 const widget = () => (window as unknown as { turnstile?: Widget }).turnstile
 
 function ServiceProfile({ profile }: { profile: PublicServiceProfile }) {
-  const phone = profile.phone.replace(/[^+\d]/g, '')
+  const extension = /\s*(?:;ext=|ext\.?|x)\s*(\d+)$/i.exec(profile.phone)
+  const phone = profile.phone.slice(0, extension?.index).replace(/[^+\d]/g, '').replace(/(?!^)\+/g, '')
+  const phoneHref = /\d/.test(phone) ? `tel:${phone}${extension ? `;ext=${extension[1]}` : ''}` : ''
   return <>
     {profile.about && <p>{profile.about}</p>}
     {profile.services.length > 0 && <><h2>Services</h2><ul>{profile.services.map(service => <li key={service}>{service}</li>)}</ul></>}
     {profile.hours && <><h2>Office hours</h2><p style={{ whiteSpace: 'pre-line' }}>{profile.hours}</p><p className="muted">{profile.timezone}</p></>}
     {(profile.phone || profile.email || profile.website) && <div className="actions">
-      {profile.phone && (phone ? <a href={`tel:${phone}`}>Call {profile.phone}</a> : <span>{profile.phone}</span>)}
+      {profile.phone && (phoneHref ? <a href={phoneHref}>Call {profile.phone}</a> : <span>{profile.phone}</span>)}
       {profile.email && <a href={`mailto:${encodeURIComponent(profile.email).replace('%40', '@')}?subject=Service%20request`}>Email the office</a>}
       {profile.website && <a href={profile.website}>Business website</a>}
     </div>}

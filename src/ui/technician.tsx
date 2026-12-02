@@ -1,6 +1,6 @@
 import { recordZone } from './branches'
 import { useEffect, useRef, useState } from 'react'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 import { byId, dateLabel, timeRange, today, type Glove, type Rec } from './api'
 import { Empty, Field } from './controls'
 import { useOutbox, type Queued } from './outbox'

@@ -2,7 +2,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-r
 import { fontLinks } from '../base/font-head'
 import { pageStyle } from '../base/page-style'
 import { introCss, introGuardScript } from '../base/hydration/intro-guard'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 
 // Hydration units (src/base/hydration/README.md): every page section and any
 // root chrome sits in a HydrationUnit. Never set shellComponent, wrapInSuspense

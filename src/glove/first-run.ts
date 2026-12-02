@@ -46,12 +46,13 @@ export async function applyFirstRun({ DB: db }: { DB: D1Database }, content: Fir
   // The audit row claims this attempt only while the business row is absent.
   // D1 runs the batch atomically, including the installation version advance.
   const claimed = 'EXISTS (SELECT 1 FROM glove_events WHERE id=?)'
-  await db.batch([
+  const [attempt] = await db.batch([
     db.prepare(`INSERT INTO glove_events(id,sequence,at,actor_id,actor_name,actor_role,command_id,job_id,subject_kind,subject_id,kind,summary,data)
       SELECT ?,(SELECT COALESCE(MAX(sequence),0)+1 FROM glove_events),?,?,'Installer','system',?,NULL,'business','business','business.firstRun','Company details applied at setup',
         CASE WHEN EXISTS (SELECT 1 FROM glove_records WHERE kind='services') THEN ? ELSE ? END
-      WHERE NOT EXISTS (SELECT 1 FROM glove_records WHERE kind='business')`)
-      .bind(eventId, at, actor, eventId, audit([businessChange]), audit([businessChange, ...serviceChanges])),
+      WHERE NOT EXISTS (SELECT 1 FROM glove_records WHERE kind='business')
+        AND (?='USD' OR NOT EXISTS (SELECT 1 FROM glove_records WHERE kind='services'))`)
+      .bind(eventId, at, actor, eventId, audit([businessChange]), audit([businessChange, ...serviceChanges]), currency),
     db.prepare(`INSERT INTO glove_records(kind,id,version,data) SELECT 'business','business',1,? WHERE ${claimed}`)
       .bind(JSON.stringify(company), eventId),
     db.prepare(`INSERT INTO glove_records(kind,id,version,data)
@@ -60,4 +61,7 @@ export async function applyFirstRun({ DB: db }: { DB: D1Database }, content: Fir
       .bind(JSON.stringify(services), eventId),
     db.prepare(`UPDATE glove_meta SET version=version+1 WHERE id=1 AND ${claimed}`).bind(eventId),
   ])
+  if (!attempt.meta.changes && currency === 'AUD' && !await db.prepare("SELECT 1 FROM glove_records WHERE kind='business'").first()) {
+    fail('CURRENCY', 'The existing price book uses USD. Review its prices and set the billing currency in Business settings before applying company answers.', null, 409)
+  }
 }

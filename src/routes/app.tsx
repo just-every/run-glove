@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { HydrationUnit } from '../base/hydration/unit'
 import { GloveApp } from '../ui/app'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 
 export const Route = createFileRoute('/app')({
   // FIELD-004: the app installs to the home screen (Android from the manifest, iPhone as a home-screen web app).

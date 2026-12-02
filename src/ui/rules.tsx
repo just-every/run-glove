@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { byId, when, type Glove, type Rec, type Run } from './api'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
 

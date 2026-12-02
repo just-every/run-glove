@@ -15,6 +15,16 @@ const screenshots = resolve(process.env.GLOVE_SCREENSHOTS || join(evidence, 'scr
 if ([evidence, screenshots].some(path => path === workspace || path.startsWith(workspace + '/'))) throw new Error('Browser evidence must be outside the product checkout.')
 await mkdir(evidence, { recursive: true })
 await mkdir(screenshots, { recursive: true })
+const companyAnswers = {
+  OWNER_EMAIL: 'owner@example.test',
+  company: {
+    name: 'Fern Repair', timeZone: 'America/Denver', currency: 'USD',
+    email: 'office@fern.example', phone: '+1 303 555 0142 ext. 123',
+    address: '102 Example Lane', about: 'Home heating repair.', website: 'https://fern.example',
+    offers: [{ name: 'Tune-up', price: 120.25 }, { name: 'Site assessment' }],
+    hours: { wed: '08:00-17:00' },
+  },
+}
 async function runInstallation(selection, name, answers) {
   const parent = await mkdtemp(join(process.env.GLOVE_WORK_DIR || tmpdir(), 'glove-browser-'))
   const root = join(parent, 'installation')
@@ -28,9 +38,9 @@ async function runInstallation(selection, name, answers) {
     await cp(join(root, 'dist/site'), join(parent, 'site'), { recursive: true })
     let owner = ['--owner-email', ['owner', 'example.test'].join('@')]
     if (answers) {
-      const path = '.seed/atlas-answers.json'
+      const path = '.seed/journey-answers.json'
       await mkdir(join(root, '.seed'), { recursive: true })
-      await writeFile(join(root, path), await readFile(join(root, answers)), { mode: 0o600 })
+      await writeFile(join(root, path), answers, { mode: 0o600 })
       owner = ['--answers', path]
     }
     runtime = await devInstallation(
@@ -59,15 +69,19 @@ const files = selection.filter(arg => arg.endsWith('.spec.ts'))
 const options = selection.filter(arg => !arg.endsWith('.spec.ts'))
 const fresh = /(?:^|\/)fresh-install\.spec\.ts$/
 const atlas = /(?:^|\/)atlas-robotics\.spec\.ts$/
+const company = /(?:^|\/)company-first-run\.spec\.ts$/
 try {
   if (!files.length || files.some(file => fresh.test(file))) {
     await runInstallation([...options, 'tests/browser/fresh-install.spec.ts'], 'fresh-install')
   }
   if (!files.length || files.some(file => atlas.test(file))) {
-    await runInstallation([...options, 'tests/browser/atlas-robotics.spec.ts'], 'atlas-robotics', 'examples/atlas-robotics/setup.answers.json')
+    await runInstallation([...options, 'tests/browser/atlas-robotics.spec.ts'], 'atlas-robotics', await readFile(join(workspace, 'examples/atlas-robotics/setup.answers.json')))
+  }
+  if (!files.length || files.some(file => company.test(file))) {
+    await runInstallation([...options, 'tests/browser/company-first-run.spec.ts'], 'company-first-run', JSON.stringify(companyAnswers))
   }
   const selectedFiles = files.length ? files :
     (await readdir(join(workspace, 'tests/browser'))).filter(file => file.endsWith('.spec.ts')).sort().map(file => `tests/browser/${file}`)
-  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file))
+  const journeys = selectedFiles.filter(file => !fresh.test(file) && !atlas.test(file) && !company.test(file))
   if (journeys.length) await runInstallation([...options, ...journeys], 'journeys')
 } catch (error) { console.error(redact(error.message)); process.exitCode = 1 }

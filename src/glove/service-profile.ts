@@ -9,14 +9,18 @@ export type PublicServiceProfile = Omit<ServiceProfile, 'enabled'> & {
   timezone: string
 }
 
+function publicWebsite(value: string): string {
+  if (!/^https?:\/\/[^\s]+$/i.test(value) || !URL.canParse(value)) return ''
+  const url = new URL(value)
+  return url.username || url.password ? '' : value
+}
+
 export function serviceProfile(value: Partial<ServiceProfile>): ServiceProfile {
   if (typeof value?.enabled !== 'boolean' || !Array.isArray(value.services) || value.services.length > 50) {
     return fail('INPUT', 'The customer service page accepts up to 50 service names.', null, 400)
   }
   const website = text(value.website, 'website', { optional: true, max: 300 })
-  if (website && (!/^https?:\/\/[^\s]+$/i.test(website) || !URL.canParse(website))) {
-    fail('INPUT', 'Enter the website as an http or https URL.', null, 400)
-  }
+  if (website && !publicWebsite(website)) fail('INPUT', 'Enter a public http or https website URL without login details.', null, 400)
   return {
     enabled: value.enabled,
     about: text(value.about, 'about', { optional: true, max: 500 }),
@@ -34,5 +38,5 @@ export async function readServiceProfile(db: D1Database): Promise<PublicServiceP
     .first<{ name: string; email: string; phone: string; timezone: string; profile: string }>()
   if (!stored) return null
   const { about, services, hours, website } = JSON.parse(stored.profile) as ServiceProfile
-  return { name: stored.name, email: stored.email, phone: stored.phone, timezone: stored.timezone, about, services, hours, website }
+  return { name: stored.name, email: stored.email, phone: stored.phone, timezone: stored.timezone, about, services, hours, website: publicWebsite(website) }
 }

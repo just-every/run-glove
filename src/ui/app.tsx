@@ -1,7 +1,7 @@
 import { TextInbox } from './sms-inbox'
 import { WebsiteRequestNotices } from './website-requests'
 import { useEffect, useState } from 'react'
-import { name as appName } from '../branding.json'
+import { appName } from '../branding-name'
 import { PendingCommandContext, roleName, today, useGlove } from './api'
 import { Empty } from './controls'
 import { Glyph, type GlyphName } from './glyphs'
