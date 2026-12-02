@@ -194,7 +194,8 @@ test('QUOTE-002 points 1–8: customer approval binds the chosen work and claime
     const responses = await Promise.all([staff(), respond(link.token, 'approve', answer(view))])
     const outcomes = await Promise.all(responses.map(r => r.json()))
     assert.equal(responses[1].status, 200)
-    assert.ok(outcomes[0].ok || ['CONFLICT', 'QUOTE_STATE', 'QUOTE_CLOSED'].includes(outcomes[0].error?.code))
+    // The staff command carries the version it read; when the customer's signed approval commits first the quote is already past it, and the stale-version refusal (409) is raised before the quote-state check.
+    assert.ok(outcomes[0].ok || (responses[0].status === 409 && ['STALE', 'CONFLICT', 'QUOTE_STATE', 'QUOTE_CLOSED'].includes(outcomes[0].error?.code)))
     const accepted = await quote(q.id)
     assert.equal(accepted.status, 'accepted')
     assert.equal(accepted.revisions.length, 1)
