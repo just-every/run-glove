@@ -1,0 +1,8 @@
+{
+  "version": "0.1.2",
+  "publicReleaseNotes": "Release carries the site bundle.",
+  "previousVersion": "0.1.1",
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Retain private configuration and a native export before upgrading. Preserve all applied migration names and bytes."
+}

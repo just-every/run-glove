@@ -184,7 +184,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "46658d6d59b78e586361db51e42c69317f8575ca33691ec6ca9cedb274714b00",
+      "sha256": "0ae7cc65212ffa2b2800904b9945682afff63aec0a72aa00dc917a7a0f2e4cd6",
       "executable": false
     },
     "composition.lock.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "091451c7f61babce683b92eed8758ccbd944c12ec66d647f823e21eb0122675d",
+      "sha256": "dfe338b9b5deaf5ad9a9d4bf99f3902756644a39dd0b080a956d59c445ed9067",
       "executable": false
     },
     "docs/agent-door.md": {
@@ -596,7 +596,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "be525c1e5d544a4d2f4c1269c5db61fba08e0fcd97fed2ea3e8edf59f8536586",
+      "sha256": "5ec95afd4b796165cef8e2c66195c3a5fab8ea5c8a2b51fbd3db24c0f0988286",
       "executable": false
     },
     "packaging.json": {
@@ -919,8 +919,12 @@
       "sha256": "b74c841f25058dbadd4aaaffd270da11dee01618c5267b8ad16f4257baa50dcc",
       "executable": false
     },
-    "RELEASE.json": {
+    "release-history/0.1.2.json": {
       "sha256": "c7f6020a5c6e5984f830261020f0cf2f701f2839e283a9c5bea7fee8d1572fe4",
+      "executable": false
+    },
+    "RELEASE.json": {
+      "sha256": "a353316282998d34024a314310452ad8d2535a283f496b00e2c331bb7ef0f255",
       "executable": false
     },
     "rer-project.json": {
@@ -1704,7 +1708,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7c0c3fcab400e0ae55ee44d66ed1f36154fc7013bf2688145e6d15078c924fc2",
+      "sha256": "a8b85ced9438b9a68150de8ec07736349990844dc50ce63d4b31e6de674def44",
       "executable": false
     },
     "src/auth.server.ts": {
