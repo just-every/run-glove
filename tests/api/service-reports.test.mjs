@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { crc32, deflateSync } from 'node:zlib'
 import { installation, business, acceptedQuote, assertTrail } from './harness.mjs'
+import branding from '../../src/branding.json' with { type: 'json' }
 
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 const photo = { mediaType: 'image/png', base64: png }
@@ -85,7 +86,7 @@ test('completed reports freeze signed and reasoned-unsigned records across resta
   const formFileId = (record, label) => record.answers.find(a => a.label === label).value.fileId
   const logoId = state.business[0].logo.fileId
   const expectedBusiness = {
-    name: 'Synthetic Glove Service', legalName: 'Synthetic Glove LLC', dba: 'Glove Service', ein: '12-3456789',
+    name: 'Synthetic Glove Service', accent: branding.primaryColor, legalName: 'Synthetic Glove LLC', dba: 'Glove Service', ein: '12-3456789',
     address: '24 Service Lane, Austin TX 78701', phone: '+1 512 555 0100', email: ['office', 'synthetic-glove.test'].join('@'),
     licenses: [{ trade: 'HVAC', state: 'TX', number: 'synthetic-glove-1' }, { trade: 'Electrical', state: 'TX', number: 'synthetic-glove-2' }],
     insurance: { carrier: 'Synthetic Coverage', policy: 'synthetic-glove-3', expires: '2027-10-31' }, logo: expectedFile(logoId, logo),

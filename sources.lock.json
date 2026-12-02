@@ -6056,7 +6056,7 @@
       "executable": false
     },
     "tests/api/service-reports.test.mjs": {
-      "sha256": "afff7f2157727279a127a6e4cccde6f56d0b73c0413cea9fe6ce9cae51b95179",
+      "sha256": "8c2f374612fd375c3e6390666a47d177dbb1ca407f83f4ba45fc7791c1d3cbf7",
       "executable": false
     },
     "tests/api/servicecall.test.mjs": {
