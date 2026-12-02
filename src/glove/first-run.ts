@@ -7,6 +7,7 @@
 // anything the owner already set: business details only while none exist, services
 // and technicians only while the business has none the owner added.
 import type { Bindings } from '../auth.server'
+import { currencies, defaultTaxCode, type Currency } from './currency'
 import { defaultRules, days } from './eligibility'
 import { watchSettings } from './margins'
 import { dollars } from './money'
@@ -45,7 +46,7 @@ const ownSql = (kind: string) => `NOT EXISTS(SELECT 1 FROM glove_records WHERE k
 
 export async function applyFirstRun(env: Bindings, given: Record<string, unknown>) {
   const content = given as Content, db = env.DB, at = new Date().toISOString()
-  const currency = content.currency === 'AUD' ? 'AUD' : 'USD', timezone = zoneOf(content.timeZone)
+  const currency: Currency = currencies.find(code => code === content.currency) ?? 'USD', timezone = zoneOf(content.timeZone)
   const business = {
     id: 'business', version: 1, createdAt: at, counters: {},
     name: (content.name?.trim() || 'Our business').slice(0, 200), abn: '', timezone,
@@ -65,7 +66,7 @@ export async function applyFirstRun(env: Bindings, given: Record<string, unknown
       code: 'SVC-' + hash.slice(0, 6).toUpperCase(), name: offer.name.trim().slice(0, 200), unit: 'each',
       kind: 'service', pricing: 'fixed', category: '', unitCost: '0.00', unitPrice: dollars(priceCents),
       description: (offer.description ?? '').slice(0, 2000), parts: [], components: [],
-      tax: currency === 'AUD' ? 'GST' : 'TAXABLE', checklist: [], requiredSkills: [], archived: false, images: [],
+      tax: defaultTaxCode(currency), checklist: [], requiredSkills: [], archived: false, images: [],
       onlineBookingBy: 'installer', onlineBookingDuration: minutes,
     }
   }))
