@@ -70,24 +70,31 @@ await new Promise((resolve, reject) => { recorder.once('error', reject); recorde
 recorder.unref()
 const recorderOrigin = `http://127.0.0.1:${recorder.address().port}`
 
+async function wrapWorker(root, module, wrapper) {
+  const entry = join(root, 'src/server.ts')
+  const code = await readFile(entry, 'utf8')
+  const marker = '\nexport default '
+  const start = code.lastIndexOf(marker)
+  assert.notEqual(start, -1, 'The portable fixture requires the Worker default export.')
+  const worker = code.slice(start + marker.length).trimEnd()
+  assert.ok(worker, 'The portable fixture requires a Worker to wrap.')
+  await writeFile(entry, `import { ${wrapper} } from './${module}.mjs'\n${code.slice(0, start)}${marker}${wrapper}(${worker})\n`)
+}
+
 async function copy(name) {
   const root = join(parent, name)
   await cp(workspace, root, { recursive: true, filter: path => { const rel = path.slice(workspace.length + 1); return !excluded.has(rel.split('/')[0]) && !rel.startsWith('.dev.vars') && !rel.startsWith('.env') } })
   // Replace only Stripe transport in the scratch entry; never ship a fake.
   if (name.startsWith('payment-')) {
     for (const file of ['portable-stripe.mjs', 'stripe-payments.mjs', 'saved-cards-edge.mjs']) await cp(join(root, 'tests/fixtures', file), join(root, 'src', file))
-    const entry = join(root, 'src/server.ts')
-    const code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableStripe } from './portable-stripe.mjs'\n" + code.replace('export default withDemo({', 'export default portableStripe(withDemo({').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo })', `} satisfies ExportedHandler<Bindings>, { seed: seedDemo }), ${JSON.stringify(recorderOrigin + '/' + name)})`))
+    await wrapWorker(root, 'portable-stripe', 'portableStripe')
   }
   if (!name.startsWith('payment-')) {
     for (const file of ['portable-maps.mjs', 'maps.mjs']) await cp(join(root, 'tests/fixtures', file), join(root, 'src', file))
-    const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableMaps } from './portable-maps.mjs'\n" + code.replace('export default withDemo({', 'export default portableMaps(withDemo({').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo })', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))'))
+    await wrapWorker(root, 'portable-maps', 'portableMaps')
   }
   if (!name.startsWith('payment-')) {
     // Only Mango and Mailchimp transport changes in these owned scratch Workers.
-    const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
     await writeFile(join(root, 'src/portable-marketing.mjs'), `
 export function portableMarketing(worker) {
   const upstream = globalThis.fetch
@@ -100,7 +107,7 @@ export function portableMarketing(worker) {
   return worker
 }
 `)
-    await writeFile(entry, "import { portableMarketing } from './portable-marketing.mjs'\n" + code.replace('export default portableMaps(', 'export default portableMarketing(portableMaps(').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo })))'))
+    await wrapWorker(root, 'portable-marketing', 'portableMarketing')
   }
   if (!name.startsWith('payment-')) {
     // The real archive journey replaces only calendar network transport in its owned Worker.
@@ -129,8 +136,7 @@ export function portableCalendars(worker) {
   } }
 }
 `)
-    const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableCalendars } from './portable-calendars.mjs'\n" + code.replace('export default portableMarketing(', 'export default portableCalendars(portableMarketing(').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo })))', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))))'))
+    await wrapWorker(root, 'portable-calendars', 'portableCalendars')
   }
   if (name.startsWith('mail-')) {
     // COMM-018: only the four email providers' fixed hosts and the pinned SNS certificate host
@@ -164,8 +170,7 @@ export function portableMail(worker) {
   } }
 }
 `)
-    const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableMail } from './portable-mail.mjs'\n" + code.replace('export default portableCalendars(', 'export default portableMail(portableCalendars(').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))))', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo })))))'))
+    await wrapWorker(root, 'portable-mail', 'portableMail')
   }
   // Each installation owns its dependencies, so setup cannot touch the source checkout.
   await command(root, ['pnpm', 'install', '--frozen-lockfile'], 'corepack')
