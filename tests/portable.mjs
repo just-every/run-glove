@@ -70,7 +70,7 @@ await new Promise((resolve, reject) => { recorder.once('error', reject); recorde
 recorder.unref()
 const recorderOrigin = `http://127.0.0.1:${recorder.address().port}`
 
-async function wrapWorker(root, module, wrapper) {
+async function wrapWorker(root, module, wrapper, ...options) {
   const entry = join(root, 'src/server.ts')
   const code = await readFile(entry, 'utf8')
   const marker = '\nexport default '
@@ -78,7 +78,8 @@ async function wrapWorker(root, module, wrapper) {
   assert.notEqual(start, -1, 'The portable fixture requires the Worker default export.')
   const worker = code.slice(start + marker.length).trimEnd()
   assert.ok(worker, 'The portable fixture requires a Worker to wrap.')
-  await writeFile(entry, `import { ${wrapper} } from './${module}.mjs'\n${code.slice(0, start)}${marker}${wrapper}(${worker})\n`)
+  const args = [worker, ...options.map(option => JSON.stringify(option))].join(', ')
+  await writeFile(entry, `import { ${wrapper} } from './${module}.mjs'\n${code.slice(0, start)}${marker}${wrapper}(${args})\n`)
 }
 
 async function copy(name) {
@@ -87,7 +88,7 @@ async function copy(name) {
   // Replace only Stripe transport in the scratch entry; never ship a fake.
   if (name.startsWith('payment-')) {
     for (const file of ['portable-stripe.mjs', 'stripe-payments.mjs', 'saved-cards-edge.mjs']) await cp(join(root, 'tests/fixtures', file), join(root, 'src', file))
-    await wrapWorker(root, 'portable-stripe', 'portableStripe')
+    await wrapWorker(root, 'portable-stripe', 'portableStripe', `${recorderOrigin}/${name}`)
   }
   if (!name.startsWith('payment-')) {
     for (const file of ['portable-maps.mjs', 'maps.mjs']) await cp(join(root, 'tests/fixtures', file), join(root, 'src', file))
