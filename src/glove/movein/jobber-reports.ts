@@ -16,6 +16,16 @@ const reportColumns = {
   'products-services': ['Name', 'Description', 'Unit Price', 'Taxable', 'Category', 'Active'],
 } as const
 type Report = keyof typeof reportColumns
+const contactColumns = ['client name', 'client email', 'client email address', 'client phone', 'client phone number',
+  'service street', 'service city', 'service state/province', 'service zip/postal code']
+const jobColumns = [...contactColumns, 'created date', 'schedule start date']
+const mappedOptional: Record<Report, string[]> = {
+  'one-off-jobs': jobColumns, 'recurring-jobs': [...jobColumns, 'visit frequency'],
+  quotes: [...contactColumns, 'drafted date', 'subtotal ($)', 'currency', 'currency code'],
+  invoices: [...contactColumns, 'subject', 'currency', 'currency code'],
+  visits: [...contactColumns, 'scheduled duration', 'assigned to'],
+  requests: [], 'products-services': ['unit cost', 'currency', 'currency code'],
+}
 export type JobberReportFile = { name: string; text: string; report: Report; parsed: string[][] }
 export type AddJobberRecord = (kind: string, sourceId: string, payload: Record<string, any>, row: number, hash: string, file: string, result: MappingResult) => void
 
@@ -79,10 +89,11 @@ function reference(row: ReportRow) {
   }
 }
 
-export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle, customers: Row[], sites: Row[], balanceAsOf: string, add: AddJobberRecord) {
+export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle, customers: Row[], sites: Row[], balanceAsOf: string, currency: string, add: AddJobberRecord) {
   const rows = files.flatMap(file => readReport(file, bundle))
   const jobs = new Map<string, Row>()
   const customersById = new Map(customers.map(c => [c.id, c]))
+  const sitesById = new Map(sites.map(site => [site.id, site]))
   const customersByName = new Map<string, Row[]>(), sitesByStreet = new Map<string, Row[]>()
   for (const customer of customers) for (const name of new Set<string>([customer.name, ...customer.sourceNames].map(normal))) {
     (customersByName.get(name) ?? customersByName.set(name, []).get(name)!).push(customer)
@@ -100,20 +111,24 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
   }
   const jobReports = ['one-off-jobs', 'recurring-jobs']
   const reportKind = (report: Report) => jobReports.includes(report) ? 'job-report' : report
+  function contactMatches(customer: Row, v: ReportRow['values']) {
+    const email = normal(text(v['client email'] || v['client email address']))
+    const phone = text(v['client phone'] || v['client phone number'])
+    return (!email || [customer, ...customer.contacts].some(c => normal(c.email ?? '') === email)) &&
+      (!phone || [customer, ...customer.contacts].some(c => /\d/.test(phone) && text(c.phone).replace(/\D/g, '') === phone.replace(/\D/g, '')))
+  }
+  function siteMatches(site: Row, v: ReportRow['values']) {
+    return (!text(v['service street']) || site.sourceStreetKey === jobberStreetKey(v['service street'])) &&
+      (!text(v['service city']) || site.sourceCity === normal(v['service city'])) &&
+      (!text(v['service state/province']) || site.sourceRegion === normal(v['service state/province'])) &&
+      (!text(v['service zip/postal code']) || site.sourcePostal === normal(v['service zip/postal code']))
+  }
   function findCustomer(v: ReportRow['values']) {
     const name = normal(text(v['client name']))
-    const email = normal(text(v['client email'] || v['client email address']))
-    const phone = text(v['client phone'] || v['client phone number']).replace(/\D/g, '')
     const street = jobberStreetKey(text(v['service street']))
-    const siteMatches = (sitesByStreet.get(street) ?? []).filter(s =>
-      (!text(v['service city']) || s.sourceCity === normal(v['service city'])) &&
-      (!text(v['service state/province']) || s.sourceRegion === normal(v['service state/province'])) &&
-      (!text(v['service zip/postal code']) || s.sourcePostal === normal(v['service zip/postal code'])))
-    const matches = (customersByName.get(name) ?? []).filter(c =>
-      (!email || [c.email, ...c.contacts.map((n: Row) => n.email)].some(e => normal(e ?? '') === email)) &&
-      (!phone || [c.phone, ...c.contacts.map((n: Row) => n.phone)].some(p => text(p).replace(/\D/g, '') === phone)))
-    const people = street ? matches.filter(c => siteMatches.some(site => site.customerId === c.id)) : matches
-    return { people, siteMatches, street }
+    const matches = (sitesByStreet.get(street) ?? []).filter(s => siteMatches(s, v))
+    const people = (customersByName.get(name) ?? []).filter(c => contactMatches(c, v) && (!street || matches.some(s => s.customerId === c.id)))
+    return { people, siteMatches: matches, street }
   }
   function parent(row: ReportRow, needsSite: boolean) {
     const { people, siteMatches, street } = findCustomer(row.values)
@@ -133,12 +148,13 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
     occurrences.set(key, seen + 1)
     const sourceId = ref && !seen ? ref : id(kind, canonicalJson([key, seen]))
     const payload: Record<string, any> = { values: v }
-    const { people } = findCustomer(v)
-    if (people.length === 1) payload.clientId = people[0].source.id
+    // Identical anonymous rows in distinct reports may represent separate work.
+    // Reuse a prior claim only for the same original location and snapshot.
+    if (report === 'visits' || report === 'requests') payload.origin = { file, row, hash }
     const result: MappingResult = { effects: [], unmapped: [] }
     const reason = (message: string) => result.unmapped!.push({ field: '', reason: message })
     const map = (targetKind: string, value: Record<string, any>) => {
-      const targetId = id(targetKind, sourceId)
+      const targetId = id(targetKind, report === 'visits' ? canonicalJson([file, row]) : sourceId)
       const record: Row = { ...value, id: targetId, version: 1, source: { system: 'Jobber client CSV', kind, id: sourceId } }
       result.effects.push({ targetKind, targetId, value: record })
       return record
@@ -153,9 +169,14 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
       if (ref && (definitions.get(key)?.size ?? 0) > 1) fail('IMPORT_DUPLICATE', 'This source number or item name has conflicting report rows.', null, 400)
       if (ref && numbered.has(key)) fail('IMPORT_DUPLICATE', 'This source number or item name also appears in another report row.', null, 400)
       if (ref) numbered.add(key)
+      if (['invoices', 'quotes', 'products-services'].includes(report) &&
+          (currency !== 'USD' || [v.currency, v['currency code']].some(value => text(value) && normal(value) !== 'usd'))) {
+        fail('IMPORT_CURRENCY', 'Jobber dollar amounts require a USD export and a USD Glove business.', null, 400)
+      }
       switch (report) {
         case 'one-off-jobs': case 'recurring-jobs': {
           const { customer, site } = parent(item, true)
+          payload.clientId = customer.source.id
           const dateField = (name: string) => text(v[name]) ? reportDate(text(v[name]), name) : null
           const closed = dateField('closed date')
           const job = map(JOB_TARGET, { ...jobFields(`JB-${ref}`, text(v.title ?? v['job title']), closed ? 'archived' : 'open'), customerId: customer.id, siteId: site!.id,
@@ -170,6 +191,7 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
         }
         case 'quotes': {
           const { customer, site } = parent(item, true)
+          payload.clientId = customer.source.id
           const total = money(v['total ($)']), status = text(v.status)
           if (!status) fail('IMPORT_FIELD', 'The source quote status is missing.', null, 400)
           const { lines: _lines, totals: _totals, ...quote } = quoteFields(`JB-Q-${ref}`, text(v.title))
@@ -184,9 +206,15 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
           const refs = v['job #s'].split(/[,;\n]/).map(text).filter(Boolean)
           const linked = refs.map(n => jobs.get(n))
           if (!linked.length || new Set(refs).size !== refs.length || linked.some(j => !j || j.customerId !== customer.id)) fail('IMPORT_PARENT', 'Every distinct invoice job must be carried and belong to the same exported client.', null, 400)
+          payload.clientId = customer.source.id
           const total = money(v['total ($)']), balance = money(v['balance ($)']), tax = money(v['tax amount ($)'])
           const subtotal = cents(total, 'total') - cents(tax, 'tax')
           if (subtotal < 0 || cents(balance, 'balance') > cents(total, 'total')) fail('IMPORT_BALANCE', 'Tax or balance exceeds the invoice total.', null, 400)
+          const status = normal(text(v.status))
+          if (!['awaiting payment', 'past due', 'paid', 'bad debt'].includes(status) ||
+              (['paid', 'bad debt'].includes(status) && balance !== '0.00')) {
+            fail('IMPORT_BALANCE', 'The source invoice status and balance do not establish a collectible opening balance. Review the original invoice.', null, 400)
+          }
           const issuedOn = reportDate(text(v['issued date']), 'Issued date'), dueOn = reportDate(text(v['due date']), 'Due date')
           const termsDays = (Date.parse(dueOn) - Date.parse(issuedOn)) / 86400000
           map('invoices', { number: `JB-I-${ref}`, importedInvoiceNumber: ref, importedStatus: text(v.status), importedSubject: text(v.subject), status: 'imported', customerId: customer.id,
@@ -197,15 +225,21 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
         }
         case 'visits': {
           const job = jobs.get(text(v['job #'])) ?? fail('IMPORT_PARENT', 'The visit job could not be carried.', null, 400)
-          if (text(v['client name']) && parent(item, false).customer.id !== job.customerId) fail('IMPORT_PARENT', 'The visit report client does not match the carried job.', null, 400)
+          const customer = customersById.get(job.customerId)!
+          const name = normal(text(v['client name']))
+          if ((name && !customersByName.get(name)?.includes(customer)) || !contactMatches(customer, v) || !siteMatches(sitesById.get(job.siteId)!, v)) {
+            fail('IMPORT_PARENT', 'The visit contact or property conflicts with the carried job.', null, 400)
+          }
           const when = text(v.date), sourceDate = when ? reportDate(when, 'Visit date') : ''
-          payload.clientId = customersById.get(job.customerId)!.source.id
+          payload.clientId = customer.source.id
           map('captures', { kind: 'source-visit', importedVisitId: sourceId, title: text(v['visit title']), jobId: job.id, visitId: null, technicianId: null,
             sourceComplete: yesNo(v['visit completed'], 'Visit completed'), sourceDate, sourceDuration: text(v['scheduled duration']), sourceAssigneeNames: text(v['assigned to']), deviceTime: null, receivedAt: null, late: false })
           reason('Visit kept on its job as history. This report does not identify the time of day, zone or assignees by ID, so it cannot make an equivalent dispatch booking.')
           break
         }
         case 'requests': {
+          const { people } = findCustomer(v)
+          if (people.length === 1) payload.clientId = people[0].source.id
           // Request reports omit a durable request identity and may summarize
           // custom answers. Keep each row reviewable without reopening old work.
           fail('IMPORT_SOURCE_ONLY', 'The Requests report does not provide a stable request ID or full request body. Use the saved Jobber API response for native requests.', null, 400)
@@ -216,9 +250,12 @@ export function addJobberReports(files: JobberReportFile[], bundle: SourceBundle
           map('services', { code: `JB-${sha256(ref).slice(0, 12)}`, name: ref, description: v.description, kind: category === 'service' ? 'service' : 'material',
             unit: 'each', unitPrice: money(v['unit price']), ...(v['unit cost'] ? { unitCost: money(v['unit cost']) } : {}), tax: yesNo(v.taxable, 'Taxable') ? 'TAXABLE' : 'FREE',
             category: 'Imported from Jobber', checklist: [], components: [], parts: [], images: [], archived: !yesNo(v.active, 'Active') })
-          for (const field of Object.keys(v)) if (![...reportColumns['products-services'].map(h => h.toLowerCase()), 'unit cost'].includes(field)) result.unmapped!.push({ field, reason: 'Retained in the original CSV.' })
           break
         }
+      }
+      const used = new Set([...reportColumns[report].map(h => h.toLowerCase()), ...mappedOptional[report]])
+      for (const [field, value] of Object.entries(v)) {
+        if (text(value) && !used.has(field)) result.unmapped!.push({ field, reason: 'Retained in the original CSV.' })
       }
     } catch (error) {
       if (!(error instanceof Problem)) throw error

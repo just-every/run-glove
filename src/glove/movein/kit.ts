@@ -66,7 +66,7 @@ const systems: Record<string, { namespace: string; mappingVersion: string; read(
   FieldPulse: { namespace: 'fieldpulse', mappingVersion: 'fieldpulse-v1-1', read: batch => { const bundle = readFieldPulse(batch.files); return { bundle, mapping: fieldpulseMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   HousecallPro: { namespace: 'housecallpro', mappingVersion: 'housecallpro-v1-1', read: batch => { const bundle = readHousecall(batch.files); return { bundle, mapping: housecallMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   Jobber: { namespace: 'jobber', mappingVersion: 'jobber-v1-2', read: batch => { const bundle = readJobber(batch.files); return { bundle, mapping: jobberMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
-  [JOBBER_CLIENTS_SYSTEM]: { namespace: JOBBER_CLIENTS_NAMESPACE, mappingVersion: JOBBER_CLIENTS_VERSION, read: batch => readJobberClients(batch.files, batch.jobberCompositeIds === true, batch.balanceAsOf) },
+  [JOBBER_CLIENTS_SYSTEM]: { namespace: JOBBER_CLIENTS_NAMESPACE, mappingVersion: JOBBER_CLIENTS_VERSION, read: batch => readJobberClients(batch.files, batch.jobberCompositeIds === true, batch.balanceAsOf, batch.currency) },
   CSV: { namespace: CSV_NAMESPACE, mappingVersion: CSV_MAPPING_VERSION, read: (batch, s) => readCsv(s ?? fail('IMPORT_STATE', 'A CSV plans against the current Glove records.'), batch) },
   [serviceFusion.system]: { ...serviceFusion, read: batch => readServiceFusion(batch.files) },
 }
@@ -92,6 +92,16 @@ function kitContext(db: D1Database, batch: Row, guard: Guard): D1ImportContext {
 async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
   let read = systemOf(batch).read(batch, s)
   if (batch.system === JOBBER_CLIENTS_SYSTEM && batch.jobberCompositeIds) {
+    // These reports have no Jobber record IDs. A changed row can otherwise
+    // look like additional work even at the same position in the same export.
+    const anonymous = new Map(read.bundle.records.filter(r => r.kind === 'visits' || r.kind === 'requests')
+      .map(r => [r.location.artifact, r.artifactHash]))
+    if (anonymous.size) {
+      const conflict = await db.prepare(`SELECT o.name FROM ik_originals o JOIN ik_jobs j ON j.id=o.job_id
+        JOIN json_each(?) f ON f.key=o.name WHERE j.destination=? AND j.namespace=? AND j.state NOT IN ('undone','rolled_back')
+        AND o.kind='artifact' AND o.sha256<>f.value LIMIT 1`).bind(JSON.stringify(Object.fromEntries(anonymous)), DESTINATION, JOBBER_CLIENTS_NAMESPACE).first<{name: string}>()
+      if (conflict) fail('IMPORT_SOURCE_CONFLICT', `${conflict.name} differs from the retained visit or request snapshot. Review or undo that batch before replacing it.`)
+    }
     const legacy = (await db.prepare(`SELECT json_extract(data,'$.source.id') AS id FROM glove_records
       WHERE kind='customers' AND json_extract(data,'$.source.system')=? AND instr(json_extract(data,'$.source.id'),'_') > 0`).bind(JOBBER_CLIENTS_SYSTEM).all<{id: string}>()).results
     const overlaps = new Set(legacy.flatMap(({ id }) => /^(\d+)_\d+$/.exec(id)?.slice(1) ?? []))
@@ -177,9 +187,10 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
       missingAttachments.push({ name: `${attachment.attachment_name?.trim() || 'attachment'}${attachment.file_type?.trim() || ''}`, reason: 'The file was not included with this move-in.' })
     }
     const alreadyMovedIn = already.has(e.identity) && !(e.source.namespace === serviceFusion.namespace && e.rejection)
+    const reusedDestination = alreadyMovedIn && (p.namespace !== JOBBER_CLIENTS_NAMESPACE || destinations.length > 0)
     return { sourceKind: e.source.kind, sourceId: e.source.sourceId, location: e.source.location,
       ...(e.source.namespace === serviceFusion.namespace ? { sourceName: serviceFusionCustomerName(e.source.payload) ?? null } : {}),
-      status: alreadyMovedIn ? 'already-moved-in' : e.rejection ? 'rejected' : destinations.length ? 'mapped' : mergeTargets.length ? 'merged' : 'unused',
+      status: reusedDestination ? 'already-moved-in' : e.rejection ? 'rejected' : destinations.length ? 'mapped' : mergeTargets.length ? 'merged' : 'unused',
       alreadyMovedIn, destinations, mergeTargets, rejection: e.rejection ?? null,
       unusedReason: !e.rejection && !destinations.length && !mergeTargets.length ? reasons.join('; ') || 'Retained in the source file; no Glove record is created.' : null,
       reasons, missingAttachments }
@@ -250,7 +261,7 @@ export async function stage(db: D1Database, c: Context, p: any) {
   const system = p.format === serviceFusion.namespace ? serviceFusion.system
     : p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : p.format === 'jobber-clients' ? JOBBER_CLIENTS_SYSTEM : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
-  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system === JOBBER_CLIENTS_SYSTEM ? { jobberCompositeIds: true } : {}), ...(system === serviceFusion.system ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
+  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system === JOBBER_CLIENTS_SYSTEM ? { jobberCompositeIds: true, currency: b.currency } : {}), ...(system === serviceFusion.system ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
   const planned = await plan(db, batch, authority(c.actor))
   const { incoming, incomingSites, ...reviewed } = await reviewPlan(db, batch, planned)
   if (system === JOBBER_CLIENTS_SYSTEM && reviewed.alreadyMovedIn === planned.entries.length) {

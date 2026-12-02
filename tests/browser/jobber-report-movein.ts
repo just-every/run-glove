@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { expect, type Browser, type Page } from '@playwright/test'
 import { readdir, readFile } from 'node:fs/promises'
 import { finishHarnessSetup, gotoHarness } from './harness-route'
 
@@ -28,7 +28,7 @@ async function command(page: Page, type: string, payload: object) {
   return reply
 }
 
-test('Jobber work reports move through the running Glove installation, owner pages and customer preview', async ({ page, browser }) => {
+export async function reviewJobberReports(page: Page, browser: Browser) {
   if (!process.env.GLOVE_OPEN) throw new Error('Private owner entry required.')
   try {
     await gotoHarness(page, process.env.GLOVE_OPEN)
@@ -128,4 +128,4 @@ test('Jobber work reports move through the running Glove installation, owner pag
     const restored = await state(page)
     for (const kind of kinds) expect(restored[kind]).toEqual(before[kind])
   }
-})
+}

@@ -1,3 +1,4 @@
+import { reviewJobberReports } from './jobber-report-movein'
 import { closeHarnessContext, finishHarnessSetup, gotoHarness, harnessRoute } from './harness-route'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
@@ -19,7 +20,7 @@ async function send(page: Page, button: Locator) {
   return body.result
 }
 
-test('Jobber client CSV can be uploaded from the Move in screen', async ({ browser }) => {
+test('Jobber client CSV can be uploaded from the Move in screen', async ({ browser, page: livePage }) => {
   const h = await installation(), context = await browser.newContext({ viewport: { width: 390, height: 900 } }), page = await context.newPage()
   try {
     await business(h)
@@ -49,6 +50,7 @@ test('Jobber client CSV can be uploaded from the Move in screen', async ({ brows
   } finally {
     try { await closeHarnessContext(context) } finally { await h.close() }
   }
+  await test.step('Jobber work reports move through the running Glove installation, owner pages and customer preview', () => reviewJobberReports(livePage, browser))
 })
 
 async function shot(page: Page, system: string, width: number, name: string, region?: Locator) {

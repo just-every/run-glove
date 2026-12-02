@@ -1,3 +1,4 @@
+import { reviewJobberReports } from './jobber-reports.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -14,6 +15,7 @@ test('Jobber Export Clients previews customers and properties, journals exact by
   await scenario(t, 'Jobber client claims and original files are isolated to each Glove company', isolateCompanies)
   await scenario(t, 'Jobber preview matches by property and privacy erasure accounts for owners of property-only rows', eraseSharedPropertyRows)
   await scenario(t, 'Jobber source conflicts are visible before committing any new rows', reviewSourceConflicts)
+  await reviewJobberReports(t)
 })
 
 async function reviewAndUndoClients(t) {

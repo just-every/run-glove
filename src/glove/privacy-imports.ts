@@ -9,7 +9,11 @@ import type { privacyScope } from './privacy'
 
 export function jobberClientOwner(entry: ImportPlan['entries'][number]) {
   if (entry.erased || entry.source.namespace !== JOBBER_CLIENTS_NAMESPACE) return undefined
-  return entry.source.kind === 'client' ? entry.source.sourceId : (entry.source.payload as { clientId?: string }).clientId
+  if (entry.source.kind === 'client') return entry.source.sourceId
+  // Staff payloads are original Jobber objects, including arbitrary selected
+  // fields. Only the adapter's customer-owned record kinds carry this link.
+  if (!['property', 'row', 'job-report', 'invoices', 'quotes', 'visits', 'requests'].includes(entry.source.kind)) return undefined
+  return (entry.source.payload as { clientId?: string }).clientId
 }
 
 /** The ServiceM8 companies that own each retained source record, followed only

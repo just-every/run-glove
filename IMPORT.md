@@ -131,8 +131,10 @@ such as `visits-2.csv` are accepted. Keep the downloaded columns and records.
 | `requests.csv` | Requested on date, Client name, Request title, Status |
 | `products-services.csv` | Name, Description, Unit Price, Taxable, Category, Active |
 
-Use a single US account export with USD amounts and ISO or US month/day/year
-dates. Job and quote reports also need Service street and enough matching
+Use one US account export with USD amounts and ISO or US month/day/year
+dates. Monetary rows require a USD Glove business. The preview reports
+drafts, unrecognized invoice states and positive balances on paid or bad-debt
+invoices for review. Only collectible opening balances enter aging. Job and quote reports also need Service street and enough matching
 property columns to resolve exactly one client and site. Include Client email,
 Service city, Service state/province and Service ZIP/postal code when
 available. Glove refuses ambiguous or unmatched rows and invoice jobs from a
@@ -140,6 +142,13 @@ different client. It keeps closed jobs archived, quotes as read-only history,
 and invoiced balances as dated opening history. Set **Balances as of** to the
 snapshot date. CSV line summaries stay in the originals. They do not supply
 the separate prices, terms or evidence for a complete document.
+
+Keep each visit and request file under its original name. Jobber supplies no
+durable row ID in these reports. Use disjoint source ranges for separate
+batches. Review or undo the earlier batch before replacing a snapshot. An
+identical anonymous row in two different batches can be distinct work, so a
+conflicting reuse is refused. Include both chunks in one reviewed snapshot
+to carry both occurrences.
 
 Visits in the report carry their source date, completion flag, duration and
 assignee names on the job. The report does not provide exact dispatch times,
@@ -150,12 +159,18 @@ and retained for review. Use the saved API path for native requests, exact
 dispatch times, document detail, notes or attachments.
 
 If you also have a saved Jobber `users.json` response, add it to the same
-preview for staff profiles. Use the documented User fields `id`, `name`,
+preview for staff profiles. Supply consecutive roster pages from page 1.
+Conflicting states on the same user ID require review. Use the documented User fields `id`, `name`,
 `email { raw }`, `phone { raw }` and `status`. An active staff profile stays active in Team.
 Glove sign-in, roles and Jobber client-hub links require separately authorized
 access. Preview and commit create no invitations, confirmations or outbound
 messages. Jobber's reports list assignee names but do not supply a staff
 roster, emails or membership status.
+
+Preview, commit and undo currently require an unscoped Owner session.
+Integration tokens and the sponsored agent door have no import permission.
+Staff profiles retain their membership state. Moving a profile does not
+create a sign-in or transfer access to the customer hub.
 
 The original files and preview stay private. Add up to 200 UTF-8 files totaling
 1.4 MB per move-in. For larger sources, stage complete groups with the parent

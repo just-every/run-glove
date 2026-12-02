@@ -76,7 +76,7 @@ function clientRow(row: Record<string, string>) {
 
 /** Read the emailed Jobber CSV files. A stable client claim is independent of
  * its property rows, so a later file can add a site without re-creating it. */
-export function readJobberClients(files: unknown, compositeIds = false, balanceAsOf = '') {
+export function readJobberClients(files: unknown, compositeIds = false, balanceAsOf = '', currency = 'USD') {
   if (!Array.isArray(files) || !files.length || files.length > 200) return fail('IMPORT_FILES', 'Add between 1 and 200 Jobber client CSV files.', null, 400)
   const bundle: SourceBundle = { records: [], artifacts: [], diagnostics: [] }
   const mappings = new Map<string, MappingResult>(), clients = new Map<string, string>(), properties = new Set<string>(), names = new Set<string>()
@@ -154,7 +154,7 @@ export function readJobberClients(files: unknown, compositeIds = false, balanceA
     }
   }
   if (!inputRows && !reports.length && !staff.length) fail('IMPORT_PARSE', 'The Jobber export contains column headings but no clients.', null, 400)
-  if (reports.length) addJobberReports(reports, bundle, customers, sites, balanceAsOf, add)
+  if (reports.length) addJobberReports(reports, bundle, customers, sites, balanceAsOf, currency, add)
   if (staff.length) addJobberStaff(staff, bundle, JOBBER_CLIENTS_SYSTEM, add)
   return { bundle, mapping: { version: JOBBER_CLIENTS_VERSION, map: (record: SourceRecord) => mappings.get(`${record.kind}:${record.sourceId}`)! } }
 }

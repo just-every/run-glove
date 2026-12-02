@@ -332,7 +332,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "46cdea762f574368df79786dbe6faa6caba978c997015c428b895fbdb42abb05",
+      "sha256": "0a0753ae1fa4b2200d433e29c05d5354ec250109e3949a132074b4790aae2652",
       "executable": false
     },
     "LICENSE": {
@@ -2024,7 +2024,7 @@
       "executable": false
     },
     "src/glove/commands/invoices.ts": {
-      "sha256": "a3b17785fcb89bb82a28a522b750a65daf109876b168155c565b5dede451998c",
+      "sha256": "4ad7e3386aeb3d6d7f88384efcd8f0103a02bb1277d1794e9be95c07748908c0",
       "executable": false
     },
     "src/glove/commands/leads.ts": {
@@ -2320,7 +2320,7 @@
       "executable": false
     },
     "src/glove/movein/jobber-clients.ts": {
-      "sha256": "c7642c7fe21c3e22b74d72103d481838e83efda75b87835eae8371dc9101ac1e",
+      "sha256": "ed17219011d4b030d2bc5813b74c269febf4a8b0ff373a845b72408fc3b19e8a",
       "executable": false
     },
     "src/glove/movein/jobber-notes.ts": {
@@ -2328,11 +2328,11 @@
       "executable": false
     },
     "src/glove/movein/jobber-reports.ts": {
-      "sha256": "92f397657f374ae515af9897434cfb49c5b483f07ac7f0a7585e8f1e6538be54",
+      "sha256": "4a22567bf93a052c53de0ce435a58c49eb1896f60148203cca73578680753147",
       "executable": false
     },
     "src/glove/movein/jobber-staff.ts": {
-      "sha256": "3b4093194276436e9d4ede060aa22029b6c0c0115ef7a6db4eeb96cc366e8a84",
+      "sha256": "fb271cceeec10b38e91d8a360cd0f2e5cac139f9032fc184c757a2b9aed53954",
       "executable": false
     },
     "src/glove/movein/jobber.ts": {
@@ -2340,7 +2340,7 @@
       "executable": false
     },
     "src/glove/movein/kit.ts": {
-      "sha256": "7eebbab7bd4d40132146fe5ede229af700e3ea9bd24f7fe044ba683dd82675f3",
+      "sha256": "5ffe8a901340053705048fcf337734d24191b3c3568ce329e9815a63587b8f63",
       "executable": false
     },
     "src/glove/movein/service-fusion.ts": {
@@ -2380,7 +2380,7 @@
       "executable": false
     },
     "src/glove/privacy-imports.ts": {
-      "sha256": "d17b3b97afe535d5132f3fd25b42bfd2a0dce6cc395310d24ab9ca39ed355154",
+      "sha256": "65fe173ddeca441479e86a325e3762d280ca7a84303972ee2a217d953328a24a",
       "executable": false
     },
     "src/glove/privacy-preview.ts": {
@@ -5860,11 +5860,11 @@
       "executable": false
     },
     "tests/api/jobber-clients.test.mjs": {
-      "sha256": "f4dc17d0f5df2524d55b3d648ff7e94783dc41508aa27e8aaf8fe11b60f4bc06",
+      "sha256": "61f343291be0ab329f870209a1f679af3047f8164e213dad89762f34dfd69d90",
       "executable": false
     },
-    "tests/api/jobber-reports.test.mjs": {
-      "sha256": "d75de48c449ef424eae76241cffd68e7385fc939aec71d6fd547a5160fee7153",
+    "tests/api/jobber-reports.mjs": {
+      "sha256": "13abf41f462251e377813745bb1a2f877304bca96d0bfef5bc61ab580ed8ca17",
       "executable": false
     },
     "tests/api/lead-matching.test.mjs": {
@@ -6223,8 +6223,8 @@
       "sha256": "89c8678b4c8d76a474b11f448db8a6bf6b89b28d651cf7b089c95e13c732f4e1",
       "executable": false
     },
-    "tests/browser/jobber-report-movein.spec.ts": {
-      "sha256": "ea15786ba1dab639ab3f4190f56deee7f32c210eef5f442b5c7e70f90252f039",
+    "tests/browser/jobber-report-movein.ts": {
+      "sha256": "69ff20bab395e69739470c11ba5cf3f932e74849646679e6d24510bb7409d811",
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
@@ -6240,7 +6240,7 @@
       "executable": false
     },
     "tests/browser/movein.spec.ts": {
-      "sha256": "ad07a3877ee072bb3fdabc6bd01f412592dc08b070839a38de1bd9dc81e60820",
+      "sha256": "375aa438bf53e2e0aac071076d3c723660a005599185dcdc8ab9e50cfb5be31b",
       "executable": false
     },
     "tests/browser/native-transport.ts": {

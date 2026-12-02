@@ -71,7 +71,7 @@ function prepare(c: Context, p: any) {
   if (c.actor.branch && branchIdOf(c.s, job) !== c.actor.branch.id) fail('NOT_FOUND', 'No such job in your branch.', null, 404)
   if (job.series?.billing) fail('RECURRING_BILLING', 'This job has an invoicing rule. Run its recurring billing rather than preparing a second job-wide invoice.')
   if (p.progress === undefined && job.status !== 'completed') fail('JOB_STATE', `Invoices are prepared for completed jobs; ${job.number} is ${job.status}.`)
-  if (p.progress === undefined && c.s.invoices.some(i => i.jobId === job.id)) fail('DUPLICATE', `${job.number} already has an invoice; revise or correct it.`)
+  if (p.progress === undefined && c.s.invoices.some(i => i.jobId === job.id || i.importedJobIds?.includes(job.id))) fail('DUPLICATE', `${job.number} already has an invoice; revise or correct it.`)
   if (p.progress !== undefined && !['open', 'completed'].includes(job.status)) fail('JOB_STATE', 'Prepare progress invoices on an open or completed job.')
   const progress = p.progress === undefined ? null : progressStage(c, job, p.progress)
   if (progress && p.lines === undefined) fail('INPUT', 'Enter the exact lines for this stage; prior stages and extras are never billed automatically.', null, 400)
