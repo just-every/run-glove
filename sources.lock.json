@@ -5900,7 +5900,7 @@
       "executable": false
     },
     "tests/api/money.test.mjs": {
-      "sha256": "b169f4ebb5531fef1b370dce5cae95e5f842cd30485c21c106b29e08e432e817",
+      "sha256": "6d75f94d2555ca3ba121a464a213b4536a2e956436442b8304c061bb1ab18b13",
       "executable": false
     },
     "tests/api/morning-brief.test.mjs": {
@@ -6228,7 +6228,7 @@
       "executable": false
     },
     "tests/browser/money.spec.ts": {
-      "sha256": "2718421c5dc7c8c7f4daf48b7a7c778451e7ed083b465f9418c7322531e98893",
+      "sha256": "6637b436a149b9cb9da0bc8f6433987dcef8bb0ac3a537ffec0a2e8d3160f21f",
       "executable": false
     },
     "tests/browser/morning-brief.spec.ts": {
