@@ -1,7 +1,8 @@
+import { defaultTaxCode } from '../glove/currency'
 import { useEffect, useState } from 'react'
 import { occurrences, addDays } from '../glove/recurrence'
 import { byId, today, timeRange, type Glove, type Rec, type Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 // Recurring jobs (PLAN-001, PLAN-006) on the job screen: make a job repeat on a rule, or
@@ -75,10 +76,11 @@ function SeriesSummary({ s, job }: { s: Glove; job: Rec }) {
 const modes = [['per-visit', 'Each completed visit'], ['fixed-monthly', 'Fixed price at each month end'], ['fixed-after-visit', 'Fixed price after each completed visit'], ['on-close', 'Once when the job closes'], ['as-needed', 'Office reminder at each month end']]
 
 function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
+  const money = useMoney()
   const latest = job.series.billing?.revisions.at(-1), zone = s.business[0]?.timezone ?? 'UTC'
   const [mode, setMode] = useState(latest?.mode ?? 'per-visit')
   const [from, setFrom] = useState([today(zone), latest?.from ?? '', job.series.revisions[0].from].sort().at(-1)!)
-  const [priceLines, setPriceLines] = useState<Rec[]>((latest?.mode.startsWith('fixed-') ? latest.lines : [{ description: job.title, quantity: '1', unitPrice: '', tax: s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE' }]).map((line: Rec) => ({ ...line })))
+  const [priceLines, setPriceLines] = useState<Rec[]>((latest?.mode.startsWith('fixed-') ? latest.lines : [{ description: job.title, quantity: '1', unitPrice: '', tax: defaultTaxCode(s.business[0]?.currency) }]).map((line: Rec) => ({ ...line })))
   const [paused, setPaused] = useState(latest?.paused ?? false), [autoApprove, setAutoApprove] = useState(latest?.autoApprove ?? false)
   const [reason, setReason] = useState(''), [missed, setMissed] = useState<Rec[]>([]), [readError, setReadError] = useState('')
   const { error, act } = useAction(), fixed = mode.startsWith('fixed-')

@@ -1,3 +1,4 @@
+import { serviceM8Balances } from '../fixtures/servicem8-balances.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -283,4 +284,66 @@ test('DATA-002, DATA-009, DATA-010 / MONEY-001, MONEY-004, MONEY-005 address and
     assert.ok(activity.events.some(e => e.kind === kind && /Avalara AvaTax/.test(e.summary)), `DATA-002 Activity ${kind}`)
   }
 })
+  await scenario(t, 'NZD follows the accepted quote through the job, approved GST invoice and Xero export', async t => {
+    const h = await installation()
+    t.after(() => h.close())
+    const b = await h.command('business.save', { name: 'Harbour Plumbing', timezone: 'Pacific/Auckland', currency: 'NZD' })
+    await h.command('business.save', { ...b, currency: 'USD' })
+    assert.equal((await h.state()).business[0].currency, 'NZD')
+
+    const service = await h.command('service.save', { code: 'VALVE', name: 'Valve repair', unitPrice: '1200.10' })
+    assert.equal(service.tax, 'GST')
+    const customer = await h.command('customer.save', { name: 'Harbour Dental' })
+    const site = await h.command('site.save', { customerId: customer.id, address: '1 Queen Street, Auckland 1010' })
+    const quote = await h.command('quote.draft', { customerId: customer.id, siteId: site.id, title: service.name, lines: [
+      { serviceId: service.id, description: service.name, quantity: '1', unitPrice: service.unitPrice },
+      { description: 'GST-exempt item', quantity: '1', unitPrice: '20', tax: 'FREE' },
+    ] })
+    const revision = quote.revisions[0], totals = revision.totals
+    assert.deepEqual(revision.lines.map(l => l.tax), ['GST', 'FREE'])
+    assert.deepEqual([totals.currency, totals.subtotal, totals.gst, totals.total], ['NZD', '1220.10', '180.02', '1400.12'])
+    assert.deepEqual(totals.taxBreakdown.map(({ jurisdiction, rate, taxable, tax }) => [jurisdiction, rate, taxable, tax]), [['GST', '15', '1200.10', '180.02']])
+    const approved = await h.command('quote.approve', { quoteId: quote.id, version: quote.version, revision: 1 })
+    const accepted = await h.command('quote.accept', { quoteId: quote.id, version: approved.version, revision: 1, method: 'phone', customerName: customer.name })
+    const job = await h.command('job.create', { quoteId: quote.id })
+    assert.deepEqual(accepted.acceptance.totals, totals)
+    assert.deepEqual(job.totals, totals)
+    const person = await h.person('Auckland Technician', 'technician')
+    const tech = await h.command('technician.save', { name: 'Auckland Technician', operatorId: person.id })
+    const visit = await h.command('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-11-24', start: '09:00', end: '10:00' })
+    await person.run('visit.arrive', { visitId: visit.id, deviceTime: visit.startAt })
+    await person.run('visit.complete', { visitId: visit.id, deviceTime: visit.endAt, summary: 'Repaired valve', signoff: { absentReason: 'Customer left' } })
+    const invoice = await h.command('invoice.prepare', { jobId: job.id })
+    const issued = await h.command('invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: 1 })
+    assert.deepEqual(issued.revisions[0].totals, totals)
+    const document = await (await h.request(`/api/glove/documents/invoice/${invoice.id}`)).json()
+    assert.deepEqual(document.totals, { currency: 'NZD', subtotal: '1220.10', tax: '180.02', total: '1400.12' })
+    const batch = await h.command('invoice.export', {})
+    assert.equal(batch.invoices[0].currency, 'NZD')
+    const csv = await (await h.request(`/api/glove/exports/${batch.id}.csv`)).text()
+    const [header, taxed, exempt] = csv.trimEnd().split('\r\n').map(row => row.split(','))
+    assert.equal(header.at(-1), 'Currency')
+    assert.deepEqual(taxed.slice(-4), ['1200.10', '200', '15% GST on Income', 'NZD'])
+    assert.deepEqual(exempt.slice(-4), ['20.00', '200', 'No GST', 'NZD'])
+    assert.equal(taxed[5], issued.dates.issuedOn.split('-').reverse().join('/'))
+    const exported = await (await h.request('/api/glove/export')).json()
+    assert.equal(exported.currency, 'NZD')
+    assert.deepEqual(exported.invoices.find(i => i.id === invoice.id).revisions[0].totals, totals)
+  })
+  await scenario(t, 'NZD ServiceM8 move-in reconciles its GST invoice against the source and keeps the balance in NZD', async t => {
+    const h = await installation()
+    t.after(() => h.close())
+    await h.command('business.save', { name: 'Harbour Plumbing', timezone: 'Pacific/Auckland', currency: 'NZD' })
+    const files = await serviceM8Balances()
+    const jobFile = files.find(file => file.name === 'job.json'), jobs = JSON.parse(jobFile.text)
+    // The source invoice covers $145.00 labour and $38.50 materials, plus $27.53 GST.
+    jobs[0].total_invoice_amount = '211.03'
+    jobFile.text = JSON.stringify(jobs)
+    const stage = await h.command('import.stage', { files, balanceAsOf: '2026-10-22' })
+    assert.deepEqual(stage.preview.rejections, [])
+    await h.command('import.commit', { batchId: stage.id, version: stage.version, fingerprint: stage.preview.fingerprint })
+    const invoice = (await h.state()).invoices.find(i => i.source?.system === 'ServiceM8')
+    assert.deepEqual(invoice.revisions[0].totals, { currency: 'NZD', subtotal: '183.50', gst: '27.53', total: '211.03' })
+    assert.equal(invoice.openingBalance.amount, '85.68')
+  })
 })

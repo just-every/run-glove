@@ -1,7 +1,7 @@
 import { TaxTotalRows } from './tax-totals'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { LinesEditor, blankLine, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload, noDiscount, type DiscountDraft } from './discount'
 
@@ -11,9 +11,9 @@ import { DiscountFields, DiscountRows, discountDraft, discountPayload, noDiscoun
 
 export type Block = { name: string; lines: LineDraft[]; discount?: DiscountDraft }
 const draftLines = (lines: Rec[]): LineDraft[] => lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, tax: l.tax, serviceId: l.serviceId ?? '' }))
-export const blocksOf = (rev: Rec | null): { options: Block[]; addOns: Block[] } => rev
+export const blocksOf = (rev: Rec | null, currency?: string): { options: Block[]; addOns: Block[] } => rev
   ? { options: (rev.options ?? [{ name: '', lines: rev.lines }]).map((o: Rec) => ({ name: o.name, lines: draftLines(o.lines), discount: discountDraft(o.discount) })), addOns: (rev.addOns ?? []).map((a: Rec) => ({ name: a.name, lines: draftLines(a.lines) })) }
-  : { options: [{ name: '', lines: [blankLine()] }], addOns: [] }
+  : { options: [{ name: '', lines: [blankLine(currency)] }], addOns: [] }
 
 /** A one-option quote without add-ons keeps the plain `lines` payload. */
 export const optionsPayload = (options: Block[], addOns: Block[]) => options.length === 1 && !addOns.length
@@ -36,19 +36,21 @@ export function OptionsEditor({ s, options, setOptions, addOns, setAddOns, templ
       <button type="button" className="quiet" onClick={() => setAddOns(addOns.filter((_, j) => j !== i))}>Remove add-on</button>
     </fieldset>)}
     <div className="actions">
-      {options.length < 5 && <button type="button" onClick={() => setOptions([...options, { name: '', lines: [blankLine()] }])}>Add an option</button>}
-      {addOns.length < 10 && <button type="button" onClick={() => setAddOns([...addOns, { name: '', lines: [blankLine()] }])}>Add an add-on</button>}
+      {options.length < 5 && <button type="button" onClick={() => setOptions([...options, { name: '', lines: [blankLine(s.business[0]?.currency)] }])}>Add an option</button>}
+      {addOns.length < 10 && <button type="button" onClick={() => setAddOns([...addOns, { name: '', lines: [blankLine(s.business[0]?.currency)] }])}>Add an add-on</button>}
     </div>
   </div>
 }
 
 function LinesTable({ block }: { block: Rec }) {
+  const money = useMoney(block.totals.currency)
   return <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>Unit before tax</th><th>Line</th></tr></thead><tbody>{block.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label="Unit before tax">{money(l.unitPrice)}</td><td>{money(l.total)}</td></tr>)}</tbody>
     <tfoot><tr><td colSpan={3}>Subtotal</td><td>{money(block.totals.subtotal)}</td></tr><DiscountRows totals={block.totals} lines={block.lines} /><TaxTotalRows totals={block.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(block.totals.total)}</strong></td></tr></tfoot></table>
 }
 
 /** A revision's options and add-ons; a one-option quote reads as one price table. */
 export function OptionsView({ rev }: { rev: Rec }) {
+  const money = useMoney()
   const options = rev.options ?? [{ id: 'option-1', name: '', lines: rev.lines, totals: rev.totals }], addOns = rev.addOns ?? []
   if (options.length === 1 && !addOns.length) return <LinesTable block={options[0]} />
   return <>{options.map((o: Rec) => <section key={o.id} className="option-view" aria-label={o.name}><h4>{o.name}</h4><LinesTable block={o} /></section>)}
@@ -58,6 +60,7 @@ export function OptionsView({ rev }: { rev: Rec }) {
 export type Choice = { optionId: string; addOnIds: string[] }
 /** Which option and add-ons the customer chose, recorded with their answer. */
 export function ChoiceFields({ rev, choice, setChoice }: { rev: Rec; choice: Choice; setChoice: (c: Choice) => void }) {
+  const money = useMoney()
   const options = rev.options ?? [], addOns = rev.addOns ?? []
   if (options.length <= 1 && !addOns.length) return null
   return <fieldset className="choice"><legend>What the customer chose</legend>

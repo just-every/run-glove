@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { today, type Glove, type Rec, type Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 // Estimate versus actual job costing (COST-004): each job's estimate and actual
@@ -12,6 +12,7 @@ import { can } from './roles'
 const pct = (m: string | null) => m === null ? '—' : `${m}%`
 
 export function JobCosting({ s, job }: { s: Glove; job: Rec }) {
+  const money = useMoney()
   const [c, setC] = useState<Rec | null>(null)
   useEffect(() => {
     let live = true
@@ -41,6 +42,7 @@ export function JobCosting({ s, job }: { s: Glove; job: Rec }) {
 }
 
 export function CostingReport({ s }: { s: Glove }) {
+  const money = useMoney()
   const now = today(s.business[0]?.timezone ?? 'America/Chicago')
   const [period, setPeriod] = useState({ from: `${now.slice(0, 8)}01`, to: now })
   const [r, setR] = useState<Rec | null>(null)
@@ -76,6 +78,7 @@ export function CostRate({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
 
 /** COST-005: margin warnings on jobs still open, for the owner and dispatchers on every desk screen. */
 export function MarginWarnings({ s }: { s: Glove }) {
+  const money = useMoney()
   const open = s.warnings.filter(w => s.jobs.find(j => j.id === w.jobId)?.status === 'open')
   if (!open.length) return null
   return <section className="problem margin-warnings" role="region" aria-label="Margin warnings"><strong>Margin warnings</strong>

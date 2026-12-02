@@ -23,4 +23,12 @@ test('setup applies the configured accent to the served theme with readable labe
   assert.match(await theme(), /--rer-accent: #D8ECFF;\s+--rer-accent-text: #000000;/)
   await setup({ APP_NAME: defaults.name, PRIMARY_COLOR: defaults.primaryColor })
   assert.equal(await theme(), original)
+
+  const firstRun = JSON.parse(await readFile('src/first-run.json', 'utf8'))
+  assert.match(firstRun.opens, /\/book/)
+  assert.ok(firstRun.takes.offers.default.length >= 1)
+  assert.ok(firstRun.takes.people.default.length >= 1)
+  assert.ok(Object.keys(firstRun.takes.hours.default).length >= 1)
+  const localScript = await readFile('scripts/installer/local.mjs', 'utf8')
+  assert.match(localScript, /excludeTables:[^\]]*'rer_first_run'/)
 })

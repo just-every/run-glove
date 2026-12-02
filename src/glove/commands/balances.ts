@@ -1,3 +1,4 @@
+import { dollarSymbol } from '../currency'
 import { allow } from '../access'
 import { business, bump, event, expectVersion, fail, find, newId, oneOf, put, text } from '../model'
 import { cents, dollars } from '../money'
@@ -56,6 +57,6 @@ export const balanceCommands: Handler = async (c, type, p, db) => {
     row = put(c.s, 'payments', { ...base, kind: 'refund', tip: dollars(refundTip), technicianIds: original.technicianIds ?? [], method: original.method, paymentId: original.id, financeConnectionId: original.financeConnectionId ?? null, financeTransactionId: original.method === 'wisetack' ? original.providerReference : null, intentId: original.intentId, connectionId: original.connectionId ?? null, taxTotalAmount: original.taxTotalAmount ?? original.amount, taxBreakdown: original.taxBreakdown ?? [], reason: text(p.reason, 'reason', { max: 200 }), status: manual ? 'paid' : 'reserved', confirmedAt: manual ? c.now : null, effects: manual ? [{ ...effect(-amount), tipCents: -refundTip }] : [] })
     if (!manual) c.refundId = row.id
   }
-  event(c, { jobId: row.jobId, subjectKind: 'payment', subjectId: row.id, kind: type === 'payment.refund' ? 'refund.requested' : type === 'payment.allocate' ? 'payment.allocated' : type === 'payment.credit' ? 'payment.credited' : 'payment.recorded', summary: `${c.actor.name}: ${type.slice(8)} $${dollars(amount)} on ${inv.number}; ${row.status === 'reserved' ? 'provider outcome not confirmed' : 'recorded'}`, data: { paymentId: row.id, originalPaymentId: row.paymentId ?? null, invoiceId: inv.id, amount: dollars(amount), tip: row.tip, method: row.method, status: row.status } })
+  event(c, { jobId: row.jobId, subjectKind: 'payment', subjectId: row.id, kind: type === 'payment.refund' ? 'refund.requested' : type === 'payment.allocate' ? 'payment.allocated' : type === 'payment.credit' ? 'payment.credited' : 'payment.recorded', summary: `${c.actor.name}: ${type.slice(8)} ${dollarSymbol(currency)}${dollars(amount)} on ${inv.number}; ${row.status === 'reserved' ? 'provider outcome not confirmed' : 'recorded'}`, data: { paymentId: row.id, originalPaymentId: row.paymentId ?? null, invoiceId: inv.id, amount: dollars(amount), tip: row.tip, method: row.method, status: row.status } })
   return row
 }

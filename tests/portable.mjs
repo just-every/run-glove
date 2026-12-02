@@ -73,17 +73,18 @@ const recorderOrigin = `http://127.0.0.1:${recorder.address().port}`
 async function copy(name) {
   const root = join(parent, name)
   await cp(workspace, root, { recursive: true, filter: path => { const rel = path.slice(workspace.length + 1); return !excluded.has(rel.split('/')[0]) && !rel.startsWith('.dev.vars') && !rel.startsWith('.env') } })
+  const wrapEntry = (code, imp, fn, tail = '') => `${imp}\n${code.replace(/\bexport default\s+([\s\S]+?)\s*$/, `export default ${fn}($1${tail})\n`)}`
   // Replace only Stripe transport in the scratch entry; never ship a fake.
   if (name.startsWith('payment-')) {
     for (const file of ['portable-stripe.mjs', 'stripe-payments.mjs', 'saved-cards-edge.mjs']) await cp(join(root, 'tests/fixtures', file), join(root, 'src', file))
     const entry = join(root, 'src/server.ts')
     const code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableStripe } from './portable-stripe.mjs'\n" + code.replace('export default withDemo({', 'export default portableStripe(withDemo({').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo })', `} satisfies ExportedHandler<Bindings>, { seed: seedDemo }), ${JSON.stringify(recorderOrigin + '/' + name)})`))
+    await writeFile(entry, wrapEntry(code, "import { portableStripe } from './portable-stripe.mjs'", 'portableStripe', `, ${JSON.stringify(recorderOrigin + '/' + name)}`))
   }
   if (!name.startsWith('payment-')) {
     for (const file of ['portable-maps.mjs', 'maps.mjs']) await cp(join(root, 'tests/fixtures', file), join(root, 'src', file))
     const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableMaps } from './portable-maps.mjs'\n" + code.replace('export default withDemo({', 'export default portableMaps(withDemo({').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo })', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))'))
+    await writeFile(entry, wrapEntry(code, "import { portableMaps } from './portable-maps.mjs'", 'portableMaps'))
   }
   if (!name.startsWith('payment-')) {
     // Only Mango and Mailchimp transport changes in these owned scratch Workers.
@@ -100,7 +101,7 @@ export function portableMarketing(worker) {
   return worker
 }
 `)
-    await writeFile(entry, "import { portableMarketing } from './portable-marketing.mjs'\n" + code.replace('export default portableMaps(', 'export default portableMarketing(portableMaps(').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo })))'))
+    await writeFile(entry, wrapEntry(code, "import { portableMarketing } from './portable-marketing.mjs'", 'portableMarketing'))
   }
   if (!name.startsWith('payment-')) {
     // The real archive journey replaces only calendar network transport in its owned Worker.
@@ -130,7 +131,7 @@ export function portableCalendars(worker) {
 }
 `)
     const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableCalendars } from './portable-calendars.mjs'\n" + code.replace('export default portableMarketing(', 'export default portableCalendars(portableMarketing(').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo })))', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))))'))
+    await writeFile(entry, wrapEntry(code, "import { portableCalendars } from './portable-calendars.mjs'", 'portableCalendars'))
   }
   if (name.startsWith('mail-')) {
     // COMM-018: only the four email providers' fixed hosts and the pinned SNS certificate host
@@ -165,7 +166,7 @@ export function portableMail(worker) {
 }
 `)
     const entry = join(root, 'src/server.ts'), code = await readFile(entry, 'utf8')
-    await writeFile(entry, "import { portableMail } from './portable-mail.mjs'\n" + code.replace('export default portableCalendars(', 'export default portableMail(portableCalendars(').replace('} satisfies ExportedHandler<Bindings>, { seed: seedDemo }))))', '} satisfies ExportedHandler<Bindings>, { seed: seedDemo })))))'))
+    await writeFile(entry, wrapEntry(code, "import { portableMail } from './portable-mail.mjs'", 'portableMail'))
   }
   // Each installation owns its dependencies, so setup cannot touch the source checkout.
   await command(root, ['pnpm', 'install', '--frozen-lockfile'], 'corepack')
@@ -197,7 +198,7 @@ async function start(root, port) {
   try {
     // Cold Vite and Worker startup shares the same allowance as browser verification.
     const deadline = Date.now() + 10 * 60_000
-    while ((!runtime.output().includes('RER_READY') || !runtime.output().includes('RER_OPEN')) && Date.now() < deadline) {
+    while ((!runtime.output().includes('RER_READY') || !/^RER_OPEN\s+https?:\/\//m.test(runtime.output())) && Date.now() < deadline) {
       if (runtime.proc.exitCode !== null) throw Error(clean(runtime.output()).slice(-3000))
       await new Promise(r => setTimeout(r, 200))
     }
@@ -206,7 +207,7 @@ async function start(root, port) {
     let gate = ''
     const request = (path, method = 'GET', body, cookie = '', headers = {}) => fetch(origin + path, { method, redirect: 'manual', headers: { origin, 'content-type': 'application/json', cookie: [gate, cookie].filter(Boolean).join('; '), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
     // rer dev's private one-click link: trade its key for the gate cookie, then enter as a persona.
-    const open = runtime.output().match(/RER_OPEN (\S+)/)?.[1]
+    const open = runtime.output().match(/^RER_OPEN\s+(https?:\/\/\S+)/m)?.[1]
     assert.ok(open, 'rer dev supplies the private one-click sign-in link')
     const link = new URL(open), fragment = new URLSearchParams(link.hash.slice(1))
     const exchanged = await request(link.pathname, 'POST', { key: fragment.get('rer-dev') })

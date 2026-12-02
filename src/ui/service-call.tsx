@@ -32,7 +32,7 @@ export function ServiceCallForm({ s, run, customerId, enquiry, call, done }: { s
       <Field label="Service call site">{p => <select {...p} value={form.siteId} onChange={e => setForm({ ...form, siteId: e.target.value })} required><option value="">Choose the site</option>{sites.map(x => <option key={x.id} value={x.id}>{x.address}</option>)}</select>}</Field>
       <Field label="What the call is for">{p => <input {...p} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={200} required />}</Field>
     </div>
-    {lines.length > 0 ? <LinesEditor s={s} lines={lines} setLines={setLines} /> : <button type="button" onClick={() => setLines([blankLine()])}>Add a fee line</button>}
+    {lines.length > 0 ? <LinesEditor s={s} lines={lines} setLines={setLines} /> : <button type="button" onClick={() => setLines([blankLine(s.business[0]?.currency)])}>Add a fee line</button>}
     <Problem error={error} />
     <div className="actions"><button className="primary" type="submit">Create service call</button></div>
   </form>

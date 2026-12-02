@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { fail, text, oneOf, find, put, bump, event, newId, business, type Context, type Row, type State } from './model'
 import { cents, dollars } from './money'
 import { formatCsv } from './csv-format'
@@ -106,7 +107,7 @@ export function payrollRun(s: State, fromDate: unknown, toDate: unknown) {
     const tipTotal = (rows: typeof tips) => dollars(rows.reduce((n: number, x: any) => n + x.cents, 0))
     if (!sheets.length && !mine.length && !tips.length) continue
     const reason = tech.subcontractor ? '1099 subcontractor: paid through the 1099-NEC totals, not payroll'
-      : !sheets.length ? `commissions of $${summary(mine).total} but no approved time in the period`
+      : !sheets.length ? `commissions of ${dollarSymbol(s.business[0]?.currency)}${summary(mine).total} but no approved time in the period`
         : sheets.find(t => t.onTheClock) ? `on the clock in the week of ${sheets.find(t => t.onTheClock)!.weekStart}`
           : sheets.find(t => t.status !== 'approved') ? `week of ${sheets.find(t => t.status !== 'approved')!.weekStart} ${sheets.find(t => t.status !== 'approved')!.status}` : null
     if (reason) { left.push({ technicianId: tech.id, name: tech.name, reason }); continue }
@@ -195,6 +196,6 @@ function saveSettings(c: Context, p: any) {
   const rule = p.commissions === undefined ? null : commissionRules.find(r => r.from === (p.commissions.from ?? localParts(c.now, b.timezone).date))!
   const payroll = { weekStart, dailyOvertime: daily, adp, commissionRules }
   const row = bump(c.s, 'business', b, { payroll })
-  event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: 'payroll.settings', summary: `${c.actor.name} set the workweek to start ${weekStart}, ${daily ? `daily overtime after ${daily.afterHours} h${daily.doubleAfterHours ? `, double time after ${daily.doubleAfterHours} h` : ''}` : 'no daily overtime rule'}${adp ? `, ADP RUN company ${adp.companyCode}` : ''}${rule ? `; commissions from ${rule.from}: ${ruleText(rule)}` : ''}`, data: payroll })
+  event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: 'payroll.settings', summary: `${c.actor.name} set the workweek to start ${weekStart}, ${daily ? `daily overtime after ${daily.afterHours} h${daily.doubleAfterHours ? `, double time after ${daily.doubleAfterHours} h` : ''}` : 'no daily overtime rule'}${adp ? `, ADP RUN company ${adp.companyCode}` : ''}${rule ? `; commissions from ${rule.from}: ${ruleText(rule, b.currency)}` : ''}`, data: payroll })
   return row
 }

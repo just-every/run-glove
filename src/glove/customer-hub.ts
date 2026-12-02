@@ -34,7 +34,7 @@ export function customerHubProjection(s: State, customer: Row, upcomingFrom?: st
   const quoteRows = s.quotes.filter(r => r.customerId === customer.id && !r.erasedAt && siteIds.has(r.siteId) && ['sent', 'accepted', 'declined'].includes(r.status) && r.revisions.at(-1)?.approval)
   const invoiceRows = s.invoices.filter(r => r.customerId === customer.id && !r.erasedAt && jobIds.has(r.jobId) && ['approved', 'exported'].includes(r.status))
   const line = (l: Row) => ({ description: l.description, customerDescription: l.customerDescription ?? s.services.find(item => item.id === l.serviceId)?.description ?? '', quantity: l.quantity, unitPrice: l.unitPrice, total: l.total })
-  const totals = (r: Row) => ({ subtotal: r.subtotal, tax: r.gst, total: r.total })
+  const totals = (r: Row) => ({ currency: r.currency ?? s.business[0]?.currency, subtotal: r.subtotal, tax: r.gst, total: r.total })
   const quotes = quoteRows.map(q => {
     const r = q.revisions.at(-1)
     const option = (o: Record<string, any>) => ({ id: o.id, name: o.name, lines: (o.lines as Row[]).map(line), totals: totals(o.totals) })

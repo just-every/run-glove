@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { addMonths, agreementVisits } from './agreement-due'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, business, type Context, type Row, type State } from './model'
 import { cents, dollars, type DocumentDiscount } from './money'
@@ -146,7 +147,7 @@ export const agreements: Handler = async (c, type, p) => {
       let row
       if (p.id === undefined) row = put(c.s, 'plans', { id: newId(), version: 1, createdAt: c.now, ...fields })
       else { const old = find(c.s, 'plans', p.id); expectVersion(old, p.version); row = bump(c.s, 'plans', old, { ...fields, updatedAt: c.now }) }
-      event(c, { jobId: null, subjectKind: 'plan', subjectId: row.id, kind: 'plan.saved', summary: `${c.actor.name} saved the plan ${row.name}: $${row.price} for ${row.termMonths} months, ${row.includedVisits} × ${service.name}, ${row.repairDiscountPercent}% off repairs${row.priorityBooking ? ', priority booking' : ''}`, data: { termMonths: row.termMonths, includedVisits: row.includedVisits } })
+      event(c, { jobId: null, subjectKind: 'plan', subjectId: row.id, kind: 'plan.saved', summary: `${c.actor.name} saved the plan ${row.name}: ${dollarSymbol(c.s.business[0]?.currency)}${row.price} for ${row.termMonths} months, ${row.includedVisits} × ${service.name}, ${row.repairDiscountPercent}% off repairs${row.priorityBooking ? ', priority booking' : ''}`, data: { termMonths: row.termMonths, includedVisits: row.includedVisits } })
       return row
     }
     case 'agreement.sell':

@@ -1,6 +1,8 @@
+import { CurrencyContext } from './controls'
 import { TextInbox } from './sms-inbox'
 import { WebsiteRequestNotices } from './website-requests'
 import { useEffect, useState } from 'react'
+import branding from '../branding.json'
 import { PendingCommandContext, roleName, today, useGlove } from './api'
 import { Empty } from './controls'
 import { Glyph, type GlyphName } from './glyphs'
@@ -51,16 +53,16 @@ export function GloveApp() {
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 4000); return () => window.clearTimeout(timer) }, [notice])
   useEffect(() => { if (s && !date) setDate(today(s.business[0]?.timezone ?? 'America/Chicago')) }, [s, date])
   if (!s) return <main className="glove-app loading" aria-busy="true"><p role="status">{loadError || 'Loading your work…'}</p>{loadError && <button onClick={() => void refresh()}>Try again</button>}</main>
-  if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} />
+  if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} /></CurrencyContext.Provider>
   const setup = !s.business.length, reports = s.actor.reads.includes('reports')
   // Before the business exists, /app opens on Team, where setup starts; after it, the owner's home is Today (REPORT-001).
   const view = hashView || (s.actor.role === 'owner' ? (setup ? 'team' : 'today') : 'dispatch')
   const shown = primary.filter(([id]) => id !== 'today' || (reports && !setup))
   const link = ([id, label, glyph]: readonly [string, string, GlyphName]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined} onClick={() => setMenu(false)}><Glyph name={glyph} /><span>{label}</span></a>
   const here = [...primary, ...more].find(([id]) => id === view)?.[1] ?? 'Menu'
-  return <PendingCommandContext.Provider value={unconfirmed}><div className={`glove-app${menu ? ' menu-open' : ''}`} aria-busy={busy}>
+  return <CurrencyContext.Provider value={s.business[0]?.currency}><PendingCommandContext.Provider value={unconfirmed}><div className={`glove-app${menu ? ' menu-open' : ''}`} aria-busy={busy}>
     <aside className="rail">
-      <a className="brand" href="#dispatch"><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>Glove</span></a>
+      <a className="brand" href="#dispatch"><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>{branding.name}</span></a>
       <button className="menu-toggle" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}><Glyph name={menu ? 'close' : 'menu'} /><span>{here}</span></button>
       <nav className="nav" id="main-nav" aria-label="Main">
         <div className="nav-group">{shown.map(link)}</div>
@@ -78,7 +80,7 @@ export function GloveApp() {
       <MarginWarnings s={s} />
       <RuleNotices s={s} />
       <WebsiteRequestNotices s={s} />
-      {setup && <section className="first-run" aria-labelledby="first-run-title"><h2 id="first-run-title">Set up Glove</h2><ol>
+      {setup && <section className="first-run" aria-labelledby="first-run-title"><h2 id="first-run-title">Set up {branding.name}</h2><ol>
         <li><span>{s.actor.role === 'owner' ? <a href="#team">Add your business name and booking timezone</a> : 'The owner adds the business name and booking timezone'}</span></li>
         <li><span><a href="#team">Add your price book and technicians, and invite your team</a></span></li>
         <li><span><a href="#customers">Add a customer and site</a>, or <a href="#move-in">move in from ServiceM8</a></span></li>
@@ -97,5 +99,5 @@ export function GloveApp() {
       {view === 'activity' && <Activity s={s} />}
       {view === 'team' && <Team s={s} run={run} refresh={refresh} />}
     </main>
-  </div></PendingCommandContext.Provider>
+  </div></PendingCommandContext.Provider></CurrencyContext.Provider>
 }

@@ -11,7 +11,7 @@ import { QuickBooksPayload } from './quickbooks-payload'
 import { TaxTotalRows } from './tax-totals'
 import { useState } from 'react'
 import { byId, roleName, when, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { LinesEditor, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload } from './discount'
 import { can } from './roles'
@@ -24,6 +24,7 @@ import { can } from './roles'
 const tone = { imported: 'grey', draft: 'gold', approved: 'blue', exported: 'green' } as const
 
 export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: string }) {
+  const money = useMoney()
   const [open, setOpen] = useState<string | null>(focus || null)
   const { error, act } = useAction()
   const invoice = byId(s.invoices, open)
@@ -43,13 +44,13 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
         <ProgressInvoices s={s} run={run} />
         <section className="panel"><h2>Invoices</h2>
           {!s.invoices.length ? <Empty title="No invoices yet" /> : <table className="table"><thead><tr><th>Invoice</th><th>Customer</th><th>Total incl. tax</th><th>Status</th></tr></thead><tbody>
-            {[...s.invoices].reverse().map(i => { const rev = i.revisions.at(-1); return <tr key={i.id} className={open === i.id ? 'selected' : ''}><td><button className="link-button" onClick={() => setOpen(i.id)}><span className="nowrap">{i.number}</span>{rev.corrects ? ` (correction ${rev.n})` : ''}</button></td><td>{byId(s.customers, i.customerId)?.name}</td><td>{money(rev.totals.total)}</td><td><Badge tone={tone[i.status as keyof typeof tone]}>{i.status[0].toUpperCase() + i.status.slice(1)}</Badge></td></tr> })}
+            {[...s.invoices].reverse().map(i => { const rev = i.revisions.at(-1); return <tr key={i.id} className={open === i.id ? 'selected' : ''}><td><button className="link-button" onClick={() => setOpen(i.id)}><span className="nowrap">{i.number}</span>{rev.corrects ? ` (correction ${rev.n})` : ''}</button></td><td>{byId(s.customers, i.customerId)?.name}</td><td>{money(rev.totals.total, rev.totals.currency)}</td><td><Badge tone={tone[i.status as keyof typeof tone]}>{i.status[0].toUpperCase() + i.status.slice(1)}</Badge></td></tr> })}
           </tbody></table>}
         </section>
         <PayoutReview s={s} run={run} />
         <section className="panel"><h2>Exports</h2>
           {!s.exports.length ? <Empty title="No exports yet">Approved invoices go out together as one CSV for your accounting system.</Empty> : <ul className="rows">{[...s.exports].reverse().map(x => <li key={x.id}><div><strong>{x.number}</strong> · {x.invoices.length} invoice{x.invoices.length === 1 ? '' : 's'} · {money(x.total)} · {when(x.createdAt, zone)} by {x.by.name}<p className="muted">{x.invoices.map((i: Rec) => i.invoiceNumber).join(', ')}</p></div>{can(s.actor, 'invoice.export') && <a className="button" href={`/api/glove/exports/${x.id}.csv`} download>Download CSV</a>}</li>)}</ul>}
-          <p className="muted">USD CSVs carry the approved jurisdiction, taxable basis and document tax. Existing AUD documents retain Xero sales-invoice columns. Inspect the export against your accounting settings before importing.</p>
+          <p className="muted">USD CSVs carry the approved jurisdiction, taxable basis and document tax. AUD and NZD documents use Xero sales-invoice columns. Inspect the export against your accounting settings before importing.</p>
         </section>
       </div>
       <div>{invoice ? <InvoiceDetail key={invoice.id + invoice.version} s={s} invoice={invoice} run={run} /> : <Empty title="Choose an invoice" />}</div>
@@ -58,6 +59,7 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
 }
 
 function ReadyJob({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
+  const money = useMoney()
   const { error, act } = useAction()
   const [lines, setLines] = useState<LineDraft[] | null>(null)
   // Materials recorded without a price-book entry need a price from the office.
@@ -66,7 +68,7 @@ function ReadyJob({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
     ...s.captures.filter(x => x.jobId === job.id && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, unitPrice: service?.unitPrice ?? '', tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
   ]
   const prepare = async () => { const outcome = await act(run('invoice.prepare', { jobId: job.id })); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
-  return <li><div><strong>{job.number} · {job.title}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total)}` : ''}</p>
+  return <li><div><strong>{job.number} · {job.title}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>
     {lines ? <form onSubmit={e => { e.preventDefault(); void act(run('invoice.prepare', { jobId: job.id, lines: payloadLines(lines) })) }}>
       <p>Price the materials recorded on site that are not in the price book.</p>
       <LinesEditor s={s} lines={lines} setLines={setLines} />
@@ -77,6 +79,7 @@ function ReadyJob({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
 
 function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }) {
   const rev = invoice.revisions.at(-1)
+  const money = useMoney(rev.totals.currency)
   const [editing, setEditing] = useState(false)
   const [reason, setReason] = useState(''), [discount, setDiscount] = useState(discountDraft(rev.discount))
   const [lines, setLines] = useState<LineDraft[]>(rev.lines.map((l: Rec) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, tax: l.tax, serviceId: l.serviceId ?? '' })))

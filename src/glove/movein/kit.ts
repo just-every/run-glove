@@ -59,7 +59,7 @@ export type Guard = { sql: string; params: unknown[] }
 
 /** What a batch reads from: its kit namespace and mapping, and the bundle it plans (a CSV plans against the Glove records it matches). */
 const systems: Record<string, { namespace: string; mappingVersion: string; read(batch: Row, s?: State): { bundle: SourceBundle; mapping: ImportMapping } }> = {
-  ServiceM8: { namespace: NAMESPACE, mappingVersion: MAPPING_VERSION, read: batch => { const bundle = readBundle(batch.files); return { bundle, mapping: mapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
+  ServiceM8: { namespace: NAMESPACE, mappingVersion: MAPPING_VERSION, read: batch => { const bundle = readBundle(batch.files); return { bundle, mapping: mapping(bundle, { currency: batch.currency, timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   ServiceTitan: { namespace: 'servicetitan', mappingVersion: 'servicetitan-v2-1', read: batch => { const bundle = readServiceTitan(batch.files); return { bundle, mapping: servicetitanMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   Workiz: { namespace: 'workiz', mappingVersion: 'workiz-v2-1', read: batch => { const bundle = readWorkiz(batch.files); return { bundle, mapping: workizMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   FieldPulse: { namespace: 'fieldpulse', mappingVersion: 'fieldpulse-v1-1', read: batch => { const bundle = readFieldPulse(batch.files); return { bundle, mapping: fieldpulseMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
@@ -99,7 +99,7 @@ async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
       const ids = identities.slice(i, i + 90)
       for (const row of (await db.prepare(`SELECT identity,effects_hash FROM ik_sources WHERE identity IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ identity: string; effects_hash: string }>()).results) hashes.set(row.identity, row.effects_hash)
     }
-    const current = read.mapping, legacy = mapping(read.bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf, priceLineSourceIds: false })
+    const current = read.mapping, legacy = mapping(read.bundle, { currency: batch.currency, timezone: batch.timezone, balanceAsOf: batch.balanceAsOf, priceLineSourceIds: false })
     read.mapping = { version: current.version, map(record) {
       const result = current.map(record), prior = hashes.get(sha256(canonicalJson([DESTINATION, NAMESPACE, record.kind, record.sourceId])))
       if (!prior || sha256(canonicalJson(result.effects)) === prior) return result
@@ -238,6 +238,7 @@ export async function stage(db: D1Database, c: Context, p: any) {
     : p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : p.format === 'jobber-clients' ? JOBBER_CLIENTS_SYSTEM : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
   const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...([serviceFusion.system, JOBBER_CLIENTS_SYSTEM].includes(system) ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
+  if (system === 'ServiceM8') batch.currency = b.currency
   const planned = await plan(db, batch, authority(c.actor))
   const { incoming, incomingSites, ...reviewed } = await reviewPlan(db, batch, planned)
   // CUST-005: incoming customers that share a phone, email or address with a Glove customer, for review before commit.

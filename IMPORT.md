@@ -12,7 +12,7 @@ Save each list from your own ServiceM8 API access as a JSON file named for the o
 | `companycontact.json` | CompanyContact | Merged into its customer (primary contact first; the rest listed) |
 | `staff.json` | Staff | Technician (not yet linked to a sign-in) |
 | `job.json` | Job | `Work Order` → open job; `Completed` → completed job (or invoiced, if `invoice_sent` is 1); `Quote` → quote draft needing price approval; `Unsuccessful` → declined quote. Its `job_address` becomes a site of that customer (one site per customer and address). |
-| `jobmaterial.json` | JobMaterial | Price lines of its job or quote (`price` is ex tax; GST 10% applied) |
+| `jobmaterial.json` | JobMaterial | Price lines of its job or quote (`price` is ex tax; 15% GST for NZD installations, otherwise the existing 10% GST mapping) |
 | `jobpayment.json` | JobPayment | Historical payment source objects used to reconcile the opening balance; no new receipt or charge |
 | `jobactivity.json` | JobActivity | Visits of its job, at the activity's local time in your business timezone; done if the job is completed or the activity was recorded. No arrival or sign-off is claimed. |
 | `attachment.json` | Attachment | Listed on its job; the file itself is kept only if you add it |

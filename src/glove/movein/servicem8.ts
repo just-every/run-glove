@@ -80,7 +80,9 @@ const id = (uuid: string) => 'sm8-' + uuid
  * commit plan identically and an unchanged re-import maps to the same records
  * (the kit then writes nothing again; changed source content is refused).
  */
-export function mapping(bundle: SourceBundle, batch: { timezone: string; balanceAsOf: string; priceLineSourceIds?: boolean }): ImportMapping {
+export function mapping(bundle: SourceBundle, batch: { currency?: string; timezone: string; balanceAsOf: string; priceLineSourceIds?: boolean }): ImportMapping {
+  // Older journals used Australian GST and recorded imported invoice balances in USD.
+  const gstCurrency = batch.currency === 'NZD' ? 'NZD' : 'AUD'
   const by = (kind: Kind) => bundle.records.filter(r => r.kind === kind)
   const companies = new Map(by('company').map(r => [r.sourceId, r.payload as any]))
   const staff = new Map(by('staff').map(r => [r.sourceId, r.payload as any]))
@@ -127,18 +129,18 @@ export function mapping(bundle: SourceBundle, batch: { timezone: string; balance
           priced = rows.length ? lines(rows.map(m => ({ description: str(m.name) || 'Material', quantity: String(Number(m.quantity)), unitPrice: (Math.round(Number(m.price) * 100) / 100).toFixed(2), tax: 'GST' }))).map((line, index) => batch.priceLineSourceIds === false ? line : ({ ...line, sourceId: rows[index].uuid })) : []
           if (o.status === 'Completed' && String(o.invoice_sent) === '1' && o.total_invoice_amount !== undefined) {
             if (!bundle.artifacts.some(a => a.name === 'jobpayment.json')) fail('IMPORT_BALANCE', 'Include the complete jobpayment.json list, even when empty, to review the invoice balance.')
-            const total = cents(str(o.total_invoice_amount), 'source invoice total'), calculated = totals(priced)
+            const total = cents(str(o.total_invoice_amount), 'source invoice total'), calculated = totals(priced, gstCurrency)
             if (cents(calculated.total, 'priced total') !== total) fail('IMPORT_BALANCE', 'The source invoice total does not match its priced lines and tax; reconcile the export before importing.')
             const paid = payments.filter(p => p.job_uuid === o.uuid && String(p.active) !== '0').reduce((n, p) => n + cents(str(p.amount), 'source payment amount'), 0)
             if (!Number.isSafeInteger(paid) || paid > total) fail('IMPORT_BALANCE', 'Source payments exceed the invoice total; reconcile the export before importing.')
             if (!['0', '1'].includes(String(o.payment_received)) || (String(o.payment_received) === '1') !== (paid === total)) fail('IMPORT_BALANCE', 'Source payment history disagrees with payment_received; reconcile the export before importing.')
             const issuedOn = calendarDate(str(o.invoice_date).slice(0, 10)), snapshot = calendarDate(batch.balanceAsOf)
             if (issuedOn > snapshot) fail('IMPORT_BALANCE', 'The invoice is later than the balance snapshot.')
-            importedInvoice = { id: id(o.uuid) + '-invoice', version: 1, importedInvoiceNumber: str(o.generated_job_id), number: `SM8-I-${str(o.generated_job_id) || o.uuid.slice(0, 8)}`, customerId: id(o.company_uuid), jobId: id(o.uuid), status: 'imported', revisions: [{ n: 1, lines: priced, totals: { ...calculated, currency: 'USD' }, notes: str(o.work_done_description), preparedBy: importer, preparedAt: null, approval: null, export: null }], openingBalance: { amount: dollars(total - paid), asOf: snapshot, sourceTotal: dollars(total), notForPosting: true }, dates: { issuedOn, dueOn: snapshot, termsDays: Math.round((Date.parse(snapshot + 'T00:00:00Z') - Date.parse(issuedOn + 'T00:00:00Z')) / 86_400_000), basis: 'ServiceM8 opening balance snapshot; original due date unavailable, no earlier aging inferred' }, source: { ...meta, kind: 'job_invoice' } }
+            importedInvoice = { id: id(o.uuid) + '-invoice', version: 1, importedInvoiceNumber: str(o.generated_job_id), number: `SM8-I-${str(o.generated_job_id) || o.uuid.slice(0, 8)}`, customerId: id(o.company_uuid), jobId: id(o.uuid), status: 'imported', revisions: [{ n: 1, lines: priced, totals: { ...calculated, currency: batch.currency === 'NZD' ? 'NZD' : 'USD' }, notes: str(o.work_done_description), preparedBy: importer, preparedAt: null, approval: null, export: null }], openingBalance: { amount: dollars(total - paid), asOf: snapshot, sourceTotal: dollars(total), notForPosting: true }, dates: { issuedOn, dueOn: snapshot, termsDays: Math.round((Date.parse(snapshot + 'T00:00:00Z') - Date.parse(issuedOn + 'T00:00:00Z')) / 86_400_000), basis: 'ServiceM8 opening balance snapshot; original due date unavailable, no earlier aging inferred' }, source: { ...meta, kind: 'job_invoice' } }
           }
         } catch (error) { if (error instanceof Problem) return { effects: [], rejection: `Job cannot be imported: ${error.message}` }; throw error }
         const number = `SM8-${str(o.generated_job_id) || o.uuid.slice(0, 8)}`, title = (str(o.job_description).split('\n')[0] || 'ServiceM8 job').slice(0, 200)
-        const sums = totals(priced)
+        const sums = { ...totals(priced, gstCurrency), ...(gstCurrency === 'NZD' ? { currency: gstCurrency } : {}) }
         if (isJob(o)) {
           const status = o.status === 'Completed' ? (String(o.invoice_sent) === '1' ? 'invoiced' : 'completed') : 'open'
           effects.push({ targetKind: JOB_TARGET, targetId: id(o.uuid), value: { id: id(o.uuid), version: 1, number, quoteId: null, quoteRevision: null, customerId: id(o.company_uuid), siteId: site, title, description: str(o.job_description), workDone: str(o.work_done_description), purchaseOrder: str(o.purchase_order_number), lines: priced, totals: sums, checklist: [], status, completedAt: blankDate(o.completion_date) ? null : str(o.completion_date), invoicedElsewhere: String(o.invoice_sent) === '1', source: meta } })

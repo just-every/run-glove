@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { formatMoney, type Currency } from '../glove/currency'
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import type { Failure, Outcome } from './api'
 import { Glyph, type GlyphName } from './glyphs'
 
@@ -35,4 +36,8 @@ export function Empty({ title, children, glyph = 'doc' }: { title: string; child
   return <div className="empty"><span className="empty-glyph"><Glyph name={glyph} /></span><strong>{title}</strong>{children && <p>{children}</p>}</div>
 }
 
-export const money = (value: string | undefined) => value === undefined ? '' : `${Number(value) < 0 ? '-' : ''}$${Math.abs(Number(value)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const CurrencyContext = createContext<Currency>('USD')
+export function useMoney(currency?: Currency) {
+  const businessCurrency = useContext(CurrencyContext)
+  return (value: string | undefined, recordCurrency = currency ?? businessCurrency) => formatMoney(value, recordCurrency)
+}

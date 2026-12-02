@@ -1,3 +1,4 @@
+import { defaultTaxCode, dollarSymbol } from '../currency'
 import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
@@ -27,7 +28,7 @@ export function selfApproval(c: Context, preparedBy: { id: string; role: string 
 }
 
 // A price-book line keeps the item's unit cost at the time it was priced (MONEY-003, MONEY-006).
-const priced = (c: Context, value: unknown, name: string) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE') })) : value, name).map(l => { const item = l.serviceId ? c.s.services.find(x => x.id === l.serviceId) : undefined; return item ? { ...l, unitCost: item.unitCost ?? '0.00', customerDescription: item.description ?? '', images: structuredClone(item.images ?? []) } : l })
+const priced = (c: Context, value: unknown, name: string) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) })) : value, name).map(l => { const item = l.serviceId ? c.s.services.find(x => x.id === l.serviceId) : undefined; return item ? { ...l, unitCost: item.unitCost ?? '0.00', customerDescription: item.description ?? '', images: structuredClone(item.images ?? []) } : l })
 
 /**
  * QUOTE-001: a revision holds 1 to 5 options (each its own lines and total) and
@@ -56,7 +57,7 @@ function revision(c: Context, record: Row, p: any, n: number) {
 
 /** A revision's options, for revisions made before options existed too. */
 export const optionsOf = (rev: Record<string, any>): Record<string, any>[] => rev.options ?? [{ id: 'option-1', name: '', lines: rev.lines, totals: rev.totals }]
-const priceLabel = (rev: Record<string, any>) => optionsOf(rev).length > 1 ? optionsOf(rev).map(o => `${o.name} $${o.totals.total}`).join(', ') : `$${rev.totals.total}`
+const priceLabel = (rev: Record<string, any>) => optionsOf(rev).length > 1 ? optionsOf(rev).map(o => `${o.name} ${dollarSymbol(rev.totals.currency)}${o.totals.total}`).join(', ') : `${dollarSymbol(rev.totals.currency)}${rev.totals.total}`
 
 /** A template line follows the price book unless it fixes its price; a custom line always fixes it. */
 function templateLines(c: Context, value: unknown, name: string) {
@@ -66,7 +67,7 @@ function templateLines(c: Context, value: unknown, name: string) {
     if (!item && l?.unitPrice === undefined) fail('INPUT', `${at} is a price-book item or fixes its own price.`, { field: `${at}.unitPrice` }, 400)
     const draft = { serviceId: item?.id ?? null, description: text(l?.description, `${at}.description`, { optional: !!item, max: 500 }), quantity: quantity(thousandths(l?.quantity ?? '1', `${at}.quantity`)) }
     if (l?.unitPrice === undefined) return draft
-    const tax = oneOf(l.tax ?? item?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE'), taxCodes, `${at}.tax`)
+    const tax = oneOf(l.tax ?? item?.tax ?? defaultTaxCode(c.s.business[0]?.currency), taxCodes, `${at}.tax`)
     return { ...draft, unitPrice: dollars(signedCents(l.unitPrice, `${at}.unitPrice`)), tax }
   })
 }
@@ -204,11 +205,11 @@ export const quotes: Handler = async (c, type, p) => {
         // TEAM-003, TEAM-006: the technician the desk names as the seller is credited with this sold revenue.
         const sellerId = p.soldByTechnicianId || quote.fieldQuote?.technicianId
         answer.soldByTechnicianId = sellerId ? find(c.s, 'technicians', sellerId).id : null
-        const usesSignedPricing = rev.totals.taxContext || discount || chosen.some(line => line.discount)
+        const usesSignedPricing = rev.totals.taxContext || rev.totals.currency === 'NZD' || discount || chosen.some(line => line.discount)
         Object.assign(answer, { choice: { optionId: option.id, optionName: option.name, addOnIds, addOnNames: chosenAddOns.map(a => a.name) }, lines: chosen, discount, totals: usesSignedPricing ? priceTax(c.s, quote, chosen, c.now, rev.totals.taxContext, discount) : totals(chosen) })
       }
       const row = bump(c.s, 'quotes', quote, { status: accepted ? 'accepted' : 'declined', acceptance: accepted ? answer : null, declined: accepted ? null : answer })
-      event(c, { jobId: null, subjectKind: 'quote', subjectId: row.id, kind: accepted ? 'quote.accepted' : 'quote.declined', summary: `${row.number} revision ${rev.n} ${accepted ? 'accepted' : 'declined'} by ${answer.customerName}${answer.identity === 'CLAIMED' ? ' (claimed)' : ''} (${answer.method})${accepted && optionsOf(rev).length + (rev.addOns ?? []).length > 1 ? `: ${[(answer.choice as Row).optionName, ...(answer.choice as Row).addOnNames].filter(Boolean).join(' + ')} at $${(answer.totals as Row).total}` : ''}, recorded by ${c.actor.name}`, data: answer })
+      event(c, { jobId: null, subjectKind: 'quote', subjectId: row.id, kind: accepted ? 'quote.accepted' : 'quote.declined', summary: `${row.number} revision ${rev.n} ${accepted ? 'accepted' : 'declined'} by ${answer.customerName}${answer.identity === 'CLAIMED' ? ' (claimed)' : ''} (${answer.method})${accepted && optionsOf(rev).length + (rev.addOns ?? []).length > 1 ? `: ${[(answer.choice as Row).optionName, ...(answer.choice as Row).addOnNames].filter(Boolean).join(' + ')} at ${dollarSymbol(c.s.business[0]?.currency)}${(answer.totals as Row).total}` : ''}, recorded by ${c.actor.name}`, data: answer })
       const enquiry = accepted && quote.enquiryId ? c.s.enquiries.find(e => e.id === quote.enquiryId) : null
       if (enquiry && enquiry.status !== 'won') {
         bump(c.s, 'enquiries', enquiry, { status: 'won', stageAt: c.now, wonAt: c.now, wonQuoteId: quote.id })

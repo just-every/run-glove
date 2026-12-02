@@ -37,7 +37,8 @@ for a filtered data export.
 
 Scheduling uses IANA booking time zones. Check the installation's billing
 currency separately before committing to an adoption. A fresh Glove
-installation offers USD or AUD.
+installation offers USD with US sales tax, AUD with 10% GST, or NZD with 15% GST.
+Choose NZD under **More → Team → Business → Billing currency** when setting up a New Zealand company. Glove keeps that currency on later business edits.
 
 From the seed checkout, run `rer check --profile first-party` and
 `pnpm typecheck` for quick checks. Run `rer verify` for the complete build,

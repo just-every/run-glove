@@ -1,3 +1,4 @@
+import { dollarSymbol } from '../currency'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, business, type Context, type Row } from '../model'
 import { cents, dollars } from '../money'
 import { localParts } from '../time'
@@ -13,7 +14,7 @@ import type { Handler } from './types'
 export const agentActions = ['visit.book', 'visit.change'] as const
 const clock = (v: unknown, name: string) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : fail('INPUT', `${name} is a time (HH:MM).`, { field: name }, 400)
 
-export const grantLabel = (s: Context['s'], g: Row) => `${g.action === 'visit.book' ? 'book' : 'move within its day'} ${g.serviceIds.length ? g.serviceIds.map((id: string) => s.services.find(x => x.id === id)?.name ?? 'a service').join(', ') : 'any service'}${g.maxSubtotal ? ` under $${g.maxSubtotal}` : ''}`
+export const grantLabel = (s: Context['s'], g: Row) => `${g.action === 'visit.book' ? 'book' : 'move within its day'} ${g.serviceIds.length ? g.serviceIds.map((id: string) => s.services.find(x => x.id === id)?.name ?? 'a service').join(', ') : 'any service'}${g.maxSubtotal ? ` under ${dollarSymbol(s.business[0]?.currency)}${g.maxSubtotal}` : ''}`
 
 /** The active grant that lets this agent send this command now, or a refusal saying which limit stops it. */
 export function useGrant(c: Context, type: string, p: any): Row {
@@ -25,7 +26,7 @@ export function useGrant(c: Context, type: string, p: any): Row {
   const visit = type === 'visit.change' ? find(c.s, 'visits', p.visitId) : null
   const job = find(c.s, 'jobs', visit ? visit.jobId : p.jobId)
   if (grant.serviceIds.length && !job.lines.every((l: Row) => grant.serviceIds.includes(l.serviceId))) fail('GRANT_SCOPE', `${job.number} has work outside this grant's services.`, { grantId: grant.id })
-  if (grant.maxSubtotal && cents(job.totals.subtotal, 'subtotal') > cents(grant.maxSubtotal, 'maxSubtotal')) fail('GRANT_SCOPE', `${job.number} is $${job.totals.subtotal} before tax, over this grant's $${grant.maxSubtotal} limit.`, { grantId: grant.id })
+  if (grant.maxSubtotal && cents(job.totals.subtotal, 'subtotal') > cents(grant.maxSubtotal, 'maxSubtotal')) fail('GRANT_SCOPE', `${job.number} is ${dollarSymbol(c.s.business[0]?.currency)}${job.totals.subtotal} before tax, over this grant's ${dollarSymbol(c.s.business[0]?.currency)}${grant.maxSubtotal} limit.`, { grantId: grant.id })
   if (visit && ((p.technicianId ?? visit.technicianId) !== visit.technicianId || (p.date ?? visit.local.date) !== visit.local.date)) fail('GRANT_SCOPE', 'Under this grant an agent moves a visit only within its day, for the same technician.', { grantId: grant.id })
   // AGENT-003, AGENT-010 (ct): the promised arrival window never changes under a grant; slot() keeps the start inside it.
   if (visit && !visit.arrivalWindow) fail('GRANT_SCOPE', 'Under this grant an agent moves a visit only inside a promised arrival window; without one, prepare a proposal for the dispatcher.', { grantId: grant.id })

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { NecTotals } from './subcontract'
 import { today, type Glove, type Rec, type Run } from './api'
 import { Timesheets } from './timesheets'
-import { Empty, Field, money } from './controls'
+import { Empty, Field, useMoney } from './controls'
 
 // Job, revenue, technician, lead, quote, margin and tax reports (REPORT-002, REPORT-004):
 // one report for a period with its one filter, as a table and a CSV download
@@ -18,6 +18,7 @@ function Table({ head, rows, label }: { head: string[]; rows: (string | number)[
 }
 
 function Figures({ r }: { r: Rec }) {
+  const money = useMoney()
   switch (r.kind) {
     case 'revenue': return <Table head={['Month, job type or branch', 'Invoices', 'Revenue before tax']} rows={[...r.byMonth.map((x: Rec) => [x.month, x.invoices, money(x.revenue)]), ...r.byJobType.map((x: Rec) => [x.type, x.invoices, money(x.revenue)]), ...r.byBranch.map((x: Rec) => [x.branch, x.invoices, money(x.revenue)]), ['All', r.total.invoices, money(r.total.revenue)]]} />
     case 'technicians': return <Table head={['Technician', 'Revenue', 'Visits completed', 'Callbacks', 'Callback rate', 'Hours']} rows={r.technicians.map((x: Rec) => [x.technician, money(x.revenue), x.visitsCompleted, x.callbacks, pct(x.callbackRate), x.hours])} />

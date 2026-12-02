@@ -54,9 +54,12 @@ async function bookingOwners(db: D1Database, s: State) {
   }))
 }
 
+const publisher = (service: Row, owners: Map<string, Actor>) =>
+  owners.get(service.onlineBookingBy) ?? (service.onlineBookingBy === 'installer' ? owners.values().next().value : undefined)
+
 const published = (s: State, owners: Map<string, Actor>) => s.services.filter(service =>
   !service.archived && (service.kind ?? 'service') === 'service' &&
-  !service.deposit && owners.has(service.onlineBookingBy))
+  !service.deposit && publisher(service, owners))
 
 function bookingDates(business: Row, now: string) {
   const today = localParts(now, business.timezone).date
@@ -140,7 +143,7 @@ async function catalogue(request: Request, env: Bindings, action: string) {
     if (!business || !service) return unavailableService()
     const { firstDate, lastDate } = bookingDates(business, now)
     if (date < firstDate || date > lastDate) fail('DATE', 'Choose a date within the next two weeks.', null, 400)
-    const actor = owners.get(service.onlineBookingBy)!
+    const actor = publisher(service, owners)!
     const c: Context = { s: structuredClone(before), actor, commandId, now, events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true' }
     // No customer lookup by unverified contact details. The address is staged
     // in memory for the normal service-area and directed-travel checks.

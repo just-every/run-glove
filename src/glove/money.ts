@@ -1,3 +1,4 @@
+import { gstRate } from './currency'
 import { fail, text } from './model'
 
 // Money is integer cents; quantities are integer thousandths. Multiplication
@@ -70,13 +71,13 @@ const lineCents = (q: number, unit: number) => {
   return value
 }
 
-export function totals(rows: Line[]): Totals {
+export function totals(rows: Line[], currency: 'AUD' | 'NZD' = 'AUD'): Totals {
   let subtotal = 0n, taxable = 0n
   for (const line of rows) {
     const amount = BigInt(cents(line.total, 'total'))
     subtotal += amount
     if (line.tax !== 'FREE') taxable += amount
   }
-  const gst = (taxable + 5n) / 10n
+  const gst = (taxable * BigInt(gstRate(currency)!) + 50n) / 100n
   return { subtotal: dollars(subtotal), gst: dollars(gst), total: dollars(subtotal + gst) }
 }

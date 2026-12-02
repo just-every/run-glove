@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 export function PayoutReview({ s, run }: { s: Glove; run: Run }) {
+  const money = useMoney()
   const { error, act } = useAction(), [providerId, setProviderId] = useState(''), [preview, setPreview] = useState<Rec | null>(null)
   const [amount, setAmount] = useState(''), [destination, setDestination] = useState(''), [bps, setBps] = useState(''), [minimum, setMinimum] = useState(''), [source, setSource] = useState('')
   const [ids, setIds] = useState<string[]>([]), [sourceIds, setSourceIds] = useState<string[]>([]), [reference, setReference] = useState('')

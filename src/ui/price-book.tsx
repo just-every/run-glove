@@ -1,6 +1,7 @@
+import { defaultTaxCode, gstRate } from '../glove/currency'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
-import { Badge, Empty, Field, Problem, money, useAction } from './controls'
+import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 import { shrink } from './photos'
 import { QuoteTemplates } from './quote-templates'
@@ -14,6 +15,7 @@ const blank = { code: '', name: '', kind: 'service', category: '', unit: 'each',
 const list = (v: string) => v.split(/[;\n]/).map(x => x.trim()).filter(Boolean)
 
 export function PriceBook({ s, run }: { s: Glove; run: Run }) {
+  const money = useMoney()
   const categories: Rec[] = s.business[0]?.priceCategories ?? []
   const owner = can(s.actor, 'service.save')
   const code = (id: string) => s.services.find(x => x.id === id)?.code ?? id
@@ -63,7 +65,9 @@ function OnlineBookingSettings({ service, run }: { service: Rec; run: Run }) {
 }
 
 function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[] }) {
-  const [form, setForm] = useState(blank)
+  const initial = { ...blank, tax: defaultTaxCode(s.business[0]?.currency) }
+  const rate = gstRate(s.business[0]?.currency)
+  const [form, setForm] = useState(initial)
   const [image, setImage] = useState<{ mediaType: string; base64: string } | null>(null)
   const { error, act } = useAction()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
@@ -77,7 +81,7 @@ function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[
     checklist: form.checklist.split('\n').map(l => l.trim()).filter(Boolean).map(l => ({ label: l.replace(/^\*\s*/, ''), required: l.startsWith('*') })),
     ...(image ? { image } : {}),
   })
-  return <form onSubmit={e => { e.preventDefault(); void act(run('service.save', payload()), () => { setForm(blank); setImage(null) }) }}>
+  return <form onSubmit={e => { e.preventDefault(); void act(run('service.save', payload()), () => { setForm(initial); setImage(null) }) }}>
     <h3>Add to the price book</h3>
     <div className="form-grid">
       <Field label="Code">{p => <input {...p} value={form.code} onChange={set('code')} required />}</Field>
@@ -88,7 +92,7 @@ function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[
       {form.kind !== 'task' && <Field label="Unit cost">{p => <input {...p} inputMode="decimal" value={form.unitCost} onChange={set('unitCost')} />}</Field>}
       <Field label="Pricing">{p => <select {...p} value={form.pricing} onChange={set('pricing')}><option value="fixed">Fixed price</option><option value="markup">Category markup on cost</option></select>}</Field>
       {form.pricing === 'fixed' && <Field label="Price before tax">{p => <input {...p} inputMode="decimal" value={form.unitPrice} onChange={set('unitPrice')} required />}</Field>}
-      <Field label="Tax treatment">{p => <select {...p} value={form.tax} onChange={set('tax')}><option value="TAXABLE">{s.business[0]?.currency === 'AUD' ? 'GST (10%)' : 'Taxable (site jurisdiction)'}</option><option value="FREE">Not taxable</option></select>}</Field>
+      <Field label="Tax treatment">{p => <select {...p} value={form.tax} onChange={set('tax')}><option value={initial.tax}>{rate ? `GST (${rate}%)` : 'Taxable (site jurisdiction)'}</option><option value="FREE">Not taxable</option></select>}</Field>
       <Field label="Required skills (optional)" hint="Comma-separated, such as gas">{p => <input {...p} value={form.requiredSkills} onChange={set('requiredSkills')} />}</Field>
       <Field label="Image (optional)">{p => <input {...p} type="file" accept="image/*" onChange={async e => { const f = e.target.files?.[0]; setImage(f ? await shrink(f) : null) }} />}</Field>
     </div>

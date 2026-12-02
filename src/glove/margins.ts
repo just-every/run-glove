@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { event, fail, newId, put, type Context, type Row } from './model'
 import { cents, dollars } from './money'
 import { costing, margin, revenueOf } from './costing'
@@ -27,7 +28,7 @@ export function watchMargins(c: Context) {
     const projected = Math.max(actual, estimate)
     const projectedMargin = margin(revenue, projected)
     const crossings: { kind: string; setting: string; text: string }[] = []
-    if (settings.costPercent && estimate > 0 && actual * 1000 >= estimate * tenths(settings.costPercent)) crossings.push({ kind: 'cost', setting: settings.costPercent, text: `actual cost $${dollars(actual)} reached ${settings.costPercent}% of the $${dollars(estimate)} estimate` })
+    if (settings.costPercent && estimate > 0 && actual * 1000 >= estimate * tenths(settings.costPercent)) crossings.push({ kind: 'cost', setting: settings.costPercent, text: `actual cost ${dollarSymbol(c.s.business[0]?.currency)}${dollars(actual)} reached ${settings.costPercent}% of the ${dollarSymbol(c.s.business[0]?.currency)}${dollars(estimate)} estimate` })
     if (settings.marginFloor && projectedMargin !== null && tenths(projectedMargin) < tenths(settings.marginFloor)) crossings.push({ kind: 'margin', setting: settings.marginFloor, text: `projected margin ${projectedMargin}% is below the ${settings.marginFloor}% floor` })
     for (const x of crossings) {
       const key = `${job.id}:${x.kind}:${x.setting}`

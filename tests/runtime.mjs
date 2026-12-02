@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { chromium } from '@playwright/test'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
 
@@ -50,7 +51,15 @@ try {
   const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url)))
   const html = await document.text()
   assert.match(html, /<!doctype html/i)
-  assert.ok(html.includes(branding.name))
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH })
+  try {
+    const page = await browser.newPage({ javaScriptEnabled: false, offline: true })
+    await page.setContent(html, { waitUntil: 'domcontentloaded' })
+    const heading = page.getByRole('heading', { name: branding.name, exact: true, level: 1 })
+    assert.ok(await heading.isVisible(), 'the Lobby shows the installation name in its main heading')
+  } finally {
+    await browser.close()
+  }
   console.log('PROBE HTTP-001 document: GET / -> 200 installed homepage HTML')
 
   const boot = await request('/auth/bootstrap', { body: { token: setup, displayName: 'synthetic-glove-1' } })

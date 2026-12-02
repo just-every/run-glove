@@ -1,6 +1,7 @@
+import { formatMoney } from '../glove/currency'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
-import { money, Problem } from './controls'
+import { Problem } from './controls'
 import type { Failure } from './api'
 import { DocumentLines, QuoteOptions } from './customer-hub-documents'
 import type { customerHubProjection } from '../glove/customer-hub'
@@ -42,10 +43,10 @@ export function CustomerHubPreview({ s, run, customer }: { s: Glove; run: Run; c
     {content && <div aria-label={`Preview for ${content.customer.name}`} role="region">
       <h3>{content.customer.name}</h3>
       <PreviewRows title="Quotes" rows={content.quotes}>{q => <><strong>{q.number} · {q.title}</strong><p>{q.status} · Revision {q.revision}</p>
-        {q.status === 'accepted' ? <><h4>Accepted work · {money(q.totals.total)}</h4><DocumentLines lines={q.lines} /></> : <QuoteOptions quote={q} />}
+        {q.status === 'accepted' ? <><h4>Accepted work · {formatMoney(q.totals.total, q.totals.currency)}</h4><DocumentLines currency={q.totals.currency} lines={q.lines} /></> : <QuoteOptions quote={q} />}
       </>}</PreviewRows>
-      <PreviewRows title="Approved invoices" rows={content.invoices}>{i => <><strong>{i.number}</strong><p>Revision {i.revision} · {money(i.totals.total)}</p><DocumentLines lines={i.lines} /></>}</PreviewRows>
-      <PreviewRows title="Confirmed payments" rows={content.receipts}>{r => <><strong>{money(r.amount)} {r.currency}</strong><p>Confirmed {new Date(r.confirmedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}</p></>}</PreviewRows>
+      <PreviewRows title="Approved invoices" rows={content.invoices}>{i => <><strong>{i.number}</strong><p>Revision {i.revision} · {formatMoney(i.totals.total, i.totals.currency)}</p><DocumentLines currency={i.totals.currency} lines={i.lines} /></>}</PreviewRows>
+      <PreviewRows title="Confirmed payments" rows={content.receipts}>{r => <><strong>{formatMoney(r.amount, r.currency)} {r.currency}</strong><p>Confirmed {new Date(r.confirmedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}</p></>}</PreviewRows>
       <PreviewRows title="Visits" rows={content.visits}>{v => <><strong>{v.title}</strong><p>{dateLabel(v.date, 'short')} · {timeRange(v.start, v.end)} · {v.timezone} · {v.status}</p></>}</PreviewRows>
       <PreviewRows title="Completed report summaries" rows={content.reports}>{r => <><strong>{r.title}</strong><p>{r.summary}</p><p className="muted">Summary only. Report files are unavailable in this preview.</p></>}</PreviewRows>
       <PreviewRows title="Equipment" rows={content.equipment}>{e => <><strong>{e.type}</strong><p>{[e.make, e.model].filter(Boolean).join(' · ')}{e.installedOn ? ` · Installed ${dateLabel(e.installedOn, 'short')}` : ''}</p></>}</PreviewRows>

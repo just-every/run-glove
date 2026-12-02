@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { roleSql } from './access'
 import { customerHubHash, hubCustomerAvailable } from './customer-hub-links'
 import { customerHubProjection } from './customer-hub'
@@ -35,7 +36,7 @@ export async function publicCustomerHub(request: Request, url: URL, db: D1Databa
         AND ${roleSql('link.issuer_id')}='owner'
         AND NOT EXISTS(SELECT 1 FROM glove_records WHERE kind='branchAccess' AND id=link.issuer_id AND json_extract(data,'$.limited') IS NOT 0)
     `).bind(eventId, at, eventId, hash, at, s.version).run()
-    if (audited.meta.changes === 1) return Response.json({ business: s.business[0]?.name ?? 'Glove', expiresInMs: Date.parse(link.expiresAt) - Date.parse(at), ...hub }, { headers })
+    if (audited.meta.changes === 1) return Response.json({ business: s.business[0]?.name ?? branding.name, expiresInMs: Date.parse(link.expiresAt) - Date.parse(at), ...hub }, { headers })
     const meta = await db.prepare('SELECT version FROM glove_meta WHERE id=1').first<{ version: number }>()
     if (meta?.version === s.version) return unavailable()
   }

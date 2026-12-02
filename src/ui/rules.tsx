@@ -1,5 +1,7 @@
+import { dollarSymbol } from '../glove/currency'
 import { useState } from 'react'
 import { byId, when, type Glove, type Rec, type Run } from './api'
+import branding from '../branding.json'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
 
@@ -53,11 +55,11 @@ export function Rules({ s, run }: { s: Glove; run: Run }) {
   const [editing, setEditing] = useState<string | null>(null)
   const editable = (r: Rec) => can(s.actor, 'rule.save') && (s.actor.role === 'owner' || r.createdBy.id === s.actor.id)
   return <div className="page rules-page">
-    <section className="titlebar"><div><h1>Rules</h1><p className="subtitle">When this happens in Glove, do that</p></div></section>
+    <section className="titlebar"><div><h1>Rules</h1><p className="subtitle">When this happens in {branding.name}, do that</p></div></section>
     <div className="two-col">
       <div>
         <section className="panel" aria-labelledby="rules-title"><h2 id="rules-title">Your rules</h2>
-          {!s.rules.length ? <Empty title="No rules yet" /> : <ul className="rows">{s.rules.map(r => <li key={r.id} aria-label={r.name}><span><strong>{r.name}</strong> · {triggers.find(([k]) => k === r.trigger)?.[1]}{r.condition.source ? ` from ${r.condition.source}` : ''}{r.condition.over ? ` over $${r.condition.over}` : ''} → {r.action.kind === 'assign' ? `invoice to ${r.action.name}` : r.action.kind === 'notify' ? `notice for ${r.action.to}` : `book ${byId(s.technicians, r.action.technicianId)?.name} ${r.action.afterDays} days later`} · version {r.version} · by {r.createdBy.name} ({r.createdBy.role})</span>
+          {!s.rules.length ? <Empty title="No rules yet" /> : <ul className="rows">{s.rules.map(r => <li key={r.id} aria-label={r.name}><span><strong>{r.name}</strong> · {triggers.find(([k]) => k === r.trigger)?.[1]}{r.condition.source ? ` from ${r.condition.source}` : ''}{r.condition.over ? ` over ${dollarSymbol(s.business[0]?.currency)}${r.condition.over}` : ''} → {r.action.kind === 'assign' ? `invoice to ${r.action.name}` : r.action.kind === 'notify' ? `notice for ${r.action.to}` : `book ${byId(s.technicians, r.action.technicianId)?.name} ${r.action.afterDays} days later`} · version {r.version} · by {r.createdBy.name} ({r.createdBy.role})</span>
             <span><Badge tone={r.enabled ? 'green' : 'grey'}>{r.enabled ? 'On' : 'Off'}</Badge>{editable(r) && <><button onClick={() => setEditing(r.id)}>Edit rule</button><button onClick={() => toggle.act(run('rule.save', { id: r.id, version: r.version, name: r.name, trigger: r.trigger, condition: r.condition, action: r.action, enabled: !r.enabled }))}>{r.enabled ? 'Turn off' : 'Turn on'}</button></>}</span></li>)}</ul>}
           <Problem error={toggle.error} />
         </section>

@@ -222,4 +222,48 @@ test('MONEY-001, MONEY-004, MONEY-005 owner manages branch rates, private exempt
       }
     } finally { await unrouteHarness(page); await closeHarnessContext(context) }
   } finally { await empty.close(); await h.close() }
+  await test.step('NZD setup displays the New Zealand GST rate and NZ dollars on a quote', async () => {
+    const h = await installation()
+    const context = await browser.newContext(), page = await context.newPage()
+    try {
+      if (!process.env.GLOVE_OPEN) throw new Error('Private rer dev owner entry required.')
+      await gotoHarness(page, process.env.GLOVE_OPEN)
+      await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev'))
+      if (new URL(page.url()).pathname === '/setup') {
+        await page.getByRole('checkbox').check()
+        await finishHarnessSetup(page)
+      }
+      await harnessRoute(page, `${origin}/api/glove/**`, async route => {
+        const request = route.request(), url = new URL(request.url())
+        const response = await h.request(url.pathname + url.search, { method: request.method(), ...(request.postData() ? { body: request.postDataJSON() } : {}) })
+        await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+      })
+      await gotoHarness(page, `${origin}/app#team`)
+      const setup = page.getByRole('heading', { name: 'Set up your business', exact: true }).locator('..')
+      await setup.getByLabel('Business name', { exact: true }).fill('Auckland Plumbing')
+      await setup.getByLabel('Billing currency', { exact: true }).selectOption('NZD')
+      await setup.getByLabel('Timezone for bookings', { exact: true }).selectOption('Pacific/Auckland')
+      await expect(setup.getByLabel('Jurisdiction name', { exact: true })).toHaveCount(0)
+      await send(page, setup.getByRole('button', { name: 'Save business', exact: true }))
+      const customer = await h.command('customer.save', { name: 'Queen Street Dental' })
+      const site = await h.command('site.save', { customerId: customer.id, address: '1 Queen Street, Auckland 1010' })
+      await reloadHarness(page)
+      await gotoHarness(page, `${origin}/app#quotes`)
+      await page.getByRole('button', { name: 'New quote', exact: true }).click()
+      const form = page.getByRole('heading', { name: 'New quote', exact: true }).locator('..')
+      await form.getByLabel('Customer', { exact: true }).selectOption(customer.id)
+      await form.getByLabel('Site', { exact: true }).selectOption(site.id)
+      await form.getByLabel('Title', { exact: true }).fill('Repair water main')
+      await form.getByLabel('Description', { exact: true }).fill('Labour and materials')
+      await form.getByLabel('Unit price', { exact: true }).fill('1200.10')
+      await expect(form.getByLabel('Tax', { exact: true }).locator('option:checked')).toHaveText('GST (15%)')
+      await send(page, form.getByRole('button', { name: 'Save draft', exact: true }))
+      await expect(page.getByRole('row', { name: 'GST · 15% on NZ$1,200.10 NZ$180.02', exact: true })).toBeVisible()
+      await expect(page.getByRole('row', { name: 'Total incl. tax NZ$1,380.12', exact: true })).toBeVisible()
+    } finally {
+      await unrouteHarness(page)
+      await closeHarnessContext(context)
+      await h.close()
+    }
+  })
 })

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
-import { Field, Problem, money, useAction } from './controls'
+import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 import { SavedCardPayment } from './saved-card-payment'
 
 const amountCents = (value: string) => Math.round(Number(value) * 100)
 const paid = (s: Glove, id: string) => s.payments.reduce((n, p) => n + (p.effects ?? []).filter((e: Rec) => (e.invoiceId ?? p.invoiceId) === id).reduce((sum: number, e: Rec) => sum + e.amountCents, 0), 0)
 export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }) {
+  const money = useMoney()
   const { error, act } = useAction(), [amount, setAmount] = useState(''), [method, setMethod] = useState('check'), [reference, setReference] = useState('')
   const [refundAmount, setRefundAmount] = useState(''), [refundTip, setRefundTip] = useState('0.00'), [reason, setReason] = useState(''), [selected, setSelected] = useState('')
   const [sourceId, setSourceId] = useState(''), [creditAmount, setCreditAmount] = useState('')
@@ -52,6 +53,7 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
 }
 
 function CheckoutEnrollment({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }) {
+  const money = useMoney()
   const { error, act, setError } = useAction()
   const [planId, setPlanId] = useState(''), [confirmedTerms, setConfirmedTerms] = useState('')
   const [declined, setDeclined] = useState(false)

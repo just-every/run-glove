@@ -8,6 +8,7 @@ import type { Bindings } from '../auth.server'
 import { runtimeBindings } from '../auth.server'
 import { Problem, type Row } from './model'
 import { pullGoogle } from './leads'
+import branding from '../branding.json'
 
 // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018 inherits AGENT-008, AGENT-016's morning email. When the owner turns it on
 // (mail.morning), the scheduled run that first finds the business-local time at
@@ -23,7 +24,7 @@ const titles: [string, string][] = [['overdue', 'Overdue invoices'], ['atRisk', 
 
 function briefText(name: string, brief: ReturnType<typeof morningBrief>) {
   const sections = titles.map(([key, title]) => `${title}\n${(brief.sections as Record<string, any[]>)[key].map(lineOf).join('\n') || 'Nothing here.'}`).join('\n\n')
-  return `${name} morning brief for ${brief.date}, prepared by ${brief.preparedBy}. It is read only; open Glove to act on any item.\n\n${sections}\n\n${brief.notTracked.join('\n')}`
+  return `${name} morning brief for ${brief.date}, prepared by ${brief.preparedBy}. It is read only; open ${branding.name} to act on any item.\n\n${sections}\n\n${brief.notTracked.join('\n')}`
 }
 
 /** The result of one scheduled run: what it did and why, for tests and logs. */

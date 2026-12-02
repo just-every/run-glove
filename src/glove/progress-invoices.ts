@@ -1,3 +1,4 @@
+import { dollarSymbol } from './currency'
 import { cents, dollars } from './money'
 import { fail, text, type Context, type Row } from './model'
 
@@ -24,6 +25,6 @@ export function checkProgress(c: Context, invoice: Row, total: string) {
   const used = others.reduce((n, i) => n + BigInt(cents(i.revisions.at(-1).totals.total, 'stage total')), 0n)
   const remaining = BigInt(cents(invoice.progress.sourceTotal, 'source amount')) - used
   const proposed = BigInt(cents(total, 'stage total'))
-  if (proposed <= 0n || proposed > remaining) fail('PROGRESS_AMOUNT', `The stage must be above zero and at most the remaining contract amount of $${dollars(remaining < 0n ? 0n : remaining)}.`)
-  if ((invoice.progress.final || others.some(i => i.progress?.final)) && proposed !== remaining) fail('PROGRESS_REMAINDER', `The final plan must account for exactly the remaining contract amount of $${dollars(remaining)}. Review the stage lines and tax.`)
+  if (proposed <= 0n || proposed > remaining) fail('PROGRESS_AMOUNT', `The stage must be above zero and at most the remaining contract amount of ${dollarSymbol(c.s.business[0]?.currency)}${dollars(remaining < 0n ? 0n : remaining)}.`)
+  if ((invoice.progress.final || others.some(i => i.progress?.final)) && proposed !== remaining) fail('PROGRESS_REMAINDER', `The final plan must account for exactly the remaining contract amount of ${dollarSymbol(c.s.business[0]?.currency)}${dollars(remaining)}. Review the stage lines and tax.`)
 }

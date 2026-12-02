@@ -1,3 +1,4 @@
+import { dollarSymbol } from '../currency'
 import { allow } from '../access'
 import { fail, text, oneOf, find, expectVersion, bump, event, business } from '../model'
 import { address, queueEmail, requireOutboundMail } from '../mail'
@@ -59,7 +60,7 @@ export const leads: Handler = async (c, type, p, db) => {
       const amount = dollars(cents(p.amount, 'amount'))
       if (cents(amount, 'amount') <= 0) fail('INPUT', 'A lead cost is more than $0.00.', { field: 'amount' }, 400)
       const row = bump(c.s, 'enquiries', request, { leadCost: { amount, by: 'person', person: who(c), at: c.now } })
-      event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'enquiry.cost', summary: `${c.actor.name} set the lead cost to $${amount}${request.leadCost ? ` (was $${request.leadCost.amount})` : ''}`, data: { amount } })
+      event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'enquiry.cost', summary: `${c.actor.name} set the lead cost to ${dollarSymbol(c.s.business[0]?.currency)}${amount}${request.leadCost ? ` (was ${dollarSymbol(c.s.business[0]?.currency)}${request.leadCost.amount})` : ''}`, data: { amount } })
       return row
     }
     case 'enquiry.reply': {

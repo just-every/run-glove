@@ -25,6 +25,9 @@ rer setup
 rer dev
 ```
 
+To open Glove already filled for a company, pass a `company` object (`name`, `timeZone`, `address`, `offers`, `people`, `hours`) in `rer setup --answers FILE --non-interactive` (see `src/first-run.json`).
+On its first start Glove saves those business details, publishes the service catalogue for online booking at `/book`, and adds the technicians and weekly hours without overwriting anything the owner sets.
+
 If you already cloned the checkout, run `rer dev` from its root. If the CLI is
 missing, run `npx -y @runeditrun/rer cli install` and add `$HOME/.local/bin`
 to this shell's PATH. If either pinned runtime download fails while npm is

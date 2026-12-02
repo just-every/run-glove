@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { instant } from './time'
 import { branchZone } from './branches'
 import { bump, event, fail, find, newId, oneOf, text, type Context, type State, type Row } from './model'
@@ -148,7 +149,7 @@ export async function deliverCalendars(db: D1Database) {
       if (remove && !mapping) { outcome = 'obsolete'; continue }
       action = remove ? 'delete' : mapping ? 'update' : 'create'
       const customer = job && rows('customers').find(r => r.id === job.customerId), site = job && rows('sites').find(r => r.id === job.siteId)
-      const title = tech.calendarSync.details ? `Glove visit: ${customer?.name ?? ''}` : 'Glove visit'
+      const title = tech.calendarSync.details ? `${branding.name} visit: ${customer?.name ?? ''}` : `${branding.name} visit`
       const body = secret.provider === 'google' ? { summary: title, location: tech.calendarSync.details ? site?.address ?? '' : '', start: { dateTime: visit?.startAt }, end: { dateTime: visit?.endAt }, extendedProperties: { private: { gloveVisit: w.visit_id } }, ...(mapping ? {} : { id: w.visit_id.replaceAll('-', '') }) } : { subject: title, location: { displayName: tech.calendarSync.details ? site?.address ?? '' : '' }, start: { dateTime: visit?.startAt, timeZone: 'UTC' }, end: { dateTime: visit?.endAt, timeZone: 'UTC' }, ...(mapping ? {} : { transactionId: `glove-${w.connection_id}-${w.visit_id}` }) }
       const result = await jsonRequest(endpoint(secret.provider, secret.calendarId) + (mapping ? '/' + enc(mapping.event_id) : '') + (secret.provider === 'google' ? '?sendUpdates=none' : ''), { method: remove ? 'DELETE' : mapping ? 'PATCH' : 'POST', headers, ...(remove ? {} : { body: JSON.stringify(body) }) })
       if (!remove && !mapping && typeof result.id !== 'string') fail('CALENDAR_SYNC', 'Provider did not confirm the event reference.', null, 502)

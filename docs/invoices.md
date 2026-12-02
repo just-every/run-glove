@@ -10,7 +10,7 @@ You can revise a draft's lines with a reason before it is approved.
 
 A person approves one exact revision. An agent can prepare or revise a draft but never approve it, even if its sign-in is later given another role.
 
-**Export N approved** writes every approved invoice once into a CSV in Xero's sales-invoice import columns, with account 200 and the tax types "GST on Income" and "GST Free Income". Invoice numbers run `INV-0001`, `INV-0002`…, and payment is due after your payment terms (14 days unless you change it). **Download CSV** keeps every export available. Check the file against your own accounting settings before importing it.
+**Export N approved** writes each approved revision once. AUD and NZD exports use Xero sales-invoice columns and account 200. NZD rows carry “15% GST on Income” or “No GST”, and AUD rows carry “GST on Income” or “GST Free Income”. USD exports include the approved sales-tax breakdown. Invoice numbers run `INV-0001`, `INV-0002`…, and payment is due after your payment terms (14 days unless you change it). **Download CSV** keeps every export available. Check the file against your own accounting settings before importing it.
 
 ## Correct an exported invoice
 

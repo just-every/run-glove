@@ -1,3 +1,4 @@
+import { defaultTaxCode } from '../currency'
 import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, Problem, type Context, type Row, type State } from '../model'
 import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
@@ -225,7 +226,7 @@ function serviceCall(c: Context, p: any) {
   const agreementIndex = agreement ? p.agreementVisitIndex ?? agreementVisits(c.s, agreement).find(v => !v.jobId && !v.completed && !v.declined && !('sourceClosed' in v && v.sourceClosed) && (!('siteId' in v) || v.siteId === site.id))!.index : null
   if (agreement && !p.lines) p = { ...p, lines: agreement.importedEntitlements?.[agreementIndex]?.lines ?? [{ description: `${agreement.plan.visitServiceName} (included in ${agreement.plan.name})`, serviceId: agreement.plan.visitServiceId, quantity: '1', unitPrice: '0.00' }] }
   const discount = agreement ? null : p.discount !== undefined ? documentDiscount(p.discount) : memberDiscount(c.s, customer.id, c.now)
-  const priced: Line[] = Array.isArray(p.lines) && p.lines.length ? lines(p.lines.map((l: any) => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? (c.s.business[0]?.currency === 'AUD' ? 'GST' : 'TAXABLE') }))).map(l => { const item = l.serviceId ? c.s.services.find(x => x.id === l.serviceId) : undefined; return item ? { ...l, unitCost: item.unitCost ?? '0.00' } : l }) : []
+  const priced: Line[] = Array.isArray(p.lines) && p.lines.length ? lines(p.lines.map((l: any) => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) }))).map(l => { const item = l.serviceId ? c.s.services.find(x => x.id === l.serviceId) : undefined; return item ? { ...l, unitCost: item.unitCost ?? '0.00' } : l }) : []
   // QUOTE-007, QUOTE-019: a discount line on a service call is held to the owner's limit like any other.
   const totals = priceTax(c.s, { ...site, siteId: site.id }, priced, c.now, undefined, discount)
   checkDiscount(c, priced, totals, isMemberDiscount(c.s, customer.id, c.now, discount) ? givenCents([], totals) : 0)
