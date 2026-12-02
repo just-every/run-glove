@@ -8,8 +8,12 @@ import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
-import { setupStateResponse } from './base/setup-state'
-import { authResponse, runtimeBindings, type Bindings } from './auth.server'
+import { admitted, setupStateResponse } from './base/setup-state'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyFirstRun } from './glove/first-run'
+import { readServiceProfile } from './glove/service-profile'
+import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { gloveAgentResponse } from './glove/agent-door'
 import { gloveResponse } from './glove/api'
@@ -27,7 +31,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = {
   async fetch(request, env, execution) {
     const agent = await gloveAgentResponse(request, env)
     if (agent) return agent
@@ -39,9 +43,15 @@ export default withDemo({
     if (auth) return auth
     // The installed variant: the Lobby at / and the public claim state it reads.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
-    const state = await setupStateResponse(request, runtimeBindings(env))
+    const bindings = runtimeBindings(env)
+    const state = await setupStateResponse(request, bindings)
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+    if (new URL(request.url).pathname === '/' && ['GET', 'HEAD'].includes(request.method)
+      && admitted(request, bindings.AUTH_ORIGIN) && await readServiceProfile(bindings.DB)) {
+      const session = request.headers.has('cookie') && await operatorAuth(bindings).getSession(request)
+      return new Response(null, { status: 303, headers: { location: session ? '/app' : '/request', 'cache-control': 'no-store' } })
+    }
+    const lobby = await lobbyResponse(request, bindings, identity)
     if (lobby) return lobby
     return dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request)))
   },
@@ -49,4 +59,9 @@ export default withDemo({
     morningScheduled(controller, env, execution)
     execution.waitUntil(runBackground(env, new Date(controller.scheduledTime).toISOString()))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, typeof worker>(withFirstRun<Bindings, typeof worker>(worker, {
+  content: (firstRun as { content?: FirstRunContent }).content,
+  apply: applyFirstRun,
+}), { seed: seedDemo })

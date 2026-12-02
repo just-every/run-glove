@@ -48,6 +48,13 @@ export function Team({ s, run, refresh }: { s: Glove; run: Run; refresh: () => P
 function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   const b = s.business[0]
   const [form, setForm] = useState({ currency: b?.currency ?? 'USD', name: b?.name ?? '', abn: b?.abn ?? '', timezone: b?.timezone ?? 'America/Chicago', email: b?.email ?? '', phone: b?.phone ?? '', address: b?.address ?? '', paymentTermsDays: String(b?.paymentTermsDays ?? 14) })
+  const [profile, setProfile] = useState<{ enabled: boolean; about: string; services: string; hours: string; website: string }>({
+    enabled: b?.serviceProfile?.enabled === true,
+    about: b?.serviceProfile?.about ?? '',
+    services: (b?.serviceProfile?.services ?? []).join('\n'),
+    hours: b?.serviceProfile?.hours ?? '',
+    website: b?.serviceProfile?.website ?? '',
+  })
   const [eligibility, setEligibility] = useState<Record<string, string>>({ ...defaultRules, ...(b?.eligibility ?? {}) })
   const [taxSettings, setTaxSettings] = useState(taxSettingsOf(b))
   const [identity, setIdentity] = useState(identityOf(b))
@@ -57,7 +64,9 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   const [watch, setWatch] = useState({ costPercent: b?.marginWatch?.costPercent ?? '', marginFloor: b?.marginWatch?.marginFloor ?? '' })
   const { error, act } = useAction()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
-  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('business.save', { ...form, taxSettings, ...(b ? identityPayload(identity) : {}), eligibility, marginWatch: watch, ...(b ? { discountLimits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '')) } : {}), paymentTermsDays: Number(form.paymentTermsDays), ...(b ? { version: b.version } : {}) })) }}>
+  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('business.save', { ...form, taxSettings,
+    ...(profile.enabled || b?.serviceProfile ? { serviceProfile: { ...profile, services: profile.services.split('\n').map(name => name.trim()).filter(Boolean) } } : {}),
+    ...(b ? identityPayload(identity) : {}), eligibility, marginWatch: watch, ...(b ? { discountLimits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '')) } : {}), paymentTermsDays: Number(form.paymentTermsDays), ...(b ? { version: b.version } : {}) })) }}>
     <h2>{b ? 'Business' : 'Set up your business'}</h2>
     {!b && <p className="muted">Start here: your business name and the timezone your visits are booked in.</p>}
     <div className="form-grid two">
@@ -67,8 +76,18 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
       <Field label="Timezone for bookings">{p => <select {...p} value={form.timezone} onChange={set('timezone')}>{[...new Set([...zones, form.timezone])].map(z => <option key={z}>{z}</option>)}</select>}</Field>
       <Field label="Email">{p => <input {...p} type="email" value={form.email} onChange={set('email')} />}</Field>
       <Field label="Phone">{p => <input {...p} value={form.phone} onChange={set('phone')} />}</Field>
+      <Field label="Business address">{p => <textarea {...p} value={form.address} onChange={set('address')} />}</Field>
       <Field label="Invoice payment terms (days)">{p => <input {...p} type="number" min="0" max="120" value={form.paymentTermsDays} onChange={set('paymentTermsDays')} />}</Field>
     </div>
+    <h3>Customer service page</h3>
+    <label className="check-line"><input type="checkbox" checked={profile.enabled} onChange={e => setProfile({ ...profile, enabled: e.target.checked })} /> Show the business name, email, and phone to customers</label>
+    {profile.enabled && <div className="form-grid">
+      <Field label="Public description">{p => <textarea {...p} value={profile.about} maxLength={500} onChange={e => setProfile({ ...profile, about: e.target.value })} />}</Field>
+      <Field label="Public services" hint="One service per line.">{p => <textarea {...p} value={profile.services} onChange={e => setProfile({ ...profile, services: e.target.value })} />}</Field>
+      <Field label="Public office hours">{p => <textarea {...p} value={profile.hours} maxLength={2500} onChange={e => setProfile({ ...profile, hours: e.target.value })} />}</Field>
+      <Field label="Business website">{p => <input {...p} type="url" value={profile.website} maxLength={300} onChange={e => setProfile({ ...profile, website: e.target.value })} />}</Field>
+      {b?.serviceProfile?.enabled && <a href="/request">View customer page</a>}
+    </div>}
     {b && <IdentityFields b={b} value={identity} onChange={setIdentity} />}
     {b && <><h3>Margin warnings on open jobs</h3><p className="muted">Shown to you and your dispatchers in Glove, once per crossing. Leave blank for none.</p><div className="form-grid two">
       <Field label="Warn when actual cost reaches (% of estimate)">{p => <input {...p} inputMode="decimal" value={watch.costPercent} onChange={e => setWatch({ ...watch, costPercent: e.target.value })} />}</Field>

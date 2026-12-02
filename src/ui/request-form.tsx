@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Field } from './controls'
+import type { PublicServiceProfile } from '../glove/service-profile'
 import './style'
 
 type Widget = { render: (element: HTMLElement, options: Record<string, unknown>) => string; remove: (id: string) => void; reset: (id: string) => void }
@@ -7,9 +8,24 @@ type PublicConfig = { businessName: string; siteKey: string; action: string; pho
 type Photo = { mediaType: string; base64: string; caption: string }
 const widget = () => (window as unknown as { turnstile?: Widget }).turnstile
 
+function ServiceProfile({ profile }: { profile: PublicServiceProfile }) {
+  const phone = profile.phone.replace(/[^+\d]/g, '')
+  return <>
+    {profile.about && <p>{profile.about}</p>}
+    {profile.services.length > 0 && <><h2>Services</h2><ul>{profile.services.map(service => <li key={service}>{service}</li>)}</ul></>}
+    {profile.hours && <><h2>Office hours</h2><p style={{ whiteSpace: 'pre-line' }}>{profile.hours}</p><p className="muted">{profile.timezone}</p></>}
+    {(profile.phone || profile.email || profile.website) && <div className="actions">
+      {profile.phone && (phone ? <a href={`tel:${phone}`}>Call {profile.phone}</a> : <span>{profile.phone}</span>)}
+      {profile.email && <a href={`mailto:${encodeURIComponent(profile.email).replace('%40', '@')}?subject=Service%20request`}>Email the office</a>}
+      {profile.website && <a href={profile.website}>Business website</a>}
+    </div>}
+  </>
+}
+
 /** Anonymous intake only. No account or existing-customer data is loaded. */
-export function RequestForm() {
+export function RequestForm({ profile }: { profile: PublicServiceProfile | null }) {
   const [config, setConfig] = useState<PublicConfig | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [receipt, setReceipt] = useState('')
+  const [contactOnly, setContactOnly] = useState(false)
   const [token, setToken] = useState(''), [consent, setConsent] = useState(false)
   const [photoConsent, setPhotoConsent] = useState(false)
   const [form, setForm] = useState({ name: '', phone: '', email: '', address: '', zip: '', service: '', description: '', preferredTimes: '' })
@@ -18,10 +34,19 @@ export function RequestForm() {
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/glove/public/intake', { credentials: 'omit', cache: 'no-store', signal: controller.signal })
-      .then(async r => { const body: any = await r.json(); if (!r.ok) throw new Error(body.error?.message ?? 'This business is not accepting online requests.'); return body })
-      .then(setConfig).catch(e => { if (!controller.signal.aborted) setError(e.message) })
+      .then(async r => {
+        const body = await r.json() as PublicConfig & { error?: { code: string; message: string } }
+        if (profile && r.status === 404 && body.error?.code === 'INTAKE_DISABLED') {
+          setContactOnly(true)
+        } else if (!r.ok) {
+          throw new Error(body.error?.message ?? 'This business is not accepting online requests.')
+        } else {
+          setConfig(body)
+        }
+      })
+      .catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
-  }, [])
+  }, [profile])
   useEffect(() => {
     if (!config || !host.current || receipt) return
     let live = true
@@ -56,7 +81,8 @@ export function RequestForm() {
     finally { setBusy(false) }
   }
   return <main className="glove-app" style={{ display: 'block', minHeight: '100vh' }}><div className="page" style={{ width: '100%', maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}><section className="panel" aria-label="Request service" style={{ overflowWrap: 'anywhere' }}>
-    <p className="muted">{config?.businessName}</p><h1>{receipt ? 'Request received' : 'Request service'}</h1>
+    <p className="muted">{profile?.name ?? config?.businessName}</p><h1>{receipt ? 'Request received' : 'Request service'}</h1>
+    {profile && !receipt && <ServiceProfile profile={profile} />}
     {error && <p className="problem" role="alert">{error}</p>}
     {receipt ? <div role="status"><p>Your request is with the office. A requested time is not a confirmed booking; the office will contact you.</p><p>Receipt: {receipt}</p>{config?.photoDisclosure && <p>To withdraw model photo permission for later calls, contact the office.</p>}</div> : config ? <form onSubmit={e => { e.preventDefault(); if (token && consent) void submit() }} aria-busy={busy}>
       <p>Tell the office what you need and when you are available. This form requests a visit; it does not book one.</p>
@@ -74,6 +100,8 @@ export function RequestForm() {
       <label className="check-line"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} required /> I am asking {config.businessName} to contact me about this request and share these details and photos with its office.</label>
       <div ref={host} aria-label="Spam protection" />
       <div className="actions"><button className="primary" disabled={busy || !token || !consent}>{busy ? 'Sending request…' : 'Send request'}</button></div>
-    </form> : !error && <p role="status">Loading request form…</p>}
+    </form> : !error && !profile && <p role="status">Loading request form…</p>}
+    {contactOnly && !(profile?.phone || profile?.email || profile?.website) && <p>Online requests are unavailable.</p>}
+    {profile && <p><a href="/signin?returnTo=%2Fapp">Staff sign in</a></p>}
   </section></div></main>
 }

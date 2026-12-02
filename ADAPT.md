@@ -8,6 +8,18 @@ Keep the business's setup answers, logo and fixture data together. The
 [Atlas Robotics example](examples/atlas-robotics/README.md) has a complete set
 of sample choices.
 
+An agent can include a `company` object beside `OWNER_EMAIL` in the setup
+answers. Give the company name, booking time zone, billing currency (USD or
+AUD), public email or phone, website, description, offers and office hours
+when known. On a fresh database, the installer saves the business details and
+opens the customer service page at `/` (served at `/request`). Staff sign in
+to `/app`. Offers with an explicit numeric `price` in the billing currency
+also go into the price book. The owner can change the page and contact details
+under **More → Team → Business**. Office hours describe when customers can
+contact the business. Website form submissions require the owner to enable
+Website requests with Turnstile. Staff invitations and available booking
+capacity are set by the owner.
+
 | Change | Where to make it | What it affects |
 | --- | --- | --- |
 | Installation name and accent | `APP_NAME` and `PRIMARY_COLOR` in a local answers file passed to `rer setup` | The installed Lobby and sign-in frames |

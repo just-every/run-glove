@@ -1,0 +1,8 @@
+{
+  "opens": "the customer service page at / and the staff workspace at /app",
+  "takes": {
+    "about": { "label": "public business description" },
+    "offers": { "label": "services (explicit prices go to the staff price book)" },
+    "hours": { "label": "public office hours" }
+  }
+}

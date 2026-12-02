@@ -26,7 +26,7 @@ export const percent = (n: number) => `${n < 0 ? '-' : ''}${Math.floor(Math.abs(
 export const scale = (amount: number, h: number) => Math.floor((amount * (10000 + h) + 5000) / 10000)
 
 export type Category = { name: string; markupPercent: string }
-export const categoriesOf = (s: State): Category[] => s.business[0]?.priceCategories ?? []
+export const categoriesOf = (s: Pick<State, 'business'>): Category[] => s.business[0]?.priceCategories ?? []
 const categoryKey = (name: string) => name.trim().toLowerCase()
 
 const parts = (v: unknown) => {
@@ -35,7 +35,7 @@ const parts = (v: unknown) => {
 }
 
 /** A task's contents: other price-book items (by ID) at a quantity. */
-function components(s: State, v: unknown, selfId: string | undefined) {
+function components(s: Pick<State, 'services'>, v: unknown, selfId: string | undefined) {
   if (!Array.isArray(v) || !v.length || v.length > 30) return fail('INPUT', 'A flat-rate task holds between 1 and 30 services or materials.', { field: 'components' }, 400)
   return v.map((x, i) => {
     const item = s.services.find(r => r.id === x?.serviceId) ?? fail('INPUT', `components[${i}] names no price-book item.`, { field: 'components' }, 400)
@@ -45,7 +45,7 @@ function components(s: State, v: unknown, selfId: string | undefined) {
 }
 
 /** The price-book fields of service.save beyond code, name, checklist and skills. */
-export function itemFields(s: State, p: any, existing: Row | null) {
+export function itemFields(s: Pick<State, 'business' | 'services'>, p: any, existing: Row | null) {
   const kind = oneOf(p.kind ?? existing?.kind ?? 'service', kinds, 'kind')
   const pricing = oneOf(p.pricing ?? 'fixed', pricings, 'pricing')
   const category = text(p.category, 'category', { optional: true, max: 60 })

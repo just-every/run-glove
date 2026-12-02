@@ -347,6 +347,12 @@ The signed-in owner supplies `billing` to `series.create/change` or calls `serie
 
 ### Website service requests (BOOK-001 partial)
 
+For the customer service page, the owner may pass `serviceProfile:
+{enabled, about, services:[name,...], hours, website}` to `business.save`.
+The page uses the current business name, email, and phone when enabled.
+The business street address stays in the staff workspace and on documents
+that already use it. Omit `serviceProfile` from unrelated saves to keep it.
+
 The unscoped signed-in owner configures `intake.configure {version:business.version,enabled,siteKey,secret?,allowedOrigins:["https://host"]}`. Omit `secret` to retain the installation-private key; disabling removes it. Credentials never enter business state, exports or archives. Reconnect after restore. This grants only the fixed anonymous request receiver; it grants no generic command access.
 
 Link `/request` or embed `<script src="https://your-installation/glove-request.js" data-source="website" defer></script>`. The iframe reads no parent-page contact fields or storage. `GET /api/glove/public/intake` returns only the business name, public site key and challenge action while configured. `POST` takes `{submissionId:UUID,turnstileToken,consent:true,name,phone?,email?,address,zip?,service,description,preferredTimes,source?,photos:[{mediaType,base64,caption?}]}`. It accepts up to two JPEG/PNG/WebP originals under 1.5 MB each, validates Siteverify before persistence, and responds only `{ok:true,receipt}`. Reuse the submission UUID to recover a confirmed receipt without a duplicate. A failed/uncertain challenge admits nothing. Customer matching reveals nothing publicly. Desk file reads remain authenticated and branch-scoped.
