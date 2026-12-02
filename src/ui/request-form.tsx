@@ -24,17 +24,33 @@ function ServiceProfile({ profile }: { profile: PublicServiceProfile }) {
 }
 
 /** Anonymous intake only. No account or existing-customer data is loaded. */
-export function RequestForm({ profile, config, initialError }: {
-  profile: PublicServiceProfile | null
-  config: PublicIntakeConfig | null
-  initialError: string
-}) {
+export function RequestForm({ profile }: { profile: PublicServiceProfile | null }) {
+  const [config, setConfig] = useState<PublicIntakeConfig | null>(null)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [receipt, setReceipt] = useState('')
   const [token, setToken] = useState(''), [consent, setConsent] = useState(false)
   const [photoConsent, setPhotoConsent] = useState(false)
   const [form, setForm] = useState({ name: '', phone: '', email: '', address: '', zip: '', service: '', description: '', preferredTimes: '' })
   const [files, setFiles] = useState<File[]>([]), host = useRef<HTMLDivElement>(null), widgetId = useRef<string | null>(null)
   const submissionId = useRef(crypto.randomUUID())
+  useEffect(() => {
+    const controller = new AbortController()
+    const canContact = profile && (profile.phone || profile.email || profile.website)
+    fetch('/api/glove/public/intake?view=page', { credentials: 'omit', cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) {
+          const refusal = await response.json() as { error?: { message: string } }
+          throw new Error(refusal.error?.message ?? 'Website requests are unavailable.')
+        }
+        const body = await response.json() as PublicIntakeConfig | { available: false; message: string }
+        if ('available' in body) {
+          if (!canContact) setError(body.message)
+        } else {
+          setConfig(body)
+        }
+      })
+      .catch(e => { if (!controller.signal.aborted) setError(e.message) })
+    return () => controller.abort()
+  }, [profile])
   useEffect(() => {
     if (!config || !host.current || receipt) return
     let live = true
@@ -71,7 +87,7 @@ export function RequestForm({ profile, config, initialError }: {
   return <main className="glove-app" style={{ display: 'block', minHeight: '100vh' }}><div className="page" style={{ width: '100%', maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}><HydrationUnit><section className="panel" aria-label="Request service" style={{ overflowWrap: 'anywhere' }}>
     <p className="muted">{profile?.name ?? config?.businessName}</p><h1>{receipt ? 'Request received' : 'Request service'}</h1>
     {profile && !receipt && <ServiceProfile profile={profile} />}
-    {(error || initialError) && <p className="problem" role="alert">{error || initialError}</p>}
+    {error && <p className="problem" role="alert">{error}</p>}
     {receipt ? <div role="status"><p>Your request is with the office. A requested time is not a confirmed booking; the office will contact you.</p><p>Receipt: {receipt}</p>{config?.photoDisclosure && <p>To withdraw model photo permission for later calls, contact the office.</p>}</div> : config ? <form onSubmit={e => { e.preventDefault(); if (token && consent) void submit() }} aria-busy={busy}>
       <p>Tell the office what you need and when you are available. This form requests a visit; it does not book one.</p>
       <Field label="Service wanted">{p => <input {...p} value={form.service} onChange={set('service')} maxLength={200} required />}</Field>
@@ -88,7 +104,7 @@ export function RequestForm({ profile, config, initialError }: {
       <label className="check-line"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} required /> I am asking {config.businessName} to contact me about this request and share these details and photos with its office.</label>
       <div ref={host} aria-label="Spam protection" />
       <div className="actions"><button className="primary" disabled={busy || !token || !consent}>{busy ? 'Sending request…' : 'Send request'}</button></div>
-    </form> : null}
+    </form> : !error && !profile && <p role="status">Loading request form…</p>}
     {profile && <p><a href="/signin?returnTo=%2Fapp">Staff sign in</a></p>}
   </section></HydrationUnit></div></main>
 }

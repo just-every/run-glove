@@ -41,6 +41,12 @@ test('company first run commits priced services and one installer audit, and kee
   assert.equal(events.length, 1)
   assert.equal(events[0].actorName, 'Installer')
   assert.equal(events[0].recordChanges.length, 3)
+  const intake = '/api/glove/public/intake'
+  assert.equal((await h.request(intake, { as: '' })).status, 404)
+  const pageStatus = await h.request(intake + '?view=page', { as: '' })
+  assert.equal(pageStatus.status, 200)
+  assert.deepEqual(await pageStatus.json(), { available: false, message: 'Website requests are unavailable.' })
+  assert.equal((await h.request(intake + '?view=page', { as: '', method: 'POST', body: {} })).status, 404)
   assert.equal(h.outbound.attempts, 0)
 
   await h.command('business.save', { ...company, name: 'Fern Service', email: '', serviceProfile: { ...company.serviceProfile, enabled: false, services: [] } })

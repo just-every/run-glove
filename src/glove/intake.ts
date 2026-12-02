@@ -10,7 +10,7 @@ import { isAddress } from './mail'
 import { bump, event, fail, newId, Problem, put, text, type Actor, type Context } from './model'
 import { commit, load } from './storage'
 
-export const publicIntakePath = '/api/glove/public/intake'
+const path = '/api/glove/public/intake'
 export type PublicIntakeConfig = {
   businessName: string
   siteKey: string
@@ -73,7 +73,8 @@ async function verify(secret: string, token: string, origin: string) {
 /** Dedicated anonymous intake, never the generic command dispatcher. All
  * writes use the configuring owner's current authority and one atomic batch. */
 export async function publicIntake(request: Request, env: Bindings): Promise<Response | null> {
-  if (new URL(request.url).pathname !== publicIntakePath) return null
+  const url = new URL(request.url)
+  if (url.pathname !== path) return null
   let cors: Record<string, string> = {}
   const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { ...privateHeaders, ...cors } })
   try {
@@ -137,6 +138,9 @@ export async function publicIntake(request: Request, env: Bindings): Promise<Res
     }
     return json({ ok: true, receipt })
   } catch (error) {
+    if (request.method === 'GET' && url.searchParams.get('view') === 'page' && error instanceof Problem && error.code === 'INTAKE_DISABLED') {
+      return json({ available: false, message: error.message })
+    }
     if (error instanceof Problem) return json({ ok: false, error: { code: error.code, message: error.message } }, error.status)
     return json({ ok: false, error: { code: 'INTAKE_UNAVAILABLE', message: 'Website requests are unavailable. Please contact the business directly.' } }, 503)
   }
