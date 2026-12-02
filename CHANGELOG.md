@@ -8,6 +8,7 @@
 - Field quotes drafted on the phone with owner pricing and quote templates; next-day dispatch readiness, live van parts readiness and crew booking from dispatch board drops.
 - Move-in from Jobber client CSVs, Service Fusion workbooks and ServiceM8, with previews that report fields that cannot move.
 - Service jobs created from logged inbound calls, payment reminder consent, invoice dispute controls and automatic review email after completed, paid jobs.
+- A sender from a Run Edit Run Business (MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and the private MAIL_API_KEY) now reaches the Worker as it is in the deploy env file; before, MAIL_RELAY_URL was not bound, so sign-in mail failed after a deploy that looked healthy. Other providers are unchanged.
 
 ## 0.1.2 (30 Nov 2026)
 
