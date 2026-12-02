@@ -328,6 +328,17 @@ customer document. No upload or outbound send happens by printing.
 
 `import.stage` accepts `format: "servicem8" | "fieldpulse" | "workiz" | "servicetitan" | "jobber" | "jobber-clients" | "housecallpro"` (omitted: ServiceM8), optional `balanceAsOf: "YYYY-MM-DD"`, and the existing `files` array and `label`. See IMPORT.md for filenames, provider response shapes and required balance and template joins. For ServiceM8, `preview.records` lists source kind, source ID, location, destinations, merge targets, status, rejection, unused reason and missing attachments. An unchanged repeat marks each entry already moved in. The response includes per-kind counts, named rejections and unmapped fields, attachment omissions, original file sizes and hashes and the exact reviewed fingerprint. Existing `import.commit`/`import.undo` commands and owner-only authorization apply unchanged. Source-only invoice histories cannot be approved, revised or exported as new sales.
 
+For Jobber dashboard files, use `format: "jobber-clients"` with `files: [{name,
+text}]` and optional `balanceAsOf`. Include Export Clients and the identified
+report files together. The [Jobber CSV guide](IMPORT.md#jobber-client-csv) lists
+each filename, its columns and where each kind lands. Review `preview.byKind`
+and `preview.records`, including each rejected row, reason, private-source
+field and destination ID. An identical completed preview returns the earlier batch with `replayed: true` and adds no journal or business records.
+Commit or undo can return HTTP 409 `IMPORT_INCOMPLETE` with a durable journal
+checkpoint. Resend the same command ID and payload until success, and surface
+every other error. No customer or staff messages are sent by the move-in.
+
+
 For a ServiceTitan or FieldPulse job with `importedRecurrence.proposal`, `series.create` accepts `importedRule: true` instead of `rule`. Choose a first date matching that exact rule strictly after all exported source events, retain the source `until`, and provide the technician and start/end times. This explicitly activates future work; importing itself creates no generator or new booking. Unsupported recurrence shapes are listed in the move-in preview and retained in originals.
 
 For the Service Fusion Customer List workbook, send `import.stage` with

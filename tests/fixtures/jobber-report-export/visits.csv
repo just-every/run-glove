@@ -1,0 +1,47 @@
+Job #,Date,Visit title,Client name,Client email,Service street,Service city,Service state/province,Service ZIP/postal code,Visit completed,Assigned to,Scheduled duration,Job type
+4101,11/01/2026,Vérification sur place,"Café «Écluse», LLC",client-01@ember-mechanical.example.com,19 Rue Érable,Madison,WI,53703,Yes,"Ana Vázquez, Jae Park",1.5,One-off
+4102,2026-10-17,Call 2,李 明,client-02@ember-mechanical.example.com,102 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4103,2026-10-18,Call 3,Søren Lind,client-03@ember-mechanical.example.com,103 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4104,2026-10-19,Call 4,Nǐa O’Reilly,client-04@ember-mechanical.example.com,104 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4105,2026-10-20,Call 5,Renée Rossi,client-05@ember-mechanical.example.com,105 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4106,2026-10-21,Call 6,Avery Kim,client-06@ember-mechanical.example.com,106 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4107,2026-10-22,Call 7,Cameron Fox,client-07@ember-mechanical.example.com,107 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4108,2026-10-23,Call 8,Mina Baker,client-08@ember-mechanical.example.com,108 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4109,2026-10-24,Call 9,Sam Diaz,client-09@ember-mechanical.example.com,109 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4110,2026-10-25,Call 10,Ravi Vale,client-10@ember-mechanical.example.com,110 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4111,2026-10-26,Call 11,Noor Stein,client-11@ember-mechanical.example.com,111 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4112,2026-10-27,Call 12,Inés Park,client-12@ember-mechanical.example.com,112 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4113,2026-10-28,Call 13,João Rivera,client-13@ember-mechanical.example.com,113 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4114,2026-10-29,Call 14,Émile Grant,client-14@ember-mechanical.example.com,114 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4115,2026-10-30,Call 15,Maya Shaw,client-15@ember-mechanical.example.com,115 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4116,2026-10-31,Call 16,Tariq Soto,client-16@ember-mechanical.example.com,116 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4117,2026-11-01,Call 17,Cal Chen,client-17@ember-mechanical.example.com,117 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4118,2026-11-02,Call 18,Kaya Jones,client-18@ember-mechanical.example.com,118 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4119,2026-11-03,Call 19,Lina Grey,client-19@ember-mechanical.example.com,119 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4120,2026-11-04,Call 20,Kira Lane,client-20@ember-mechanical.example.com,120 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4121,2026-11-05,Call 21,Ira Tran,client-21@ember-mechanical.example.com,121 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4122,2026-11-06,Call 22,Asha Allen,client-22@ember-mechanical.example.com,122 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4123,2026-11-07,Call 23,Ezra Reed,client-23@ember-mechanical.example.com,123 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4124,2026-11-08,Call 24,Sana Wong,client-24@ember-mechanical.example.com,124 Cinder Road,Madison,WI,53703,Yes,Jae Park,1,One-off
+4125,2026-11-09,Call 25,Dara Stone,client-25@ember-mechanical.example.com,125 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4126,2026-11-10,Call 26,Rui Banks,client-26@ember-mechanical.example.com,126 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4127,2026-11-11,Call 27,Isla Green,client-27@ember-mechanical.example.com,127 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4128,2026-11-12,Call 28,Lena King,client-28@ember-mechanical.example.com,128 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4129,2026-11-13,Call 29,Amir North,client-29@ember-mechanical.example.com,129 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4130,2026-11-14,Call 30,Teresa Yu,client-30@ember-mechanical.example.com,130 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4131,2026-11-15,Call 31,Paolo Rice,client-31@ember-mechanical.example.com,131 Cinder Road,Madison,WI,53703,No,Jae Park,1,One-off
+4132,2026-11-16,Call 32,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,Jae Park,1,Recurring
+4133,2026-11-17,Call 33,Imani Bell,client-33@ember-mechanical.example.com,133 Cinder Road,Madison,WI,53703,No,Jae Park,1,Recurring
+4134,2026-11-18,Call 34,Idris Wood,client-34@ember-mechanical.example.com,134 Cinder Road,Madison,WI,53703,No,Jae Park,1,Recurring
+4135,2026-11-19,Call 35,Hana Singh,client-35@ember-mechanical.example.com,135 Cinder Road,Madison,WI,53703,No,Jae Park,1,Recurring
+4136,2026-11-20,Call 36,Tara Dunn,client-36@ember-mechanical.example.com,136 Cinder Road,Madison,WI,53703,No,Jae Park,1,Recurring
+4132,2026-11-27,Second maintenance visit,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,Jae Park,0.5,Recurring
+4132,2026-11-28,Second maintenance visit,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,Jae Park,0.5,Recurring
+4132,2026-11-29,Second maintenance visit,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,Jae Park,0.5,Recurring
+4132,2026-11-30,Second maintenance visit,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,Jae Park,0.5,Recurring
+4132,2026-12-01,Second maintenance visit,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,Jae Park,0.5,Recurring
+4101,11/01/2026,Vérification sur place,"Café «Écluse», LLC",client-01@ember-mechanical.example.com,19 Rue Érable,Madison,WI,53703,Yes,"Ana Vázquez, Jae Park",1.5,One-off
+4132,,Visit to arrange,Milo Lake,client-32@ember-mechanical.example.com,132 Cinder Road,Madison,WI,53703,No,,,Recurring
+4134,2026-12-04,Valve instructions,Idris Wood,client-34@ember-mechanical.example.com,134 Cinder Road,Madison,WI,53703,No,,1,Recurring
+4999,2026-10-20,Removed client visit,,,,,,,No,,1,One-off
+4101,02/30/2026,Bad calendar date,"Café «Écluse», LLC",client-01@ember-mechanical.example.com,19 Rue Érable,Madison,WI,53703,No,,1,One-off

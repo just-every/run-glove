@@ -1,4 +1,5 @@
 import { readD1ImportOriginals, planD1Import, createD1ImportJob, applyD1ImportBatches, undoD1Import, canonicalJson, sha256, type D1TargetAdapter, type D1ImportContext, type D1Sql, type TargetRow, type ImportPlan, type SourceBundle, type ImportMapping } from '../../modules/import-kit/src/d1/index'
+import { RPC_LIMIT } from '../../modules/d1-transport/index.mjs'
 import { authority } from '../access'
 import { load } from '../storage'
 import { recordChanges, type RecordChange } from '../timeline'
@@ -65,7 +66,7 @@ const systems: Record<string, { namespace: string; mappingVersion: string; read(
   FieldPulse: { namespace: 'fieldpulse', mappingVersion: 'fieldpulse-v1-1', read: batch => { const bundle = readFieldPulse(batch.files); return { bundle, mapping: fieldpulseMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   HousecallPro: { namespace: 'housecallpro', mappingVersion: 'housecallpro-v1-1', read: batch => { const bundle = readHousecall(batch.files); return { bundle, mapping: housecallMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
   Jobber: { namespace: 'jobber', mappingVersion: 'jobber-v1-2', read: batch => { const bundle = readJobber(batch.files); return { bundle, mapping: jobberMapping(bundle, { timezone: batch.timezone, balanceAsOf: batch.balanceAsOf }) } } },
-  [JOBBER_CLIENTS_SYSTEM]: { namespace: JOBBER_CLIENTS_NAMESPACE, mappingVersion: JOBBER_CLIENTS_VERSION, read: batch => readJobberClients(batch.files) },
+  [JOBBER_CLIENTS_SYSTEM]: { namespace: JOBBER_CLIENTS_NAMESPACE, mappingVersion: JOBBER_CLIENTS_VERSION, read: batch => readJobberClients(batch.files, batch.jobberCompositeIds === true, batch.balanceAsOf) },
   CSV: { namespace: CSV_NAMESPACE, mappingVersion: CSV_MAPPING_VERSION, read: (batch, s) => readCsv(s ?? fail('IMPORT_STATE', 'A CSV plans against the current Glove records.'), batch) },
   [serviceFusion.system]: { ...serviceFusion, read: batch => readServiceFusion(batch.files) },
 }
@@ -79,6 +80,9 @@ function kitContext(db: D1Database, batch: Row, guard: Guard): D1ImportContext {
     // Keep each request short even when the shared engine can fit more D1 work.
     // Large commits and undos resume through the existing durable journal door.
     maxBatches: 8,
+    // A repeat validates the retained original and provenance of each reused
+    // source. Bound the publication by bytes as well as by entries.
+    ...(batch.system === JOBBER_CLIENTS_SYSTEM && batch.preview?.alreadyMovedIn > 0 ? { maxBatchBytes: RPC_LIMIT } : {}),
     storage: { database: db, targets: importTargets },
     // Restored installations get a new owner operator row; the role survives.
     authorization: { principalId: 'role:owner', predicate: () => ({ sql: guard.sql, params: guard.params }) },
@@ -87,6 +91,13 @@ function kitContext(db: D1Database, batch: Row, guard: Guard): D1ImportContext {
 
 async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
   let read = systemOf(batch).read(batch, s)
+  if (batch.system === JOBBER_CLIENTS_SYSTEM && batch.jobberCompositeIds) {
+    const legacy = (await db.prepare(`SELECT json_extract(data,'$.source.id') AS id FROM glove_records
+      WHERE kind='customers' AND json_extract(data,'$.source.system')=? AND instr(json_extract(data,'$.source.id'),'_') > 0`).bind(JOBBER_CLIENTS_SYSTEM).all<{id: string}>()).results
+    const overlaps = new Set(legacy.flatMap(({ id }) => /^(\d+)_\d+$/.exec(id)?.slice(1) ?? []))
+    const conflict = read.bundle.records.find(r => r.kind === 'client' && overlaps.has(r.sourceId))
+    if (conflict) fail('IMPORT_SOURCE_CONFLICT', `Jobber client ${conflict.sourceId} was imported by an older Glove with property-level client IDs. Review or undo that move-in before carrying this client again.`, conflict.location)
+  }
   if (batch.system === serviceFusion.system) read = await reviewServiceFusion(db, DESTINATION, read)
   if (batch.system === 'ServiceM8') {
     // Main-era journals predate price-line sourceId metadata. Reuse their exact
@@ -150,7 +161,9 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
   const records = p.entries.map(e => {
     const destinations = e.effects.map(x => ({ kind: kindOf(x.targetKind), id: x.targetId }))
     const mergeTargets = e.rejection || destinations.length ? [] : mergedInto.get(e.source.sourceId) ?? []
-    const reasons = e.unmapped.filter(u => !u.field).map(u => u.reason)
+    const reasons = p.namespace === JOBBER_CLIENTS_NAMESPACE && destinations.length
+      ? e.unmapped.map(u => u.field ? `${u.field}: ${u.reason}` : u.reason)
+      : e.unmapped.filter(u => !u.field).map(u => u.reason)
     const missingAttachments: { name: string; reason: string }[] = []
     for (const effect of e.effects) {
       const v = effect.value as any
@@ -237,9 +250,17 @@ export async function stage(db: D1Database, c: Context, p: any) {
   const system = p.format === serviceFusion.namespace ? serviceFusion.system
     : p.format === undefined || p.format === 'servicem8' ? 'ServiceM8' : p.format === 'servicetitan' ? 'ServiceTitan' : p.format === 'workiz' ? 'Workiz' : p.format === 'fieldpulse' ? 'FieldPulse' : p.format === 'housecallpro' ? 'HousecallPro' : p.format === 'jobber' ? 'Jobber' : p.format === 'jobber-clients' ? JOBBER_CLIENTS_SYSTEM : fail('IMPORT_FORMAT', 'Choose a supported move-in source.', null, 400)
   const b = business(c.s)
-  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...([serviceFusion.system, JOBBER_CLIENTS_SYSTEM].includes(system) ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
+  const batch: Row = { id: newId(), version: 1, createdAt: c.now, stagedAt: c.now, system, ...(system === JOBBER_CLIENTS_SYSTEM ? { jobberCompositeIds: true } : {}), ...(system === serviceFusion.system ? {} : { balanceAsOf: calendarDate(p.balanceAsOf ?? localParts(c.now, b.timezone).date) }), label: text(p.label, 'label', { optional: true, max: 200 }) || `${system} move-in`, timezone: b.timezone, files: p.files, status: 'previewed', stagedBy: { id: c.actor.id, name: c.actor.name } }
   const planned = await plan(db, batch, authority(c.actor))
   const { incoming, incomingSites, ...reviewed } = await reviewPlan(db, batch, planned)
+  if (system === JOBBER_CLIENTS_SYSTEM && reviewed.alreadyMovedIn === planned.entries.length) {
+    const prior = c.s.imports.find(i => i.system === system && i.jobId && i.status === 'committed' && i.preview.fingerprint === reviewed.fingerprint)
+    if (prior) {
+      event(c, { jobId: null, subjectKind: 'import', subjectId: prior.id, kind: 'import.replayed', summary: 'Identical Jobber files matched the earlier move-in', data: { fingerprint: reviewed.fingerprint } })
+      const { files: _files, ...visible } = prior
+      return { ...visible, preview: { ...reviewed, possibleDuplicates: [] }, replayed: true }
+    }
+  }
   // CUST-005: incoming customers that share a phone, email or address with a Glove customer, for review before commit.
   const matches = system === JOBBER_CLIENTS_SYSTEM
     ? batchDuplicates(c.s, incoming.map(customer => ({ customer, addresses: incomingSites.get(customer.id) ?? [] })))
@@ -334,6 +355,8 @@ async function writeBatch(db: D1Database, c: Context, row: Row, version: number 
 /** import.commit and import.undo run the kit journal, then the caller commits the batch record. */
 export async function journal(db: D1Database, c: Context, type: 'import.commit' | 'import.undo', p: any) {
   const batch = find(c.s, 'imports', p.batchId)
+  const priorCommit = type === 'import.commit' && batch.jobberCompositeIds && batch.status === 'committed' && p.fingerprint === batch.preview.fingerprint
+  if (priorCommit && [batch.version, batch.version - 1].includes(p.version)) return { batch, jobId: batch.jobId, summary: '', changes: [], replayed: true }
   // Resuming an undo that is part-way repeats a decision already taken.
   if (!(type === 'import.undo' && batch.status === 'undoing')) expectVersion(batch, p.version)
   const guard = authority(c.actor), context = kitContext(db, batch, guard)
@@ -370,11 +393,16 @@ export async function journal(db: D1Database, c: Context, type: 'import.commit' 
 
 export const committedSummary = (batch: Row) => batch.system === 'CSV'
   ? `Customer CSV committed: ${batch.preview.new.length} new customers and ${(batch.preview.effects.sites ?? 0)} sites from ${batch.preview.rows.total} rows (${batch.preview.rows.matched} matched and left as they were, ${batch.preview.rows.rejected} rejected)`
-  : `${batch.system} move-in committed: ${batch.preview.counts.input} source records journaled (${batch.preview.alreadyMovedIn} already moved in earlier and left as they were)${batch.system === serviceFusion.system ? '' : `; every record keeps its ${batch.system} ID`}`
+  : `${batch.system} move-in committed: ${batch.preview.counts.input} source records journaled (${batch.preview.alreadyMovedIn} already moved in earlier and left as they were)${[serviceFusion.system, JOBBER_CLIENTS_SYSTEM].includes(batch.system) ? '' : `; every record keeps its ${batch.system} ID`}`
 
 /** After the journal ran: the batch record and its timeline event, committed normally. */
-export function settle(c: Context, type: 'import.commit' | 'import.undo', outcome: { batch: Row; jobId: string; summary: string; reason?: string; changes: RecordChange[] }) {
+export function settle(c: Context, type: 'import.commit' | 'import.undo', outcome: { batch: Row; jobId: string; summary: string; reason?: string; changes: RecordChange[]; replayed?: boolean }) {
   const batch = find(c.s, 'imports', outcome.batch.id)
+  if (outcome.replayed) {
+    event(c, { jobId: null, subjectKind: 'import', subjectId: batch.id, kind: 'import.replayed', summary: 'Identical Jobber commit reused the earlier result', data: { fingerprint: batch.preview.fingerprint } })
+    const { files: _files, ...visible } = batch
+    return { ...visible, replayed: true }
+  }
   // The column mapping a committed CSV used is remembered for the next file (CUST-003).
   if (type === 'import.commit' && batch.system === 'CSV') bump(c.s, 'business', business(c.s), { csvMapping: batch.mapping })
   const row = bump(c.s, 'imports', batch, type === 'import.commit' ? { status: 'committed', jobId: outcome.jobId, committedAt: c.now, committedBy: { id: c.actor.id, name: c.actor.name } } : { status: 'undone', undoneAt: c.now, undoneBy: { id: c.actor.id, name: c.actor.name }, undoReason: outcome.reason })

@@ -60,7 +60,7 @@ import { activityPage, eventColumns, visibleChanges } from './activity'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { customerPreviewAuthorityMessage, allow, authority, currentActor, fieldRole, grantable, grants, mayRead, type Door } from './access'
-import { Problem, fail, type Actor, type Context } from './model'
+import { Problem, fail, type Actor, type Context, type Row } from './model'
 import { load, saved, commit } from './storage'
 import { visible, visibleJobIds, visibleOutcome, visibleCosts } from './view'
 import { sourceReport } from './pipeline'
@@ -118,6 +118,7 @@ import { duplicatesOf, mergeReview } from './duplicates'
 import { grants as agentGrants, agentActions, useGrant, recordUse } from './commands/grants'
 import { equipmentRecord, warrantyReport, refrigerantReport } from './equipment'
 import { stage, journal, settle, refuseUndoing, moveInFile } from './movein/kit'
+import { JOBBER_CLIENTS_SYSTEM } from './movein/jobber-clients'
 import { customersCsv } from './movein/csv'
 import { tokens, tokenList } from './tokens'
 
@@ -636,7 +637,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     // Keep the original schedule for the notification after that final commit.
     const notificationBefore = before
     const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none' })
-    let c = fresh(), result: unknown
+    let c = fresh(), result: unknown, silentMoveIn = false
     if (actor.role === 'agent' && before.business[0]?.agentsPaused) fail('PAUSED', 'The owner has paused every agent.', null, 403)
     result = await inBranch(c, async () => {
     if (granted) c.grant = useGrant(c, type, payload)
@@ -649,6 +650,8 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     } else if (type === 'import.stage') result = await stage(env.DB, c, payload)
     else for (const family of families) if ((result = await family(c, type, payload, env.DB)) !== undefined) break
     if (result === undefined) fail('COMMAND', 'Unknown command type.', { type }, 400)
+    silentMoveIn = type.startsWith('import.') && (result as Row | null)?.system === JOBBER_CLIENTS_SYSTEM
+    if (silentMoveIn) return result
     if (c.grant) recordUse(c, (result as { id: string }).id)
     // API-005: rules on the events this command raised, each as its creator.
     await runRules(c, env.DB, async (as, t, p) => { for (const family of families) { const r = await family(as, t, p, env.DB); if (r !== undefined) return r } })
@@ -670,6 +673,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
       await current(env.DB, actor, type)
       throw error
     }
+    if (silentMoveIn) return json(visibleOutcome(committed, type, actor))
     committed = { ...committed, result: await xeroAfterCommit(env.DB, c, committed.result) }
     committed = { ...committed, result: await quickbooksAfterCommit(env.DB, c, committed.result) }
     if (c.payoutId) committed = { ...committed, result: await instantAfterCommit(env.DB, c, committed.result) }

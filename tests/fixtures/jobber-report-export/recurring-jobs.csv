@@ -1,0 +1,6 @@
+Job #,Client name,Client email,Job title,Created date,Schedule start date,Closed date,Service street,Service city,Service state/province,Service ZIP/postal code,Visit frequency,Billing type,Automatic invoicing
+4132,Milo Lake,client-32@ember-mechanical.example.com,Quarterly equipment check 32,2026-10-27,2026-10-29,,132 Cinder Road,Madison,WI,53703,Every 3 months on the second Tuesday,Fixed price,Enabled
+4133,Imani Bell,client-33@ember-mechanical.example.com,Quarterly equipment check 33,2026-10-28,2026-10-30,,133 Cinder Road,Madison,WI,53703,Every 3 months on the second Tuesday,Fixed price,Enabled
+4134,Idris Wood,client-34@ember-mechanical.example.com,Quarterly equipment check 34,2026-10-29,2026-10-31,,134 Cinder Road,Madison,WI,53703,Every 3 months on the second Tuesday,Fixed price,Enabled
+4135,Hana Singh,client-35@ember-mechanical.example.com,Quarterly equipment check 35,2026-10-30,2026-11-01,,135 Cinder Road,Madison,WI,53703,Every 3 months on the second Tuesday,Fixed price,Enabled
+4136,Tara Dunn,client-36@ember-mechanical.example.com,Quarterly equipment check 36,2026-10-31,2026-11-02,,136 Cinder Road,Madison,WI,53703,Every 3 months on the second Tuesday,Fixed price,Enabled

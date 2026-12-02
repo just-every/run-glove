@@ -1,0 +1,109 @@
+{
+  "data": {
+    "users": {
+      "nodes": [
+        {
+          "id": "fixture-jobber-user-1",
+          "name": {
+            "first": "Ana",
+            "last": "Vázquez"
+          },
+          "email": {
+            "raw": "tech-1@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0151"
+          },
+          "status": "ACTIVE"
+        },
+        {
+          "id": "fixture-jobber-user-2",
+          "name": {
+            "first": "Jae",
+            "last": "Park"
+          },
+          "email": {
+            "raw": "tech-2@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0152"
+          },
+          "status": "ACTIVE"
+        },
+        {
+          "id": "fixture-jobber-user-3",
+          "name": {
+            "first": "François",
+            "last": "Díaz"
+          },
+          "email": {
+            "raw": "tech-3@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0153"
+          },
+          "status": "ACTIVE"
+        },
+        {
+          "id": "fixture-jobber-user-4",
+          "name": {
+            "first": "Rina",
+            "last": "Chow"
+          },
+          "email": {
+            "raw": "tech-4@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0154"
+          },
+          "status": "ACTIVE"
+        },
+        {
+          "id": "fixture-jobber-user-5",
+          "name": {
+            "first": "Aroha",
+            "last": "Reid"
+          },
+          "email": {
+            "raw": "tech-5@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0155"
+          },
+          "status": "ACTIVE"
+        },
+        {
+          "id": "fixture-jobber-user-6",
+          "name": {
+            "first": "Bjørn",
+            "last": "Kaur"
+          },
+          "email": {
+            "raw": "tech-6@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0156"
+          },
+          "status": "ACTIVE"
+        },
+        {
+          "id": "fixture-jobber-user-7",
+          "name": {
+            "first": "Samira",
+            "last": "Lo"
+          },
+          "email": {
+            "raw": "tech-7@ember-mechanical.example.com"
+          },
+          "phone": {
+            "raw": "608-555-0157"
+          },
+          "status": "INACTIVE"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false
+      }
+    }
+  }
+}

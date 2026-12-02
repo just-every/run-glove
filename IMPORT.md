@@ -107,11 +107,66 @@ invented export shape is claimed by this implementation.
 
 In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **More → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. The API equivalent is `import.stage {format: "jobber-clients", files: [{name, text}]}`, followed by the reviewed commit. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
 
-Glove groups rows with the same `J_ID` and imports names, contact details, billing addresses, properties and archive status. Add up to 200 UTF-8 CSV files totaling 1.4 MB per move-in. If the files or the resulting preview exceed the storage limit, preview and commit smaller groups. When splitting an individual file, keep the headers and split between complete CSV records.
+Jobber exports one row per property. Glove uses the first part of `J_ID` for the
+client and the second for the property. It brings over name, contact channels,
+billing and service addresses, and archive status. Review duplicate rows and
+conflicting identities in the preview. Additional nonempty fields, including
+tags, notes, custom fields and communication preferences, are identified by
+row and retained in the private originals. Import sends no notifications and
+grants no customer access.
 
-The preview names rejected rows and columns kept only in the original files, including any tags, custom fields, notes, account balances and communication preferences. The CSV creates customer and property records. Use **Jobber (saved API responses)** for a move-in that includes job history or invoice balances. Choose one path for a given set of clients, since the two sources use separate identifiers. If an earlier Jobber CSV already moved in the same record with different data, the preview shows its file and row and stops before adding records.
+For a dashboard-only move-in, include the work reports with the original client
+files in the same preview. In Jobber, use **Insights → Reports → Export → All
+Columns** for the date ranges and statuses you want to move. Glove recognizes the
+report headers. The filenames below also identify the reports. Numbered chunks
+such as `visits-2.csv` are accepted. Keep the downloaded columns and records.
 
-The fixture uses Jobber’s [published CSV headers](https://help.getjobber.com/en/articles/import-clients/) with synthetic client data. A real owner export has yet to be reconciled.
+| Filename | Required report columns |
+| --- | --- |
+| `one-off-jobs.csv` | Job #, Client name, Title, Closed date |
+| `recurring-jobs.csv` | Job #, Client name, Job title, Closed date |
+| `quotes.csv` | Quote #, Client name, Title, Status, Total ($) |
+| `visits.csv` | Job #, Date, Visit title, Visit completed |
+| `invoices.csv` | Invoice #, Client name, Job #s, Status, Total ($), Balance ($), Tax amount ($), Issued date, Due date |
+| `requests.csv` | Requested on date, Client name, Request title, Status |
+| `products-services.csv` | Name, Description, Unit Price, Taxable, Category, Active |
+
+Use a single US account export with USD amounts and ISO or US month/day/year
+dates. Job and quote reports also need Service street and enough matching
+property columns to resolve exactly one client and site. Include Client email,
+Service city, Service state/province and Service ZIP/postal code when
+available. Glove refuses ambiguous or unmatched rows and invoice jobs from a
+different client. It keeps closed jobs archived, quotes as read-only history,
+and invoiced balances as dated opening history. Set **Balances as of** to the
+snapshot date. CSV line summaries stay in the originals. They do not supply
+the separate prices, terms or evidence for a complete document.
+
+Visits in the report carry their source date, completion flag, duration and
+assignee names on the job. The report does not provide exact dispatch times,
+time zones or stable visit and staff IDs. Visits therefore reserve no capacity.
+Recurrence and automatic invoicing stay inactive. The Requests report does not
+supply a stable request ID or full body. Each supplied request row is reported
+and retained for review. Use the saved API path for native requests, exact
+dispatch times, document detail, notes or attachments.
+
+If you also have a saved Jobber `users.json` response, add it to the same
+preview for staff profiles. Use the documented User fields `id`, `name`,
+`email { raw }`, `phone { raw }` and `status`. An active staff profile stays active in Team.
+Glove sign-in, roles and Jobber client-hub links require separately authorized
+access. Preview and commit create no invitations, confirmations or outbound
+messages. Jobber's reports list assignee names but do not supply a staff
+roster, emails or membership status.
+
+The original files and preview stay private. Add up to 200 UTF-8 files totaling
+1.4 MB per move-in. For larger sources, stage complete groups with the parent
+client/property/job rows required by each report. If an earlier move-in used
+the whole composite J_ID as a customer ID, Glove refuses overlapping clients
+and names the conflict before writes. Use one Jobber path per set of clients
+because saved API ID and CSV ID namespaces differ.
+
+See the [Jobber export instructions](https://help.getjobber.com/en/articles/export-your-data-from-jobber/).
+The fixture in `tests/fixtures/jobber-report-export` is authored from those
+documented formats. A real owner export has yet to be reconciled.
 
 ## Jobber saved responses and product CSV
 
