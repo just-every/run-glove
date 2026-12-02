@@ -14,6 +14,9 @@ import { identity } from './identity'
 import { gloveAgentResponse } from './glove/agent-door'
 import { gloveResponse } from './glove/api'
 import { scheduled as morningScheduled } from './glove/morning-email'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun } from './glove/first-run'
+import firstRun from './first-run.json'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -27,7 +30,8 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+// The company an installing agent gave rer setup (src/first-run.json) is applied once before serving.
+export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindings, ExportedHandler<Bindings>>({
   async fetch(request, env, execution) {
     const agent = await gloveAgentResponse(request, env)
     if (agent) return agent
@@ -49,4 +53,4 @@ export default withDemo({
     morningScheduled(controller, env, execution)
     execution.waitUntil(runBackground(env, new Date(controller.scheduledTime).toISOString()))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>, { content: Reflect.get(firstRun, 'content'), apply: applyFirstRun }), { seed: seedDemo })

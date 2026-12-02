@@ -180,11 +180,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "e20f8a8a7ef508deea7530177f35efdff046c75a4fbb21fc418c80a87674003d",
+      "sha256": "e26c15b6567e9580c246b91bea26b8b49b431737e08e0910c77e069e172366e5",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "13aeb0e94b49e2564ade7e3b8a521622f98d597e0c8a057dca88176bba76539c",
+      "sha256": "94a29c6a33470820f3329851a4ced667b6e9ccd9514bced1d6e5d66d0b4fe37e",
       "executable": false
     },
     "composition.lock.json": {
@@ -596,7 +596,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5ec95afd4b796165cef8e2c66195c3a5fab8ea5c8a2b51fbd3db24c0f0988286",
+      "sha256": "a4c2d5f57efefc69f7c56348325fcacdc65c69374c33b6a85ff54480b946dec4",
       "executable": false
     },
     "packaging.json": {
@@ -604,7 +604,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "413d25fa58390db6f919c41b96a56108af972c2e0d41e04301c7c69dae5cc80d",
+      "sha256": "4628354454132ac9b3ed3000f929a139a4ecdc9286904f2b5835de24054db673",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -912,7 +912,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8bc3743972429e05474f897829eba65956e5f8b1b455124c9387bbb9f66cd25d",
+      "sha256": "17991e59053a66ff2b938dda5e3c2679e3c6c6aeec249eb432697884ddc589c0",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -920,7 +920,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2eae831529f1394340c31165451342a37d9a8a1a30c2702bc6e7a0890972d197",
+      "sha256": "e2f81978f0718883f72771407ba58aac84e24e89e29433f518c587c840fc0f32",
       "executable": false
     },
     "rer-project.json": {
@@ -1648,7 +1648,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "dff59762d97a8aa9d5dc79ac0247b6ce8fdfd415a91dccbc6c955f04470e211c",
+      "sha256": "33f79762b001fc48e4077cc7bbaa6b4b354d4dee18428b1b25cd8a0b0f8eb281",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -1728,7 +1728,7 @@
       "executable": false
     },
     "src/base/deployment-health.ts": {
-      "sha256": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7",
+      "sha256": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31",
       "executable": false
     },
     "src/base/dispatch.ts": {
@@ -2400,7 +2400,7 @@
       "executable": false
     },
     "src/glove/public-booking.ts": {
-      "sha256": "5e072706c2f3dda8cab37347f2e02f6192c905386f29ab8f4dda6570e8068614",
+      "sha256": "a8e9ac418d9b258eafa4d36676f2475920be3a57d8f47d66f0a2b64ce9f289e8",
       "executable": false
     },
     "src/glove/public-customer-hub.ts": {
@@ -4988,7 +4988,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "809f2a38a39e8d161149f232b4992654094bf7268e854f5f31306414c9ed5dfa",
+      "sha256": "5442f9665a5c542e9ddd9c72a345bfeaa238d3e8ea4041896af80342bc454d36",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -5756,7 +5756,7 @@
       "executable": false
     },
     "tests/api/customer-booking.test.mjs": {
-      "sha256": "1fa7df303d98b677d411194eb9c2d8238b86cc1b3b407c199b93443908eb4d2f",
+      "sha256": "a748f3fd15be652c80a4b88012d9cf37cd52cd5c26db9a5736d6f0139847322f",
       "executable": false
     },
     "tests/api/customer-hub.test.mjs": {
@@ -5864,7 +5864,7 @@
       "executable": false
     },
     "tests/api/local-branding.test.mjs": {
-      "sha256": "6c8f153c7cf91c99ab2c18e82ef57e9e0685aee584d0ddf9b4a96e7375f7c660",
+      "sha256": "df98e0ebd1c919bf1cbf070ae20703e37ea309c9bf245769ba52edd3fac15224",
       "executable": false
     },
     "tests/api/mail-edge.mjs": {
@@ -6092,7 +6092,7 @@
       "executable": false
     },
     "tests/api/worker.ts": {
-      "sha256": "7421cd46b51d137e29666720bd0d23b23acbaf80f24d018b276f690d11c82fb7",
+      "sha256": "639031d084bd52f78b5b96e7814d04e55890b150e73d3c677f24f0dfdf7947e0",
       "executable": false
     },
     "tests/api/xero.test.mjs": {
@@ -6860,7 +6860,7 @@
       "executable": false
     },
     "tests/portable.mjs": {
-      "sha256": "4d7977825a8b7efba27cd11464b8be22e3e36c99f01a50e2aa6984b683e89a45",
+      "sha256": "54c692c7d2bda28117cf6ba25c75e1a42b717c124c71fa763a7c954c24adeb0c",
       "executable": false
     },
     "tests/runtime.mjs": {

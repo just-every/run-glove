@@ -3,6 +3,9 @@ import { runBackground } from '../../src/glove/background'
 import { gloveResponse } from '../../src/glove/api'
 import { authResponse } from '../../src/auth.server'
 import { scheduled as morningScheduled } from '../../src/glove/morning-email'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun } from '../../src/glove/first-run'
+import firstRun from '../../src/first-run.json'
 
 // A test-only clock controls time at the runtime boundary; production code
 // still uses ordinary Date and every assertion uses its real HTTP doors.
@@ -14,7 +17,7 @@ globalThis.Date = new Proxy(SystemDate, {
   get(target, property) { return property === 'now' ? () => testNow ?? SystemDate.now() : Reflect.get(target, property) },
 })
 // The production Glove and auth doors, without the TanStack document layer.
-export default {
+export default withFirstRun({
   async fetch(request: Request, env: any) {
     if (new URL(request.url).pathname === '/__test/qbo-completion') {
       pauseQboCompletion = true
@@ -60,4 +63,4 @@ export default {
     morningScheduled(controller, env, execution)
     execution.waitUntil(runBackground(env, new Date(controller.scheduledTime).toISOString()))
   },
-}
+}, { content: Reflect.get(firstRun, 'content'), apply: applyFirstRun })

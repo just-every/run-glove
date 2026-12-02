@@ -91,4 +91,39 @@ async function boundPublicProviderRequests() {
     assert.deepEqual((await (await other.request(`${path}/catalogue`, { as: '' })).json()).services, [])
     assert.equal((await post(h, 'availability', body, { 'cf-connecting-ip': '192.0.2.4' })).status, 200)
   } finally { await Promise.all([h.close(), other.close()]) }
+  // First-run hook: company details open /book once without overwriting owner edits.
+  const firstRunContent = {
+    name: 'Alder Creek Plumbing', timeZone: 'America/Denver', currency: 'USD',
+    email: 'office@aldercreek.example', phone: '406-555-0142', address: '112 Main St, Bozeman MT 59715',
+    offers: [{ name: 'Drain clearing', minutes: 60, price: 135, description: 'Main or fixture line clearing.' }],
+    people: [{ name: 'Sam Rivera' }],
+    hours: { wed: '08:00-17:00' },
+  }
+  const firstRunPlugin = {
+    name: 'first-run-content',
+    setup(build) {
+      build.onLoad({ filter: /src\/first-run\.json$/ }, () => ({ contents: JSON.stringify({ content: firstRunContent }), loader: 'json' }))
+    },
+  }
+  const seeded = await installation({ at, workerPlugins: [firstRunPlugin] })
+  try {
+    const catalogueRes = await seeded.request(`${path}/catalogue`, { as: '' })
+    assert.equal(catalogueRes.status, 200)
+    const catalogue = await catalogueRes.json()
+    assert.equal(catalogue.business, 'Alder Creek Plumbing')
+    assert.equal(catalogue.timezone, 'America/Denver')
+    assert.deepEqual(catalogue.services.map(s => s.name), ['Drain clearing'])
+    const availRes = await post(seeded, 'availability', { serviceId: catalogue.services[0].id, address: '400 Oak St, Bozeman MT 59715', date })
+    assert.equal(availRes.status, 200, await availRes.clone().text())
+    const { slots } = await availRes.json()
+    assert.ok(slots.length > 0, 'first-run technician hours produce bookable arrival windows')
+    const booked = await post(seeded, 'reserve', { serviceId: catalogue.services[0].id, address: '400 Oak St, Bozeman MT 59715', date, slotId: slots[0].id, name: 'Jordan Lee', email: 'jordan@example.test', submissionId: randomUUID() })
+    assert.equal(booked.status, 201, await booked.clone().text())
+    const marker = await seeded.db.prepare('SELECT COUNT(*) AS n FROM rer_first_run').first()
+    assert.equal(marker.n, 1)
+    const state = await seeded.state()
+    assert.equal(state.business[0].name, 'Alder Creek Plumbing')
+    assert.equal(state.services[0].unitPrice, '135.00')
+    assert.equal(state.technicians[0].name, 'Sam Rivera')
+  } finally { await seeded.close() }
 }

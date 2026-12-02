@@ -9,6 +9,7 @@
 - Move-in from Jobber client CSVs, Service Fusion workbooks and ServiceM8, with previews that report fields that cannot move.
 - Service jobs created from logged inbound calls, payment reminder consent, invoice dispute controls and automatic review email after completed, paid jobs.
 - A sender from a Run Edit Run Business (MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and the private MAIL_API_KEY) now reaches the Worker as it is in the deploy env file; before, MAIL_RELAY_URL was not bound, so sign-in mail failed after a deploy that looked healthy. Other providers are unchanged.
+- First-run hook (`src/first-run.json` and `src/glove/first-run.ts` via `@runeditrun/rer/modules/first-run` on rer 0.2.179): `rer setup --answers` with a `company` object fills business details, publishes the service catalogue for online booking at `/book`, and adds technicians with weekly hours once without overwriting owner edits, excluding `rer_first_run` from archives.
 
 ## 0.1.2 (30 Nov 2026)
 
