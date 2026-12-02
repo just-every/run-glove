@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Field } from './controls'
+import { HydrationUnit } from '../base/hydration/unit'
+import type { PublicIntakeConfig } from '../glove/intake'
 import type { PublicServiceProfile } from '../glove/service-profile'
 import './style'
 
 type Widget = { render: (element: HTMLElement, options: Record<string, unknown>) => string; remove: (id: string) => void; reset: (id: string) => void }
-type PublicConfig = { businessName: string; siteKey: string; action: string; photoDisclosure?: { id: string; providerName: string; providerHost: string; text: string } }
 type Photo = { mediaType: string; base64: string; caption: string }
 const widget = () => (window as unknown as { turnstile?: Widget }).turnstile
 
@@ -23,30 +24,17 @@ function ServiceProfile({ profile }: { profile: PublicServiceProfile }) {
 }
 
 /** Anonymous intake only. No account or existing-customer data is loaded. */
-export function RequestForm({ profile }: { profile: PublicServiceProfile | null }) {
-  const [config, setConfig] = useState<PublicConfig | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [receipt, setReceipt] = useState('')
-  const [contactOnly, setContactOnly] = useState(false)
+export function RequestForm({ profile, config, initialError }: {
+  profile: PublicServiceProfile | null
+  config: PublicIntakeConfig | null
+  initialError: string
+}) {
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [receipt, setReceipt] = useState('')
   const [token, setToken] = useState(''), [consent, setConsent] = useState(false)
   const [photoConsent, setPhotoConsent] = useState(false)
   const [form, setForm] = useState({ name: '', phone: '', email: '', address: '', zip: '', service: '', description: '', preferredTimes: '' })
   const [files, setFiles] = useState<File[]>([]), host = useRef<HTMLDivElement>(null), widgetId = useRef<string | null>(null)
   const submissionId = useRef(crypto.randomUUID())
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/glove/public/intake', { credentials: 'omit', cache: 'no-store', signal: controller.signal })
-      .then(async r => {
-        const body = await r.json() as PublicConfig & { error?: { code: string; message: string } }
-        if (profile && r.status === 404 && body.error?.code === 'INTAKE_DISABLED') {
-          setContactOnly(true)
-        } else if (!r.ok) {
-          throw new Error(body.error?.message ?? 'This business is not accepting online requests.')
-        } else {
-          setConfig(body)
-        }
-      })
-      .catch(e => { if (!controller.signal.aborted) setError(e.message) })
-    return () => controller.abort()
-  }, [profile])
   useEffect(() => {
     if (!config || !host.current || receipt) return
     let live = true
@@ -80,10 +68,10 @@ export function RequestForm({ profile }: { profile: PublicServiceProfile | null 
     } catch (e) { setError(e instanceof Error ? e.message : 'The request was not confirmed. Try sending it again.'); setToken(''); if (widgetId.current) widget()?.reset(widgetId.current) }
     finally { setBusy(false) }
   }
-  return <main className="glove-app" style={{ display: 'block', minHeight: '100vh' }}><div className="page" style={{ width: '100%', maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}><section className="panel" aria-label="Request service" style={{ overflowWrap: 'anywhere' }}>
+  return <main className="glove-app" style={{ display: 'block', minHeight: '100vh' }}><div className="page" style={{ width: '100%', maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}><HydrationUnit><section className="panel" aria-label="Request service" style={{ overflowWrap: 'anywhere' }}>
     <p className="muted">{profile?.name ?? config?.businessName}</p><h1>{receipt ? 'Request received' : 'Request service'}</h1>
     {profile && !receipt && <ServiceProfile profile={profile} />}
-    {error && <p className="problem" role="alert">{error}</p>}
+    {(error || initialError) && <p className="problem" role="alert">{error || initialError}</p>}
     {receipt ? <div role="status"><p>Your request is with the office. A requested time is not a confirmed booking; the office will contact you.</p><p>Receipt: {receipt}</p>{config?.photoDisclosure && <p>To withdraw model photo permission for later calls, contact the office.</p>}</div> : config ? <form onSubmit={e => { e.preventDefault(); if (token && consent) void submit() }} aria-busy={busy}>
       <p>Tell the office what you need and when you are available. This form requests a visit; it does not book one.</p>
       <Field label="Service wanted">{p => <input {...p} value={form.service} onChange={set('service')} maxLength={200} required />}</Field>
@@ -100,8 +88,7 @@ export function RequestForm({ profile }: { profile: PublicServiceProfile | null 
       <label className="check-line"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} required /> I am asking {config.businessName} to contact me about this request and share these details and photos with its office.</label>
       <div ref={host} aria-label="Spam protection" />
       <div className="actions"><button className="primary" disabled={busy || !token || !consent}>{busy ? 'Sending request…' : 'Send request'}</button></div>
-    </form> : !error && !profile && <p role="status">Loading request form…</p>}
-    {contactOnly && !(profile?.phone || profile?.email || profile?.website) && <p>Online requests are unavailable.</p>}
+    </form> : null}
     {profile && <p><a href="/signin?returnTo=%2Fapp">Staff sign in</a></p>}
-  </section></div></main>
+  </section></HydrationUnit></div></main>
 }

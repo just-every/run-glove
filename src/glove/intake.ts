@@ -10,7 +10,13 @@ import { isAddress } from './mail'
 import { bump, event, fail, newId, Problem, put, text, type Actor, type Context } from './model'
 import { commit, load } from './storage'
 
-const path = '/api/glove/public/intake'
+export const publicIntakePath = '/api/glove/public/intake'
+export type PublicIntakeConfig = {
+  businessName: string
+  siteKey: string
+  action: string
+  photoDisclosure?: NonNullable<ReturnType<typeof requestPhotoDisclosure>>
+}
 const action = 'glove-request'
 const maxBody = 4_100_000
 const digits = (v: string) => v.replace(/\D/g, '').slice(-10)
@@ -67,7 +73,7 @@ async function verify(secret: string, token: string, origin: string) {
 /** Dedicated anonymous intake, never the generic command dispatcher. All
  * writes use the configuring owner's current authority and one atomic batch. */
 export async function publicIntake(request: Request, env: Bindings): Promise<Response | null> {
-  if (new URL(request.url).pathname !== path) return null
+  if (new URL(request.url).pathname !== publicIntakePath) return null
   let cors: Record<string, string> = {}
   const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { ...privateHeaders, ...cors } })
   try {
