@@ -6,6 +6,7 @@ import { cents, dollars } from './money'
 import { costing } from './costing'
 import { localParts, wallTime } from './time'
 import { recurringBillingDue } from './recurring-billing'
+import branding from '../branding.json'
 
 // AGENT-008, AGENT-016: the owner's morning brief, prepared by Glove from its own records
 // (no model) for the business's local date at the moment it is read. Read only:
@@ -50,5 +51,5 @@ export function morningBrief(s: State, at: string) {
   }))
   const agreements: Item[] = dueVisits(s, date).map(v => ({ kind: 'agreementDue', id: v.id, text: `${v.customer}: ${v.plan} visit due ${v.due}${v.booked ? ' (booked, awaiting completion)' : ''}`, action: { label: 'Schedule included visit', href: '#dispatch' }, agreementHref: `#customers/${v.customerId}` }))
   const overdue = receivables(s, date).customers.flatMap(c => c.invoices).filter(i => i.daysPastDue > 0).map(i => ({ kind: 'overdue', id: i.id, text: `${i.number} for ${i.customer}: ${dollarSymbol(i.currency)}${i.balance} ${i.currency} overdue since ${i.dueOn}`, action: { label: 'Review overdue invoice', href: i.href } }))
-  return { date, timezone: zone, at, preparedBy: 'Glove, from your records', sections: { atRisk, unbilled, overEstimate, leads, agreements, overdue }, notTracked: [] }
+  return { date, timezone: zone, at, preparedBy: `${branding.name}, from your records`, sections: { atRisk, unbilled, overEstimate, leads, agreements, overdue }, notTracked: [] }
 }

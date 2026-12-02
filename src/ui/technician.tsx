@@ -1,5 +1,6 @@
 import { recordZone } from './branches'
 import { useEffect, useRef, useState } from 'react'
+import branding from '../branding.json'
 import { byId, dateLabel, timeRange, today, type Glove, type Rec } from './api'
 import { Empty, Field } from './controls'
 import { useOutbox, type Queued } from './outbox'
@@ -50,7 +51,7 @@ export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refre
   // FIELD-001: keep the app shell and this technician's photos for a reload with no signal.
   useEffect(() => { if (!keptAt) void keepShell(s.captures.filter(x => x.kind === 'photo' && x.file?.fileId).map(x => `/api/glove/files/${x.file.fileId}`)) }, [s.version, keptAt])
   return <div className="tech-app">
-    <header className="tech-header"><a className="brand" href="#" onClick={e => { e.preventDefault(); setOpen(null) }}><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>Glove</span></a><div className="profile"><span className="avatar" aria-hidden="true">{s.actor.name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()}</span><span>{s.actor.name}</span><button onClick={signOut}>Sign out</button></div></header>
+    <header className="tech-header"><a className="brand" href="#" onClick={e => { e.preventDefault(); setOpen(null) }}><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>{branding.name}</span></a><div className="profile"><span className="avatar" aria-hidden="true">{s.actor.name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()}</span><span>{s.actor.name}</span><button onClick={signOut}>Sign out</button></div></header>
     <main className="tech-main">
       {keptAt && <p className="banner kept" role="status">No signal: showing your day as of {new Date(keptAt).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })}. Everything you record waits on this phone and sends once you reconnect.</p>}
       {(waiting.length > 0 || !box.online) && <aside className="banner" role="status"><span className="bubble"><Glyph name={box.online ? 'refresh' : 'signalOff'} /></span><div>

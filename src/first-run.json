@@ -1,0 +1,17 @@
+{
+  "opens": "the service catalogue and online booking at /book",
+  "takes": {
+    "offers": {
+      "label": "services",
+      "default": [
+        { "name": "Service call and diagnostic", "minutes": 60, "price": 95 },
+        { "name": "Standard repair", "minutes": 90, "price": 175 }
+      ]
+    },
+    "people": { "label": "technicians", "default": [{ "name": "Service technician" }] },
+    "hours": {
+      "label": "weekly hours",
+      "default": { "mon": "08:00-17:00", "tue": "08:00-17:00", "wed": "08:00-17:00", "thu": "08:00-17:00", "fri": "08:00-17:00" }
+    }
+  }
+}

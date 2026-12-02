@@ -1,6 +1,7 @@
 import { dollarSymbol } from '../glove/currency'
 import { useState } from 'react'
 import { byId, when, type Glove, type Rec, type Run } from './api'
+import branding from '../branding.json'
 import { Badge, Empty, Field, Problem, useAction } from './controls'
 import { can } from './roles'
 
@@ -54,7 +55,7 @@ export function Rules({ s, run }: { s: Glove; run: Run }) {
   const [editing, setEditing] = useState<string | null>(null)
   const editable = (r: Rec) => can(s.actor, 'rule.save') && (s.actor.role === 'owner' || r.createdBy.id === s.actor.id)
   return <div className="page rules-page">
-    <section className="titlebar"><div><h1>Rules</h1><p className="subtitle">When this happens in Glove, do that</p></div></section>
+    <section className="titlebar"><div><h1>Rules</h1><p className="subtitle">When this happens in {branding.name}, do that</p></div></section>
     <div className="two-col">
       <div>
         <section className="panel" aria-labelledby="rules-title"><h2 id="rules-title">Your rules</h2>

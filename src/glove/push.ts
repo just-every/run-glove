@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import { providerEvent } from './timeline'
 import type { Bindings } from '../auth.server'
 import { roleSql } from './access'
@@ -106,7 +107,7 @@ export function notices(before: State, after: State, now: string, removed = fals
 }
 
 /** One push per technician per change: its line and job id, or a count when several visits changed. */
-export const message = (list: Notice[]) => list.length === 1 ? { title: 'Glove', body: lines[list[0].kind], jobId: list[0].jobId } : { title: 'Glove', body: `${list.length} changes to your schedule`, jobId: null }
+export const message = (list: Notice[]) => list.length === 1 ? { title: branding.name, body: lines[list[0].kind], jobId: list[0].jobId } : { title: branding.name, body: `${list.length} changes to your schedule`, jobId: null }
 
 /** A subscription is usable while its session is live and its person is still an active Technician. */
 const live = `EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=p.session_id AND o.id=p.operator_id AND o.status='active' AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>?) AND ${roleSql('p.operator_id')}='technician'`
