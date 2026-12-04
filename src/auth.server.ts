@@ -1,3 +1,4 @@
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
@@ -16,6 +17,7 @@ export interface Bindings {
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string
  RER_DEPLOY_FINGERPRINT?: string
+ RER_DEPLOY_VERSION?: string
  RER_VERSION?: { id: string }
  IDENTITY_PROVIDER?: string
  AUTH_ORIGIN: string
@@ -65,6 +67,13 @@ export function operatorAuth(env: Bindings) {
  }
 }
 
+const ownerMailProof = createOwnerMailProofHandler((env: Bindings) => ({
+ db: env.DB,
+ config: authConfig(env),
+ mailSender: operatorMail(env),
+ mailProofDeployment: env,
+}))
+
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' }
 
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
@@ -85,6 +94,8 @@ export async function authResponse(request: Request, original: Bindings): Promis
   const page = await createSignInHandler(operatorAuth(env), { defaultReturnTo: '/setup' })(request)
   if (page) return fontDocumentResponse(page)
  }
+ const proof = await ownerMailProof(request, env)
+ if (proof) return proof
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })

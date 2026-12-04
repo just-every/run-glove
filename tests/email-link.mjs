@@ -25,7 +25,7 @@ const mf = new Miniflare({
     modules: [config.main, ...(await readdir('dist/server/assets')).filter(file => file.endsWith('.js')).map(file => `assets/${file}`)].map(file => ({ type: 'ESModule', path: join('dist/server', file) })),
     compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
     d1Databases: { DB: 'glove-email-link' },
-    bindings: { AUTH_LOCAL: 'false', AUTH_ORIGIN: origin, OWNER_EMAIL: owner, SESSION_SECRET: secret(), SETUP_TOKEN: setupToken, MAIL_PROVIDER: 'resend', MAIL_FROM: 'auth@example.test', MAIL_API_KEY: 'test-only-key' },
+    bindings: { AUTH_LOCAL: 'false', AUTH_ORIGIN: origin, OWNER_EMAIL: owner, SESSION_SECRET: secret(), SETUP_TOKEN: setupToken, RER_DEPLOY_FINGERPRINT: 'email-link-fixture', RER_VERSION: { id: 'email-link-fixture' }, MAIL_PROVIDER: 'resend', MAIL_FROM: 'auth@example.test', MAIL_API_KEY: 'test-only-key' },
     // Test-only outbound capture: the emitted Worker and its mail facade are unchanged.
     outboundService: async request => {
       destinations.push(request.url)
@@ -43,6 +43,12 @@ try {
   for (const file of (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort())
     await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core', file), 'utf8')).map(query => db.prepare(query)))
   assert.equal((await post('/auth/bootstrap', { token: setupToken, displayName: 'Owner' })).status, 303, 'owner claimed')
+  const proof = await mf.dispatchFetch(`${origin}/auth/rer-mail-proof`, { method: 'HEAD' })
+  assert.equal(proof.status, 200)
+  assert.equal(proof.headers.get('rer-mail-proof'), 'rer-mail-proof/1')
+  assert.equal(proof.headers.get('rer-mail-proof-availability'), 'unverifiable', 'Resend cannot attest through the shared proof')
+  assert.equal((await post('/auth/rer-mail-proof', {})).status, 403, 'unsigned proof refused')
+  assert.equal(destinations.length, 0, 'proof discovery and refusal send no mail')
   assert.equal((await post('/auth/magic-link', { email: owner })).status, 202, 'sign-in link mailed')
   assert.equal(mails.length, 1, 'the provider received one message')
   assert.deepEqual(mails[0].to, [owner])
@@ -56,7 +62,7 @@ try {
   assert.equal(session.status, 200)
   assert.equal((await session.json()).operator.email, owner)
   assert.deepEqual(destinations, ['https://api.resend.com/emails'], 'mail is the only outbound request')
-  console.log('Email-link sign-in passed against the emitted Worker: claim, provider mail, confirmation, session')
+  console.log('Email-link sign-in passed against the emitted Worker: owner claim, one ordinary mail at the provider edge, confirmation, native owner session. Unsigned mail proof refused with zero deliveries.')
 } finally {
   await mf.dispose()
   await rm(directory, { recursive: true, force: true })

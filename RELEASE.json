@@ -1,6 +1,6 @@
 {
   "version": "0.1.4",
-  "publicReleaseNotes": "Pins rer 0.2.190 and refreshes the Base MCP door. Company answers name the workspace and publish its first services at /book. The inherited agent instructions and price-book tool guide cover setup, changes, verification and updates. This release also includes the NZD and 15% GST support and adapted legal intake example landed since v0.1.3.",
+  "publicReleaseNotes": "Pins rer 0.2.191 and refreshes the Base MCP door. The Worker mounts the shared owner-mail proof over Glove’s native sender. Company answers name the workspace and publish its first services at /book. The inherited agent instructions and price-book tool guide cover setup, changes, verification and updates. This release also includes the NZD and 15% GST support and adapted legal intake example landed since v0.1.3.",
   "previousVersion": "0.1.3",
   "migrations": [],
   "breaking": false,

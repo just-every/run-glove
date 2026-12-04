@@ -2,7 +2,7 @@
 
 Glove serves the copied Base door at `/mcp`, `/agents`, the named approval pages,
 `/api/rer/agent-policy` and canonical protected-resource metadata. MCP supports
-2026-07-28, 2025-11-25 and 2025-06-18. The checkout pins rer 0.2.190.
+2026-07-28, 2025-11-25 and 2025-06-18. The checkout pins rer 0.2.191.
 The copied Worker runtime provenance is in `base-copies.json`.
 A signed company policy decides whether an admitted
 operation proceeds, waits for review or approval, or refuses. A missing policy

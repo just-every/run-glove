@@ -2,7 +2,7 @@
 
 ## 0.1.4 (4 Dec 2026)
 
-- Pin rer 0.2.190 and refresh the Base MCP door for price-book tools and retained events.
+- Pin rer 0.2.191, refresh the Base MCP door for price-book tools and retained events, and mount the shared owner-mail proof.
 - Set up a named company with its first services at `/book`, technicians and weekly hours from `rer setup --answers`.
 - Follow the inherited agent instructions for setup, adaptation, deployment and updates. The agent guide lists the MCP tools and their scopes.
 - Configure NZD and 15% GST, or use the Juniper Legal example to adapt Glove for reviewed intake and branded documents.
