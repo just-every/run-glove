@@ -2,8 +2,9 @@
 
 Glove serves the copied Base door at `/mcp`, `/agents`, the named approval pages,
 `/api/rer/agent-policy` and canonical protected-resource metadata. MCP supports
-2026-07-28 and 2025-11-25. The checkout pins rer 0.2.134. The copied Worker
-runtime has its own provenance in `base-copies.json`. A signed company policy decides whether an admitted
+2026-07-28, 2025-11-25 and 2025-06-18. The checkout pins rer 0.2.190.
+The copied Worker runtime provenance is in `base-copies.json`.
+A signed company policy decides whether an admitted
 operation proceeds, waits for review or approval, or refuses. A missing policy
 never grants authority. Native sessions retain their Origin and CSRF checks.
 
@@ -114,9 +115,3 @@ with its original intent and key. Shared local Pause leaves that revision intact
 Both controls are resumed in cleanup. Business Pause's signed-envelope phase
 remains Base's proof; the seed journey supplies no Business signer and does not
 claim its resume-and-complete leg.
-
-The released 0.2.87 runtime still installs `events.list` and advertises
-subscriptions without a declared-subset switch. Its core harness does not yet
-exercise named approval execution for a standard-only registry or native
-unknown/inactive/allow-list-excluded sponsor and changed-email negatives.
-These remain explicit Base proof gaps, not claims of completed optional families.

@@ -54,7 +54,7 @@
           "slug": "agents",
           "title": "Agents and company policy",
           "file": "agents.md",
-          "summary": "The service coordinator target, risk classes and company policy, alongside the current command door and its limits."
+          "summary": "Connect to the price-book tools and see how company policy, sponsor authority and Pause apply."
         }
       ]
     },
@@ -107,13 +107,6 @@
           "title": "Carried acceptance audit",
           "file": "contract/DONE-AUDIT.md",
           "summary": "Carried acceptance audit behind the target contract."
-        },
-        {
-          "slug": "contract-rulings",
-          "title": "Contract rulings",
-          "file": "RULINGS.md",
-          "summary": "The recorded ct and owner decisions that govern the target.",
-          "source": "repository"
         }
       ]
     }

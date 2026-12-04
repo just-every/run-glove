@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 (4 Dec 2026)
+
+- Pin rer 0.2.190 and refresh the Base MCP door for price-book tools and retained events.
+- Set up a named company with its first services at `/book`, technicians and weekly hours from `rer setup --answers`.
+- Follow the inherited agent instructions for setup, adaptation, deployment and updates. The agent guide lists the MCP tools and their scopes.
+- Configure NZD and 15% GST, or use the Juniper Legal example to adapt Glove for reviewed intake and branded documents.
+- No new migrations since v0.1.3.
+
 ## 0.1.3 (2 Dec 2026)
 
 - Signed-in screens, browser and home-screen titles, the technician header, staff push notifications, calendar visits and the morning brief show the business name rer setup saves in src/branding.json instead of "Glove"; long names wrap at 390 px.
