@@ -1,13 +1,8 @@
 {
-  "version": "0.1.4",
-  "publicReleaseNotes": "Business can verify the active native owner after setup and revoke an individual access token. Installer grants remain disabled. This update uses rer 0.2.242. Includes company setup, NZD with 15% GST, branded documents and the Juniper Legal CSV intake example.",
-  "previousVersion": "0.1.3",
-  "migrations": [
-    "0064_agent_installer_grants.sql",
-    "0065_agent_access_revocations.sql",
-    "0066_owner_mailboxes.sql",
-    "0067_local_mail_authority.sql"
-  ],
+  "version": "0.1.5",
+  "publicReleaseNotes": "When mail is off, owners can copy a one-time invitation link in Team after Glove saves the selected role.",
+  "previousVersion": "0.1.4",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up at v0.1.3. Preserve settings, branding, first-run content and applied migrations. Merge v0.1.4 and run rer 0.2.242 install and setup to apply migrations 0064 through 0067. Restore at the backup version into an empty installation. Carry forward any later unexpired Business access denials or keep Business access closed until they expire."
+  "agentUpdateInstructions": "Back up at v0.1.4. Preserve settings, branding, first-run content and applied migrations. Merge v0.1.5 and run rer 0.2.242 install and setup. No new migrations are required. Restore at the backup version into an empty installation. Carry forward any later unexpired Business access denials or keep Business access closed until they expire."
 }

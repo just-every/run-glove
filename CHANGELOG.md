@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 (12 Dec 2026)
+
+- When mail is off, owners can copy a one-time invitation link in Team after Glove saves the selected role.
+
 ## 0.1.4 (12 Dec 2026)
 
 - Business can verify the active native owner after setup and revoke an individual access token. Installer grants remain disabled. This update uses rer 0.2.242.

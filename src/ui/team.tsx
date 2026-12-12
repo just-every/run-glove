@@ -147,14 +147,31 @@ function FieldPricing({ t, run }: { t: Rec; run: Run }) {
 function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise<void> }) {
   const { error, setError, act } = useAction()
   const [invite, setInvite] = useState({ displayName: '', email: '', role: 'technician' })
+  const [handoff, setHandoff] = useState<{ email: string; url: string; expiresAt: number } | null>(null)
+  const [copyStatus, setCopyStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
   async function send() {
+    setHandoff(null)
+    setCopyStatus('ready')
     const response = await fetch('/auth/invite', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: invite.email, displayName: invite.displayName, role: 'member' }) })
-    if (response.status !== 202) { const body: any = await response.json().catch(() => ({})); setError({ code: 'INVITE', message: body.message ?? body.error ?? 'The invitation could not be sent.' }); return }
+    const body = await response.json().catch(() => ({})) as { message?: string; error?: string; delivery?: 'none' | 'failed'; inviteUrl?: string; expiresAt?: number }
+    if (response.status !== 202) { setError({ code: 'INVITE', message: body.message ?? body.error ?? 'The invitation could not be sent.' }); return }
     const state: any = await fetch('/api/glove/state', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json())
     const person = state.operators?.find((o: Rec) => o.email === invite.email.toLowerCase() || o.email === invite.email)
-    if (person) await act(run('role.set', { operatorId: person.id, role: invite.role }))
-    else await refresh()
+    if (person) {
+      const assigned = await act(run('role.set', { operatorId: person.id, role: invite.role }))
+      if (assigned.ok && body.delivery === 'failed' && body.inviteUrl && body.expiresAt) {
+        setHandoff({ email: person.email, url: body.inviteUrl, expiresAt: body.expiresAt })
+      }
+    } else await refresh()
     setInvite({ displayName: '', email: '', role: invite.role })
+  }
+  async function copyInvitation(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('manual')
+    }
   }
   return <section className="panel"><h2>People and roles</h2>
     <table className="table"><thead><tr><th>Person</th><th>Role</th><th>Branch access</th></tr></thead><tbody>{s.operators.map(o => <tr key={o.id}><td>{o.name}{o.status === 'invited' && <> <Badge tone="gold">Invited</Badge></>}<br /><span className="muted">{o.email}</span></td><td>{o.nativeRole === 'owner' ? 'Owner' : <select aria-label={`Role for ${o.name}`} value={o.role ?? 'viewer'} onChange={e => act(run('role.set', { operatorId: o.id, role: e.target.value }))}>{roleOptions(s)}</select>}</td><td>{o.nativeRole === 'owner' ? 'All branches' : <select aria-label={`Branch access for ${o.name}`} value={s.branchAccess.find(b => b.id === o.id && b.limited !== false)?.branchId ?? (s.branchAccess.some(b => b.id === o.id && b.limited !== false) ? 'main' : '')} onChange={e => act(run('branch.limit', { operatorId: o.id, branchId: e.target.value || null }))}><option value="">All branches</option><option value="main">Main business</option>{s.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}</td></tr>)}</tbody></table>
@@ -168,6 +185,12 @@ function Roles({ s, run, refresh }: { s: Glove; run: Run; refresh: () => Promise
       <p className="muted">In local development, open the sign-in page in a browser that has used the private local entry link and choose the invited person. Local mail is suppressed. On a mail-enabled installation, the invitee receives a sign-in link by email.</p>
       <div className="actions"><button className="primary" type="submit">Send invitation</button></div>
     </form>
+    {handoff && <div>
+      <p role="status">No email was sent. Share the one-time invitation link directly with <strong>{handoff.email}</strong>. It expires at {new Date(handoff.expiresAt).toLocaleString()}.</p>
+      <div className="actions"><button type="button" onClick={() => void copyInvitation(handoff.url)}>Copy invitation link</button></div>
+      {copyStatus === 'copied' && <p role="status">Invitation link copied.</p>}
+      {copyStatus === 'manual' && <Field label="Invitation link" hint="Select and copy the link.">{p => <input {...p} value={handoff.url} readOnly onFocus={e => e.currentTarget.select()} />}</Field>}
+    </div>}
     <Problem error={error} />
   </section>
 }
