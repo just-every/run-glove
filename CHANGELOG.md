@@ -2,7 +2,7 @@
 
 ## 0.1.4 (12 Dec 2026)
 
-- Business can verify the active native owner after setup and revoke an individual access token. Installer grants remain disabled. This update uses rer 0.2.241.
+- Business can verify the active native owner after setup and revoke an individual access token. Installer grants remain disabled. This update uses rer 0.2.242.
 - Set up a named company with its first services at `/book`, technicians and weekly hours from `rer setup --answers`.
 - Follow the inherited agent instructions for setup, adaptation, deployment and updates. The agent guide lists the MCP tools and their scopes.
 - Configure NZD and 15% GST, or use the Juniper Legal example to adapt Glove for reviewed intake and branded documents.
