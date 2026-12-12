@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.1.4 (4 Dec 2026)
+## 0.1.4 (12 Dec 2026)
 
-- Pin rer 0.2.190 and refresh the Base MCP door for price-book tools and retained events.
+- Business can verify the active native owner after setup and revoke an individual access token. Installer grants remain disabled. This update uses rer 0.2.241.
 - Set up a named company with its first services at `/book`, technicians and weekly hours from `rer setup --answers`.
 - Follow the inherited agent instructions for setup, adaptation, deployment and updates. The agent guide lists the MCP tools and their scopes.
 - Configure NZD and 15% GST, or use the Juniper Legal example to adapt Glove for reviewed intake and branded documents.
-- No new migrations since v0.1.3.
+- Migrations 0064–0067 add installer grant storage, Business access denials, owner mailbox proof and local mail authority.
+- Restore at the backup version into an empty installation. Carry forward any later unexpired Business access denials or keep Business access closed until they expire.
 
 ## 0.1.3 (2 Dec 2026)
 
