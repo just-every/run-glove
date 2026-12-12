@@ -663,10 +663,9 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
       const service = createServer((req, res) => { const chunks: Buffer[] = []; req.on('data', c => chunks.push(c)); req.on('end', () => { pushed.push({ authorization: String(req.headers.authorization), encoding: String(req.headers['content-encoding']), body: Buffer.concat(chunks) }); res.writeHead(201).end() }) })
       await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve))
       // The headless shell refuses notifications, so this phone is Playwright's own Chromium in its new headless mode.
-      // Keep Linux headless notifications in Chromium's own notification center,
+      // Keep headless notifications in Chromium's own notification center,
       // where enumeration does not depend on a desktop notification daemon.
-      const notificationArgs = process.platform === 'linux' ? ['--disable-features=NativeNotifications'] : []
-      const pushBrowser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : { channel: 'chromium' }), headless: true, args: ['--use-mock-keychain', '--password-store=basic', '--no-sandbox', ...notificationArgs] })
+      const pushBrowser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : { channel: 'chromium' }), headless: true, args: ['--use-mock-keychain', '--password-store=basic', '--no-sandbox', '--disable-features=NativeNotifications'] })
       try {
         const { context: pushContext, phone: pushPhone } = await signInPersona(pushBrowser, persona, width, key)
         const device = await phoneKeys(), endpoint = `http://127.0.0.1:${(service.address() as any).port}/push/${tag}`

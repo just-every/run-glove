@@ -6356,7 +6356,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "554a4b7f51c66aaf154fb13ed11a870c39f735b311c2f36b46a4f65010038ceb",
+      "sha256": "b3994692c095e30cf4bb723ae79efb590f8602b71c664d998f86b9f3dce115cb",
       "executable": false
     },
     "tests/browser/juniper-legal.spec.ts": {
