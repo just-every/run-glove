@@ -778,6 +778,15 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
           await shot(pushPhone, width, 'technician-push')
         })
 
+        const { plusJob, plusPhone, booked: secondVisit } = await test.step('Book another visit for the closed app and international phone checks', async () => {
+          const plusPhone = `+1 (917) 555-${String((Number(phone4) + 1111) % 9000 + 1000)}`, plusSite = `9 Lighthouse Rd, Balmain NSW 2041 (${tag})`
+          const plusCustomer = await command('customer.save', { name: `Lakeview Plumbing ${tag}`, phone: plusPhone })
+          const plusAt = await command('site.save', { customerId: plusCustomer.id, address: plusSite })
+          const plusJob = await accepted(plusCustomer.id, plusAt.id, 'Plus one visit')
+          const booked = await dispatch('visit.book', { jobId: plusJob.id, technicianId: techId, date: tomorrow, start: '09:00', end: '10:00' })
+          return { plusJob, plusPhone, booked }
+        })
+
         await test.step('FIELD-004 point 4: tapping the shown notification (notificationclick for the real notification inside its service worker) lands the open signed-in app on that job\'s visit', async () => {
           // The open app is on the visit list; a fresh delivery replaces the notification the job's tag holds, then it is tapped.
           await gotoHarness(pushPhone, `${origin}/app`)
@@ -800,9 +809,14 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
           await expect(pushPhone).toHaveURL(`${origin}/app?job=${pushJob.id}`)
           await expect(pushPhone.getByRole('heading', { name: `${pushJob.number} · Push visit` })).toBeVisible()
           await expect.poll(shown).toEqual([])
-          // A closed app: the worker can only openWindow from a person's tap, which Chromium cannot give; the outcome is recorded, not assumed.
-          await worker.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: await decrypt(pushed[1].body, device) })
-          await expect.poll(shown).toEqual([['Glove', 'Visit moved', pushJob.id]])
+          // Closing the first notification and immediately replaying its tag races Chromium's
+          // dismissal. Move a different booked visit so the closed-app tap has its own notification.
+          const beforeMove = pushed.length
+          await dispatch('visit.change', { visitId: secondVisit.id, version: secondVisit.version, start: '09:30', end: '10:30', reason: 'Later arrival' })
+          expect(pushed).toHaveLength(beforeMove + 1)
+          await worker.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: await decrypt(pushed[beforeMove].body, device) })
+          await expect.poll(shown).toEqual([['Glove', 'Visit moved', plusJob.id]])
+          // Chromium cannot supply a person's tap to openWindow. Record its outcome.
           const closedApp = await pushContext.newPage()
           await pushPhone.close()
           const opened = pushContext.waitForEvent('page', { timeout: 4000 }).then(p => p.url(), () => 'no window opened')
@@ -814,11 +828,6 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
         })
 
         await test.step('FIELD-004 point 5: Call customer carries the stored phone\'s digits with its leading + and Navigate to site opens Google Maps directions to the exact site address', async () => {
-          const plusPhone = `+1 (917) 555-${String((Number(phone4) + 1111) % 9000 + 1000)}`, plusSite = `9 Lighthouse Rd, Balmain NSW 2041 (${tag})`
-          const plusCustomer = await command('customer.save', { name: `Lakeview Plumbing ${tag}`, phone: plusPhone })
-          const plusAt = await command('site.save', { customerId: plusCustomer.id, address: plusSite })
-          const plusJob = await accepted(plusCustomer.id, plusAt.id, 'Plus one visit')
-          await dispatch('visit.book', { jobId: plusJob.id, technicianId: techId, date: tomorrow, start: '09:00', end: '10:00' })
           const visitPage = await pushContext.newPage()
           await gotoHarness(visitPage, `${origin}/app?job=${pushJob.id}`)
           await expect(visitPage.getByRole('link', { name: 'Call customer' })).toHaveAttribute('href', `tel:212555${phone4}`)
