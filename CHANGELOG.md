@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 (14 Dec 2026)
+
+- Receivables aging explains which payments and adjustments count through the selected date and which time zone applies.
+
 ## 0.1.5 (12 Dec 2026)
 
 - When mail is off, owners can copy a one-time invitation link in Team after Glove saves the selected role.

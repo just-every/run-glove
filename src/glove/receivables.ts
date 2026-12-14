@@ -52,7 +52,10 @@ export function receivables(s: State, asOf: string) {
   })
   const totals = [...new Set(invoices.map(i => i.currency))].sort().map(currency => ({ currency, ...rollup(invoices.filter(i => i.currency === currency)) }))
   const reminderBasis = s.business[0]?.messageAutomation?.enabled ? ' Automatic email reminder state is shown per invoice.' : ' No reminders scheduled.'
-  return { asOf, basis: s.payments.length ? 'Stripe test mode. Balances subtract confirmed payments; pending and returned payments do not reduce balances. Cash and check records, credit allocations and confirmed original-method refunds are included. Imported balances are not new sales. ' + reminderBasis : 'No payments recorded yet. Balances are the latest approved invoice totals and imported opening balances. Imported balances are not new sales. ' + reminderBasis, customers, totals }
+  const balanceBasis = s.payments.length
+    ? `Payments and adjustments count if they take effect by the end of ${asOf}. The cutoff uses the payment’s branch time zone, or the business time zone if there’s no branch. Stripe test mode. Balances subtract confirmed payments; pending and returned payments do not reduce balances. Cash and check records, credit allocations and confirmed original-method refunds are included.`
+    : 'No payments recorded yet. Balances are the latest approved invoice totals and imported opening balances.'
+  return { asOf, basis: balanceBasis + ' Imported balances are not new sales.' + reminderBasis, customers, totals }
 }
 export function receivablesCsv(r: ReturnType<typeof receivables>) {
   return formatCsv([['Customer', 'Currency', 'Invoice', 'Revision', 'Issued', 'Due', 'Date basis', 'Days past due', 'Bucket', 'Balance', 'Reminder state', 'Invoice link'], ...r.customers.flatMap(c => c.invoices.map(i => [c.customer, i.currency, i.number, String(i.revision), i.issuedOn, i.dueOn, i.basis, String(i.daysPastDue), i.bucket, i.balance, i.reminderState, i.href]))])

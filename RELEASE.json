@@ -1,8 +1,8 @@
 {
-  "version": "0.1.5",
-  "publicReleaseNotes": "When mail is off, owners can copy a one-time invitation link in Team after Glove saves the selected role.",
-  "previousVersion": "0.1.4",
+  "version": "0.1.6",
+  "publicReleaseNotes": "Receivables aging explains which payments and adjustments count through the selected date and which time zone applies.",
+  "previousVersion": "0.1.5",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up at v0.1.4. Preserve settings, branding, first-run content and applied migrations. Merge v0.1.5 and run rer 0.2.242 install and setup. No new migrations are required. Restore at the backup version into an empty installation. Carry forward any later unexpired Business access denials or keep Business access closed until they expire."
+  "agentUpdateInstructions": "Back up at v0.1.5. Preserve settings, branding, first-run content and applied migrations. Merge v0.1.6 and run rer 0.2.242 install and setup. No new migrations are required. Restore at the backup version into an empty installation. Carry forward any later unexpired Business access denials or keep Business access closed until they expire."
 }
