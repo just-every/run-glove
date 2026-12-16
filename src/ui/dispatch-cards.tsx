@@ -42,7 +42,7 @@ export function BackorderWatch({ s, run, proposals, open, clock }: { s: Glove; r
   }, [s.version, clock])
   const backorders = risks.filter(r => r.backorder && s.visits.some(v => v.id === r.visitId && v.version === r.version))
   if (!backorders.length) return null
-  return <section className="notice prepared" aria-labelledby="backorder-title">
+  return <section className="notice prepared parts-watch" aria-labelledby="backorder-title">
     <h2 id="backorder-title">Visits waiting on parts</h2>
     {backorders.map(risk => <BackorderOption key={`${risk.visitId}:${risk.version}`} s={s} run={run} risk={risk} open={open} pending={proposals.find(p => p.stock && p.visitId === risk.visitId && p.visitVersion === risk.version)} />)}
   </section>

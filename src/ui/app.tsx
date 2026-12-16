@@ -66,7 +66,10 @@ export function GloveApp() {
       <button className="menu-toggle" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}><Glyph name={menu ? 'close' : 'menu'} /><span>{here}</span></button>
       <nav className="nav" id="main-nav" aria-label="Main">
         <div className="nav-group">{shown.map(link)}</div>
-        <div className="nav-group">{more.map(link)}</div>
+        <details className="nav-more" key={view} open={more.some(([id]) => id === view)}>
+          <summary>Manage</summary>
+          <div className="nav-group">{more.map(link)}</div>
+        </details>
       </nav>
       <div className="account">
         {s.business[0]?.name && <p className="business-name">{s.business[0].name}</p>}

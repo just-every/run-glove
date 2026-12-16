@@ -164,6 +164,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   const title = view === 'day' ? new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`)) : view === 'week' ? `Week of ${dateLabel(weekStart(date), 'short')}` : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
   const types = jobTypes(s)
 
+  const routesActive = !!s.business[0]?.maps || (s.routes ?? []).some(r => r.date === date && (r.branchId ?? '') === branchId)
   return <div className="dispatch-layout">
     <section className="titlebar board-bar">
       <h1 className="visually-hidden">Dispatch</h1>
@@ -181,8 +182,11 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     </section>
     <AgentStrip s={s} proposals={proposals} open={openProposal} />
     <BackorderWatch s={s} run={run} proposals={proposals} open={openProposal} clock={clock} />
-    {view === 'day' && <RouteOptimization s={s} run={run} date={date} branchId={branchId} />}
-    {view === 'day' && <DispatchMap s={s} run={run} date={date} branchId={branchId} />}
+    {view === 'day' && <details className="route-tools" open={routesActive}>
+      <summary><Glyph name="pin" />Routes and map <span className="route-alert">Needs attention</span></summary>
+      <RouteOptimization s={s} run={run} date={date} branchId={branchId} />
+      <DispatchMap s={s} run={run} date={date} branchId={branchId} />
+    </details>}
     <div className={`board-grid${view === 'day' ? '' : ' wide'}`}>
       <Waiting s={s} run={run} quotes={waitingQuotes} jobs={unbooked} book={id => { setBooking(id); setSelected(null) }} />
       <div className="dispatch-main">

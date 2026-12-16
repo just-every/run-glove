@@ -37,16 +37,42 @@
 .glove-app .inline-form button { white-space: nowrap; }
 
 /* Today (REPORT-001): figure tiles in a grid that drops to one column on a phone. */
-.glove-app .tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; align-items: start; }
-.glove-app .tiles-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; align-items: start; }
-@media (max-width: 1023px) { .glove-app .tiles { grid-template-columns: minmax(0, 1fr); } }
-.glove-app .tiles .panel { margin-bottom: 0; min-width: 0; }
-.glove-app .tile-figure { margin: 0 0 6px; font: 800 32px/38px var(--font-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.glove-app .tile-figure a { color: var(--ink); text-decoration: none; }
-.glove-app .tiles .muted { color: var(--body); }
-.glove-app .tiles a { color: var(--ink); text-decoration-color: var(--orange); text-underline-offset: 3px; }
-.glove-app .tiles .rows li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.glove-app .tiles .rows li > span.muted:last-child { flex: none; white-space: nowrap; }
+.glove-app .tiles, .brief-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1079px) { .glove-app .tiles, .brief-items { grid-template-columns: minmax(0, 1fr); } }
+.glove-app .tiles.figures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 244px), 1fr)); margin-bottom: 14px; }
+.glove-app .tiles .panel { margin: 0; min-width: 0; box-shadow: none; overflow-wrap: anywhere; }
+.glove-app .tile > h2:first-child { margin-bottom: 6px; font: 600 15px/21px var(--font-body); color: var(--body); letter-spacing: 0; }
+.glove-app .tile-figure { margin: 0 0 6px; font: 800 27px/32px var(--font-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.glove-app .tile-figure a { text-decoration: none; }
+.glove-app .tiles a, .glove-app .brief-items a { color: var(--ink); text-decoration-color: var(--orange); text-underline-offset: 3px; }
+.glove-app .tile-figure a:hover { text-decoration-line: underline; }
+.glove-app .tiles .muted, .glove-app .morning-brief .muted { color: var(--body); font-size: 14px; line-height: 20px; }
+.glove-app .tiles p:last-child, .glove-app .morning-brief p:last-child { margin-bottom: 0; }
+.glove-app .tiles .rows li, .glove-app .brief-items .rows li { min-height: 44px; padding: 9px 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.glove-app .tiles .rows li > span.muted:last-child { text-align: right; }
+.glove-app .today-more summary { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; color: var(--orange-ink); font-size: 14px; font-weight: 600; }
+.today-more[open] summary span:first-child, .today-more:not([open]) summary span:nth-child(2) { display: none; }
+
+.glove-app .morning-brief { border-color: var(--blue-line, var(--line)); box-shadow: none; }
+.glove-app .morning-brief > h2:first-child { margin-bottom: 4px; }
+.brief-items { column-gap: 28px; }
+.brief-items > section:only-child { grid-column: 1 / -1; }
+.brief-items header, .brief-clear section { display: flex; align-items: center; gap: 8px; }
+.brief-items header { margin-top: 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.glove-app .brief-items h3, .glove-app .brief-clear h3 { margin: 0; font-size: 15px; }
+.brief-items header span { padding: 1px 8px; border-radius: 7px; background: var(--orange-tint); color: var(--orange-ink); font-weight: 650; font-size: 13px; }
+.brief-items li > a { flex: 0 0 auto; max-width: 45%; font-weight: 600; }
+.brief-clear:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px 24px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.glove-app .brief-clear h3 { font-size: 13px; font-weight: 500; color: var(--body); }
+.brief-clear span { font-size: 13px; font-weight: 650; }
+.glove-app .brief-clear + p { margin-top: 12px; }
+@media (max-width: 599px) {
+  .glove-app .tiles.figures { gap: 8px; }
+  .glove-app .figures .tile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 12px 16px; }
+  .glove-app .figures .tile > h2:first-child, .glove-app .figures .tile-figure { margin: 0; }
+  .glove-app .figures .tile .muted { flex-basis: 100%; }
+  .glove-app .figures .tile-figure { font-size: 23px; line-height: 28px; }
+}
 
 /* FIELD-002: the form builder's questions and a filled form's flagged readings. */
 .glove-app .form-builder fieldset, .tech-app .form-fill fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 12px; min-width: 0; }

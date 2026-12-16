@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TodayRows } from './today-rows'
 import type { Glove, Rec } from './api'
 
 // AGENT-008, AGENT-016: the owner's read-only morning brief. Each item opens the screen
@@ -18,12 +19,27 @@ export function MorningBrief({ s }: { s: Glove }) {
   }, [s.version, owner])
   if (!owner) return null
   const d = brief.data
-  return <section className="panel" aria-labelledby="brief-title"><h2 id="brief-title">Morning brief</h2>
+  return <section className="panel morning-brief" aria-labelledby="brief-title"><h2 id="brief-title">Morning brief</h2>
     {brief.error && <div className="problem" role="alert"><strong>{brief.error}</strong></div>}
     {d && <><p className="muted">Prepared by {d.preparedBy}; read only. Each item opens the screen where you act.</p>
-      {sections.map(([key, title]) => <section key={key} aria-label={title}><h3>{title}</h3>
-        {d.sections[key].length ? <ul className="rows">{d.sections[key].map((x: Rec) => <li key={x.id}><span>{x.text}{x.agreementHref && <> · <a href={x.agreementHref}>View agreement</a></>}</span><a href={x.action.href}>{x.action.label}</a></li>)}</ul> : <p className="muted">Nothing here.</p>}
-      </section>)}
+      <div className="brief-items">
+        {sections.map(([key, title]) => {
+          const items: Rec[] = d.sections[key]
+          if (!items.length) return null
+          return <section key={key} aria-label={title}>
+            <header><h3>{title}</h3><span>{items.length}</span></header>
+            <TodayRows label={title} limit={3}>{items.map(x => <li key={x.id}>
+              <span>{x.text}{x.agreementHref && <> · <a href={x.agreementHref}>View agreement</a></>}</span>
+              <a href={x.action.href}>{x.action.label}</a>
+            </li>)}</TodayRows>
+          </section>
+        })}
+      </div>
+      <div className="brief-clear">
+        {sections.map(([key, title]) => !d.sections[key].length && <section key={key} aria-label={title}>
+          <h3>{title}</h3><span>0</span>
+        </section>)}
+      </div>
       {d.emailed?.enabled && <p className="muted" role="status">Morning email for {d.emailed.date}: {d.emailed.text}.{d.emailed.next ? ` ${d.emailed.next}` : ''}</p>}
       {d.notTracked.map((note: string) => <p key={note} className="muted">{note}</p>)}</>}
   </section>

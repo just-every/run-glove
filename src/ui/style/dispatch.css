@@ -1,7 +1,7 @@
 /* The dispatch screen as the owner's pick draws it: a top bar with the day, the navy Day/Week/Month switch and the
-   orange Book visit; the agent strip; then three columns: the waiting queue (272 px), the board card (a 145 px
+   orange Book visit; the agent strip; then three columns: the waiting queue, the board card (a 145 px
    technician column with capacity bars, hour lines, the orange now line behind visit blocks tinted by state; about
-   112 px an hour, scrolling sideways inside the card so every block reads in full), and the side column (347 px) with the technician's stops, the selected visit, conflicts and agent proposals. */
+   112 px an hour, scrolling sideways inside the card so every block reads in full), and the side column with the technician's stops, the selected visit, conflicts and agent proposals. */
 .dispatch-layout { display: block; }
 .glove-app .board-bar { gap: 10px 14px; padding-block: 14px; }
 .board-bar .day-title { margin: 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -24,21 +24,40 @@
 .glove-app .approval-pill:hover { background: color-mix(in srgb, var(--orange-tint) 70%, var(--orange) 12%); }
 .approval-pill i { width: 12px; height: 12px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px var(--surface); }
 
+/* Keep exceptions visible even when the day’s route tools are folded. */
+.glove-app .parts-watch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 20px; padding: 14px 18px; border-left: 3px solid var(--amber-ink); box-shadow: none; }
+.glove-app .parts-watch h2, .glove-app .parts-watch h3, .glove-app .parts-watch p { margin: 0; }
+.glove-app .parts-watch h2 { font-size: 16px; line-height: 22px; }
+.glove-app .parts-watch h3 { font-size: 15px; }
+.glove-app .parts-watch p { color: var(--body); font-size: 14px; line-height: 20px; }
+@media (min-width: 1024px) {
+  .glove-app .parts-watch { grid-template-columns: auto minmax(0, 1fr); }
+  .parts-watch > div { grid-column: 2; }
+}
+.route-tools { margin-bottom: 14px; }
+.route-tools > summary { display: flex; align-items: center; gap: 9px; cursor: pointer; min-height: 44px; padding: 0 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); font-weight: 600; }
+.route-tools .route-alert { display: none; }
+.route-tools:not([open]):has([role="alert"], [aria-label="Location delay watch"]) .route-alert { display: inline; color: var(--amber-ink); font-size: 13px; }
+.route-tools > summary:hover { background: var(--row); }
+.route-tools > summary svg { width: 18px; height: 18px; color: var(--body); }
+.route-tools > summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); }
+.route-tools[open] > summary { margin-bottom: 10px; }
+.route-tools[open] > summary::after { transform: rotate(225deg); }
 .dispatch-main { min-width: 0; }
 .glove-app .dispatch-readiness { margin-top: 14px; }
 .readiness-visits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
 .readiness-visits > li { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
 .readiness-visit-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
 .glove-app .readiness-visits p { margin: 6px 0 0; }
-.board-grid { display: grid; grid-template-columns: 248px minmax(0, 1fr) 304px; gap: 12px; align-items: start; }
+.board-grid { display: grid; grid-template-columns: 232px minmax(0, 1fr) 288px; gap: 12px; align-items: start; }
 /* The week and month take the whole row so all seven days read; the queue and side column sit below. */
 .board-grid.wide { grid-template-columns: 248px minmax(0, 1fr); }
 .board-grid.wide .dispatch-main { grid-column: 1 / -1; order: -1; }
-@media (min-width: 1536px) { .board-grid { grid-template-columns: 272px minmax(0, 1fr) 347px; } .board-grid.wide { grid-template-columns: 272px minmax(0, 1fr); } }
+@media (min-width: 1536px) { .board-grid { grid-template-columns: 248px minmax(0, 1fr) 320px; } .board-grid.wide { grid-template-columns: 272px minmax(0, 1fr); } }
 
 /* The waiting queue. */
 .glove-app .waiting { padding: 16px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: none; }
-.glove-app .waiting h2 { display: flex; align-items: center; gap: 10px; margin: 0 16px 4px; font-size: 21px; line-height: 28px; }
+.glove-app .waiting h2 { display: flex; align-items: center; gap: 10px; margin: 0 16px 4px; font-size: 18px; line-height: 28px; }
 .waiting .count { display: inline-grid; place-items: center; min-width: 26px; height: 24px; padding: 0 7px; border-radius: 7px; background: var(--row); font: 600 14px/1 var(--font-body); letter-spacing: 0; }
 .glove-app .waiting > .muted { margin: 0 16px 14px; font-size: 13px; line-height: 18px; }
 .waiting .queue { display: grid; gap: 10px; margin: 0 -1px -1px; padding: 0; list-style: none; }

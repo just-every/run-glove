@@ -5348,7 +5348,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "52baaf08d4997997fa61a8b752d40bf7fe54da04b05535bf239a484ca60cc40a",
+      "sha256": "221869d8789a0e6e69d67e9efbf47a01715e8375d12c40bd129797b80828e07b",
       "executable": false
     },
     "src/ui/assessment.tsx": {
@@ -5456,7 +5456,7 @@
       "executable": false
     },
     "src/ui/dispatch-cards.tsx": {
-      "sha256": "9c5e2a223df9529af1f7c52e7d15201f50546ef43ace98919bad004b1b56a2c3",
+      "sha256": "2215e041b29a0dfd1700b738a09f4ab8dc304aae60e41ababb7a89ccab34a316",
       "executable": false
     },
     "src/ui/dispatch-map.tsx": {
@@ -5468,7 +5468,7 @@
       "executable": false
     },
     "src/ui/dispatch.tsx": {
-      "sha256": "ee79188a0be948cd4b4d48e25a684bb08875ef2cdc1b3769fd559cc8c1184604",
+      "sha256": "297a799f6bb75552032f048e7519a2a439e2252ca059bc625345f014eb30b078",
       "executable": false
     },
     "src/ui/document-email.tsx": {
@@ -5576,7 +5576,7 @@
       "executable": false
     },
     "src/ui/morning-brief.tsx": {
-      "sha256": "48e3b5fc5f6e99febbcf2d49b15140c88f72d26725cbf9aaec25468fe2d3b20f",
+      "sha256": "2f854d1a1813333e1b9f294c7063c627257d86398aedaeffaf7712b0c4aa9817",
       "executable": false
     },
     "src/ui/movein.tsx": {
@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "src/ui/style/dispatch.css": {
-      "sha256": "71ada800419a02d33fd856e73d65ca2ec0256f681a650c8f2696035b8906b272",
+      "sha256": "d5dae94e7aad5892de03268f9c9cc259d2f8a740787a4f83e09a80a86e1a74ea",
       "executable": false
     },
     "src/ui/style/index.ts": {
@@ -5756,11 +5756,11 @@
       "executable": false
     },
     "src/ui/style/records.css": {
-      "sha256": "ccb245fcd8ed109ec3f8489660e50e0aeee5a75a88de739e350f12021396c4d4",
+      "sha256": "8c691d03cce467625c539961e9a1670fc8584604eb9982c3826f1f7e56c2209d",
       "executable": false
     },
     "src/ui/style/shell.css": {
-      "sha256": "2d59ca647fcbb4f80c1b95c2118dc7aa481225c8c4afd492293bb4c446d91bed",
+      "sha256": "b5ffd70c51232bdcf50a10b4abfe10fdcb8c33c799ccd6f674e356af3078a7fb",
       "executable": false
     },
     "src/ui/style/technician.css": {
@@ -5803,8 +5803,12 @@
       "sha256": "82932777725e89b22ac86da629bbfab7a61f47e7442ab81c2454edee13cf047c",
       "executable": false
     },
+    "src/ui/today-rows.tsx": {
+      "sha256": "8743549cba75d4ee359773f71cdc0eaa9516a68399197ffe3aa72ed04c65f24c",
+      "executable": false
+    },
     "src/ui/today.tsx": {
-      "sha256": "64806c57ed33fff4f47d2930e80cf54c4262bd1edc04ea7207ebc1e016c6f216",
+      "sha256": "cbef6b6d6a66985b52854b168b3d7e86afc5c411c75dae81475ff0a82a577b48",
       "executable": false
     },
     "src/ui/visit-panel.tsx": {
