@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 (18 Dec 2026)
+
+- The menu keeps Today, Dispatch, Quotes, Jobs, Invoices, Customers and Text inbox in view and groups Reports, Stock, Rules, Move in, Activity and Team under Manage, which opens when one of them is the current screen.
+- Today shows the money figures first (receivables, paid today, booked today and open quotes), then the morning brief, then today’s jobs, completed work not yet invoiced, technicians on the clock and agreement visits due. Each list shows its first five rows and folds the rest behind Show more.
+- The morning brief shows each section that has items with its count and first three rows, folding the rest behind Show more, and lists the empty sections together with a zero count.
+- On the Dispatch day view, Routes and map is a folding section that starts open when maps are connected or the day has a route for the branch; folded, it says Needs attention when it holds an alert or a location delay warning. The parts watch is more compact and the day schedule is wider.
+
 ## 0.1.6 (14 Dec 2026)
 
 - Receivables aging explains which payments and adjustments count through the selected date and which time zone applies.
