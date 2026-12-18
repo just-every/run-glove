@@ -6336,7 +6336,7 @@
       "executable": false
     },
     "tests/browser/due-visits.spec.ts": {
-      "sha256": "05d6242d21faa22ad897c98da997502038d3782ec7e1f0c9afe830c5b84f9f58",
+      "sha256": "871f1ce43b56e939d908d6f9e83a3b5a37e3f2c8d9520fc8f6a2ca189ad5b6f7",
       "executable": false
     },
     "tests/browser/email.spec.ts": {

@@ -175,12 +175,18 @@ test('BOOK-002, BOOK-011, BOOK-012, BOOK-013 / PLAN-004, PLAN-007, PLAN-008, PLA
       const beforeReads = await h.state()
       const brief = page.getByRole('region', { name: 'Morning brief', exact: true })
       const dueBrief = brief.getByRole('region', { name: 'Agreement visits due', exact: true })
+      // The brief shows a section's first three rows and folds the rest; open the fold to reach all four.
+      const allDue = async () => {
+        await expect(dueBrief.getByRole('listitem')).toHaveCount(3)
+        await dueBrief.locator('details > summary').click()
+        await expect(dueBrief.getByRole('listitem')).toHaveCount(4)
+      }
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1050 })
         for (const [i, item] of expected.entries()) {
           await gotoHarness(page, `${origin}/app#today`)
           await expect(page.locator('.tile').filter({ has: page.locator('#tile-agreements') })).toContainText('4 visits')
-          await expect(dueBrief.getByRole('listitem')).toHaveCount(4)
+          await allDue()
           const text = `${item.member.customer.name}: Comfort Club visit due ${item.due}${item.booked ? ' (booked, awaiting completion)' : ''}`
           const row = dueBrief.getByRole('listitem').filter({ hasText: text })
           await expect(row).toHaveCount(1)
@@ -195,6 +201,7 @@ test('BOOK-002, BOOK-011, BOOK-012, BOOK-013 / PLAN-004, PLAN-007, PLAN-008, PLA
           await expect(agreement).toContainText(`${item.left} of 2 visits left`)
           await screensAtWidth(page, `agreement-${i}`, agreement, width)
           await gotoHarness(page, `${origin}/app#today`)
+          await allDue()
           await dueBrief.getByRole('listitem').filter({ hasText: text }).getByRole('link', { name: 'Schedule included visit', exact: true }).click()
           await expect(page).toHaveURL(`${origin}/app#dispatch`)
           await expect(panel.getByRole('status')).toHaveText('4 included visits due in this range')
