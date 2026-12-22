@@ -5,9 +5,11 @@ import { runCommand, type Proposed } from '../api'
 import { authority } from '../access'
 import { cents } from '../money'
 import { Problem, type Collection, type Row, type State } from '../model'
+import { messageStates } from '../mail'
 import { load } from '../storage'
 import { nativeActor } from './native'
 import { deskRecords, deskView, shown } from './office-reads'
+import { emailed, recorded, type Delivery, type Repeat } from './repeats'
 
 // The office month through the agent door. Each tool is one command the screens
 // already send: it fills in the record version, runs the same checks, commit and
@@ -21,6 +23,8 @@ type Office = {
   record: (args: Args) => [Collection, string] | null
   command: (args: Args, s: State) => { type: string; payload: Args }
   effect: (args: Args, proposed: Proposed) => Effect
+  /** The same payment or email already in the records, made under another key. */
+  repeated?: (args: Args, s: State, delivery: Delivery) => Repeat | undefined
   /** The record the answer shows, when it is not the command's own result. */
   answer?: (args: Args, result: Row) => [Collection, string]
 }
@@ -37,6 +41,7 @@ const window = { anyOf: [object({ start: clock, end: clock }, ['start', 'end']),
 const rule = object({ unit: oneOf('week', 'month'), interval: { type: 'integer', minimum: 1, maximum: 52 }, months: many({ type: 'integer', minimum: 1, maximum: 12 }, 12), day: { type: 'integer', minimum: 1, maximum: 31 }, nth: { type: 'integer', minimum: -1, maximum: 4 }, weekday: oneOf('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday') }, ['unit'])
 const billing = object({ mode: oneOf('per-visit', 'fixed-monthly', 'fixed-after-visit', 'on-close', 'as-needed'), lines: many(line), paused: flag, autoApprove: flag }, ['mode'])
 const quote = { title: string(), lines: many(line), options: many(priced, 5), addOns: many(priced, 10), discount, notes: free(5000), terms: free(5000), validUntil: day }
+const again = { ...flag, description: 'true to email this revision once more, when the customer asked for another copy or their address was corrected.' }
 const acknowledge = { ...many(string(60), 20), description: 'Codes from a conflict_review refusal the office has looked at and accepts.' }
 
 const standard = (): ClassAndFacts => ({ class: 'standard', facts: { measure: 1 } })
@@ -57,6 +62,7 @@ const contactFields = ['name', 'kind', 'abn', 'email', 'phone', 'contact', 'bill
 const siteFields = ['address', 'zip', 'accessNotes', 'contact', 'contactPhone', 'contactEmail']
 /** The desk forms send every field; keep the ones this call leaves out. */
 const merged = (saved: Row | undefined, args: Args, keys: string[]) => ({ ...(saved ? given(saved, ...keys) : {}), ...given(args, ...keys) })
+const byEmail = (args: Args) => (args.channel ?? 'email') === 'email'
 const wording = 'Recorded from what the customer told the office.'
 
 export const office: Office[] = [
@@ -83,7 +89,7 @@ export const office: Office[] = [
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, args.customerId), items: [`${args.allowed ? 'Allows' : 'Withdraws'} ${args.purpose} by ${args.channel}`, `Said: ${args.source}`] } }) },
   { name: 'glove.jobs.create', title: 'Create a job', clauses: ['GLOVE-05', 'BOOK-002'], classes: ['standard'],
-    description: 'From an accepted quote (quoteId alone, with the accepted price), or a service call for a customer and site with its own title and price lines. Book its visit next, or make it a round.',
+    description: 'From an accepted quote (quoteId alone, with the accepted price), or a service call for a customer and site with its own title and price lines. enquiryId names the request it answers. Book its visit next, or make it a round.',
     schema: object({ quoteId: string(), customerId: string(), siteId: string(), title: string(), lines: many(line), discount, enquiryId: string(), agreementId: string() }),
     record: args => args.quoteId ? ['quotes', args.quoteId] : args.customerId ? ['customers', args.customerId] : null,
     command: args => ({ type: 'job.create', payload: args }),
@@ -115,7 +121,7 @@ export const office: Office[] = [
     schema: object({ jobId: string(), from: day, reason: string(500), billing }, ['jobId', 'from', 'reason', 'billing']),
     record: args => ['jobs', args.jobId], command: (args, s) => ({ type: 'series.billing', payload: { ...args, version: version(s, 'jobs', args.jobId) } }), effect: (args, proposed) => round(args, proposed) },
   { name: 'glove.quotes.prepare', title: 'Prepare a quote', clauses: ['GLOVE-03', 'QUOTE-001'], classes: ['standard'],
-    description: 'Drafts a quote for a customer’s site with price lines, or up to five options and ten add-ons. It is not approved or sent.',
+    description: 'Drafts a quote for a customer’s site with price lines, or up to five options and ten add-ons. enquiryId names the request it answers. It is not approved or sent.',
     schema: object({ customerId: string(), siteId: string(), enquiryId: string(), templateId: string(), ...quote }, ['customerId', 'siteId', 'title']),
     record: args => ['customers', args.customerId], command: args => ({ type: 'quote.draft', payload: args }), effect: (_args, proposed) => quoted(proposed, [standard()]), answer: (_args, result) => ['quotes', result.id] },
   { name: 'glove.quotes.revise', title: 'Revise a quote', clauses: ['GLOVE-03', 'QUOTE-001'], classes: ['standard'],
@@ -123,14 +129,15 @@ export const office: Office[] = [
     schema: object({ quoteId: string(), ...quote }, ['quoteId']), record: args => ['quotes', args.quoteId],
     command: (args, s) => ({ type: 'quote.revise', payload: { ...args, version: version(s, 'quotes', args.quoteId) } }), effect: (_args, proposed) => quoted(proposed, [standard()]) },
   { name: 'glove.quotes.approve', title: 'Approve a quote’s price', clauses: ['GLOVE-04', 'BASE-AGENT-007'], classes: ['commitment'],
-    description: 'Approves the current revision’s price for the customer. Give the revision you read. Until the company’s policy has a rule for commitments, this waits for the owner.',
+    description: 'Approves the current revision’s price for the customer. Give the revision you read. Unless the company’s policy has a rule for commitments that covers it, this waits for the owner.',
     schema: object({ quoteId: string(), revision: whole }, ['quoteId', 'revision']), record: args => ['quotes', args.quoteId],
     command: (args, s) => ({ type: 'quote.approve', payload: { ...args, version: version(s, 'quotes', args.quoteId) } }), effect: (_args, proposed) => quoted(proposed) },
   { name: 'glove.quotes.send', title: 'Send an approved quote', clauses: ['QUOTE-004', 'COMM-001'], classes: ['external', 'standard'],
-    description: 'Emails the approved quote to the customer’s address through the company’s connected email. For a quote handed over another way, give channel printed, in person or phone to record that.',
-    schema: object({ quoteId: string(), channel: oneOf('email', 'printed', 'in person', 'phone'), note: free(500) }, ['quoteId']), record: args => ['quotes', args.quoteId],
-    command: (args, s) => (args.channel ?? 'email') === 'email' ? { type: 'email.send', payload: { kind: 'quote', id: args.quoteId, version: version(s, 'quotes', args.quoteId) } } : { type: 'quote.markSent', payload: { ...args, version: version(s, 'quotes', args.quoteId) } },
-    effect: (args, proposed) => sending(proposed, known(proposed.before, 'quotes', args.quoteId), args.channel), answer: args => ['quotes', args.quoteId] },
+    description: 'Emails the approved quote to the customer’s address through the company’s connected email. For a quote handed over another way, give channel printed, in person or phone to record that. A revision already emailed is not sent twice unless again is true.',
+    schema: object({ quoteId: string(), channel: oneOf('email', 'printed', 'in person', 'phone'), note: free(500), again }, ['quoteId']), record: args => ['quotes', args.quoteId],
+    command: ({ again: _again, ...args }, s) => byEmail(args) ? { type: 'email.send', payload: { kind: 'quote', id: args.quoteId, version: version(s, 'quotes', args.quoteId) } } : { type: 'quote.markSent', payload: { ...args, version: version(s, 'quotes', args.quoteId) } },
+    repeated: (args, s, delivery) => byEmail(args) && !args.again ? emailed(s, delivery, 'quote', known(s, 'quotes', args.quoteId)) : undefined,
+    effect: (args, proposed) => sending(proposed, known(proposed.before, 'quotes', args.quoteId), args), answer: args => ['quotes', args.quoteId] },
   { name: 'glove.quotes.answer', title: 'Record a customer’s answer to a quote', clauses: ['GLOVE-04', 'QUOTE-001'], classes: ['commitment'],
     description: 'Records that the customer accepted or declined, who said it and how (signed, email reply, phone, in person), with a note of where. Record only what the customer actually said. With options or add-ons, give their choice.',
     schema: object({ quoteId: string(), revision: whole, accepted: flag, method: oneOf('signed', 'email reply', 'phone', 'in person'), customerName: string(), note: string(1000), choice: object({ optionId: string(), addOnIds: many(string(), 10) }), soldByTechnicianId: string() }, ['quoteId', 'revision', 'accepted', 'method', 'customerName', 'note']),
@@ -148,22 +155,23 @@ export const office: Office[] = [
     schema: object({ invoiceId: string(), lines: many(line), reason: string(500), discount }, ['invoiceId', 'lines', 'reason']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: known(s, 'invoices', args.invoiceId).status === 'exported' ? 'invoice.correct' : 'invoice.revise', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }), effect: (_args, proposed) => billed(proposed, [standard()]) },
   { name: 'glove.invoices.approve', title: 'Approve an invoice', clauses: ['GLOVE-09', 'BASE-AGENT-007'], classes: ['commitment'],
-    description: 'Approves the current revision as what the customer owes. Give the revision you read, and the customer’s order number if they require one. Until the company’s policy has a rule for commitments, this waits for the owner.',
+    description: 'Approves the current revision as what the customer owes. Give the revision you read, and the customer’s order number if they require one. Unless the company’s policy has a rule for commitments that covers it, this waits for the owner.',
     schema: object({ invoiceId: string(), revision: whole, poNumber: string(60) }, ['invoiceId', 'revision']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: 'invoice.approve', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }), effect: (_args, proposed) => billed(proposed) },
   { name: 'glove.invoices.send', title: 'Send an approved invoice', clauses: ['PAY-001', 'COMM-001'], classes: ['external'],
-    description: 'Emails the approved invoice to the customer’s accounts address, else their email, through the company’s connected email.',
-    schema: object({ invoiceId: string() }, ['invoiceId']), record: args => ['invoices', args.invoiceId], command: (args, s) => ({ type: 'email.send', payload: { kind: 'invoice', id: args.invoiceId, version: version(s, 'invoices', args.invoiceId) } }),
-    effect: (args, proposed) => sending(proposed, known(proposed.before, 'invoices', args.invoiceId)), answer: args => ['invoices', args.invoiceId] },
+    description: 'Emails the approved invoice to the customer’s accounts address, else their email, through the company’s connected email. A revision already emailed, by anyone, is not sent twice unless again is true.',
+    schema: object({ invoiceId: string(), again }, ['invoiceId']), record: args => ['invoices', args.invoiceId], command: (args, s) => ({ type: 'email.send', payload: { kind: 'invoice', id: args.invoiceId, version: version(s, 'invoices', args.invoiceId) } }),
+    repeated: (args, s, delivery) => args.again ? undefined : emailed(s, delivery, 'invoice', known(s, 'invoices', args.invoiceId)),
+    effect: (args, proposed) => sending(proposed, known(proposed.before, 'invoices', args.invoiceId), args), answer: args => ['invoices', args.invoiceId] },
   { name: 'glove.invoices.dispute', title: 'Pause or resume reminders on a disputed bill', clauses: ['PAY-005'], classes: ['standard'],
     description: 'Marks an invoice disputed, with what the customer said, so its payment reminders stop; or marks the dispute settled so they resume. The amount owed does not change.',
     schema: object({ invoiceId: string(), disputed: flag, reason: string(500) }, ['invoiceId', 'disputed', 'reason']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: 'invoice.dispute', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }),
     effect: (args, { before }) => { const saved = known(before, 'invoices', args.invoiceId); return { classes: [standard()], summary: { target: { ...customer(before, saved.customerId) }, items: [`${args.disputed ? 'Pause' : 'Resume'} reminders on ${saved.number}`, args.reason] } } } },
   { name: 'glove.payments.record', title: 'Record a payment received', clauses: ['PAY-021'], classes: ['money'],
-    description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of.',
+    description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of. The same amount, method and reference is recorded once on an invoice.',
     schema: object({ invoiceId: string(), amount: string(20), method: oneOf('cash', 'check', 'bank transfer', 'card elsewhere'), reference: string() }, ['invoiceId', 'amount', 'method', 'reference']), record: args => ['invoices', args.invoiceId],
-    command: (args, s) => ({ type: 'payment.record', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }),
+    command: (args, s) => ({ type: 'payment.record', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }), repeated: (args, s) => recorded(s, known(s, 'invoices', args.invoiceId), args),
     effect: (args, { before }) => {
       const saved = known(before, 'invoices', args.invoiceId)
       return { classes: [{ class: 'money', facts: { measure: cents(args.amount, 'amount'), currency: currency(before), counterparty: 'known' } }], summary: { target: { ...customer(before, saved.customerId) }, amount: amount(before, args.amount), items: [`Received for ${saved.number} by ${args.method}`, `Reference: ${args.reference}`] } }
@@ -182,10 +190,10 @@ function billed({ c, result }: Proposed, classes?: ClassAndFacts[]): Effect {
   const saved = result as Row, revision = saved.revisions.at(-1)
   return { classes: classes ?? [promised(c.s, revision.totals.total)], summary: { target: { ...customer(c.s, saved.customerId) }, amount: amount(c.s, revision.totals.total), items: facts(row(c.s, 'jobs', saved.jobId)?.title, ...items(revision.lines), classes ? undefined : `Approve ${saved.number}`) } }
 }
-function sending({ before, result }: Proposed, saved: Row, channel = 'email'): Effect {
+function sending({ before, result }: Proposed, saved: Row, { channel = 'email', again }: Args): Effect {
   const to = (result as Row).to, totals = saved.revisions.at(-1).totals
   return { classes: [channel === 'email' ? { class: 'external', facts: { measure: 1, counterparty: 'known' } } : standard()],
-    summary: { target: { ...customer(before, saved.customerId) }, ...(channel === 'email' ? { recipients: [to] } : {}), amount: amount(before, totals.total), items: [`${channel === 'email' ? 'Email' : `Given by ${channel}:`} ${saved.number}`] } }
+    summary: { target: { ...customer(before, saved.customerId) }, ...(channel === 'email' ? { recipients: [to] } : {}), amount: amount(before, totals.total), items: [`${channel === 'email' ? 'Email' : `Given by ${channel}:`} ${saved.number}${again ? ' once more' : ''}`] } }
 }
 /** Letting a round approve its own future invoices is the same promise as approving them one by one. */
 function round(args: Args, { before, c }: Proposed): Effect {
@@ -202,7 +210,8 @@ const refused = (cause: unknown): never => {
   throw cause
 }
 
-type Admission = { payload: Args; type: string; authority: string; effect: Effect; answer: unknown }
+type Admission = { payload: Args; type: string; authority: string; effect: Effect; delivery: Delivery }
+const once = (tool: Office, args: Args, s: State, delivery: Delivery) => { const repeat = tool.repeated?.(args, s, delivery); if (repeat) { const { code, ...details } = repeat; throw new ToolRefusal(code, code, details) } }
 const same = (a: Effect, b: Effect) => canonicalJson(a) === canonicalJson(b)
 
 export function officeTools(env: Bindings): ToolDefinition[] {
@@ -217,9 +226,10 @@ export function officeTools(env: Bindings): ToolDefinition[] {
     try {
       const command = tool.command(args, s)
       let effect: Effect | undefined
-      const earlier = await runCommand(env, actor, { commandId: commandId(ctx), ...command }, proposed => { effect = tool.effect(args, proposed); return false })
+      const record = tool.record(args), delivery: Delivery = tool.repeated && record ? await messageStates(env.DB, s.messages.filter(message => message.subjectId === record[1])) : new Map()
+      const earlier = await runCommand(env, actor, { commandId: commandId(ctx), ...command }, proposed => { once(tool, args, proposed.before, delivery); effect = tool.effect(args, proposed); return false })
       if (!effect) throw new ToolRefusal('already_recorded', 'already_recorded', { message: 'This exact call was already saved. Read the record before trying again.', id: earlier?.result?.id })
-      const admission = { ...command, authority: JSON.stringify(authority(actor)), effect, answer: null }
+      const admission = { ...command, authority: JSON.stringify(authority(actor)), effect, delivery }
       admitted.set(`${tool.name}:${ctx.operationId}`, admission)
       return admission
     } catch (cause) { return refused(cause) }
@@ -245,6 +255,7 @@ export function officeTools(env: Bindings): ToolDefinition[] {
       if (!admission || JSON.stringify(authority(actor)) !== admission.authority) throw new ToolRefusal('revision_conflict')
       try {
         const outcome = await runCommand(env, actor, { commandId: commandId(ctx), type: admission.type, payload: admission.payload }, proposed => {
+          once(tool, args, proposed.before, admission.delivery)
           if (!same(tool.effect(args, proposed), admission.effect)) throw new ToolRefusal('revision_conflict', 'revision_conflict', { message: 'The records changed while this was being checked. Read them and try again.' })
           return true
         })
@@ -262,14 +273,17 @@ export function officeTools(env: Bindings): ToolDefinition[] {
 const ownPrices = new Set(['glove.quotes.approve', 'glove.invoices.approve', 'glove.rounds.create', 'glove.rounds.change', 'glove.rounds.billing'])
 /**
  * Glove already asks for someone other than an agent to approve the prices it prepared.
- * That stands until the installation's own policy has a rule for commitments; from then on,
- * and always under a policy the company signs in Business, the policy alone decides.
+ * That stands unless a rule the owner wrote for commitments decides this very call: a rule that
+ * does not reach it, by amount or by counterparty, leaves the default for everything else, which
+ * is not a decision about prices. A policy the company signs in Business has no such default,
+ * so that policy alone decides.
  */
-export async function pricePolicy({ tool, classes }: CompanyPolicyInput, ctx: CompanyPolicyContext): Promise<CompanyPolicyDecision> {
+export async function pricePolicy({ tool, classes, policy }: CompanyPolicyInput, ctx: CompanyPolicyContext): Promise<CompanyPolicyDecision> {
   const allow = { decision: 'allow' as const, rule: 'company-policy', revision: '1' }
   if (!ownPrices.has(tool) || !classes.some(item => item.class === 'commitment')) return allow
   const state = await ctx.db.prepare('SELECT envelope,local_document FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null }>()
-  const document = state?.local_document ? JSON.parse(state.local_document) : null
-  if (state?.envelope || document?.rules?.some((rule: { class: string }) => rule.class === 'commitment')) return allow
+  const document: { rules: { id: string; class: string }[] } | null = state?.local_document ? JSON.parse(state.local_document) : null
+  const deciding = policy.classes.find(item => item.class === 'commitment')?.rule
+  if (state?.envelope || document?.rules.some(rule => rule.id === deciding && rule.class === 'commitment')) return allow
   return { decision: 'hold', rule: 'agent-price-approval', revision: '1', approvers: ['role:owner'], wait: 'P7D' }
 }

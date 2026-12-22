@@ -1,0 +1,25 @@
+import type { Row, State } from '../model'
+
+/** The most requests one answer lists; the total is always given. */
+const MOST = 25
+const pick = (row: Row, ...keys: string[]) => Object.fromEntries(keys.filter(key => row[key] !== undefined && row[key] !== null && row[key] !== '').map(key => [key, row[key]]))
+
+/** New requests nobody has answered yet, longest waiting first: from the website, a lead provider, a
+ * call or a visit link. Contacting, quoting, booking or closing one answers it. A lead moved in from
+ * an earlier tool carries that tool's status, so those are only counted. */
+export function unanswered(s: State, at: string) {
+  const open = s.enquiries.filter(row => row.status === 'new' && !row.assessmentJobId && !row.erasedAt)
+  const received = open.filter(row => row.createdBy), movedIn = open.length - received.length
+  const since = (row: Row) => String(row.stageAt ?? row.createdAt)
+  received.sort((a, b) => since(a).localeCompare(since(b)) || a.id.localeCompare(b.id))
+  return {
+    total: received.length,
+    new: received.slice(0, MOST).map(row => {
+      const site = s.sites.find(item => item.id === row.siteId)
+      return { ...pick(row, 'id', 'customerId', 'siteId', 'jobId', 'visitId', 'source', 'description'), customer: s.customers.find(item => item.id === row.customerId)?.name ?? null, ...(site ? { address: site.address } : {}),
+        ...pick(row.intake ?? {}, 'service', 'preferredTimes'), ...(row.photos?.length ? { photos: row.photos.length } : {}), receivedAt: since(row), waitingHours: Math.max(0, Math.floor((Date.parse(at) - Date.parse(since(row))) / 3_600_000)) }
+    }),
+    ...(movedIn ? { movedIn } : {}),
+    ...(received.length ? { next: 'To offer a price, call glove.quotes.prepare with the request’s customerId and siteId, and its id as enquiryId. To book work without a quote, call glove.jobs.create the same way, then glove.visits.book. Either one answers the request. Without a siteId, add the address first with glove.sites.update. For a request to move a visit (visitId), use glove.visits.change; the request stays listed until an office person closes it. You cannot call the customer, record that someone did, or close a request here: ask an office person to do that under Quotes.' } : {}),
+  }
+}

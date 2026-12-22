@@ -360,13 +360,13 @@
         {
           "class": "standard",
           "facts": {
-            "measure": 1
+            "measure": 3
           }
         },
         {
           "class": "commitment",
           "facts": {
-            "measure": 12500,
+            "measure": 47500,
             "currency": "USD",
             "counterparty": "internal"
           }

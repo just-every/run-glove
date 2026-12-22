@@ -22,9 +22,10 @@ export function approval(c: Context, subjectKind: string, subject: Row, label: s
   return put(c.s, 'approvals', { id: newId(), version: 1, createdAt: c.now, subjectKind, subjectId: subject.id, subjectLabel: label, revision, preparedBy, approvedBy: who(c), decision, note })
 }
 
-/** An agent never decides its own preparation, even after its sign-in is given a person's role. */
+/** An agent never decides its own preparation: neither after its sign-in is given a person's role,
+ * nor with an integration token whose role may approve, since a program and not a person uses a token. */
 export function selfApproval(c: Context, preparedBy: { id: string; role: string }) {
-  if (preparedBy.role === 'agent' && preparedBy.id === c.actor.id) fail('SELF_APPROVAL', 'Someone other than the agent that prepared this approves it.')
+  if (preparedBy.id === c.actor.id && (preparedBy.role === 'agent' || c.actor.token)) fail('SELF_APPROVAL', 'Someone other than the agent that prepared this approves it.')
 }
 
 // A price-book line keeps the item's unit cost at the time it was priced (MONEY-003, MONEY-006).

@@ -81,13 +81,14 @@ export function pantryEdge({ origin = 'https://pantry.example.test', token = nul
     return { agrees: !differences.length && Object.values(figures).every(f => !f.difference), figures, differences, elsewhere: [], elsewhereCount: 0 }
   }
   const edge = {
-    books, calls: [], closedMonths: [], loseAnswer: false, beforeRecord: null,
+    books, calls: [], closedMonths: [], loseAnswer: false, beforeRecord: null, older: false,
     async answer(request) {
       const url = new URL(request.url)
       if (url.origin !== origin) return null
       const path = url.pathname.replace('/api/pantry/integration/v1/', ''), body = request.method === 'POST' ? await request.json() : null
       this.calls.push({ method: request.method, path, body, authorization: request.headers.get('authorization') })
       if (token && request.headers.get('authorization') !== `Bearer ${token}`) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+      if (this.older) return new Response('404 Not Found', { status: 404 }) // a Pantry from before the sales ledger
       if (!body) return Response.json({ currency, booksStart, closedMonths: this.closedMonths, incomeAccounts, bankAccounts, badDebtAccounts: [], taxCodes })
       if (body.shape !== 'sales-ledger/1' || body.source !== 'glove') return Response.json({ error: 'Shape or source' }, { status: 400 })
       if (path === 'sales-ledger/check') return Response.json(body.to ? compare(body) : { results: body.entries.map(e => ({ id: e.id, status: standing(e) })) })

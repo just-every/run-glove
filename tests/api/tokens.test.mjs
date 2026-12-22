@@ -44,6 +44,10 @@ test('API-002, API-006, API-007: a dispatcher-scoped token is refused an owner c
   assert.equal(seen.integrationTokens.length, 0)
   const drafted = await send(issued.token, 'quote.draft', { customerId: b.customer.id, siteId: b.site.id, title: 'Token quote', lines: [{ description: 'Split system service', quantity: '1', unitPrice: '189.00', serviceId: b.service.id }] })
   assert.equal(drafted.status, 200, JSON.stringify(drafted.body))
+  // Its role may approve quotes, but a program never approves the price it prepared; a person does.
+  const own = { quoteId: drafted.body.result.id, version: drafted.body.result.version, revision: 1 }
+  assert.equal((await send(issued.token, 'quote.approve', own)).body.error.code, 'SELF_APPROVAL')
+  assert.equal((await b.dispatcher.run('quote.approve', own)).status, 'approved')
   const activity = (await (await h.request('/api/glove/activity')).json()).events
   assert.ok(activity.some(e => e.subjectId === drafted.body.result.id && e.actorName === 'Crank sync (integration token)' && e.actorRole === 'dispatcher'))
   assert.ok(activity.some(e => e.kind === 'token.issued' && /issued integration token "Crank sync" acting as dispatcher/.test(e.summary)))

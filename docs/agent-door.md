@@ -13,7 +13,8 @@ An installation without Business uses the owner's own policy at `/agents`.
 ## An agent's own grant
 
 `POST /api/rer/agent-grants` issues a grant for the job `office` (scopes
-`office:read`, `office:write`, `pricebook:read`, `pricebook:write`) to a request
+`office:read`, `office:write`, `pricebook:read`, `pricebook:write`, `books:send`,
+`books:check`, `books:entries`) to a request
 signed by a key in the optional Worker setting `RER_AGENT_INSTALLER_KEYS`. Without that
 setting the route answers an empty 404. The sponsor is the current Glove owner:
 the grant stops working when the owner is no longer active, when it expires, or
@@ -36,9 +37,18 @@ match that summary or the call is refused as `revision_conflict`.
 | money | A payment received |
 
 Glove's default is that an agent does not approve prices. `pricePolicy` holds those
-calls for the owner until the installation's own policy has a rule for
-`commitment`; from then on that policy alone decides. A policy signed in Business
-always decides alone. A payment waits under the shared default money rule.
+calls for the owner unless a `commitment` rule in the installation's own policy
+decides that very call; a rule that does not reach it, by amount or by counterparty,
+leaves it waiting. A policy signed in Business always decides alone, including one
+that allows everything. A payment waits under the shared default money rule.
+
+`glove.work.read` starts with `enquiries` (`enquiries.ts`): requests with status `new`
+in the branches the sponsor may see, longest waiting first. Requests moved in from
+another tool are only counted.
+
+`repeats.ts` refuses a second email of the same approved revision and a second payment
+with the same amount, method and reference, whichever key or person made the first. An
+email the provider rejected or bounced may be sent again.
 
 Refusals carry the screen's own message and details: a visit clash returns its
 conflicts, and the agent can pick another time or repeat with those codes.
@@ -46,7 +56,8 @@ Permission may be recorded from an agent only with where the customer gave it.
 
 Erasing a customer also redacts the agent door's kept arguments, results,
 approval summaries and audit for that customer, in the same transaction
-(`erasure.ts`), and later calls naming them are refused.
+(`erasure.ts`), and later calls naming them are refused. It reads those tables a page
+at a time, so their size does not stop an erasure.
 
 Not here: changing an existing job's own details (no such command exists on the
 screen either), a technician's arrival, completion and evidence, refunds and card
@@ -104,7 +115,8 @@ approved revision's frozen totals, one line for each different tax. An entry in
 a currency the books do not keep is named and not sent. What customers owe comes
 from Glove's own invoice balances, never from adding up the entries.
 
-The owner connects Pantry with two private settings, `PANTRY_ORIGIN` and
+The sales ledger is planned for Pantry v0.3.24. An older Pantry is refused as
+`pantry_too_old`, with nothing recorded. The owner connects Pantry with two private settings, `PANTRY_ORIGIN` and
 `PANTRY_INTEGRATION_TOKEN`. The credential needs the Pantry scopes
 `contacts:write`, `invoices:write`, `payments:write` and `post`. The address must
 be `https`, redirects are not followed, and no answer holds the credential.
@@ -184,7 +196,8 @@ the door audit. The contained native journey reads back the person's actual
 `/api/glove/state` records after each step in both policies, then proves native
 Pause, replay, changed-argument and stale-revision refusals, measured bulk effects
 and separate agent/sponsor activity. Each policy round also approves one bill at
-the desk and sends it to a synthetic Pantry at the network edge.
+the desk and sends it, with the agent's own bill and payment, to a synthetic Pantry at the
+network edge.
 `tests/api/pantry.test.mjs` covers corrections, double payments, refunds, a lost
 answer, Pause between batches, a closed month and erasure. Browser proof opens the real `/agents`
 page at 1440 and 390; captures remain outside product source.

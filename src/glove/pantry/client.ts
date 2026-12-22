@@ -41,6 +41,7 @@ export function pantry(env: Bindings) {
     if (response.status >= 500) return unreachable()
     if (response.status === 401) fail('PANTRY_CREDENTIAL_REFUSED', 'Pantry does not accept Glove’s credential.', { next: credentialNext })
     if (response.status === 403) fail('PANTRY_SCOPES_MISSING', 'Glove’s Pantry credential may not do this.', { next: credentialNext })
+    if (response.status === 404) fail('PANTRY_TOO_OLD', 'This Pantry cannot take Glove’s entries yet. Nothing in this call was recorded.', { next: 'Ask the owner to update Pantry to a version with the sales ledger, and to check that PANTRY_ORIGIN is Pantry’s own address. Then call again.' })
     if (response.status === 429) fail('PANTRY_BUSY', 'Pantry has had too many calls this minute.', { next: 'Wait one minute, then call again.' })
     let answer: any
     try { answer = await response.json() } catch { return unclear() }

@@ -69,6 +69,13 @@ test('LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to P
   const balance = async () => Math.round((await (await h.request('/api/glove/balances')).json()).customers.reduce((n, c) => n + Number(c.balance), 0) * 100)
   assert.deepEqual([owes(entries), read.result.customersOwe[0].atEnd, await balance()], [9300, 9300, 9300])
 
+  // A Pantry without the sales ledger is named in plain words, and nothing is sent.
+  pantry.older = true
+  const older = await send()
+  assert.deepEqual([older.code, posted().length], ['pantry_too_old', 0])
+  assert.match(older.message, /cannot take Glove’s entries yet/)
+  pantry.older = false
+
   // A person must approve under a held policy, and is shown the amount in dollars. Nothing goes out before that.
   await adopt(heldPolicy())
   assert.equal((await send()).code, 'approval_required')

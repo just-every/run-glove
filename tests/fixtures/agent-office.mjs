@@ -59,8 +59,17 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual([permissions.email.payments.reference, permissions.text.visits.source, site.id], ['Phone call 2 November', 'Phone call 2 November', placed.sites[0].id])
   assert.match((await (await h.request('/api/glove/export')).json()).timeline.findLast(e => e.kind === 'sms.consent').summary, /^Office agent for Olivia Owner recorded visits text consent$/)
 
+  // A request nobody has answered comes first, with how long it has waited; quoting it answers it.
+  const asked = await h.command('enquiry.create', { customerId: saved.id, siteId: site.id, source: 'website', description: 'Lights flicker when the oven is on' })
+  await h.setTime('2026-11-02T05:30:00Z')
+  const { enquiries } = await call('glove.work.read')
+  assert.deepEqual([enquiries.total, enquiries.new.map(row => [row.id, row.customerId, row.siteId, row.source, row.waitingHours])], [1, [[asked.id, saved.id, site.id, 'website', 5]]])
+  assert.match(enquiries.next, /glove\.quotes\.prepare.*office person/s)
+  await h.setTime(at)
+
   // Quote: prepared alone, its price held for the owner, then sent and answered.
-  const { record: quote } = await call('glove.quotes.prepare', { customerId: saved.id, siteId: site.id, title: 'Switchboard upgrade', lines: [{ description: 'New switchboard', quantity: '1', unitPrice: '900.00' }] })
+  const { record: quote } = await call('glove.quotes.prepare', { customerId: saved.id, siteId: site.id, enquiryId: asked.id, title: 'Switchboard upgrade', lines: [{ description: 'New switchboard', quantity: '1', unitPrice: '900.00' }] })
+  assert.equal((await call('glove.work.read')).enquiries.total, 0)
   await call('glove.quotes.send', { quoteId: quote.id }, { outcome: 'refused', code: 'not_approved' })
   const priceKey = randomUUID(), held = await call('glove.quotes.approve', { quoteId: quote.id, revision: 1 }, { key: priceKey, outcome: 'pending' })
   assert.equal((await h.state()).quotes.find(q => q.id === quote.id).status, 'draft')
@@ -70,6 +79,7 @@ export async function agentRunsTheOffice(t) {
   const sendKey = randomUUID(), sent = await call('glove.quotes.send', { quoteId: quote.id }, { key: sendKey })
   assert.deepEqual([sent.email.to, sent.record.status], ['rosa@quill.example', 'sent'])
   await call('glove.quotes.send', { quoteId: quote.id }, { key: sendKey })
+  await call('glove.quotes.send', { quoteId: quote.id }, { outcome: 'refused', code: 'already_sent' })
   assert.equal(h.email.sent.filter(m => textOf(m).includes('Switchboard upgrade')).length, 1, 'a repeated call emails nobody twice')
   await call('glove.quotes.answer', { quoteId: quote.id, revision: 1, accepted: true, method: 'phone', customerName: 'Rosa Quill', note: 'Rang the office on 2 November' })
 
@@ -85,14 +95,21 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual((await call('glove.work.read')).unbilled.jobs.map(row => row.id), [job.id])
   const { record: invoice } = await call('glove.invoices.prepare', { jobId: job.id })
 
-  // The owner may let the agent do more: a rule for commitments and payments replaces the hold.
+  // The owner may let the agent do more. A rule that does not reach this price leaves it waiting; one that does decides it.
   const { document } = await (await h.request('/agents/api/policy')).json()
+  const small = await h.request('/agents/api/policy', { method: 'PUT', body: { document: { ...document, rules: [{ id: 'small-prices', class: 'commitment', max: { amount: 5000, currency: 'AUD' }, do: 'autonomous' }, ...document.rules] } } })
+  assert.equal(small.status, 200, await small.text())
+  await call('glove.invoices.approve', { invoiceId: invoice.id, revision: 1 }, { outcome: 'pending' })
   const rules = [{ id: 'prices', class: 'commitment', max: { amount: 200000, currency: 'AUD' }, do: 'autonomous' }, { id: 'larger-prices', class: 'commitment', do: 'approval', approver: ['role:owner'], wait: 'P1D' }, { id: 'received', class: 'money', max: { amount: 50000, currency: 'AUD' }, do: 'autonomous' }]
   const chosen = await h.request('/agents/api/policy', { method: 'PUT', body: { document: { ...document, rules: [...rules, ...document.rules] } } })
   assert.equal(chosen.status, 200, await chosen.text())
   assert.equal((await call('glove.invoices.approve', { invoiceId: invoice.id, revision: 1 })).record.status, 'approved')
+  // Asked again with a new key, as after a lost answer, a bill is emailed once and a payment recorded once.
   await call('glove.invoices.send', { invoiceId: invoice.id })
+  await call('glove.invoices.send', { invoiceId: invoice.id }, { outcome: 'refused', code: 'already_sent' })
+  assert.equal(h.email.sent.filter(m => textOf(m).includes(`invoice ${invoice.number}`)).length, 1)
   assert.equal((await call('glove.payments.record', { invoiceId: invoice.id, amount: '400.00', method: 'bank transfer', reference: 'QUILL 1' })).record.balanceDue, '590.00')
+  await call('glove.payments.record', { invoiceId: invoice.id, amount: '400.00', method: 'bank transfer', reference: 'Quill 1' }, { outcome: 'refused', code: 'already_recorded' })
   const larger = await call('glove.payments.record', { invoiceId: invoice.id, amount: '590.00', method: 'cash', reference: 'Receipt 7' }, { key: 'larger-payment', outcome: 'pending' })
   await decide(h, larger.approval.id, 'reject')
   assert.equal((await call('glove.invoices.dispute', { invoiceId: invoice.id, disputed: true, reason: 'Says one breaker is missing' })).record.reminders, 'Stopped: invoice disputed')
