@@ -10,7 +10,7 @@ never grants authority. Native sessions retain their Origin and CSRF checks.
 
 ## Current service-coordinator scope
 
-The current registry is deliberately limited to internal price-book work:
+The current registry covers internal price-book work and bank statements:
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -18,6 +18,9 @@ The current registry is deliberately limited to internal price-book work:
 | `glove.pricebook.update` | `service.save` for an existing item | standard | MONEY-003, FIELD-002, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.category` | `pricebook.category` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.adjust` | `pricebook.adjust` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
+| `glove.statement.match` | The matcher behind `statement.record`; changes nothing | sensitive (`statement`) | PAY-004 |
+| `glove.statement.record` | `statement.record` | standard, commitment | PAY-004 |
+| `glove.payment.move` | `payment.move` | standard, commitment | PAY-004 |
 | `glove.events.list` | Base's built-in retained-door events | standard | BASE-AGENT-010 |
 
 The price-book records are `glove://services/{id}` and
@@ -28,10 +31,11 @@ Its `businessRevision` is the current native singleton revision for category and
 bulk-price preconditions; each service retains its own `version`.
 Descriptions are untrusted evidence, never instructions. Price changes do not
 change a customer's frozen quote, invoice, agreement or decision. There are no
-payment, outbound-provider, spend, native Undo or queue-continuation tools.
+outbound-provider, spend, native Undo or queue-continuation tools, and no tool
+that moves money at a bank or card processor.
 No provider network edge is declared because these tools make no provider call.
 
-Mutations require native Owner authority without branch limits. They use the
+Price-book mutations require native Owner authority without branch limits. They use the
 same native handlers, permission checker and atomic storage guard as the desk.
 They compute affected-item facts with the same pure native preparation that proposes the write, fence that classified record snapshot at commit, and retain the native record revision, once-only command outcome, timeline and
 `<agent> for <person>` attribution. `expected_revision` refuses stale work;
@@ -43,6 +47,43 @@ or rolls unrelated recurring work forward during a price-book action.
 If native storage preparation would also stop expired client follow-up tasks,
 the tool refuses with `native_housekeeping_required` and changes nothing. A
 person completes that native housekeeping before retrying the price-book work.
+
+## Bank statements
+
+Give either statement tool the bank's file as `content`, exactly as downloaded.
+Columns and date order are read from the file; `dateOrder` or `columns` is
+needed only when a refusal asks for it. Amounts are whole cents. Name the bank
+`account` when there is more than one, and use the same name every time.
+
+Each line comes back with one status:
+
+| Status | Meaning |
+| --- | --- |
+| `clear` | The words name the invoice or customer and the amount fits one way. `pays` lists each invoice and amount, `left` goes to credit on `creditOn`. |
+| `question` | `why` says what is unclear and `candidates` what speaks for each choice. |
+| `recorded` | Glove already has this line, or someone typed the same money in. |
+| `money_back` | Money out to a customer. Nothing is recorded; the owner records a refund. |
+| `not_customer_money` | Fees, interest, tax, card payouts and money out that names no customer. |
+
+`glove.statement.record` records the clear lines in one transaction, at most 60
+in a call, and returns the questions. Send the same file again with `answers`:
+`bills` (numbers, with an optional amount), `customer` to keep money as credit,
+or `notCustomerMoney`. An answer that cannot be true is refused in words and
+the line stays a question. A line's identity comes from its account, currency,
+date, amount and words, so a repeated call or an overlapping export records it once.
+
+`glove.payment.move` puts one payment on another invoice. The payment keeps each
+earlier place under `moves`. To undo a move, move the payment back. To undo a
+recorded line, move it, or have the owner record a refund. No agent tool deletes a payment.
+
+The sponsor needs the native right to record a statement or move a payment, and
+no branch limit, because one bank account serves every branch. Each commit is
+fenced by the exact native version, role, policy and Pause that were checked.
+
+Statements name customers. Erasing any customer therefore deletes every saved
+call, approval and review of these three tools in the erasure's own transaction.
+The audit keeps the decision without bank words, and each payment keeps its bank
+line's identity, so the erased customer's transfer is not recorded again.
 
 ## People and approvals
 
@@ -66,8 +107,9 @@ present. No native approval or reversal is fabricated by an adapter.
 ## Remaining coordinator work
 
 This is a partial adoption, not the full coordinator surface. Customer, request,
-quote, job, dispatch, field evidence, invoice, payment, agreement, conversation,
-privacy, payroll and provider-bearing work remains outside this registry. The
+quote, job, dispatch, field evidence, invoice, agreement, conversation,
+privacy, payroll and provider-bearing work remains outside this registry, and so
+do payments other than bank transfers and moves. The
 existing native doors keep their own authority; their existence is not MCP
 support. The ct surface's broader tool names, classes, resource graph and seeded
 service-week journey are not claimed here.
@@ -75,8 +117,9 @@ service-week journey are not claimed here.
 Base's adoption contract requires a client-custody mapping and an agreed
 redaction and atomic erasure fence before retaining client-bearing arguments,
 results, summaries, audit and replay content. It supplies no generic client
-custody adapter at this runtime revision. Those tools must remain closed until
-the custody integration preserves DATA-001's native erasure obligations.
+custody adapter at this runtime revision. The bank tools carry their own, described
+above. Other client-bearing tools must remain closed until
+their custody integration preserves DATA-001's native erasure obligations.
 Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
 and spend enforcement are undeclared optional families. The pinned Base runtime
 unconditionally installs `glove.events.list`; this compatibility entry is not a

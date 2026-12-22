@@ -22,6 +22,10 @@ export async function stripeRequest(key: string, path: string, form?: URLSearchP
   } finally { clearTimeout(timer) }
 }
 
+export const BANK_TRANSFER = 'bank transfer'
+/** Money the office records itself, with no provider behind it. */
+export const officeMethods = ['cash', 'check', BANK_TRANSFER] as const
+
 /** Confirmed net invoice contribution. Pending/failed/returned payments never reduce a balance. */
 export const paidCents = (p: Row) => (p.effects ?? []).reduce((n: number, e: Row) => n + e.amountCents, 0)
 export const paymentCashCents = (p: Row) => paidCents(p) + (p.effects ?? []).reduce((n: number, e: Row) => n + (e.tipCents ?? 0), 0)

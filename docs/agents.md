@@ -10,7 +10,17 @@ to discover what its scopes and the sponsor's current role allow.
 | `glove.pricebook.update` | `pricebook:write` | Update an existing service. |
 | `glove.pricebook.category` | `pricebook:write` | Set a price category and its markup. |
 | `glove.pricebook.adjust` | `pricebook:write` | Adjust prices in a category. |
+| `glove.statement.match` | `payments:match` | See which invoice each line of a bank export pays, and why. |
+| `glove.statement.record` | `payments:record` | Record the clear lines and return the rest as questions. |
+| `glove.payment.move` | `payments:record` | Move a payment from the wrong invoice to the right one. |
 | `glove.events.list` | `events:read` | Read retained agent-door events. |
+
+To put a month of transfers on the right invoices, pass the bank's CSV or OFX
+file unchanged to `glove.statement.record`. Show a person the returned
+questions with their candidates, then send the same file with their `answers`.
+Overlapping days are safe. The sponsor needs the Owner or Office role, or a
+custom role that holds `statement.record` and `payment.move`, without a branch
+limit. A policy can review or hold each recording by its total amount.
 
 Price-book writes require an unscoped native Owner sponsor and the company's
 signed policy. Use the current record revision and an idempotency key for each

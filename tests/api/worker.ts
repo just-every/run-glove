@@ -1,5 +1,6 @@
 export { MailRejections } from '../../src/glove/mail-rejections'
 import { runBackground } from '../../src/glove/background'
+import { gloveAgentResponse } from '../../src/glove/agent-door'
 import { gloveResponse } from '../../src/glove/api'
 import { authResponse } from '../../src/auth.server'
 import { scheduled as morningScheduled } from '../../src/glove/morning-email'
@@ -16,7 +17,7 @@ globalThis.Date = new Proxy(SystemDate, {
   construct(target, args) { return Reflect.construct(target, args.length ? args : [testNow ?? SystemDate.now()]) },
   get(target, property) { return property === 'now' ? () => testNow ?? SystemDate.now() : Reflect.get(target, property) },
 })
-// The production Glove and auth doors, without the TanStack document layer.
+// The production agent, Glove and auth doors, without the TanStack document layer.
 export default withFirstRun({
   async fetch(request: Request, env: any) {
     if (new URL(request.url).pathname === '/__test/qbo-completion') {
@@ -57,7 +58,7 @@ export default withFirstRun({
     const headers = new Headers(request.headers)
     headers.set('host', new URL(request.url).host)
     request = new Request(request, { headers })
-    return (await gloveResponse(request, env)) ?? (await authResponse(request, env)) ?? new Response('Not found', { status: 404 })
+    return (await gloveAgentResponse(request, env)) ?? (await gloveResponse(request, env)) ?? (await authResponse(request, env)) ?? new Response('Not found', { status: 404 })
   },
   scheduled(controller: { scheduledTime: number }, env: any, execution: { waitUntil(p: Promise<unknown>): void }) {
     morningScheduled(controller, env, execution)

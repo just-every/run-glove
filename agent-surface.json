@@ -60,6 +60,41 @@
       ]
     },
     {
+      "name": "glove.statement.match",
+      "scope": "payments:match",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-004"
+      ]
+    },
+    {
+      "name": "glove.statement.record",
+      "scope": "payments:record",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "commitment"
+      ],
+      "clauses": [
+        "PAY-004"
+      ]
+    },
+    {
+      "name": "glove.payment.move",
+      "scope": "payments:record",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "commitment"
+      ],
+      "clauses": [
+        "PAY-004"
+      ]
+    },
+    {
       "name": "glove.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -249,6 +284,92 @@
       "target": {
         "kind": "business",
         "id": "business"
+      }
+    },
+    {
+      "id": "statement_match",
+      "tool": "glove.statement.match",
+      "args": {
+        "content": "Date,Description,Amount\r\n2026-01-05,HARBOR DENTAL INV-0001,40.00\r\n2026-01-06,OFFICE SUPPLIES,-12.50"
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "statement",
+            "measure": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "statement_record",
+      "tool": "glove.statement.record",
+      "args": {
+        "content": "Date,Description,Amount\r\n2026-01-05,HARBOR DENTAL INV-0001,40.00\r\n2026-01-06,OFFICE SUPPLIES,-12.50"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "commitment",
+          "facts": {
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ]
+    },
+    {
+      "id": "statement_recorded",
+      "tool": "glove.statement.match",
+      "args": {
+        "content": "Date,Description,Amount\r\n2026-01-05,HARBOR DENTAL INV-0001,40.00\r\n2026-01-06,OFFICE SUPPLIES,-12.50"
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "statement",
+            "measure": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "payment_move",
+      "tool": "glove.payment.move",
+      "args": {
+        "payment": {
+          "$from": "statement_recorded",
+          "pointer": "/lines/0/payment"
+        },
+        "to": "INV-0002",
+        "reason": "The customer meant the second invoice"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 4000,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "payment",
+        "id": {
+          "$from": "statement_recorded",
+          "pointer": "/lines/0/payment"
+        }
       }
     },
     {
