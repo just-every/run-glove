@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.1.10 (22 Dec 2026)
+
+Your agent can now run the office month in Glove, from a new request to the payment, and you decide what needs you.
+
+**What your agent can do**
+
+- **Your agent works in Glove with its own access,** never your sign-in. It keeps customers and addresses, records a permission with where the customer gave it, creates jobs, books visits and repeating jobs, prepares quotes and invoices, emails the approved ones, records a customer’s answer and a payment you received, and pauses reminders on a disputed bill.
+- **New requests come first.** The agent’s work list now starts with requests nobody has answered, from your website form, a lead provider, a call or a visit link, with how many hours each has waited. It answers one by preparing a quote or booking a job. It cannot phone a customer or close a request, so somebody in the office still does that under **Quotes**.
+- **You decide prices and payments.** Until you change the policy at `/agents`, approving a price and recording a payment wait for you. You can let the agent do more, up to an amount. Above that amount it still asks you.
+- **If Business manages your policy, that policy alone decides.** If it lets agents do everything, an agent may approve its own prices. Add a rule for commitments there to keep prices with a person.
+- **A repeated request does not act twice.** The same payment is recorded once and the same bill or quote is emailed once, even if the agent lost the first answer. It can send another copy only when it says the customer asked for one.
+
+**Sending the money entries to Pantry**
+
+- Your agent can send new invoices, corrections, credits, payments and refunds to Pantry, once each with their tax, and check that both sides agree for a period.
+- **This needs a coming Pantry, planned as v0.3.24.** With an older Pantry the agent is told that Pantry cannot take the entries yet, and nothing is recorded as sent.
+- You connect it with two private settings, `PANTRY_ORIGIN` and `PANTRY_INTEGRATION_TOKEN`. Tips, card processor fees and balances moved in from another tool are named, not sent.
+
+**What else changes**
+
+- **An integration token no longer approves a quote or invoice it prepared itself,** whatever its role. If a program of yours does both, a person or another token now approves.
+- Erasing a customer also erases what the agent’s records say about them, however long those records are.
+- Nothing new is sent to your customers because of this update.
+
+**Limits**
+
+- An agent cannot change the details of an existing job, mark a visit arrived or finished, refund money, charge a card or send texts.
+- Pantry keeps one currency. A bill in another currency is named and not sent.
+- A customer with several hundred records of their own, such as visits and invoices, may still be too large to erase in one go. This is not new.
+
+There are no migrations.
+
+**Returning to v0.1.9.** Use the v0.1.9 source on the same stores. No data change is needed and no email goes out because of it. Everything the agent made stays: customers, permissions, jobs, visits, quotes, invoices and payments are ordinary records. The agent’s own grant stops working, and a price or payment still waiting for approval cannot be approved from its approval page, so do it on the screen instead. The grant works again when you return to v0.1.10, if it has not expired.
+
+Erase customers before you go back or after you return, not in between: v0.1.9 does not erase what the agent’s records say about a customer.
+
+Entries already sent to Pantry stay in Pantry and are corrected there. v0.1.9 sends nothing more. When you return to v0.1.10, sending goes on without recording anything twice.
+
+If you go further back, to v0.1.8, first open Team → Automatic customer email and choose **Turn off automatic email**. If you skip this, v0.1.8 mails customers a separate confirmation for every coming visit of a repeating job that it has not confirmed before, about 52 for one weekly job. Approve automatic email again afterwards.
+
 ## 0.1.9 (22 Dec 2026)
 
 A finished visit now waits on your list until it is billed, a customer with a weekly job gets one message instead of 52, and you can record a bank transfer or a refund as it happened.
