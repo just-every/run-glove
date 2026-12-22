@@ -11,7 +11,7 @@ import { invoiceDates, addCalendarDays } from './receivables'
 import { dollars } from './money'
 import { load, commit } from './storage'
 import { localParts } from './time'
-import { addDays, endedReason, replacedReason, ruleLabel } from './recurrence'
+import { addDays, replacedReason, ruleLabel } from './recurrence'
 import { quoteFollowups, stopQuoteCallTasks } from './followups'
 import type { Handler } from './commands/types'
 
@@ -99,10 +99,10 @@ const visitReminder = (s: State, job: Row, visit: Row) => ({ row: visit, custome
   values: { date: visit.local.date, time: `${visit.local.start} (${visit.local.timezone ?? branchZone(s, job)})`, title: job.title, number: job.number } })
 
 /** A series tells the customer once per booking, change or end, through its first visit. Its visits' own
- * confirmations, and the cancellations of visits a change or its end took away, are never sent: the ones an
- * older version left waiting are read here too, so an upgrade sends no backlog. */
+ * confirmations, and the cancellations of visits a change replaced, are never sent: the ones an older
+ * version left waiting are read here too, so an upgrade sends no backlog. */
 const toldBySeries = (visit: Row) => !!visit.series && (visit.notice.kind === 'confirmation'
-  || visit.notice.kind === 'cancelled' && [replacedReason, endedReason].some(reason => visit.cancelled.reason.startsWith(reason)))
+  || visit.notice.kind === 'cancelled' && visit.cancelled.reason.startsWith(replacedReason))
 
 /** One message when a series ends, also once that completed its job. */
 function endedReminders(s: State, at: string, policy: Row): Reminder[] {
