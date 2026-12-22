@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 178 | 13 | 237 |
+| Core | 46 | 179 | 12 | 237 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 190 | 26 | 263 |
+| Full target | 47 | 191 | 25 | 263 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -2697,7 +2697,7 @@ Core · target · **missing** · From LEDGER-002 · Cites BASE-DATA-004, BASE-SE
 
 #### LEDGER-003 — Pantry sync
 
-Core · target · **missing** · Cites BASE-AUDIT-001, BASE-SECRET-001
+Core · target · **partial** · Cites BASE-AUDIT-001, BASE-SECRET-001
 
 **Requirement.** For an owner who keeps their books in Pantry, Run Edit Run's accounting product, Glove posts the same records through Pantry's API with the same error and retry behavior. DATA-002, DATA-009, DATA-010 inheritance: every new command, communication, payment or sync action and provider outcome keeps its actor or provider, time, references and actual effect in Activity and the business export; credentials and secret payloads never enter the trail. The [operating rules](docs/service-work-rules.md#ledger-003-operating-rules) retain the record formats and calculations.
 
@@ -2705,8 +2705,8 @@ Core · target · **missing** · Cites BASE-AUDIT-001, BASE-SECRET-001
 1. The complete accounting synchronization journey runs against Pantry’s documented provider edge.
 2. The journey records each new DATA-002, DATA-009, DATA-010 event in Activity and the business export, including provider outcomes and references without secrets.
 
-**Evidence.** None.
-**Gap.** no Pantry connection
+**Evidence.** `tests/api/pantry.test.mjs` › “LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to Pantry once, and both sides agree”, `src/glove/pantry/send.ts`, `src/glove/agent-door/books.ts`
+**Gap.** The agent door sends and checks invoices, corrections, credits, payments and refunds against Pantry’s documented calls (synthetic edge). Activity and the business export do not yet name each send: the agent door’s audit keeps it. Tips, processor fees and moved-in opening balances are named, not sent. There is no owner screen, and live acceptance is unproved.
 
 #### LEDGER-004 — First QuickBooks connection linked to existing records
 

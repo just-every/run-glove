@@ -87,6 +87,47 @@
     { "name": "glove.invoices.dispute", "scope": "office:write", "readOnly": false, "classes": ["standard"], "clauses": ["PAY-005", "BASE-AGENT-002", "BASE-AGENT-006", "BASE-AGENT-012"] },
     { "name": "glove.payments.record", "scope": "office:write", "readOnly": false, "classes": ["money"], "clauses": ["PAY-021", "BASE-AGENT-002", "BASE-AGENT-006", "BASE-AGENT-012"] },
     {
+      "name": "glove.books.send",
+      "scope": "books:send",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "commitment"
+      ],
+      "clauses": [
+        "LEDGER-003",
+        "BASE-AGENT-002",
+        "BASE-AGENT-006",
+        "BASE-AGENT-012"
+      ]
+    },
+    {
+      "name": "glove.books.check",
+      "scope": "books:check",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LEDGER-003",
+        "BASE-AGENT-002",
+        "BASE-AGENT-005"
+      ]
+    },
+    {
+      "name": "glove.books.entries",
+      "scope": "books:entries",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LEDGER-003",
+        "BASE-AGENT-002",
+        "BASE-AGENT-005"
+      ]
+    },
+    {
       "name": "glove.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -312,6 +353,59 @@
     { "id": "payment", "tool": "glove.payments.record", "args": { "invoiceId": { "$from": "invoice", "pointer": "/record/id" }, "amount": "100.00", "method": "bank transfer", "reference": "QUILL 1" }, "expect": [{ "class": "money", "facts": { "measure": 10000, "currency": "USD", "counterparty": "known" } }] },
     { "id": "invoices", "tool": "glove.invoices.read", "args": { "id": { "$from": "invoice", "pointer": "/record/id" } }, "expect": [{ "class": "standard" }] },
     {
+      "id": "books_send",
+      "tool": "glove.books.send",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 12500,
+            "currency": "USD",
+            "counterparty": "internal"
+          }
+        }
+      ]
+    },
+    {
+      "id": "books_check",
+      "tool": "glove.books.check",
+      "args": {
+        "from": "2020-01-01",
+        "to": "2099-12-31"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "books_entries",
+      "tool": "glove.books.entries",
+      "args": {
+        "from": "2020-01-01",
+        "to": "2099-12-31"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "events",
       "tool": "glove.events.list",
       "args": {
@@ -326,10 +420,22 @@
   ],
   "verification": {
     "owner": {
-      "initializer": "tests/initialize-agent-owner.mjs"
+      "initializer": "tests/initialize-agent-owner.mjs",
+      "bindings": {
+        "PANTRY_ORIGIN": { "module": "tests/agent-pantry-origin.mjs" },
+        "PANTRY_INTEGRATION_TOKEN": "sessionSecret"
+      }
+    },
+    "network": {
+      "module": "tests/agent-pantry-edge.mjs",
+      "origins": [
+        "https://pantry.example.test"
+      ]
+    },
+    "fixtures": {
+      "module": "tests/agent-journey-fixtures.mjs"
     },
     "journey": "tests/agent-native-journey.mjs",
-    "fixtures": { "module": "tests/agent-office-fixtures.mjs" },
     "replayAdmission": {
       "prepare": [
         "catalogue",

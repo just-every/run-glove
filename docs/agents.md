@@ -40,10 +40,17 @@ use a Business access token instead. Without valid credentials the door returns
 | `glove.invoices.prepare`, `glove.invoices.revise`, `glove.invoices.approve`, `glove.invoices.send`, `glove.invoices.dispute` | `office:write` | Bills, and pausing reminders on a disputed one. |
 | `glove.payments.record` | `office:write` | A payment already received. |
 | `glove.pricebook.read`, `glove.pricebook.update`, `glove.pricebook.category`, `glove.pricebook.adjust` | `pricebook:read`, `pricebook:write` | The price book. |
+| `glove.books.send` | `books:send` | Record every new bill, credit, payment and refund in Pantry, once. |
+| `glove.books.check` | `books:check` | Ask whether Pantry and Glove agree for a period. |
+| `glove.books.entries` | `books:entries` | Read the same entries for any other ledger. |
 | `glove.events.list` | `events:read` | Agent-door events, with a Business token. |
 
 Each write runs the same command, checks and history as the office screen, needs
 an `idempotency_key`, and is recorded as the agent acting for its sponsor.
+
+To keep Pantry up to date, call `glove.books.send` with no arguments and follow
+`next` when it is refused. Then call `glove.books.check` with the first and last
+day of the month. The sponsor must be an owner or office person who sees every branch.
 
 ## What waits for the owner
 

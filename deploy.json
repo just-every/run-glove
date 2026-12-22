@@ -59,6 +59,16 @@
       "binding": "RER_AGENT_INSTALLER_KEYS",
       "environment": "RER_AGENT_INSTALLER_KEYS",
       "optional": true
+    },
+    {
+      "binding": "PANTRY_ORIGIN",
+      "environment": "PANTRY_ORIGIN",
+      "optional": true
+    },
+    {
+      "binding": "PANTRY_INTEGRATION_TOKEN",
+      "environment": "PANTRY_INTEGRATION_TOKEN",
+      "optional": true
     }
   ],
   "platforms": [

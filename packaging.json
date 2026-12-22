@@ -52,10 +52,13 @@
       ],
       "optionalSecretNames": [
         "MAIL_API_KEY",
-        "RER_AGENT_INSTALLER_KEYS"
+        "RER_AGENT_INSTALLER_KEYS",
+        "PANTRY_ORIGIN",
+        "PANTRY_INTEGRATION_TOKEN"
       ],
       "providerEffects": [
-        "outbound-mail"
+        "outbound-mail",
+        "outbound-receivables-export"
       ],
       "mail": {
         "providers": [

@@ -426,7 +426,9 @@
   ],
   "optionalSecretNames": [
     "MAIL_API_KEY",
-    "RER_AGENT_INSTALLER_KEYS"
+    "RER_AGENT_INSTALLER_KEYS",
+    "PANTRY_ORIGIN",
+    "PANTRY_INTEGRATION_TOKEN"
   ],
   "schedules": [
     "*/15 * * * *"
@@ -435,7 +437,8 @@
   "healthPath": "/health",
   "recovery": "Follow OPERATIONS.md and RUN-LOCALLY.md: stop writes and scheduled work, retain private settings and a native export, restore into fresh empty resources, compare a re-export and verify native owner access before routing traffic. Preserve every applied migration name and byte.",
   "providerEffects": [
-    "outbound-mail"
+    "outbound-mail",
+    "outbound-receivables-export"
   ],
   "surfaces": {
     "app": {

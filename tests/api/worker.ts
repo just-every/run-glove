@@ -1,7 +1,7 @@
 export { MailRejections } from '../../src/glove/mail-rejections'
 import { runBackground } from '../../src/glove/background'
-import { gloveResponse } from '../../src/glove/api'
 import { gloveAgentResponse } from '../../src/glove/agent-door'
+import { gloveResponse } from '../../src/glove/api'
 import { authResponse } from '../../src/auth.server'
 import { scheduled as morningScheduled } from '../../src/glove/morning-email'
 import { withFirstRun } from '@runeditrun/rer/modules/first-run'

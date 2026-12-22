@@ -51,6 +51,9 @@ export default async function ({ request, origin, cookie, tool }) {
 /** The person and agent read back the same production records in both policies. */
 export async function afterStep({ request, origin, cookie, phase, step, args, result }) {
   if (!['autonomous', 'held'].includes(phase)) return
+  if (step.tool === 'glove.books.send') assert.deepEqual([result.counts.byStatus, result.more], [{ recorded: 1 }, 0])
+  if (step.tool === 'glove.books.check') assert.equal(result.agrees, true)
+  if (step.tool === 'glove.books.entries') assert.ok(result.entries.every(entry => entry.kind === 'invoice' && entry.total === 12500))
   const response = await request(origin + '/api/glove/state', { headers: { Cookie: cookie } })
   assert.equal(response.status, 200)
   const state = await response.json()

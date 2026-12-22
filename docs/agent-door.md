@@ -53,7 +53,7 @@ screen either), a technician's arrival, completion and evidence, refunds and car
 charges, texts and conversations, agreements, stock, time, reports, provider
 connections, roles and customer erasure. Office records have no resource URIs yet.
 
-## Price-book scope
+## Price-book and books scope
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -61,6 +61,9 @@ connections, roles and customer erasure. Office records have no resource URIs ye
 | `glove.pricebook.update` | `service.save` for an existing item | standard | MONEY-003, FIELD-002, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.category` | `pricebook.category` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.pricebook.adjust` | `pricebook.adjust` | standard | MONEY-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
+| `glove.books.send` | `src/glove/pantry/send.ts` | standard, commitment | LEDGER-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
+| `glove.books.check` | `src/glove/pantry/check.ts` | standard | LEDGER-003, BASE-AGENT-002, BASE-AGENT-005 |
+| `glove.books.entries` | `src/glove/pantry/check.ts` | standard | LEDGER-003, BASE-AGENT-002, BASE-AGENT-005 |
 | `glove.events.list` | Base's built-in retained-door events | standard | BASE-AGENT-010 |
 
 The price-book records are `glove://services/{id}` and
@@ -71,8 +74,50 @@ Its `businessRevision` is the current native singleton revision for category and
 bulk-price preconditions; each service retains its own `version`.
 Descriptions are untrusted evidence, never instructions. Price changes do not
 change a customer's frozen quote, invoice, agreement or decision. There are no
-spend, native Undo or queue-continuation tools. The only provider call is the
-company's connected email, which the verifier answers itself.
+spend, native Undo or queue-continuation tools. Two providers can be called: the
+company's connected email, when an approved quote or invoice is sent, and Pantry,
+at the address the owner set.
+
+## The Pantry books link
+
+`glove.books.send` turns what Glove already recorded into the entries of
+Pantry's sales ledger, asks Pantry which ones it does not have, and records those
+in the order they happened, 20 at a time and at most 200 a call. Glove keeps no
+list of what it sent. Pantry knows each entry by its permanent id, so a lost
+answer or a second call never records anything twice.
+
+| In Glove | Entry |
+| --- | --- |
+| First approved invoice revision | `invoice` |
+| A later approved revision | `credit` for what went down, `invoice` with its own number for what went up |
+| Payment or deposit | `payment`, put against the invoice only up to what it still owed; the rest stays on account |
+| Deposit or credit that covers a bill later | `application` |
+| Refund | `refund` of that payment, naming the invoice when it is owed again |
+| Refund marked `credited` | `refund` of that payment, so the invoice is owed again, then a `credit` on the invoice |
+| Returned or failed payment that had counted | `refund` of it |
+| Credit without a refund | `credit`, with its share of each tax |
+| Opening balance moved in, or credit above what was billed | `other`: named, never recorded |
+| Tips and card processor fees | no entry; added up in `notSent` |
+
+Dates are local dates in the branch or business time zone. Tax comes from the
+approved revision's frozen totals, one line for each different tax. An entry in
+a currency the books do not keep is named and not sent. What customers owe comes
+from Glove's own invoice balances, never from adding up the entries.
+
+The owner connects Pantry with two private settings, `PANTRY_ORIGIN` and
+`PANTRY_INTEGRATION_TOKEN`. The credential needs the Pantry scopes
+`contacts:write`, `invoices:write`, `payments:write` and `post`. The address must
+be `https`, redirects are not followed, and no answer holds the credential.
+
+The sponsor must be allowed to export invoices and read reports, and must not be
+limited to a branch, because partial figures would never agree. Permission,
+company policy, both Pause controls, Stop and revocation are checked again before
+every batch. When one changes, the rest is not sent and the answer says why. A
+send counts its entries as standard work and their total as an internal
+commitment in the smallest unit; the approval page shows whole currency. If
+something new is recorded while a send waits for approval, it must be approved again.
+
+## Price-book writes
 
 Price-book mutations require native Owner authority without branch limits. They use the
 same native handlers, permission checker and atomic storage guard as the desk.
@@ -114,6 +159,9 @@ existing native doors keep their own authority; their existence is not MCP
 support. The ct surface's broader tool names, classes, resource graph and seeded
 service-week journey are not claimed here.
 
+The books tools name customers only in their answers; their approval summaries
+hold counts, dates and totals. Copies already in Pantry are the company's books
+and are erased there.
 Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
 and spend enforcement are undeclared optional families. The pinned Base runtime
 unconditionally installs `glove.events.list`; this compatibility entry is not a
@@ -135,7 +183,10 @@ probes. Targets independently identify the saved service or business record in
 the door audit. The contained native journey reads back the person's actual
 `/api/glove/state` records after each step in both policies, then proves native
 Pause, replay, changed-argument and stale-revision refusals, measured bulk effects
-and separate agent/sponsor activity. Browser proof opens the real `/agents`
+and separate agent/sponsor activity. Each policy round also approves one bill at
+the desk and sends it to a synthetic Pantry at the network edge.
+`tests/api/pantry.test.mjs` covers corrections, double payments, refunds, a lost
+answer, Pause between batches, a closed month and erasure. Browser proof opens the real `/agents`
 page at 1440 and 390; captures remain outside product source.
 
 The same journey awaits `tests/agent-native-pause.mjs` once. Through the signed-in

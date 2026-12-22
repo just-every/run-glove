@@ -363,7 +363,8 @@ test('QuickBooks first-post review refuses unconfirmed links and duplicate invoi
 })
 })
 
-test('QuickBooks mapped fixed discount item and document discount preserve accepted taxable and non-taxable cents at the provider edge', async t => {
+test('QuickBooks discounts keep accepted cents, and rejection messages follow customer erasure', async t => {
+await scenario(t, 'QuickBooks mapped fixed discount item and document discount preserve accepted taxable and non-taxable cents at the provider edge', async t => {
   const h = await installation({ at: '2026-11-01T12:00:00Z' }); t.after(() => h.close())
   const b = await quickbooksBusiness(h)
   const discount = await h.command('service.save', { code: 'LOYALTY', name: 'First service discount', kind: 'discount', unitPrice: '-50.00', tax: 'FREE' })
@@ -379,7 +380,7 @@ test('QuickBooks mapped fixed discount item and document discount preserve accep
   assert.deepEqual([invoice.revisions.at(-1).totals.gst, invoice.revisions.at(-1).totals.total], ['15.59', '230.69'])
 })
 
-test('QuickBooks rejection messages follow customer export and erasure without credentials or a surviving personal outbox payload', async t => {
+await scenario(t, 'QuickBooks rejection messages follow customer export and erasure without credentials or a surviving personal outbox payload', async t => {
   const h = await installation({ at: '2026-11-01T12:00:00Z' }); t.after(() => h.close())
   const b = await quickbooksBusiness(h)
   h.quickbooks.reject = `Invalid customer ${b.customer.name}; synthetic-glove-901`
@@ -401,6 +402,7 @@ test('QuickBooks rejection messages follow customer export and erasure without c
   assert.match(interrupted.message, /subject was erased/)
   assert.doesNotMatch(JSON.stringify(await read(h, '/api/glove/export')), /Cedar Property Management|accounts@cedar.example.test|120 Congress Avenue/)
   await h.command('qbo.sync', { kind: 'customer', id: customer.id }, { error: 'ERASED' })
+})
 })
 
 const tenant = '00000000-0000-4000-8000-000000000001'

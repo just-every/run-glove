@@ -717,9 +717,32 @@ readback commands and their remaining provider boundaries.
 The shared MCP and company-policy door is documented in
 [Company agent door](docs/agent-door.md). Price-book reads expose the native `businessRevision` for category and bulk-price
 preconditions, and service `version` for item preconditions. The door covers the
-price book and the office month: customers, sites and permissions, jobs, visits
-and rounds, quotes, invoices, disputes and payments received, using the sponsor's
-current native authority and the same commands as the screens. Native integration
+price book, the office month and the link to the company's Pantry books:
+customers, sites and permissions, jobs, visits and rounds, quotes, invoices,
+disputes and payments received, using the sponsor's current native authority and
+the same commands as the screens. Native integration
 tokens retain the API-002 door and its original purpose; no email match turns
 one into a Business sponsor. `/agents` is the signed-in person's policy,
 Pause, review and audit door.
+
+### Pantry books
+
+Amounts are whole numbers in the smallest unit. Dates are `YYYY-MM-DD`.
+
+| Tool | Arguments | Answer |
+| --- | --- | --- |
+| `glove.books.send` | all optional: `incomeAccountId`, `bankAccountId`, `badDebtAccountId`, `salesTaxCodeId`, `recordLateOn`, `after` | `message`, `currency`, `booksStart`, `counts` (`byStatus`, `recordedByKind`), `refused`, `waiting`, `recordedLate`, `changed`, `other`, `otherCurrency`, `notSent`, `more`, and `after` or `stopped` when they apply |
+| `glove.books.check` | `from`, `to` | `message`, `agrees`, `figures`, `differences`, `elsewhere`, `notSent`, `from`, `to`, `currency`, `booksStart` |
+| `glove.books.entries` | `from`, `to`, optional `cursor` | `entries` (100 a page), `cursor`, `count`, `customersOwe`, `notSent`, `from`, `to` |
+
+A refusal has a `code`, a `message` and a `next` step. Set these two private
+settings to connect Pantry; without them the first two tools answer
+`pantry_connection_missing`:
+
+| Setting | Value |
+| --- | --- |
+| `PANTRY_ORIGIN` | Pantry's `https` address, with no path |
+| `PANTRY_INTEGRATION_TOKEN` | A Pantry integration credential with `contacts:write`, `invoices:write`, `payments:write` and `post` |
+
+[Company agent door](docs/agent-door.md#the-pantry-books-link) says how each Glove
+record becomes an entry.
