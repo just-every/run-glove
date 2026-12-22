@@ -10,7 +10,14 @@ to discover what its scopes and the sponsor's current role allow.
 | `glove.pricebook.update` | `pricebook:write` | Update an existing service. |
 | `glove.pricebook.category` | `pricebook:write` | Set a price category and its markup. |
 | `glove.pricebook.adjust` | `pricebook:write` | Adjust prices in a category. |
+| `glove.books.send` | `books:send` | Record every new bill, credit, payment and refund in Pantry, once. |
+| `glove.books.check` | `books:check` | Ask whether Pantry and Glove agree for a period. |
+| `glove.books.entries` | `books:entries` | Read the same entries for any other ledger. |
 | `glove.events.list` | `events:read` | Read retained agent-door events. |
+
+To keep Pantry up to date, call `glove.books.send` with no arguments and follow
+`next` when it is refused. Then call `glove.books.check` with the first and last
+day of the month. The sponsor must be an owner or office person who sees every branch.
 
 Price-book writes require an unscoped native Owner sponsor and the company's
 signed policy. Use the current record revision and an idempotency key for each

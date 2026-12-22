@@ -60,6 +60,47 @@
       ]
     },
     {
+      "name": "glove.books.send",
+      "scope": "books:send",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "commitment"
+      ],
+      "clauses": [
+        "LEDGER-003",
+        "BASE-AGENT-002",
+        "BASE-AGENT-006",
+        "BASE-AGENT-012"
+      ]
+    },
+    {
+      "name": "glove.books.check",
+      "scope": "books:check",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LEDGER-003",
+        "BASE-AGENT-002",
+        "BASE-AGENT-005"
+      ]
+    },
+    {
+      "name": "glove.books.entries",
+      "scope": "books:entries",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LEDGER-003",
+        "BASE-AGENT-002",
+        "BASE-AGENT-005"
+      ]
+    },
+    {
       "name": "glove.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -252,6 +293,59 @@
       }
     },
     {
+      "id": "books_send",
+      "tool": "glove.books.send",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 12500,
+            "currency": "USD",
+            "counterparty": "internal"
+          }
+        }
+      ]
+    },
+    {
+      "id": "books_check",
+      "tool": "glove.books.check",
+      "args": {
+        "from": "2020-01-01",
+        "to": "2099-12-31"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "books_entries",
+      "tool": "glove.books.entries",
+      "args": {
+        "from": "2020-01-01",
+        "to": "2099-12-31"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "events",
       "tool": "glove.events.list",
       "args": {
@@ -266,7 +360,20 @@
   ],
   "verification": {
     "owner": {
-      "initializer": "tests/initialize-agent-owner.mjs"
+      "initializer": "tests/initialize-agent-owner.mjs",
+      "bindings": {
+        "PANTRY_ORIGIN": { "module": "tests/agent-pantry-origin.mjs" },
+        "PANTRY_INTEGRATION_TOKEN": "sessionSecret"
+      }
+    },
+    "network": {
+      "module": "tests/agent-pantry-edge.mjs",
+      "origins": [
+        "https://pantry.example.test"
+      ]
+    },
+    "fixtures": {
+      "module": "tests/agent-journey-fixtures.mjs"
     },
     "journey": "tests/agent-native-journey.mjs",
     "replayAdmission": {

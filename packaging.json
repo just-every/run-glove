@@ -51,10 +51,13 @@
         "SETUP_TOKEN"
       ],
       "optionalSecretNames": [
-        "MAIL_API_KEY"
+        "MAIL_API_KEY",
+        "PANTRY_ORIGIN",
+        "PANTRY_INTEGRATION_TOKEN"
       ],
       "providerEffects": [
-        "outbound-mail"
+        "outbound-mail",
+        "outbound-receivables-export"
       ],
       "mail": {
         "providers": [

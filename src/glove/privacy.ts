@@ -56,6 +56,9 @@ export const privacy: Handler = async (c, type, p, db) => {
   const preview = await erasurePreview(db, c.s, scope, type === 'privacy.preview' ? c.s.version + 1 : c.s.version)
   const stagedIds = new Set(preview.stagedWorkbooks.map(workbook => workbook.batchId))
   const erasedCommands = (await db.prepare('SELECT id,result FROM glove_commands').all<Row>()).results.filter(r => scope.matches(r.result) || payoutCustody(r.result) || scope.mentionsPersonal(r.id) || (stagedIds.size > 0 && stagedIds.has(JSON.parse(r.result)?.result?.id)))
+  // An agent's answers from the books tools name customers, and are kept for replay.
+  const agentAnswers = (await db.prepare("SELECT 'agent_door_calls' AS tableName,'outcome' AS field,rowid AS id,outcome AS value FROM agent_door_calls WHERE outcome IS NOT NULL UNION ALL SELECT 'agent_door_approvals','result',rowid,result FROM agent_door_approvals WHERE result IS NOT NULL").all<{ tableName: string; field: string; id: number; value: string }>()).results.filter(r => scope.matches(r.value))
+  if (agentAnswers.length) preview.counts.agent_answers = agentAnswers.length
   if (payoutIds.size) { preview.counts.payouts = payoutIds.size; preview.counts.glove_events = erasedEvents.length }
   if (payoutIds.size || stagedIds.size) preview.counts.glove_commands = erasedCommands.length
   if (type === 'privacy.preview') {
@@ -157,6 +160,7 @@ export const privacy: Handler = async (c, type, p, db) => {
     const renamed = new Map<string, string>()
     const anonymousId = (value: string) => !scope.mentionsPersonal(value) ? value : renamed.get(value) ?? (renamed.set(value, `privacy-${newId()}`), renamed.get(value)!)
     for (const e of erasedEvents) c.sql.push(sql("UPDATE glove_events SET id=?,command_id=?,summary='Customer personal data erased',data='{}',actor_name=CASE WHEN actor_role IN ('customer','quote-link') THEN 'Customer' ELSE actor_name END WHERE id=?", anonymousId(e.id), anonymousId(e.command_id), e.id))
+    for (const row of agentAnswers) c.sql.push(sql(`UPDATE ${row.tableName} SET ${row.field}=? WHERE rowid=?`, JSON.stringify(scope.redact(JSON.parse(row.value))), row.id))
     for (const row of erasedCommands) c.sql.push(sql('UPDATE glove_commands SET id=?,result=? WHERE id=?', anonymousId(row.id), JSON.stringify({ ok: false, error: { code: 'ERASED', message: 'This earlier outcome was erased for customer privacy.' } }), row.id))
     c.sql.push(sql('DELETE FROM glove_quote_signed_chunks WHERE quote_id IN (SELECT value FROM json_each(?))', JSON.stringify([...scope.records.quotes.map(q => q.id), ...preview.sharedSignedCopies.map(q => q.quoteId)])))
     for (const f of files) c.sql.push(sql('DELETE FROM glove_files WHERE id=?', f.id))
