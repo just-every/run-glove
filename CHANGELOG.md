@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.8 (22 Dec 2026)
+
+Customers can now pay from the invoice email, and Australian and New Zealand businesses can take their own post codes.
+
+**Invoice emails**
+
+- An invoice email now carries what the printed invoice does: your ABN or GST number, who is billed, the subtotal, any discount with its reason, GST or tax, the total, and your invoice terms and footer. Put how to pay in the invoice terms under **Team → Document templates**.
+- For a business that trades in Australian dollars, the business number is labelled ABN instead of EIN and tax is labelled GST. A bill that charges GST is headed “Tax invoice” when the business has an ABN and the heading is still “Invoice”. Choose any other heading to use your own words.
+
+**What changes on invoices you already have**
+
+- Emails you already sent do not change. If you email the same invoice again, it goes out in the new form with the terms and footer you have now, so read those first.
+- The printed page is made each time you open it. Invoices you already sent, and drafts, therefore show the new wording too: the discount on its own line and, in Australia, the ABN label, “GST (10%)” and the “Tax invoice” heading. A bill that charges no GST shows no rate.
+- No amount changes. Quote links and completed reports you already issued keep their wording.
+
+**If you are not registered for GST**
+
+Glove adds GST to every line marked GST, whether or not you are registered. If you are not registered, set your price book items and invoice lines to **Tax-exempt**. The bill is then headed “Invoice”, shows GST of 0.00 and does not say that its total includes GST. Nothing here is tax advice.
+
+**Four-digit post codes**
+
+- Businesses that trade in Australian or New Zealand dollars can now use four-digit post codes on the website request form, online booking, sites, customer imports and technician service areas. Five-digit codes still work there. Nothing changes for businesses in US dollars.
+- A site saved before this release keeps its blank post code until you save it again. Branch service areas still take only five digits, and leads from Angi, Google, Thumbtack and Yelp may arrive without a four-digit code.
+
+There are no migrations.
+
+**Returning to v0.1.7.** To return to v0.1.7, use its source on the same stores. No data change is needed. v0.1.7 still shows four-digit post codes and still uses them for service areas. It refuses to save a technician's availability while the area holds one, and saving a site again clears its four-digit code. Its request form and booking page refuse those codes, and its invoice emails and printed invoices go back to the earlier wording.
+
 ## 0.1.7 (18 Dec 2026)
 
 - The menu keeps Today, Dispatch, Quotes, Jobs, Invoices, Customers and Text inbox in view and groups Reports, Stock, Rules, Move in, Activity and Team under Manage, which opens when one of them is the current screen.
