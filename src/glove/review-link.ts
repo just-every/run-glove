@@ -168,9 +168,14 @@ async function attempt(env: Bindings, tool: Link, secret: string | null, eventId
   return state
 }
 
+/** Erasure removes a customer's events with the records. A version without this table cannot, so what it erased is removed here before anything is queued or sent. */
+const dropErased = (db: D1Database) => db.prepare("DELETE FROM glove_tool_deliveries WHERE customer_id IN (SELECT id FROM glove_records WHERE kind='customers' AND json_extract(data,'$.erasedAt') IS NOT NULL)").run()
+
 /** Queue what happened since the last pass and send what is due, in order for each customer. */
 export async function runReviewTool(env: Bindings) {
-  const db = env.DB, tool = await link(db, 'reviews')
+  const db = env.DB
+  await dropErased(db)
+  const tool = await link(db, 'reviews')
   if (!tool) return
   await queue(db, tool)
   const secret = await secretOf(env, tool)
@@ -189,6 +194,7 @@ export async function runReviewTool(env: Bindings) {
 
 /** One event sent again now, for the person or agent who asked. */
 export async function sendReview(env: Bindings, eventId: string) {
+  await dropErased(env.DB)
   const tool = await link(env.DB, 'reviews')
   if (tool) await attempt(env, tool, await secretOf(env, tool), eventId)
   const row = await env.DB.prepare('SELECT * FROM glove_tool_deliveries WHERE event_id=?').bind(eventId).first<Delivery>()
