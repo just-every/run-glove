@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 46 | 179 | 12 | 237 |
+| Core | 47 | 179 | 12 | 238 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 47 | 191 | 25 | 263 |
+| Full target | 48 | 191 | 25 | 264 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -655,6 +655,23 @@ Core · target · **done** · From BOOK-004 · Cites BASE-DATA-004
 8. No live integration is claimed; see [lead source formats](docs/lead-sources.md).
 
 **Evidence.** `tests/api/pipeline.test.mjs`, `tests/browser/journey.spec.ts`; `tests/api/lead-matching.test.mjs` (BOOK-014 leads match exactly one live customer and retain source, sites and duplicate review across replay and restart); `tests/browser/journey.spec.ts` (BOOK-004, BOOK-014, BOOK-015, BOOK-016, BOOK-017 Reserve with Google request intake and external-send attestation at 1440 and 390)
+**Gap.** None.
+
+#### BOOK-018 — Requests from the company's own website
+
+Core · target · **done** · Cites BASE-ACCESS-003, BASE-SECRET-001, BASE-DATA-003
+
+**Requirement.** A form sent on the company's website becomes one request with its customer, without anyone retyping it. The request shows what the form left out and what to ask. The website can ask what became of it. See [the format](docs/lead-sources.md#your-companys-website).
+
+**Acceptance.**
+1. Only the owner connects the website (`tool.connect`); the signing secret is shown once and stored encrypted, a new one stops the earlier one at once, and it never enters records, saved outcomes, exports or the archive.
+2. A request signed with that secret within five minutes becomes one request; the same event with the same body is the same request, with another body it is refused, and an unsigned, wrongly signed or old one writes nothing.
+3. It joins a customer already here only when exactly one has the same email or phone; a shared name never joins, several matches make a new customer and name the possible ones, and nothing on an existing customer is overwritten.
+4. A street address, post code, contact or name the form left out is listed as missing with what to ask, is never guessed and never refuses the request; the address learned later goes on the request (`enquiry.site`).
+5. The office gets a notice in Glove; nobody is written to and nothing is booked.
+6. Outcomes come from the records: received, answered, booked, won, lost, or unknown for an event this installation does not hold.
+
+**Evidence.** `tests/api/pipeline.test.mjs` (BOOK-018 a signed website form becomes one request with its customer, says what is missing and answers its outcome)
 **Gap.** None.
 
 #### BOOK-005 — Service calls booked without a quote

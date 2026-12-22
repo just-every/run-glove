@@ -67,3 +67,43 @@ Glove does not claim that Yelp displayed the message or that a response deadline
 was met. The synthetic network-edge flow is not a live Yelp receipt. The
 unscoped-owner-only, explicit per-send approval default awaits ct confirmation;
 BOOK-004, BOOK-014, BOOK-015, BOOK-016, BOOK-017 remains PARTIAL with the other provider replies and Reserve integration.
+
+## Your company's website
+
+A form sent on your own website can arrive as a request with its customer (BOOK-018).
+The owner chooses **Connect the website** under More → Team → **Connected tools**,
+or calls `tool.connect {tool: "website"}`, and enters the address and the secret
+in the website tool. In Pane that is Inquiries → **Sales tool**. The secret is
+shown once and stored encrypted; making a new one stops the earlier one at once.
+
+The website posts JSON to `/api/glove/leads/website`:
+
+```json
+{"eventId": "a stable id", "type": "form.submitted", "subject": "Website inquiry from Ann",
+ "occurredAt": "2030-06-01T02:03:04.000Z", "email": "ann@example.com",
+ "data": {"name": "Ann", "phone": "…", "message": "…", "page": "contact", "source": "google",
+          "consent": {"text": "…", "at": "…"}, "address": "…", "postcode": "…"}}
+```
+
+`X-Orbit-Timestamp` is the time in Unix seconds and `X-Orbit-Signature` the hex
+HMAC-SHA256 of `<timestamp>.<exact body>` with the secret. A signature is good for
+five minutes, so each attempt signs the identical body again. The same event with
+the same body is one request however often it arrives.
+
+- **Customer.** It joins a customer already here only when exactly one has the same
+  email or phone. Nothing on that customer is changed. When several match, the
+  request gets its own customer and names the possible ones for the office.
+- **Fields.** Fields, and `Label: value` lines in the message, named address, street
+  address, suburb, city, state, post code, ZIP, wanted or preferred date are put in
+  their place. Two different answers to one of them are left in the text. Every
+  other field stays readable in the request.
+- **Missing.** What the form left out is under `missing` on the request in
+  `GET /api/glove/state` and on the request card: the field, what to ask, and the
+  command that records the answer. A suburb alone is not a street address. Glove
+  never fills one in.
+- **Nobody is written to.** The office gets a notice in Glove, and nothing is booked.
+
+`/api/glove/leads/website/outcomes` answers, signed the same way, what became of up to
+50 events: `received`; `answered` once a person recorded a contact or a quote was sent;
+`booked` once a visit is booked; `won` once a quote is accepted or the work is done;
+`lost` once a person closed it; `unknown` when no such request is here, also after erasure.

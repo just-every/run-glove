@@ -1,8 +1,15 @@
 import type { Row, State } from '../model'
+import { missingFrom } from '../website-link'
 
 /** The most requests one answer lists; the total is always given. */
 const MOST = 25
 const pick = (row: Row, ...keys: string[]) => Object.fromEntries(keys.filter(key => row[key] !== undefined && row[key] !== null && row[key] !== '').map(key => [key, row[key]]))
+
+/** What the website form left out and what to ask (BOOK-018); `then` names screen commands, not this door's tools. */
+const lacks = (s: State, row: Row) => {
+  const missing = missingFrom(s, row).map(({ field, ask }) => ({ field, ask }))
+  return missing.length ? { missing } : {}
+}
 
 /** New requests nobody has answered yet, longest waiting first: from the website, a lead provider, a
  * call or a visit link. Contacting, quoting, booking or closing one answers it. A lead moved in from
@@ -17,9 +24,9 @@ export function unanswered(s: State, at: string) {
     new: received.slice(0, MOST).map(row => {
       const site = s.sites.find(item => item.id === row.siteId)
       return { ...pick(row, 'id', 'customerId', 'siteId', 'jobId', 'visitId', 'source', 'description'), customer: s.customers.find(item => item.id === row.customerId)?.name ?? null, ...(site ? { address: site.address } : {}),
-        ...pick(row.intake ?? {}, 'service', 'preferredTimes'), ...(row.photos?.length ? { photos: row.photos.length } : {}), receivedAt: since(row), waitingHours: Math.max(0, Math.floor((Date.parse(at) - Date.parse(since(row))) / 3_600_000)) }
+        ...pick(row.intake ?? row.website ?? {}, 'service', 'preferredTimes'), ...lacks(s, row), ...(row.photos?.length ? { photos: row.photos.length } : {}), receivedAt: since(row), waitingHours: Math.max(0, Math.floor((Date.parse(at) - Date.parse(since(row))) / 3_600_000)) }
     }),
     ...(movedIn ? { movedIn } : {}),
-    ...(received.length ? { next: 'To offer a price, call glove.quotes.prepare with the request’s customerId and siteId, and its id as enquiryId. To book work without a quote, call glove.jobs.create the same way, then glove.visits.book. Either one answers the request. Without a siteId, add the address first with glove.sites.update. For a request to move a visit (visitId), use glove.visits.change; the request stays listed until an office person closes it. You cannot call the customer, record that someone did, or close a request here: ask an office person to do that under Quotes.' } : {}),
+    ...(received.length ? { next: 'To offer a price, call glove.quotes.prepare with the request’s customerId and siteId, and its id as enquiryId. To book work without a quote, call glove.jobs.create the same way, then glove.visits.book. Either one answers the request. Without a siteId, add the address first with glove.sites.update. missing lists what the website form left out and what to ask; never guess it. Record an answer with glove.sites.update or glove.customers.update. For a request to move a visit (visitId), use glove.visits.change; the request stays listed until an office person closes it. You cannot call the customer, record that someone did, or close a request here: ask an office person to do that under Quotes.' } : {}),
   }
 }

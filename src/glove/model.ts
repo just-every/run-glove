@@ -17,7 +17,7 @@ export type State = { version: number } & Record<Collection, Row[]>
 
 /** A custom role's actor carries role "custom:<id>" and the role's permissions at the version read. */
 export type CustomRole = { id: string; version: number; name: string; permissions: string[] }
-export type Actor = { agentDoor?: import('./agent-door/native').DoorAdmission; id: string; name: string; role: Role | `custom:${string}`; custom?: CustomRole; sessionId: string; operatorVersion: number; branchRevision?: number; branch?: { id: string | null; version: number }; token?: string; quoteLink?: { id: string; version: number; hash: string }; bookingLink?: { id: string; version: number; hash: string }; emailStop?: { hash: string; customerId: string }; visitReply?: { id: string; hash: string; visitId: string; noticeKey: string }; leadFeed?: string; billingRun?: boolean; reminderRun?: boolean; agreementRenewalRun?: boolean; onlineBooking?: boolean; websiteIntake?: { configId: string }; paymentProvider?: string; qboProvider?: string; xeroProvider?: string }
+export type Actor = { agentDoor?: import('./agent-door/native').DoorAdmission; id: string; name: string; role: Role | `custom:${string}`; custom?: CustomRole; sessionId: string; operatorVersion: number; branchRevision?: number; branch?: { id: string | null; version: number }; token?: string; websiteLink?: string; quoteLink?: { id: string; version: number; hash: string }; bookingLink?: { id: string; version: number; hash: string }; emailStop?: { hash: string; customerId: string }; visitReply?: { id: string; hash: string; visitId: string; noticeKey: string }; leadFeed?: string; billingRun?: boolean; reminderRun?: boolean; agreementRenewalRun?: boolean; onlineBooking?: boolean; websiteIntake?: { configId: string }; paymentProvider?: string; qboProvider?: string; xeroProvider?: string }
 
 export type TimelineEvent = {
   id: string; actor: Pick<Actor, 'id' | 'name'> & { role: Actor['role'] | 'system' }; jobId: string | null; subjectKind: string; subjectId: string
@@ -48,6 +48,8 @@ export type Context = {
   local?: boolean
   /** Shown once in this command's response and never stored with its outcome (API-002, API-006, API-007 tokens). */
   reveal?: Record<string, string>
+  /** Seals a connected tool's signing secret for storage in this installation (BOOK-018). */
+  seal?: (secret: string) => Promise<string>
   /** This installation's own origin, for links in customer email (COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018). */
   origin?: string
   /** This deployment has explicitly disabled outbound mail. */
@@ -64,6 +66,9 @@ export class Problem extends Error {
 export const fail = (code: string, message: string, details: unknown = null, status = 409): never => { throw new Problem(code, message, details, status) }
 
 export const newId = () => crypto.randomUUID()
+
+/** The customer name kept when a website form gave none (BOOK-018); never sent anywhere as a name. */
+export const noName = 'Name not given'
 
 export function text(value: unknown, name: string, { optional = false, max = 2000 } = {}): string {
   if ((value === undefined || value === null || value === '') && optional) return ''

@@ -195,14 +195,14 @@ const doorHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'no
 const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: doorHeaders })
 // Rejections never write to D1: a bounded Worker-local allowance per address, as COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018's callbacks keep.
 const failures = new WeakMap<D1Database, Map<string, { minute: number; count: number }>>()
-function reject(request: Request, db: D1Database) {
+export function reject(request: Request, db: D1Database, message = 'Not accepted: the credentials or the lead did not match.') {
   let ips = failures.get(db); if (!ips) failures.set(db, ips = new Map())
   const minute = Math.floor(Date.now() / 60_000), ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
   for (const [k, v] of ips) if (v.minute !== minute) ips.delete(k)
   if (ips.size >= 4096 && !ips.has(ip)) ips.delete(ips.keys().next().value!)
   const entry = ips.get(ip) ?? { minute, count: 0 }; entry.count++; ips.set(ip, entry)
   console.warn('Lead post rejected')
-  return answer({ ok: false, error: { code: 'LEAD', message: 'Not accepted: the credentials or the lead did not match.' } }, entry.count > 20 ? 429 : 401)
+  return answer({ ok: false, error: { code: 'LEAD', message } }, entry.count > 20 ? 429 : 401)
 }
 
 /** POST /api/glove/leads/<angi|thumbtack|yelp|reserve-google>: a provider posts a lead (Yelp: a notice naming leads). */

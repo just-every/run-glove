@@ -88,6 +88,9 @@ import { calendar } from './commands/calendar'
 import { maps } from './commands/maps'
 import { leads } from './commands/leads'
 import { leadDoor } from './leads'
+import { tools } from './commands/tools'
+import { missingFrom, websiteDoor, websitePath } from './website-link'
+import { link, seal, secretOf } from './tool-links'
 import { mapBoard, mapDay, mapsKey, baseMap } from './maps'
 import { time } from './commands/time'
 import { locations, livePositions, locationDelayWatch, locationDelegates, delegatedPositions } from './locations'
@@ -153,7 +156,7 @@ import { tokens, tokenList } from './tokens'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, bankCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
+const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, bankCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, tools, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
 
 function readRole(actor: Actor, door: Door) {
   if (!mayRead(actor, door)) fail('FORBIDDEN', `Your role (${actor.custom?.name ?? actor.role}) cannot read this.`, null, 403)
@@ -222,6 +225,8 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
       })
     }
     view.invoices = view.invoices.map(inv => ({ ...inv, reminderState: paymentReminderState(s, inv) }))
+    // BOOK-018: what a website request still lacks, with what to ask.
+    view.enquiries = view.enquiries.map(e => e.website ? { ...e, missing: missingFrom(s, e) } : e)
     view.quotes = view.quotes.map(q => ({ ...q, followupState: quoteFollowupState(s, q, new Date().toISOString()) }))
     const jobs = visibleJobIds(view)
     const events = (await db.prepare(`SELECT ${eventColumns} FROM glove_events ORDER BY sequence DESC LIMIT 500`).all<any>()).results.filter(readable(actor, jobs, s)).filter(e => branchEvent(full, actor, e))
@@ -236,6 +241,15 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const clientFences = (await db.prepare('SELECT operator_id AS operatorId,visit_id AS visitId,job_id AS jobId FROM glove_privacy_client_fences').all<any>()).results.filter(f => fieldRole(actor) ? f.operatorId === actor.id : view.jobs.some(j => j.id === f.jobId))
     const privacyFences = [...new Set([...clientFences.flatMap(f => [f.visitId, f.jobId]), ...(!fieldRole(actor) ? [...view.customers, ...view.sites, ...view.jobs, ...view.invoices].filter((r: any) => r.erasedAt).map(r => r.id) : [])])]
     return json({ ...view, ...hubLinks, privacyFences, ...mailState, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
+  }
+  // BOOK-018: the connected website, for the desk and agents.
+  if (url.pathname === '/api/glove/tools') {
+    readRole(actor, 'state')
+    if (fieldRole(actor)) fail('FORBIDDEN', 'The desk reads connected tools.', null, 403)
+    const website = await link(db, 'website'), received = s.enquiries.filter(e => e.website)
+    return json({
+      website: website ? { address: `${new URL(env.AUTH_ORIGIN).origin}${websitePath}`, connectedAt: website.connected_at, connectedBy: website.set_by, requests: received.length, lastRequestAt: received.map(e => e.website.receivedAt).sort().at(-1) ?? null, ...(await secretOf(env, website) ? {} : { problem: 'Glove can no longer open the stored signing secret, so it refuses every request from the website.', next: 'The owner makes a new secret under More → Team → Connected tools and saves it in the website.' }) } : null,
+    })
   }
   const paymentTimeline = /^\/api\/glove\/payments\/([A-Za-z0-9-]{1,100})\/timeline$/.exec(url.pathname)
   if (paymentTimeline) {
@@ -651,7 +665,7 @@ export async function runCommand(env: Bindings, actor: Actor, { commandId, type,
     // The import journal commits before its batch record is settled below.
     // Keep the original schedule for the notification after that final commit.
     const notificationBefore = before
-    const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none', eraseAgentWork: subject => eraseAgentWork(env, subject) })
+    const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none', seal: secret => seal(env.SESSION_SECRET, secret), eraseAgentWork: subject => eraseAgentWork(env, subject) })
     let c = fresh(), result: unknown
     if ((actor.role === 'agent' || actor.agentDoor) && before.business[0]?.agentsPaused) fail('PAUSED', 'The owner has paused every agent.', null, 403)
     result = await inBranch(c, async () => {
@@ -736,6 +750,8 @@ export async function gloveResponse(request: Request, original: Bindings): Promi
     if (booking) return booking
     const lead = await leadDoor(request, env)
     if (lead) return lead
+    const website = await websiteDoor(request, env)
+    if (website) return website
     const report = await publicServiceReport(request, env.DB)
     if (report) return report
     const portrait = await publicTechnicianPortrait(request, env.DB)

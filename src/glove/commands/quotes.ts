@@ -127,6 +127,14 @@ export const quotes: Handler = async (c, type, p) => {
       event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'enquiry.contacted', summary: `${c.actor.name} contacted ${find(c.s, 'customers', row.customerId).name} about their request${contact.note ? `: ${contact.note}` : ''}`, data: null })
       return contacted
     }
+    case 'enquiry.site': {
+      // BOOK-018: where the work is, once known. It says nothing about having spoken with anyone.
+      const row = openEnquiry(c, p), site = find(c.s, 'sites', p.siteId)
+      if (site.customerId !== row.customerId) fail('SITE', 'That site belongs to another customer.')
+      const placed = bump(c.s, 'enquiries', row, { siteId: site.id })
+      event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'enquiry.site', summary: `${c.actor.name} recorded where the requested work is`, data: { siteId: site.id } })
+      return placed
+    }
     case 'enquiry.close': {
       const row = openEnquiry(c, p)
       const lost = bump(c.s, 'enquiries', row, { status: 'lost', stageAt: c.now, lostReason: text(p.reason, 'reason', { max: 500 }), lostAt: c.now, lostBy: who(c) })
