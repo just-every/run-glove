@@ -120,7 +120,7 @@ approved revision's frozen totals, one line for each different tax. An entry in
 a currency the books do not keep is named and not sent. What customers owe comes
 from Glove's own invoice balances, never from adding up the entries.
 
-The sales ledger is planned for Pantry v0.3.24. An older Pantry is refused as
+The sales ledger is in Pantry v0.3.25 and newer. An older Pantry is refused as
 `pantry_too_old`, with nothing recorded. The owner connects Pantry with two private settings, `PANTRY_ORIGIN` and
 `PANTRY_INTEGRATION_TOKEN`. The credential needs the Pantry scopes
 `contacts:write`, `invoices:write`, `payments:write` and `post`. The address must

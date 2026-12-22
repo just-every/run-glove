@@ -78,7 +78,7 @@ key, an email already sent for that revision is refused as `already_sent`, and t
 payment (amount, method and reference) as `already_recorded`. Send `again: true` only
 when the customer asked for another copy or their address was corrected.
 
-The books tools need a Pantry with the sales ledger, planned for Pantry v0.3.24. An older
+The books tools need Pantry v0.3.25 or newer, which has the sales ledger. An older
 Pantry is refused as `pantry_too_old` and nothing is recorded there. To keep Pantry up to date, call `glove.books.send` with no arguments and follow
 `next` when it is refused. Then call `glove.books.check` with the first and last
 day of the month. The sponsor must be an owner or office person who sees every branch.

@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.1.11 (23 Dec 2026)
+
+Your agent can now bill every finished visit once, take your bank statement and mark the bills it pays. Website requests come in, and finished visits reach your review tool.
+
+**Jobs, visits and prices**
+
+- **Every finished visit can be billed, once.** A visit that no invoicing rule will bill, because the job has no rule, or it is paused, “as needed” or ended first, is listed with the reason on Invoices, on the job and to your agent. You or your agent prepare it once. A second try is refused. Turning on automatic billing later does not bill visits finished before.
+- **After you update, older visits can appear too,** including ones under a paused or “as needed” rule. Glove cannot know about visits you billed somewhere else, so check before you prepare them.
+- **The price you enter with GST is the price charged.** A line, a price-book item or a discount can be entered including GST, so 80.00 stays 80.00. This is for businesses that charge GST in AUD or NZD. Invoices and price-book items you already have are not changed.
+- **End the series** on a repeating job lists the visits that will go, cancels them, keeps finished ones and books nothing new. If you have approved automatic email, the customer gets one message about it. Your agent does this with `glove.rounds.end`.
+
+**Bank statements**
+
+- Your agent can take a bank statement and mark the bills it pays, asking you about any line it is unsure of. It takes the bank’s export as it is, CSV or OFX, and records up to 60 lines in one go.
+- Payments are recorded as bank transfers on the day the money arrived, after your approval.
+- A payment on the wrong bill can be moved, and your books are corrected the next time you send them.
+- If you issued your agent’s office grant on v0.1.10, issue it again: the old grant does not gain the two bank permissions.
+
+**Your website and your review tool**
+
+- **Website requests.** Connect your website once. Each signed form becomes one request with its customer, joined to someone you already have only on the same email or phone. What the form left out is listed with what to ask, and your website can ask what became of the request.
+- **Review tool.** Connect it with its address and secret. Each finished job, and each finished visit of a repeating job, goes there once. Complaints, redos, disputes, do-not-contact wishes and undone imports follow. You can see what was delivered, what failed and why, and send it again.
+- **Nothing is sent until you connect a tool.** Work finished before that goes only if you ask for it. Only the owner connects a tool or asks for earlier work. Do this under More → Team → Connected tools.
+- An event carries the customer’s name, phone, email, the price-book names of the work, the suburb when it is certain, whether the bill is open or paid, and the two flags for an open problem and do not contact. It carries no price, note, door code, job title, street address or photo. It is sent for a customer marked do not contact too, with that flag.
+- **After a restore, or if `SESSION_SECRET` changes,** make a new website secret and put it into your website, and enter the review tool’s secret again. Glove cannot open the old ones.
+- Erasing a customer names every tool that holds a copy, with the ids to ask about. Glove cannot erase those copies for you.
+
+**Tax and revenue reports**
+
+- The sales tax report now takes credits, and refunds that reduce a bill, off the tax you owe, shown as their own amount. Revenue, technician revenue and job margins take them off too. Figures for past months change where you gave credits.
+- **Ask your accountant to confirm two rules.** A credit counts on the day you made it, not in the month of the invoice. A credit is spread evenly over the whole bill, including lines with no tax.
+- Credits are shared out to the cent the same way in the report, in revenue and in the entries for your books.
+
+**Your books**
+
+- Sending the money entries to your books needs Pantry v0.3.25 or newer. With an older Pantry your agent is told so, and nothing is recorded as sent.
+- Each bill, payment and credit goes to Pantry once, also when a call is repeated. A payment from a statement says “Bank transfer”.
+
+**Limits**
+
+- No real bank, review tool or Pantry was used to test this release. Check the first statement and the first delivery yourself.
+- A payment you typed in more than 45 days after the money arrived, or one on a bill issued more than 14 days after the money, is not connected to its statement line. Use the same account name every time you send statements.
+- Sending a statement that is already fully recorded still asks for your approval, for nothing.
+- After a payment is moved to another customer, the bank’s words and the reason you gave stay with it, even if they name the first customer.
+- Your agent cannot yet see deliveries, send a failed one again or note a complaint from the agent page. A person in the office or an integration token can. Only a person at the desk settles a complaint.
+- Correcting an invoice later still changes the tax of its first month. Credits on imported opening balances are not counted. With Stripe test payments connected, the tax report counts money collected and can differ from your books by a cent on a bill with several part credits.
+- A US-dollar business cannot enter prices that include tax.
+
+This version adds two migrations, `0070_tool_links.sql` and `0071_tool_deliveries.sql`. They only add tables.
+
+**Returning to v0.1.10.** Use the v0.1.10 source on the same stores. The two new tables stay, no data change is needed and no email goes out because of it.
+
+Deliveries to your review tool stop and waiting ones stay waiting. They are sent after you return, along with work finished in the meantime. Your website’s forms are not accepted while you are on v0.1.10.
+
+Erase customers before you go back or after you return, not in between: v0.1.10 does not erase what the delivery table holds about a customer. If you must erase one in between, erase nothing else in the other tools until you have checked them yourself.
+
+A moved payment stays on the invoice you moved it to, and the balances stay right. Do not send to Pantry from v0.1.10 after you have moved a payment: it does not know moves and would send the old entries differently. v0.1.10 cannot move a payment back.
+
+A price entered with GST stays on bills already made. On v0.1.10 a draft or price-book item entered with GST is priced from its amount before GST again, which can differ by a cent, and editing such a line drops the price with GST. Check those before you approve them. A series you ended stays ended.
+
+Sales tax and revenue reports on v0.1.10 do not take credits off.
+
 ## 0.1.10 (22 Dec 2026)
 
 Your agent can now run the office month in Glove, from a new request to the payment, and you decide what needs you.
@@ -15,7 +77,7 @@ Your agent can now run the office month in Glove, from a new request to the paym
 **Sending the money entries to Pantry**
 
 - Your agent can send new invoices, corrections, credits, payments and refunds to Pantry, once each with their tax, and check that both sides agree for a period.
-- **This needs a coming Pantry, planned as v0.3.24.** With an older Pantry the agent is told that Pantry cannot take the entries yet, and nothing is recorded as sent.
+- **This needs Pantry v0.3.25 or newer.** With an older Pantry the agent is told that Pantry cannot take the entries yet, and nothing is recorded as sent.
 - You connect it with two private settings, `PANTRY_ORIGIN` and `PANTRY_INTEGRATION_TOKEN`. Tips, card processor fees and balances moved in from another tool are named, not sent.
 
 **What else changes**
