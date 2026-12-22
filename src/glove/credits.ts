@@ -2,6 +2,7 @@ import { branchIdOf } from './branches'
 import { gstRate } from './currency'
 import type { Row, State } from './model'
 import { cents, signedCents } from './money'
+import { gross, portion as booksShare, revisionParts } from './pantry/tax-parts'
 
 // What a credit takes off an invoice. A credit is the only record that lowers
 // what a customer was charged: a refund that also comes off the bill keeps a
@@ -33,21 +34,24 @@ export function revisionTax(s: State, inv: Row, rev: Row): TaxLine[] {
 
 /**
  * Each credit on an approved invoice, oldest first, with the tax and the price
- * before tax it takes off: its share of the whole bill. Shares are taken from
- * the running total, so several credits never drift from the invoice's own
- * cents, and together they never take off more than it charged.
+ * before tax it takes off. A credit takes its share of what the invoice still
+ * charges, tax by tax, exactly as the entries for the books do, so this report,
+ * revenue and the books agree to the cent and several credits together never
+ * take off more than the invoice charged.
  */
 export function creditsOn(s: State, inv: Row) {
   const rev = approvedRevision(inv), total = rev ? cents(rev.totals.total, 'total') : 0
   if (!rev || !total) return []
-  const lines = revisionTax(s, inv, rev), tax = cents(rev.totals.gst, 'tax')
-  let before = 0
+  const lines = revisionTax(s, inv, rev)
+  const left = revisionParts(rev, rev.totals.currency ?? inv.revisions.at(-1)?.totals.currency ?? s.business[0]?.currency ?? 'AUD')
   return s.payments.filter(p => p.kind === 'credit').flatMap(p => (p.effects ?? []).filter((e: Row) => (e.invoiceId ?? p.invoiceId) === inv.id))
     .sort((a: Row, b: Row) => a.at.localeCompare(b.at)).flatMap((e: Row) => {
-      const from = before, to = Math.min(total, before + e.amountCents)
-      before = to
-      if (to <= from) return []
-      const taken = (value: number) => portion(value, to, total) - portion(value, from, total)
-      return [{ at: e.at as string, net: to - from - taken(tax), tax: lines.map(l => ({ ...l, taxable: taken(l.taxable), tax: taken(l.tax) })) }]
+      const share = booksShare(left, e.amountCents), taken = gross(share)
+      if (taken <= 0) return []
+      for (const [key, part] of share) { const rest = left.get(key)!; rest.net -= part.net; rest.tax -= part.tax }
+      const parts = [...share.values()], tax = parts.reduce((n, part) => n + part.tax, 0)
+      const standard = parts.filter(part => part.code?.treatment === 'standard').reduce((n, part) => n + part.net, 0)
+      // A jurisdiction at 0% has no tax code of its own: its taxable amount goes down by the same share.
+      return [{ at: e.at as string, net: taken - tax, tax: lines.map(l => ({ ...l, tax, taxable: l.tax ? standard : portion(l.taxable, taken, total) })) }]
     })
 }

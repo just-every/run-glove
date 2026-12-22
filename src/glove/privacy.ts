@@ -134,6 +134,12 @@ export const privacy: Handler = async (c, type, p, db) => {
         if (kind === 'payouts' && payoutIds.has(r.id)) return [{ ...scope.redact(r), sourceDetailsErasedAt: c.now, ...(r.reference !== undefined ? { reference: payoutScope.redact(r.reference) } : {}), id: r.id, version: r.version + 1, ...(r.items ? { items: r.items.map((i: Row) => scope.ids.has(i.paymentId) ? { ...scope.redact(i), providerReference: null } : i) } : {}) }]
         if (kind === 'routes' && scope.matches(r)) return [{ ...scope.redact(r), id: r.id, version: r.version + 1, ...(['queued', 'running', 'ready'].includes(r.status) ? { status: 'discarded', reason: 'Customer personal data erased; prepare a new route.' } : {}) }]
         if (scope.selected.has(`${kind}:${r.id}`)) return keeps[kind] ? [keeps[kind](r)] : []
+        // A payment moved off the erased customer's bill stays on another's. It keeps the ids of the bills it was on, which
+        // remain as anonymous records; without them the balances, the tax report and the books would lose the move.
+        if (kind === 'payments' && r.moves && scope.matches(r)) {
+          const { effects, moves, ...rest } = r
+          return [{ ...scope.redact(rest), id: r.id, version: r.version + 1, effects, moves: moves.map((m: Row) => ({ ...m, reason: scope.redact(m.reason) })) }]
+        }
         return !importedPeers.has(r.id) && scope.matches(r) ? [{ ...scope.redact(r), id: r.id, version: r.version + 1 }] : [r]
       })
     }

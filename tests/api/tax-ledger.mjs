@@ -85,13 +85,13 @@ export async function usLedger(h, parse) {
   assert.deepEqual(await owed(h, ...november), [['austin', '8.25', 'USD', 5, '72.88', 0, '0.00', '72.88']])
   await settle(month, { partialPaid: '324.75', partialCredit: '108.25', reducedRefund: '54.13', overpaidPaid: '158.25', laterCredit: '54.13' })
   // Taken off: 108.25 of 433.00 → 8.25; 54.13 of 216.50 → 4.13 (4.1254); the overpayment → nothing;
-  // 30.03 of 102.75 → 0.80 (0.8037) over three credits, never 3 × 0.27.
-  const inNovember = [['austin', '8.25', 'USD', 5, '72.88', 5, '13.18', '59.70']]
+  // 30.03 of 102.75 in three credits of 10.01: each takes 3.51 of the taxed lines with 0.27 of tax, as the books take it, 0.81.
+  const inNovember = [['austin', '8.25', 'USD', 5, '72.88', 5, '13.19', '59.69']]
   // 54.13 of 162.38 → 4.13 (4.1269), in the month it was given.
   const inDecember = [['austin', '8.25', 'USD', 0, '0.00', 1, '4.13', '-4.13']]
   assert.deepEqual(await owed(h, ...november), inNovember)
   assert.deepEqual(await owed(h, ...december), inDecember)
-  assert.deepEqual(await owed(h, november[0], december[1]), [['austin', '8.25', 'USD', 5, '72.88', 6, '17.31', '55.57']])
+  assert.deepEqual(await owed(h, november[0], december[1]), [['austin', '8.25', 'USD', 5, '72.88', 6, '17.32', '55.56']])
   const json = await csvAgrees(h, parse, [november[0], december[1]])
   assert.match(json.basis, /credit/); assert.doesNotMatch(json.basis, /records no payments/)
   // Entries saved before now carry no breakdown of their own; the same records give the same figures.
@@ -99,11 +99,11 @@ export async function usLedger(h, parse) {
 
   // The other money reports take the same credits off revenue, before tax.
   const get = kind => read(h, `/api/glove/reports/${kind}.json?from=${november[0]}&to=${november[1]}`).then(r => r.json())
-  // 950.00 less (108.25 − 8.25) + (54.13 − 4.13) + (30.03 − 0.80) = 770.77.
-  assert.deepEqual([(await get('revenue')).total, (await get('revenue')).credits], [{ invoices: 5, revenue: '770.77' }, { count: 5, amount: '179.23' }])
-  assert.equal((await get('technicians')).technicians[0].revenue, '770.77')
-  // A job's margin counts its credits whenever they were given: 770.77 less December's 54.13 − 4.13.
-  assert.equal((await get('margins')).total.revenue, '720.77')
+  // 950.00 less (108.25 − 8.25) + (54.13 − 4.13) + (30.03 − 0.81) = 770.78.
+  assert.deepEqual([(await get('revenue')).total, (await get('revenue')).credits], [{ invoices: 5, revenue: '770.78' }, { count: 5, amount: '179.22' }])
+  assert.equal((await get('technicians')).technicians[0].revenue, '770.78')
+  // A job's margin counts its credits whenever they were given: 770.78 less December's 54.13 − 4.13.
+  assert.equal((await get('margins')).total.revenue, '720.78')
 
   // With Stripe connected the report counts tax collected. The paid bills hold the same tax as they charge:
   // 24.75 + 16.50 + 8.25 + 12.38 = 61.88, less 4.13 given back; the mixed bill is unpaid. December's credit takes its share back once.
@@ -122,8 +122,8 @@ export async function australianLedger(h, parse) {
   // Charged: 40.00 + 20.00 + 10.00 + 3.33 + 15.00 = 88.33.
   assert.deepEqual(await owed(h, ...november), [['GST', '10', 'AUD', 5, '88.33', 0, '0.00', '88.33']])
   await settle(month, { partialPaid: '330.00', partialCredit: '110.00', reducedRefund: '55.00', overpaidPaid: '160.00', laterCredit: '55.00' })
-  // Taken off: 10.00 + 5.00 + nothing + 30.03 of 103.33 → 0.97 (0.9678) = 15.97; December 5.00.
-  assert.deepEqual(await owed(h, ...november), [['GST', '10', 'AUD', 5, '88.33', 5, '15.97', '72.36']])
+  // Taken off: 10.00 + 5.00 + nothing + 30.03 of 103.33 in three credits, 0.32 each as the books take it = 15.96; December 5.00.
+  assert.deepEqual(await owed(h, ...november), [['GST', '10', 'AUD', 5, '88.33', 5, '15.96', '72.37']])
   assert.deepEqual(await owed(h, ...december), [['GST', '10', 'AUD', 0, '0.00', 1, '5.00', '-5.00']])
   await csvAgrees(h, parse, [november[0], december[1]])
 }

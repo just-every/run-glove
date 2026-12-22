@@ -1969,7 +1969,7 @@ Lead-source conversion counts the requests made in the period by source (`BOOK-0
 
 The sales-tax report sums the tax on approved invoices by month in one row per branch, jurisdiction, rate and currency, from each invoice's frozen `MONEY-001` tax breakdown (an invoice approved before `MONEY-001`, which has no breakdown, reports its tax under the business's former single jurisdiction). It takes off each credit's share of its invoice's tax on the day the credit was made, as its own amount, and counts a refund and its linked credit once; a payment, a tip, a deposit or a refund that leaves the bill unchanged changes nothing. Once Stripe is connected it counts the tax in the money collected instead, up to what each invoice still charges. The report and its CSV say which basis they use and what it counts.
 
-A credit's share is its amount over the invoice total, applied to each tax line and rounded on the running total of that invoice's credits, so several credits never drift from the invoice's own cents or take off more than it charged. Credits saved without a tax breakdown count the same way. Credits on imported opening balances are not counted, because Glove does not hold their tax.
+A credit takes its share of what the invoice still charges, tax by tax, as the entries for the books do, so the report, revenue and the books agree to the cent and several credits never take off more than the invoice charged. Credits saved without a tax breakdown count the same way. Credits on imported opening balances are not counted, because Glove does not hold their tax.
 
 Percentages are to one decimal, rounded half up.
 
