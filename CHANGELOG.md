@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.1.9 (22 Dec 2026)
+
+A finished visit now waits on your list until it is billed, a customer with a weekly job gets one message instead of 52, and you can record a bank transfer or a refund as it happened.
+
+**Billing repeating jobs**
+
+- **Finished visits wait until they are billed.** When a repeating job has no invoicing rule, each finished visit is listed on Invoices, Today and the morning brief, and your agent sees it too. You or your agent prepare each visit once. A second try is refused, also after you add a rule. Visits stay listed when the job ends, or when a monthly or on-close rule is replaced before it billed them.
+- **After you update, older visits appear too.** Glove cannot know about visits you billed somewhere else, so check before you prepare those. Each draft uses the job’s own price. If that price is for the whole job, open the job once it is complete and choose **Prepare one invoice for the whole job**.
+- **The crew’s notes are beside the invoice** until you email it, with work they marked as not done first. The customer never sees them on the invoice.
+
+**Mail to your customers**
+
+- **One message for a repeating job.** The customer gets one confirmation that says how often the visit repeats, one message when you change the series, and a reminder before each visit if you use reminders. A visit you move or cancel by itself still sends its own message.
+- **Confirmations v0.1.8 had not sent yet are not sent.** A customer who already got some of them gets no new description, only reminders. A customer who had heard nothing about a series booked since you last approved automatic email gets one message that describes it. Other waiting messages, such as the confirmation of a single visit, still go out.
+- **A quote email now includes the quote’s notes and terms.** Read them before you email an older quote.
+
+**Payments and refunds**
+
+- Record a **bank transfer** or a **card taken elsewhere**, with its reference.
+- When you refund, choose whether the customer owes the amount again or the invoice is reduced by it. If you do not choose, the customer owes it again, as before. For Stripe and Wisetack the invoice is reduced only once the refund is confirmed.
+- The receipt for a payment you recorded is titled “Payment receipt” or “Refund receipt”. Stripe and Wisetack are test connections, so their receipts still say “Test”.
+
+**Limits**
+
+- Visits under a paused or “as needed” rule are not listed. Glove still cannot prepare an invoice for an “as needed” job.
+- Expenses not tied to a visit, and deposits held on the job, are not added to a single visit’s invoice.
+- Bank transfers and cards taken elsewhere cannot go into a cash and check deposit batch.
+
+There are no migrations.
+
+**Returning to v0.1.8.** To return to v0.1.8, first open Team → Automatic customer email and choose **Turn off automatic email**. Then use the v0.1.8 source on the same stores. No data change is needed. Approve automatic email again afterwards. If you skip this, v0.1.8 mails customers a separate confirmation for every coming visit of a repeating job that it has not confirmed before, about 52 for one weekly job. After you approve it again, v0.1.8 confirms only visits booked from then on, still one by one.
+
+v0.1.8 keeps the balances right, including refunds that reduced an invoice. It refuses to refund a bank transfer or a card taken elsewhere, and its receipt for one wrongly says that Stripe test mode confirmed it, so do not send that receipt. Visit invoices already prepared can still be approved and sent. v0.1.8 does not list other finished visits without a rule, and it cannot invoice more of them on a job that already has a visit invoice.
+
 ## 0.1.8 (22 Dec 2026)
 
 Customers can now pay from the invoice email, and Australian and New Zealand businesses can take their own post codes.
