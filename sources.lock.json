@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "src/glove/commands/mail.ts": {
-      "sha256": "eb375a8bac672730a883116605105e5939188da6dc3d49022f6245ef8950fbee",
+      "sha256": "eeae87f3734fe376918b5c5ba4f82834a2d9e8595d8c84fe8a4b38e9d7711fe2",
       "executable": false
     },
     "src/glove/commands/maps.ts": {
@@ -5484,7 +5484,7 @@
       "executable": false
     },
     "src/ui/documents.tsx": {
-      "sha256": "d2bcbd8b0b86d03a87200ba31f1b44d5723c1087edf64554ef28876b910a307b",
+      "sha256": "ab47411c7f6db2596ce6dbb371331be8d63ffd889ad3ecccd7d791db6b500f0e",
       "executable": false
     },
     "src/ui/due-visits.tsx": {
@@ -5956,7 +5956,7 @@
       "executable": false
     },
     "tests/api/email.test.mjs": {
-      "sha256": "416dce748b11c010583228d86b32446c387be3ba6ac71c6ab40bbd6f0cfdfaa7",
+      "sha256": "0f4624c95373c4a2928172d865bcef8901965e1cd3a807df8e767ca96087d169",
       "executable": false
     },
     "tests/api/equipment.test.mjs": {

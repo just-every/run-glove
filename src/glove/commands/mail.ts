@@ -23,13 +23,13 @@ function quoteText(b: Row, quote: Row, rev: Row) {
   return `${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}\n\n${body}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
 }
 
-/** The emailed bill carries what the printed one does: tax identity, the sum down to the total, and the owner's invoice terms (how to pay). */
-function invoiceText(s: State, inv: Row, rev: Row, job: Row) {
+/** The emailed bill carries what the printed one does: tax identity, who is billed, the sum down to the total, and the owner's invoice terms (how to pay). A bill that charges no tax never says its total includes any. */
+function invoiceText(s: State, inv: Row, rev: Row, job: Row, customer: Row) {
   const b = documentIdentity(s), template = invoiceTemplate(s, rev.totals), t = rev.totals, currency = t.currency ?? business(s).currency
   const money = (value: string) => formatMoney(value, currency), tax = gstRate(currency) ? 'GST' : 'tax'
-  const head = [`${b.name} ${template.heading === 'Tax invoice' ? 'tax invoice' : 'invoice'} ${inv.number} for ${job.number} ${job.title}`,
-    ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
-  const sum = [`Subtotal: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): -${money(t.discount.amount)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)} including ${tax}`]
+  const head = [`${b.name} ${/^tax invoice$/i.test(template.heading.trim()) ? 'tax invoice' : 'invoice'} ${inv.number} for ${job.number} ${job.title}`,
+    ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), `Billed to: ${customer.name}`, ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
+  const sum = [`Subtotal: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): -${money(t.discount.amount)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)}${Number(t.gst) > 0 ? ` including ${tax}` : ''}`]
   return [head.join('\n'), lines(rev.lines, currency), sum.join('\n'), template.terms, `Reply to this email or call ${b.phone || 'us'} with any question.`, `${b.name}${b.address ? `\n${b.address}` : ''}`, template.footer].filter(Boolean).join('\n\n')
 }
 
@@ -120,7 +120,7 @@ export const mail: Handler = async (c, type, p, db) => {
     // A business customer's invoices go to its accounts-payable address (CUST-001).
     const on = customer.apEmail || customer.email
     const to = on ? address(on, 'the customer\'s email') : fail('EMAIL', `${customer.name} has no email address; add it on the customer first.`)
-    return queueEmail(c, { kind, subjectKind: 'invoice', subjectId: inv.id, customerId: customer.id, jobId: inv.jobId, to, subject: `Invoice ${inv.number} from ${b.name}`, text: invoiceText(c.s, inv, rev, job), label: `invoice ${inv.number} revision ${rev.n}` })
+    return queueEmail(c, { kind, subjectKind: 'invoice', subjectId: inv.id, customerId: customer.id, jobId: inv.jobId, to, subject: `Invoice ${inv.number} from ${b.name}`, text: invoiceText(c.s, inv, rev, job, customer), label: `invoice ${inv.number} revision ${rev.n}` })
   }
   allow(c.actor, 'po.send')
   const po = find(c.s, 'purchaseOrders', p.id); expectVersion(po, p.version)

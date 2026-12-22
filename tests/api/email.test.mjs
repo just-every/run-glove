@@ -189,7 +189,7 @@ test('COMM-016 Postmark outcomes retain exact message states and attributable fa
   assert.equal(h.email.sent.at(-1).to, 'payables@harbourview.example')
   // The bill itself says who is paid, how the total is reached and how to pay, like the printed document.
   const bill = h.email.sent.at(-1).body.content[0].value
-  assert.match(bill, new RegExp(`tax invoice ${inv.number} for ${job.number}[\\s\\S]*ABN: 51 824 753 556`))
+  assert.match(bill, new RegExp(`tax invoice ${inv.number} for ${job.number}[\\s\\S]*ABN: 51 824 753 556\\nBilled to: Harbourview Dental`))
   assert.match(bill, /Subtotal: \$420\.00\nDiscount \(Late visit\): -\$20\.00\nGST: \$40\.00\nTotal: \$440\.00 including GST\n\nPay by transfer to BSB 000-000, account 12345678\./)
   const printed = await (await h.request(`/api/glove/documents/invoice/${inv.id}`)).json()
   assert.deepEqual([printed.template.heading, printed.business.taxIdLabel, printed.totals.discount], ['Tax invoice', 'ABN', { reason: 'Late visit', amount: '20.00' }])
