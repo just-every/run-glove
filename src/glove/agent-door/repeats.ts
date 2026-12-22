@@ -22,10 +22,14 @@ export function emailed(s: State, delivery: Delivery, kind: 'quote' | 'invoice',
     next: 'Repeat with again true only when the customer asked for another copy or their address was corrected.' }
 }
 
-/** The same amount, method and reference on the same invoice. */
+/** The same amount and method on the same invoice, with the same reference or recorded from a bank statement, whose reference is the bank's own words. */
 export function recorded(s: State, saved: Row, args: Record<string, any>): Repeat | undefined {
-  const same = s.payments.find(payment => payment.invoiceId === saved.id && payment.kind === 'payment' && payment.status !== 'failed' && payment.method === args.method
-    && cents(payment.amount, 'amount') === cents(args.amount, 'amount') && plain(payment.reference) === plain(args.reference))
-  return same && { code: 'already_recorded', id: same.id, message: `${same.amount} by ${same.method} with the reference ${same.reference} is already recorded on ${saved.number}. Nothing was recorded.`,
+  const alike = s.payments.filter(payment => payment.invoiceId === saved.id && payment.kind === 'payment' && payment.status !== 'failed' && payment.method === args.method
+    && cents(payment.amount, 'amount') === cents(args.amount, 'amount'))
+  const same = alike.find(payment => plain(payment.reference) === plain(args.reference))
+  if (same) return { code: 'already_recorded', id: same.id, message: `${same.amount} by ${same.method} with the reference ${same.reference} is already recorded on ${saved.number}. Nothing was recorded.`,
     next: 'If the customer paid the same amount again, repeat with a reference that tells the two apart.' }
+  const banked = alike.find(payment => payment.bankLine)
+  return banked && { code: 'already_recorded', id: banked.id, message: `${banked.amount} received on ${banked.receivedOn} is already recorded on ${saved.number} from the bank statement. Nothing was recorded.`,
+    next: 'A second transfer of the same amount has its own line on the statement: record it with glove.statement.record.' }
 }

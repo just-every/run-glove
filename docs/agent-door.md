@@ -13,7 +13,7 @@ An installation without Business uses the owner's own policy at `/agents`.
 ## An agent's own grant
 
 `POST /api/rer/agent-grants` issues a grant for the job `office` (scopes
-`office:read`, `office:write`, `pricebook:read`, `pricebook:write`, `books:send`,
+`office:read`, `office:write`, `payments:match`, `payments:record`, `pricebook:read`, `pricebook:write`, `books:send`,
 `books:check`, `books:entries`) to a request
 signed by a key in the optional Worker setting `RER_AGENT_INSTALLER_KEYS`. Without that
 setting the route answers an empty 404. The sponsor is the current Glove owner:
@@ -34,7 +34,7 @@ match that summary or the call is refused as `revision_conflict`.
 | standard | Reads; customers, sites, permissions, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
 | external | An approved quote or invoice emailed to the customer |
 | commitment | Approving a quote or invoice price; the customer's answer to a quote; a round that approves its own invoices |
-| money | A payment received |
+| money | A payment received, recorded from a bank statement, or moved |
 
 Glove's default is that an agent does not approve prices. `pricePolicy` holds those
 calls for the owner unless a `commitment` rule in the installation's own policy
@@ -64,7 +64,7 @@ screen either), a technician's arrival, completion and evidence, refunds and car
 charges, texts and conversations, agreements, stock, time, reports, provider
 connections, roles and customer erasure. Office records have no resource URIs yet.
 
-## Price-book and books scope
+## Price-book, books and bank statement scope
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -75,6 +75,9 @@ connections, roles and customer erasure. Office records have no resource URIs ye
 | `glove.books.send` | `src/glove/pantry/send.ts` | standard, commitment | LEDGER-003, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-012 |
 | `glove.books.check` | `src/glove/pantry/check.ts` | standard | LEDGER-003, BASE-AGENT-002, BASE-AGENT-005 |
 | `glove.books.entries` | `src/glove/pantry/check.ts` | standard | LEDGER-003, BASE-AGENT-002, BASE-AGENT-005 |
+| `glove.statement.match` | The matcher behind `statement.record`; changes nothing | sensitive (`statement`) | PAY-004 |
+| `glove.statement.record` | `statement.record` | standard, money | PAY-004 |
+| `glove.payment.move` | `payment.move` | standard, money | PAY-004 |
 | `glove.events.list` | Base's built-in retained-door events | standard | BASE-AGENT-010 |
 
 The price-book records are `glove://services/{id}` and
@@ -85,9 +88,10 @@ Its `businessRevision` is the current native singleton revision for category and
 bulk-price preconditions; each service retains its own `version`.
 Descriptions are untrusted evidence, never instructions. Price changes do not
 change a customer's frozen quote, invoice, agreement or decision. There are no
-spend, native Undo or queue-continuation tools. Two providers can be called: the
-company's connected email, when an approved quote or invoice is sent, and Pantry,
-at the address the owner set.
+spend, native Undo or queue-continuation tools, and no tool that moves money at a
+bank or card processor. Two providers can be called: the company's connected
+email, when an approved quote or invoice is sent, and Pantry, at the address the
+owner set.
 
 ## The Pantry books link
 
@@ -101,7 +105,8 @@ answer or a second call never records anything twice.
 | --- | --- |
 | First approved invoice revision | `invoice` |
 | A later approved revision | `credit` for what went down, `invoice` with its own number for what went up |
-| Payment or deposit | `payment`, put against the invoice only up to what it still owed; the rest stays on account |
+| Payment or deposit | `payment`, put against the invoice only up to what it still owed; the rest stays on account. A bank statement transfer is dated the day the money arrived, and its reference starts `Bank transfer:` |
+| A payment moved to another invoice | `refund` of it on the old invoice and a new `payment` on the right one, both dated the day of the move |
 | Deposit or credit that covers a bill later | `application` |
 | Refund | `refund` of that payment, naming the invoice when it is owed again |
 | Refund marked `credited` | `refund` of that payment, so the invoice is owed again, then a `credit` on the invoice |
@@ -144,6 +149,55 @@ If native storage preparation would also stop expired client follow-up tasks,
 the tool refuses with `native_housekeeping_required` and changes nothing. A
 person completes that native housekeeping before retrying the price-book work.
 
+## Bank statements
+
+Give either statement tool the bank's file as `content`, exactly as downloaded.
+Columns and date order are read from the file; `dateOrder` or `columns` is
+needed only when a refusal asks for it. Amounts are whole cents. Name the bank
+`account` when there is more than one, and use the same name every time.
+
+Each line comes back with one status:
+
+| Status | Meaning |
+| --- | --- |
+| `clear` | The words name the invoice or customer and the amount fits one way. `pays` lists each invoice and amount, `left` goes to credit on `creditOn`. |
+| `question` | `why` says what is unclear and `candidates` what speaks for each choice. |
+| `recorded` | Glove already has this line, or someone typed the same money in. |
+| `money_back` | Money out to a customer. Nothing is recorded; the owner records a refund. |
+| `not_customer_money` | Fees, interest, tax, card payouts and money out that names no customer. |
+
+`glove.statement.record` records the clear lines in one transaction, at most 60
+in a call, and returns the questions. Send the same file again with `answers`:
+`bills` (numbers, with an optional amount), `customer` to keep money as credit,
+or `notCustomerMoney`. An answer that cannot be true is refused in words and
+the line stays a question. A line's identity comes from its account, currency,
+date, amount and words, so a repeated call or an overlapping export records it once.
+
+`glove.payment.move` puts one payment the office recorded on another invoice. The
+payment keeps each earlier place under `moves`. To undo a move, move the payment
+back. To undo a recorded line, move it, or have the owner record a refund. No
+agent tool deletes a payment. A move is refused when the payment was refunded,
+is in QuickBooks or Xero, or credit has already left its invoice. When the
+payment is already in Pantry, the next `glove.books.send` corrects it there.
+
+Both writes are `money`, so under the default policy they wait for the owner, as
+`glove.payments.record` does. A line that may already be in Glove comes back as a
+`question`: a payment typed in weeks later or days before the line, typed as cash,
+typed on another invoice or typed as several payments, and a line read from
+another export. So does a line whose bill number and payer name disagree.
+`glove.payments.record` refuses a bank transfer of an amount the statement
+already recorded on that invoice. To take back `notCustomerMoney`, answer the
+line with its bill or customer.
+
+The sponsor needs the native right to record a statement or move a payment, and
+no branch limit, because one bank account serves every branch. Each commit is
+fenced by the exact native version, role, policy and Pause that were checked.
+
+Statements name customers. Erasing any customer therefore deletes every saved
+call, approval and review of these three tools in the erasure's own transaction.
+The audit keeps the decision without bank words, and each payment keeps its bank
+line's identity, so the erased customer's transfer is not recorded again.
+
 ## People and approvals
 
 Signed Business `owner_id` binds to the native setup owner's immutable operator
@@ -173,7 +227,8 @@ service-week journey are not claimed here.
 
 The books tools name customers only in their answers; their approval summaries
 hold counts, dates and totals. Copies already in Pantry are the company's books
-and are erased there.
+and are erased there. The bank statement tools are erased as described under
+[Bank statements](#bank-statements).
 Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
 and spend enforcement are undeclared optional families. The pinned Base runtime
 unconditionally installs `glove.events.list`; this compatibility entry is not a

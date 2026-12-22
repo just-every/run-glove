@@ -169,7 +169,7 @@ export const office: Office[] = [
     command: (args, s) => ({ type: 'invoice.dispute', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }),
     effect: (args, { before }) => { const saved = known(before, 'invoices', args.invoiceId); return { classes: [standard()], summary: { target: { ...customer(before, saved.customerId) }, items: [`${args.disputed ? 'Pause' : 'Resume'} reminders on ${saved.number}`, args.reason] } } } },
   { name: 'glove.payments.record', title: 'Record a payment received', clauses: ['PAY-021'], classes: ['money'],
-    description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of. The same amount, method and reference is recorded once on an invoice.',
+    description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of; for money on a bank statement use glove.statement.record. The same amount, method and reference is recorded once on an invoice.',
     schema: object({ invoiceId: string(), amount: string(20), method: oneOf('cash', 'check', 'bank transfer', 'card elsewhere'), reference: string() }, ['invoiceId', 'amount', 'method', 'reference']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: 'payment.record', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }), repeated: (args, s) => recorded(s, known(s, 'invoices', args.invoiceId), args),
     effect: (args, { before }) => {

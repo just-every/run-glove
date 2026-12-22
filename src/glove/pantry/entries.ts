@@ -39,15 +39,33 @@ export function ledger(s: State): { entries: Entry[]; notSent: NotSent[] } {
   const first = new Map<string, string>()
   for (const merge of [...s.merges].filter(m => m.status === 'merged').sort((a, b) => a.createdAt.localeCompare(b.createdAt)))
     for (const moved of merge.moved ?? []) if (!first.has(moved.id)) first.set(moved.id, moved.from)
-  const say = (record: Row, currency: string, body: Body) => {
-    const customer = s.customers.find(c => c.id === record.customerId), email = customer?.apEmail || customer?.email
-    const id = first.get(record.id) ?? first.get(record.invoiceId) ?? record.customerId
+  const say = (record: Row, currency: string, body: Body, held?: string) => {
+    let customer = s.customers.find(c => c.id === (held ?? record.customerId))
+    // The name and email are the surviving customer's, under whichever ID the entry keeps.
+    while (held && customer?.mergedInto) customer = s.customers.find(c => c.id === customer!.mergedInto)
+    const email = customer?.apEmail || customer?.email
+    const id = held ?? first.get(record.id) ?? first.get(record.invoiceId) ?? record.customerId
     entries.push({ ...body, currency, customer: { id, name: customer?.name || 'Customer', ...(email ? { email } : {}) } } as Entry)
+  }
+
+  /** A moved payment's entries keep the customer they had then: the one before its first move, or the one it went to,
+      each as that invoice was first sent. */
+  function holder(payment: Row, at: string, leaving: boolean): string | undefined {
+    const past: Row[] = payment.moves ?? []
+    if (!past.length) return undefined
+    const booked = (side: Row): string => first.get(side.invoiceId) ?? side.customerId
+    const step = past.findIndex(m => m.at === at)
+    if (step > 0 && leaving) return booked(past[step].from)
+    if (step >= 0 && !leaving) return booked(past[step].to)
+    // A merge before the first move carried the payment over; its entry was sent under the customer before that.
+    const merged = [...s.merges].filter(m => m.status === 'merged' && m.createdAt < past[0].at).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .flatMap(m => m.moved ?? []).find((r: Row) => r.id === payment.id)
+    return merged?.from ?? booked(past[0].from)
   }
 
   function bill(record: Row, currency: string, date: string, id: string, number: string, parts: Parts) {
     const account = accountOf(record.id), total = gross(parts), due = invoiceDates(s, record)?.dueOn ?? date
-    const next: Bill = { id, open: total, left: new Map([...parts].map(([key, part]) => [key, { ...part }])) }
+    const next: Bill = { id, date, open: total, left: new Map([...parts].map(([key, part]) => [key, { ...part }])) }
     account.bills.push(next)
     say(record, currency, { kind: 'invoice', id, date, number, due: due > date ? due : date, total, lines: entryLines(parts, `Invoice ${record.number}`) })
   }
@@ -65,12 +83,14 @@ export function ledger(s: State): { entries: Entry[]; notSent: NotSent[] } {
   }
 
   /** Money on account covers what the same invoice still owes. */
-  function settle(record: Row, accountId: string, currency: string, date: string, trigger: string) {
+  function settle(record: Row, accountId: string, currency: string, date: string, trigger: string, held?: string) {
     const account = accountOf(accountId)
     let index = 0
     for (const money of account.money) {
       const applied = apply(money, account.bills)
-      if (applied.length) say(record, currency, { kind: 'application', id: nth(`application:${trigger}`, index++), date, of: money.id, applied })
+      // Money that arrived before a bill's date covers it on that date.
+      const on = applied.reduce((latest, a) => { const day = account.bills.find(bill => bill.id === a.invoice)!.date; return day > latest ? day : latest }, date)
+      if (applied.length) say(record, currency, { kind: 'application', id: nth(`application:${trigger}`, index++), date: on, of: money.id, applied }, held)
     }
   }
 
@@ -89,25 +109,30 @@ export function ledger(s: State): { entries: Entry[]; notSent: NotSent[] } {
     settle(invoice, invoice.id, currency, date, trigger)
   }
 
-  function receive(payment: Row, currency: string, date: string, id: string, effects: Row[], key: (effect: Row) => string) {
+  function receive(payment: Row, currency: string, date: string, id: string, effects: Row[], key: (effect: Row) => string, held?: string) {
     const applied: Applied[] = [], parts = received.get(payment.id) ?? []
     received.set(payment.id, parts)
     for (const effect of effects) {
       const account = accountOf(key(effect)), money: Money = { id, onAccount: effect.amountCents, used: [] }
       account.money.push(money); parts.push(money)
-      for (const a of apply(money, account.bills)) applied.push(a)
+      for (const a of apply(money, account.bills.filter(bill => bill.date <= date))) applied.push(a)
     }
-    say(payment, currency, { kind: 'payment', id, date, amount: effects.reduce((sum, e) => sum + e.amountCents, 0), reference: String(payment.reference || payment.method || 'Payment').slice(0, 80), applied })
+    say(payment, currency, { kind: 'payment', id, date, amount: effects.reduce((sum, e) => sum + e.amountCents, 0), reference: receipt(payment), applied }, held)
+  }
+  /** The books' payment has no method field, so a statement's transfer says its method in the reference. */
+  const receipt = (payment: Row) => {
+    const reference = String(payment.reference || payment.method || 'Payment')
+    return (payment.bankLine && !/^bank transfer/i.test(reference) ? `Bank transfer: ${reference}` : reference).slice(0, 80)
   }
 
-  function sendBack(payment: Row, currency: string, date: string, id: string, amount: number, reason: string, paid: Money[], accountId: string) {
+  function sendBack(payment: Row, currency: string, date: string, id: string, amount: number, reason: string, paid: Money[], accountId: string, held?: string) {
     const account = accountOf(accountId)
     // This invoice is owed again before one that was paid with moved credit.
     for (const money of paid) money.used.sort((a, b) => Number(account.bills.includes(a.bill)) - Number(account.bills.includes(b.bill)))
     // Credit held for the customer is given back only when no payment is known.
     const { steps, unexplained } = giveBack(paid.length ? paid : account.money.filter(m => m.id.startsWith('credit:')), paid, amount)
-    steps.forEach((step, index) => say(payment, currency, { kind: 'refund', id: nth(id, index), date, reason, ...step }))
-    if (unexplained) say(payment, currency, { kind: 'other', id: `other:${id}`, date, amount: unexplained, reason: `${reason}. Glove does not hold the payment it belongs to.` })
+    steps.forEach((step, index) => say(payment, currency, { kind: 'refund', id: nth(id, index), date, reason, ...step }, held))
+    if (unexplained) say(payment, currency, { kind: 'other', id: `other:${id}`, date, amount: unexplained, reason: `${reason}. Glove does not hold the payment it belongs to.` }, held)
   }
 
   /** The payment a refund returns. Customer erasure removes that link, so then it is the newest payment that covers the refund. */
@@ -127,17 +152,24 @@ export function ledger(s: State): { entries: Entry[]; notSent: NotSent[] } {
     const suffix = index ? `:e${index}` : ''
     if (payment.kind === 'allocation') return allocate(payment, currency, date, effects)
     const up = effects.filter(e => e.amountCents > 0), down = effects.filter(e => e.amountCents < 0)
+    const move: Row | undefined = payment.moves?.find((m: Row) => m.at === at)
+    const takeBack = () => {
+      for (const [i, e] of down.entries()) {
+        const refund = payment.kind === 'refund', paid = refund ? refunded(payment, -e.amountCents) : received.get(payment.id) ?? []
+        const reason = refund ? 'Refund to the customer' : move ? `Moved from ${move.from.invoiceNumber} to ${move.to.invoiceNumber}` : 'The payment was returned or failed'
+        sendBack(payment, currency, date, nth(refund ? `refund:${payment.id}${suffix}` : `return:${payment.id}${suffix || ':e0'}`, i), -e.amountCents, reason, paid, key(e), holder(payment, at, true))
+      }
+    }
+    // A move takes the money off the old invoice before it arrives on the new one.
+    if (move) takeBack()
     if (up.length && payment.kind === 'credit') for (const e of up) {
       const invoice = s.invoices.find(i => i.id === key(e))!, count = (credits.get(invoice.id) ?? 0) + 1
       credits.set(invoice.id, count)
       const reason = payment.creditedRefundId ? 'Credit given with a refund' : payment.reference ? `Credit: ${payment.reference}` : 'Credit given'
       lower(invoice, currency, date, `credit:${payment.id}${suffix}`, `${invoice.number}-C${count}`, portion(creditable(accountOf(invoice.id)), e.amountCents), reason, e.amountCents)
-    } else if (up.length) receive(payment, currency, date, `payment:${payment.id}${suffix}`, up, key)
-    for (const [i, e] of down.entries()) {
-      const refund = payment.kind === 'refund', paid = refund ? refunded(payment, -e.amountCents) : received.get(payment.id) ?? []
-      sendBack(payment, currency, date, nth(refund ? `refund:${payment.id}${suffix}` : `return:${payment.id}${suffix || ':e0'}`, i), -e.amountCents, refund ? 'Refund to the customer' : 'The payment was returned or failed', paid, key(e))
-    }
-    for (const id of new Set(effects.map(key))) settle(payment, id, currency, date, `${payment.id}${suffix}${effects.length > 1 ? `:${id}` : ''}`)
+    } else if (up.length) receive(payment, currency, date, `payment:${payment.id}${suffix}`, up, key, holder(payment, at, false))
+    if (!move) takeBack()
+    for (const id of new Set(effects.map(key))) settle(payment, id, currency, date, `${payment.id}${suffix}${effects.length > 1 ? `:${id}` : ''}`, holder(payment, at, !!move && id === move.from.invoiceId))
   }
 
   /** Credit moved from one invoice to another of the same customer. It changes no total. */
@@ -167,5 +199,8 @@ export function ledger(s: State): { entries: Entry[]; notSent: NotSent[] } {
 export const entryNumber = (s: State, entry: Entry): string | null => {
   if ('number' in entry && entry.number) return entry.number
   const ids = entry.id.split(':'), payment = s.payments.find(p => ids.includes(p.id))
+  // A moved payment's entries are about more than the invoice it sits on now.
+  const bill = payment?.moves && ('invoice' in entry && entry.invoice || 'applied' in entry && entry.applied[0]?.invoice)
+  if (bill) return s.invoices.find(i => i.id === bill.split(':')[1])?.number ?? null
   return payment?.invoiceNumber ?? (payment && invoiceJob(s, payment)?.number) ?? s.invoices.find(i => ids.includes(i.id))?.number ?? null
 }

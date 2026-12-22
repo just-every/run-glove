@@ -1922,6 +1922,7 @@ Its audience export follows the customer CSV permission boundary.
 1. A fixture pays an invoice in three parts (one by check), refunds $50 to the card (Stripe fake), and checks the invoice, customer balance and refund record, and that the `REPORT-001` receivables tile equals the open balances after each step.
 2. The journey records each new DATA-002, DATA-009, DATA-010 event in Activity and the business export, including provider outcomes and references without secrets.
 3. Any email that is not strictly transactional also carries the CAN-SPAM unsubscribe link and postal address.
+4. An agent hands over a month of a bank's own export and the office's ledger agrees to the cent: each clear transfer is recorded once as a bank transfer, unclear lines come back as questions with candidates, an overlapping export adds nothing, and a payment on the wrong invoice moves with its old place still visible.
 
 #### PAY-021 — Receipt and customer-credit allocation
 

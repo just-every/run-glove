@@ -81,7 +81,7 @@ export function pantryEdge({ origin = 'https://pantry.example.test', token = nul
     return { agrees: !differences.length && Object.values(figures).every(f => !f.difference), figures, differences, elsewhere: [], elsewhereCount: 0 }
   }
   const edge = {
-    books, calls: [], closedMonths: [], loseAnswer: false, beforeRecord: null, older: false,
+    books, openOn: id => bills.get(id)?.open, calls: [], closedMonths: [], loseAnswer: false, beforeRecord: null, older: false,
     async answer(request) {
       const url = new URL(request.url)
       if (url.origin !== origin) return null

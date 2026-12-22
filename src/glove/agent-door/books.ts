@@ -65,7 +65,9 @@ export function booksTools(env: Bindings): ToolDefinition[] {
     summary(args) {
       const { plan } = planned(args), kinds: Record<string, number> = {}
       for (const entry of plan.sending) kinds[entry.kind] = (kinds[entry.kind] ?? 0) + 1
-      const items = plan.sending.length ? [`Record in Pantry: ${several(kinds)}`, `Dated ${plan.sending[0].date} to ${plan.sending.at(-1)!.date}`] : ['Nothing new to record in Pantry']
+      // Money entered late keeps its own date, so the first and last entry are not always the earliest and latest.
+      const dates = plan.sending.map(entry => entry.date).sort()
+      const items = plan.sending.length ? [`Record in Pantry: ${several(kinds)}`, `Dated ${dates[0]} to ${dates.at(-1)}`] : ['Nothing new to record in Pantry']
       return {
         // The policy counts in the smallest unit. A person reads whole currency.
         items: [...items, ...(plan.more ? [`${plan.more} more are left for later calls`] : []), `Evidence ${sha256(canonicalJson({ sending: plan.sending, accounts: plan.accounts, recordLateOn: plan.recordLateOn }))}`],

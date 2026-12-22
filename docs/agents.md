@@ -18,7 +18,7 @@ key. They then issue the grant:
 
 ```sh
 rer agent-grant issue --origin https://glove.example --key installer.json \
-  --job office --scope "office:read office:write pricebook:read pricebook:write books:send books:check books:entries" \
+  --job office --scope "office:read office:write payments:match payments:record pricebook:read pricebook:write books:send books:check books:entries" \
   --agent-id office --agent-name "Office agent" --out grant.json
 ```
 
@@ -40,6 +40,9 @@ use a Business access token instead. Without valid credentials the door returns
 | `glove.quotes.prepare`, `glove.quotes.revise`, `glove.quotes.approve`, `glove.quotes.send`, `glove.quotes.answer` | `office:write` | Quotes, and the customer's yes or no. |
 | `glove.invoices.prepare`, `glove.invoices.revise`, `glove.invoices.approve`, `glove.invoices.send`, `glove.invoices.dispute` | `office:write` | Bills, and pausing reminders on a disputed one. |
 | `glove.payments.record` | `office:write` | A payment already received. |
+| `glove.statement.match` | `payments:match` | See which invoice each line of a bank export pays, and why. |
+| `glove.statement.record` | `payments:record` | Record the clear lines and return the rest as questions. |
+| `glove.payment.move` | `payments:record` | Move a payment from the wrong invoice to the right one. |
 | `glove.pricebook.read`, `glove.pricebook.update`, `glove.pricebook.category`, `glove.pricebook.adjust` | `pricebook:read`, `pricebook:write` | The price book. |
 | `glove.books.send` | `books:send` | Record every new bill, credit, payment and refund in Pantry, once. |
 | `glove.books.check` | `books:check` | Ask whether Pantry and Glove agree for a period. |
@@ -48,6 +51,15 @@ use a Business access token instead. Without valid credentials the door returns
 
 Each write runs the same command, checks and history as the office screen, needs
 an `idempotency_key`, and is recorded as the agent acting for its sponsor.
+
+**Bank statements.** To put a month of transfers on the right invoices, pass the bank's
+CSV or OFX file unchanged to `glove.statement.record`. Use it, not
+`glove.payments.record`, for money on a statement: each line is then recorded once,
+dated the day it arrived. Show a person the returned questions with their candidates,
+then send the same file with their `answers`. Overlapping days are safe. The sponsor
+needs the Owner or Office role, or a custom role that holds `statement.record` and
+`payment.move`, without a branch limit. Then send the month to Pantry with
+`glove.books.send`.
 
 **New requests.** `enquiries` in `glove.work.read` lists requests from the website
 form, a lead provider, a call or a visit link, longest waiting first, with the hours
@@ -67,8 +79,8 @@ day of the month. The sponsor must be an owner or office person who sees every b
 
 ## What waits for the owner
 
-Until the owner changes the policy at `/agents`, approving a price and recording
-a payment wait for them. The agent gets an approval to share, and repeats the
+Until the owner changes the policy at `/agents`, approving a price, recording a
+payment, recording a bank statement and moving a payment wait for them. The agent gets an approval to share, and repeats the
 same call once it is decided. Everything else runs at once. The owner can let
 the agent do more, up to an amount, by adding rules above the others:
 
