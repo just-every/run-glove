@@ -8,10 +8,10 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 47 | 179 | 12 | 238 |
+| Core | 48 | 179 | 12 | 239 |
 | Agent surface | 1 | 12 | 13 | 26 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 48 | 191 | 25 | 264 |
+| Full target | 49 | 191 | 25 | 265 |
 
 Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
 
@@ -1729,6 +1729,23 @@ Core · target · **partial** · From COMM-009 · Cites BASE-AUDIT-001, BASE-DAT
 
 **Evidence.** `tests/api/reminders.test.mjs`, `tests/api/voice-flow.mjs`, `tests/browser/reminders.spec.ts`, `tests/browser/voice-journey.ts`
 **Gap.** CT approval of the adopted routing, Owner-only call custody and explicit missed-call booking-text defaults remains pending. Recording consent, recording notice, provider recording custody and access, automatic missed-call texts, unknown and shared-number callers, inbound caller-disconnect outcomes, browser configuration and reply controls, complete archive restoration proof and COMM-002 number hosting and port activation remain unbuilt or unproved. The existing-number connection is an Owner affirmation; no live provider receipt is claimed.
+
+#### COMM-029 — Finished jobs reach the review tool
+
+Core · target · **done** · Cites BASE-ACCESS-003, BASE-SECRET-001, BASE-DATA-003
+
+**Requirement.** A finished job reaches the company's own review tool without anyone retyping it, and the review tool learns when a customer has an open problem or asked not to be contacted. See [the format](docs/lead-sources.md#your-review-tool).
+
+**Acceptance.**
+1. Only the owner sets the address and secret (`tool.connect`); the secret is stored encrypted and never shown, and events go only to that public HTTPS address without following redirects.
+2. Each finished job, and each finished visit of a repeating series, is one signed event; every attempt sends the identical body, and nothing finished before the connection is sent unless the owner asks.
+3. An open complaint, redo or dispute, a wish not to be contacted and an undone job are sent as changes; what Glove does not know is left out, and no price, note, street address, access detail or photo is sent.
+4. Each event has a state (waiting, delivered, retrying, failed) with the reason and what to do; the desk or an agent can send one again, and only the receiver's 2xx answer makes it delivered.
+5. The desk or an agent notes a customer's problem; only a person at the desk settles it.
+6. Erasing a customer names every connected tool that holds or may hold a copy, with the ids to ask about.
+
+**Evidence.** `tests/api/pipeline.test.mjs` (COMM-029 a finished job reaches the review tool once, with its problems and opt-outs, and erasure names the copy)
+**Gap.** None.
 
 ### Field work on the phone
 

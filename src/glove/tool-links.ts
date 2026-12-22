@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import type { Bindings } from '../auth.server'
 
 // BOOK-018: what the website and review-tool connections share. Both use the
@@ -46,6 +47,48 @@ export async function signedBy(secret: string, request: Request, body: Uint8Arra
   const head = utf8.encode(`${timestamp}.`), signed = new Uint8Array(head.length + body.length)
   signed.set(head); signed.set(body, head.length)
   return crypto.subtle.verify('HMAC', await hmac(secret, 'verify'), Uint8Array.from(signature.match(/../g)!, pair => parseInt(pair, 16)), signed)
+}
+
+/** A named public host other than this installation. Its addresses are screened again before each request. */
+const publicHost = (host: string, installation: string) => !isIP(host) && host.includes('.') && !host.startsWith('[') && !/(?:^|\.)(?:localhost|local|internal|test|invalid|example)$/.test(host) && !host.endsWith('.') && host !== new URL(installation).hostname
+function publicAddress(value: string) {
+  if (isIP(value) === 4) {
+    const [a, b, c] = value.split('.').map(Number)
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && (b === 168 || b === 0 || b === 88 && c === 99) || a === 198 && (b === 18 || b === 19 || b === 51 && c === 100) || a === 203 && b === 0 && c === 113)
+  }
+  if (isIP(value) !== 6 || !/^([23][0-9a-f]{3}):/i.test(value)) return false
+  const [first, second = '0'] = value.toLowerCase().split(':')
+  return !(first === '2001' && (parseInt(second || '0', 16) < 0x200 || second === 'db8') || first === '2002' || first === '3fff')
+}
+/** The public HTTPS address the owner entered, or null. */
+export function toolAddress(value: unknown, installation: string) {
+  let url: URL
+  try { url = new URL(String(value ?? '').trim()) } catch { return null }
+  return url.protocol !== 'https:' || url.username || url.password || url.port || url.hash || url.href.length > 2000 || !publicHost(url.hostname, installation) ? null : url.href
+}
+async function dns(name: string, type: 'A' | 'AAAA') {
+  const url = new URL('https://cloudflare-dns.com/dns-query')
+  url.searchParams.set('name', name); url.searchParams.set('type', type)
+  const response = await fetch(url, { headers: { accept: 'application/dns-json' }, redirect: 'manual', signal: AbortSignal.timeout(5000) })
+  const answer = response.ok ? await response.json() as { Status?: number; Answer?: { type: number; data: string }[] } : null
+  if (answer?.Status !== 0) throw new Error('No public DNS answer')
+  return answer.Answer ?? []
+}
+export type Answer = { status: number; retryAfter: number } | { cause: 'timeout' | 'unreachable' | 'unresolved' | 'private' | 'secret' }
+/** One signed POST to the owner's configured address. It never follows a redirect and never reads the answer's body. */
+export async function signedPost(secret: string | null, address: string, body: string): Promise<Answer> {
+  if (!secret) return { cause: 'secret' }
+  const { hostname } = new URL(address)
+  const found = (await Promise.all([dns(hostname, 'A'), dns(hostname, 'AAAA')]).catch(() => [])).flat().filter(answer => answer.type === 1 || answer.type === 28)
+  if (!found.length) return { cause: 'unresolved' }
+  if (found.some(answer => !publicAddress(answer.data))) return { cause: 'private' }
+  try {
+    const timestamp = String(Math.floor(Date.now() / 1000))
+    const signature = Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', await hmac(secret, 'sign'), utf8.encode(`${timestamp}.${body}`))), byte => byte.toString(16).padStart(2, '0')).join('')
+    const response = await fetch(address, { method: 'POST', headers: { 'content-type': 'application/json', 'x-orbit-timestamp': timestamp, 'x-orbit-signature': signature }, body, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+    await response.body?.cancel()
+    return { status: response.status, retryAfter: Number(response.headers.get('retry-after')) || 0 }
+  } catch (error) { return { cause: error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'unreachable' } }
 }
 
 /** The request's exact bytes, or null once it is longer than the limit. */

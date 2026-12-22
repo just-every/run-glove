@@ -66,6 +66,8 @@ const carried = (job: Row, visit: Row, invoice: Row) => {
   return revisions(job).some(r => r.mode === 'on-close' && r.from <= date && r.n <= ruleRevision)
 }
 export const visitBillingKey = (job: Row, visit: Row) => `${job.id}:visit:${visit.id}`
+/** One of the job's invoices bills this visit: its own, a monthly or closing one that carries it, or one for the whole job. */
+export const billsVisit = (job: Row, visit: Row, invoice: Row) => !invoice.openingBalance && (!invoice.recurring || invoice.recurring.key === visitBillingKey(job, visit) || carried(job, visit, invoice))
 
 /** Finished visits of a repeating job that no rule reaches and no invoice carries. Each is billed once, by invoice.prepare with its visitId. */
 export function unbilledVisits(s: State, job: Row, at: string): Row[] {

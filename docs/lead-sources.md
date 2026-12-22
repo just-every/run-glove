@@ -107,3 +107,46 @@ the same body is one request however often it arrives.
 50 events: `received`; `answered` once a person recorded a contact or a quote was sent;
 `booked` once a visit is booked; `won` once a quote is accepted or the work is done;
 `lost` once a person closed it; `unknown` when no such request is here, also after erasure.
+
+## Your review tool
+
+A finished job can reach your review tool by itself (COMM-029). The owner enters
+the address and signing secret the review tool gives under More → Team →
+**Connected tools**, or calls `tool.connect {tool: "reviews", address, secret}`.
+Glove posts JSON to exactly that public HTTPS address, follows no redirects and
+signs with the same two headers as above:
+
+```json
+{"eventId": "a stable id", "type": "job.finished", "subject": "Split system service",
+ "occurredAt": "2030-06-01T02:03:04.000Z", "email": "ann@example.com",
+ "data": {"job": "…", "customer": "…", "name": "Ann", "phone": "…",
+          "service": "Split system service", "place": "Balmain", "invoice": "none",
+          "openProblem": false, "doNotContact": false}}
+```
+
+- **What is known.** What Glove does not know is left out: `place` is there only when
+  the address ends in a suburb or town with its state or post code, `service` only
+  names price-book services, and `invoice` is `none`, `open` or `paid` when the
+  event is made. Prices, notes, access details and photos are never sent.
+- **Repeating series.** Each finished visit is one event and `job` is the visit's id.
+  Treat `job` as an id only.
+- **Changes.** `customer.changed` with `{customer, openProblem, doNotContact, job,
+  undone}` follows when a complaint, redo or dispute opens or the last one closes,
+  when a person says not to contact them or takes that back, and when a finished job
+  is undone. `job` is there when one job is the reason. Only customers the review tool
+  was already told about are included.
+- **Order.** Events about one customer are sent in order; a failed one does not hold
+  back later ones. Use `occurredAt`, not arrival, to decide which is newer.
+- **Answer.** Any 2xx within ten seconds means taken. After a 5xx, 408, 425, 429 or no
+  answer Glove sends the identical body again, newly signed, for about three days.
+  Any other answer is a failure a person or agent can read and send again. The same
+  `eventId` is always the same event: count it once.
+- **Earlier jobs.** Nothing finished before the connection is sent unless the owner
+  asks with a date (`tool.sendEarlier`). Connecting the same address again repeats
+  nothing it already has.
+
+`GET /api/glove/tools` lists each event with `state` (`waiting`, `delivered`,
+`retrying`, `failed`), the `reason` and what to do `next`. `tool.send {eventId}`
+sends a failed or waiting one now. `customer.problem` and `customer.problemClose`
+keep a customer's complaints, redos and disputes; the review tool learns only that
+something is open. A disputed invoice and an unfinished callback count too.

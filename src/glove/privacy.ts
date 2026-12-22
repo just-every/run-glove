@@ -66,7 +66,7 @@ export const privacy: Handler = async (c, type, p, db) => {
   const customerIds = [...scope.customers].sort(), receiptId = newId()
   const files = (await db.prepare('SELECT * FROM glove_files').all<any>()).results.filter(f => scope.ids.has(f.capture_id))
   const certificates = (await db.prepare('SELECT * FROM glove_tax_certificates').all<any>()).results.filter(f => scope.customers.has(f.customer_id))
-  const receipt = { id: receiptId, version: 1, createdAt: c.now, customerIds, action: type === 'privacy.export' ? 'export' : 'erase', outcome: 'complete', by: { id: c.actor.id, name: c.actor.name }, retained: type === 'privacy.erase' ? 'Anonymous invoices, job costs and tax totals; no customer details or original files.' : null }
+  const receipt = { id: receiptId, version: 1, createdAt: c.now, customerIds, action: type === 'privacy.export' ? 'export' : 'erase', outcome: 'complete', by: { id: c.actor.id, name: c.actor.name }, retained: type === 'privacy.erase' ? 'Anonymous invoices, job costs and tax totals; no customer details or original files.' : null, ...(type === 'privacy.erase' && preview.otherTools.length ? { otherTools: preview.otherTools, next: 'Glove cannot erase the copies in these tools. Ask for their erasure there, with these ids.' } : {}) }
   if (type === 'privacy.export') {
     const binary = (bytes: any) => Buffer.from(bytes).toString('base64')
     const originals = []
@@ -169,6 +169,12 @@ export const privacy: Handler = async (c, type, p, db) => {
     c.sql.push(sql('DELETE FROM glove_visit_reply_secrets WHERE visit_id IN (SELECT value FROM json_each(?))', JSON.stringify([...scope.ids])))
     for (const table of ['glove_quote_secrets', 'glove_booking_secrets', 'glove_report_secrets']) c.sql.push(sql(`DELETE FROM ${table} WHERE link_id IN (SELECT value FROM json_each(?))`, JSON.stringify([...scope.ids])))
     for (const id of scope.records.jobs.map(j => j.id)) c.sql.push(sql('DELETE FROM glove_companycam_uploads WHERE job_id=?', id))
+    // COMM-029: the receipt names every copy that left, so an attempt that started since it was drawn up refuses this commit.
+    // A peer's unsent event that quotes an erased value goes too; the next pass queues it again from the redacted records.
+    const theirs = JSON.stringify([...scope.customers])
+    c.sql.push(sql("INSERT INTO glove_guard(id,ok) SELECT ?,CASE WHEN COUNT(*)=? THEN 1 ELSE 0 END FROM glove_tool_deliveries WHERE copy!='none' AND customer_id IN (SELECT value FROM json_each(?))", newId(), preview.otherTools.filter(t => t.tool === 'review tool').reduce((n, t) => n + t.events.length, 0), theirs),
+      sql('DELETE FROM glove_tool_deliveries WHERE customer_id IN (SELECT value FROM json_each(?))', theirs))
+    for (const row of (await db.prepare('SELECT event_id,body FROM glove_tool_deliveries WHERE body IS NOT NULL').all<{ event_id: string; body: string }>()).results) if (scope.matches(row.body)) c.sql.push(sql("DELETE FROM glove_tool_deliveries WHERE event_id=? AND state!='delivered'", row.event_id))
     const recipients = new Set(scope.records.messages.map(m => m.to).filter(Boolean))
     for (const to of recipients) c.sql.push(sql('DELETE FROM rer_mail_event_states WHERE recipient=?', to))
     for (const row of (await db.prepare('SELECT provider,tenant_id,event_namespace,event_id,event_json FROM rer_mail_event_receipts').all<any>()).results) if (scope.matches(row.event_json)) c.sql.push(sql('DELETE FROM rer_mail_event_receipts WHERE provider=? AND tenant_id=? AND event_namespace=? AND event_id=?', row.provider, row.tenant_id, row.event_namespace, row.event_id))

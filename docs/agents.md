@@ -91,6 +91,14 @@ add a rule for `commitment` there. A signed-in person manages policy,
 Pause, approvals and audit at `/agents`. The technician still marks their own
 visits arrived and finished.
 
+Finished jobs, and each finished visit of a round, reach a connected review tool by
+themselves; do not enter them there by hand. A bill disputed with
+`glove.invoices.dispute` tells it too that something is open. With an integration
+token, `GET /api/glove/tools` says for each one whether it was delivered, and if not
+why and what to do; `tool.send` sends a failed one again; and `customer.problem`
+notes a complaint, a redo or a dispute, which a person at the desk settles. The
+agent door has no tool for these three yet: ask an office person.
+
 See the [machine-readable agent surface](https://github.com/just-every/run-glove/blob/main/agent-surface.json),
 the [agent door guide](https://github.com/just-every/run-glove/blob/main/docs/agent-door.md)
 and the [native command API](https://github.com/just-every/run-glove/blob/main/API.md).
