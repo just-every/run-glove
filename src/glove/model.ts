@@ -91,6 +91,12 @@ export function expectVersion(row: Row, version: unknown) {
   if (version !== row.version) fail('STALE', 'This record changed since you opened it. Review the current version and try again.', { id: row.id, expected: version, current: row.version, record: row })
 }
 
+/** A caller that names the revision it read never sends another one. Naming none stays allowed. */
+export function expectRevision(row: Row, revision: unknown) {
+  const current = row.revisions.at(-1)?.n
+  if (revision !== undefined && revision !== current) fail('REVISION', `${row.number} is at revision ${current}, not ${revision}. Nothing was sent. Read it, then send that revision.`, { current })
+}
+
 /** Replace a record with a new version, keeping the collection order. */
 export function put(s: State, kind: Collection, row: Row): Row {
   const index = s[kind].findIndex(r => r.id === row.id)

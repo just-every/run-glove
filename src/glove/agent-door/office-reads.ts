@@ -8,7 +8,7 @@ import { dollars } from '../money'
 import { invoiceDates, receivables } from '../receivables'
 import { recurringBillingDue, unbilledVisitList, visitsToBill } from '../recurring-billing'
 import { ruleLabel } from '../recurrence'
-import { messageStates } from '../mail'
+import { messageStates, type MailState } from '../mail'
 import { paymentReminderState } from '../reminders'
 import { load } from '../storage'
 import { localParts } from '../time'
@@ -16,6 +16,7 @@ import { financialReadState, visible } from '../view'
 import type { Actor, Row, State } from '../model'
 import { unanswered } from './enquiries'
 import { nativeActor } from './native'
+import { emailed, revisionOf } from './repeats'
 
 const text = { type: 'string', minLength: 1, maxLength: 200 }, day = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
 const object = (properties: Record<string, unknown>, required: string[] = []): JsonSchemaObject => ({ type: 'object', properties: properties as JsonSchemaObject['properties'], required, additionalProperties: false })
@@ -40,6 +41,8 @@ const permission = (record: Row | undefined) => Object.fromEntries(Object.entrie
 const totals = (row: Row | undefined) => row && pick(row, 'subtotal', 'gst', 'total', 'currency')
 const lines = (rows: Row[] | undefined) => (rows ?? []).map(line => pick(line, 'description', 'quantity', 'unitPrice', 'unitPriceWithTax', 'tax', 'serviceId', 'total', 'totalWithTax'))
 const choice = (row: Row) => ({ ...pick(row, 'id', 'name'), lines: lines(row.lines), totals: totals(row.totals) })
+/** Every email about a document: the revision it carried and how it went. */
+const emails = (s: State, row: Row) => s.messages.filter(message => message.subjectId === row.id).map(message => ({ ...pick(message, 'id', 'kind', 'to', 'status', 'text', 'next', 'at'), ...(['quote', 'invoice'].includes(message.kind) ? { revision: revisionOf(row, message) } : {}) }))
 
 const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   customers: (s, row) => ({ ...pick(row, 'id', 'version', 'name', 'kind', 'email', 'phone', 'contact', 'billingAddress', 'billingContact', 'apEmail', 'requirePo', 'contacts', 'tags', 'mergedInto', 'erasedAt'),
@@ -59,7 +62,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   quotes: (s, row, at) => {
     const revision = row.revisions.at(-1), options = revision.options ?? [{ id: 'option-1', name: '', lines: revision.lines, totals: revision.totals }]
     return { ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId', 'siteId', 'jobId'), customer: name(s, row.customerId), revision: revision.n, options: options.map(choice), addOns: (revision.addOns ?? []).map(choice),
-      ...pick(revision, 'validUntil', 'notes', 'terms'), approvedBy: revision.approval ? pick(revision.approval, 'name', 'at') : null, sent: (row.sent ?? []).map((sent: Row) => pick(sent, 'revision', 'channel', 'at', 'note', 'messageId')),
+      ...pick(revision, 'validUntil', 'notes', 'terms'), approvedBy: revision.approval ? pick(revision.approval, 'name', 'at') : null, sent: (row.sent ?? []).map((sent: Row) => pick(sent, 'revision', 'channel', 'at', 'note', 'messageId')), emails: emails(s, row),
       ...(row.acceptance || row.declined ? { answer: pick(row.acceptance ?? row.declined, 'method', 'customerName', 'note', 'at', 'choice', 'totals') } : {}), followUp: quoteFollowupState(s, row, at) } as unknown as Row
   },
   invoices: (s, row, at) => {
@@ -67,7 +70,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
     return { ...pick(row, 'id', 'version', 'number', 'status', 'customerId', 'jobId', 'poNumber', 'progress'), customer: name(s, row.customerId), revision: revision?.n ?? null, lines: lines(revision?.lines), totals: totals(revision?.totals),
       ...(row.recurring ? { round: pick(row.recurring, 'mode', 'visitId', 'periodStart', 'periodEnd') } : {}), approvedBy: revision?.approval ? pick(revision.approval, 'name', 'at') : null, ...(dates ? { issuedOn: dates.issuedOn, dueOn: dates.dueOn } : {}),
       balanceDue: balance === null ? null : dollars(Math.max(0, balance)), overdue: !!balance && balance > 0 && !!dates && dates.dueOn < todayOf(s, at),
-      emails: s.messages.filter(message => message.subjectId === row.id).map(message => pick(message, 'id', 'kind', 'to', 'status', 'text', 'next', 'at')), payments: s.payments.filter(payment => payment.invoiceId === row.id).map(payment => pick(payment, 'id', 'kind', 'method', 'amount', 'status', 'reference', 'confirmedAt')),
+      emails: emails(s, row), payments: s.payments.filter(payment => payment.invoiceId === row.id).map(payment => pick(payment, 'id', 'kind', 'method', 'amount', 'status', 'reference', 'confirmedAt')),
       dispute: row.dispute ? pick(row.dispute, 'active', 'reason', 'at') : null, reminders: paymentReminderState(s, row) } as unknown as Row
   },
 }
@@ -107,6 +110,8 @@ async function list(env: Bindings, kind: Kind, args: Record<string, any>, ctx: T
 async function work(env: Bindings, ctx: ToolContext | ResourceContext) {
   const actor = await nativeActor(env, ctx), s = await deskRecords(env, actor), at = new Date().toISOString(), today = todayOf(s, at)
   const business = s.business[0], named = (row: Row) => ({ ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId'), customer: name(s, row.customerId) })
+  // deskRecords put each email's delivery on the message itself.
+  const delivery = new Map(s.messages.map(message => [message.id as string, message as unknown as MailState]))
   const invoiced = new Set(s.invoices.map(row => row.jobId)), unpaid = mayRead(actor, 'reports') ? receivables(s, today).customers.flatMap(row => row.invoices) : []
   const invoice = (row: Row) => { const shape = shapes.invoices(s, row, at); return pick(shape, 'id', 'version', 'number', 'status', 'customerId', 'customer', 'revision', 'totals', 'dueOn', 'balanceDue', 'dispute', 'reminders') }
   return {
@@ -117,7 +122,7 @@ async function work(env: Bindings, ctx: ToolContext | ResourceContext) {
     unscheduledJobs: s.jobs.filter(row => row.status === 'open' && !row.series?.ended && !s.visits.some(visit => visit.jobId === row.id && visit.status !== 'cancelled')).map(named),
     nextVisits: s.visits.filter(row => ['booked', 'arrived', 'started'].includes(row.status) && row.local?.date >= today).sort((a, b) => `${a.local.date} ${a.local.start}`.localeCompare(`${b.local.date} ${b.local.start}`)).slice(0, 15).map(row => shapes.visits(s, row, at)),
     unbilled: { visits: unbilledVisitList(s, at), jobs: s.jobs.filter(row => row.status === 'completed' && !row.series && !invoiced.has(row.id)).map(named), missedRounds: recurringBillingDue(s, at) },
-    invoices: { toApprove: s.invoices.filter(row => row.status === 'draft').map(invoice), toSend: s.invoices.filter(row => ['approved', 'exported'].includes(row.status) && !row.openingBalance && !s.messages.some(message => message.subjectId === row.id && message.kind === 'invoice') && (invoiceBalance(s, row) ?? 0) > 0).map(invoice),
+    invoices: { toApprove: s.invoices.filter(row => row.status === 'draft').map(invoice), toSend: s.invoices.filter(row => ['approved', 'exported'].includes(row.status) && !row.openingBalance && !emailed(s, delivery, 'invoice', row) && (invoiceBalance(s, row) ?? 0) > 0).map(invoice),
       overdue: unpaid.filter(row => row.daysPastDue > 0).map(row => pick(row as unknown as Row, 'id', 'number', 'customerId', 'customer', 'dueOn', 'daysPastDue', 'balance', 'currency')), disputed: s.invoices.filter(row => row.dispute?.active).map(invoice) },
   }
 }

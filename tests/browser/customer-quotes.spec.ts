@@ -294,7 +294,7 @@ test('QUOTE-002, QUOTE-008, QUOTE-009, QUOTE-010, QUOTE-011, QUOTE-012, QUOTE-01
     await page.getByRole('radio', { name: 'Choose Better', exact: true }).check()
     await page.getByRole('checkbox', { name: 'Add Filter', exact: true }).check()
     await page.getByRole('button', { name: 'Review selected work', exact: true }).click()
-    await expect(page.getByRole('region', { name: 'Selected work', exact: true })).toContainText('$235.00')
+    await expect(page.getByRole('region', { name: 'Selected work', exact: true })).toContainText('Selected total: $235.00') // No tax was charged, so none is included.
     await page.getByLabel('Signer name', { exact: true }).fill('Mei Lin')
     await page.getByLabel('Signer capacity', { exact: true }).fill('Property manager')
     await page.getByRole('radio', { name: 'Draw my signature', exact: true }).check()

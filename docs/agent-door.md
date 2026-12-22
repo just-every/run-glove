@@ -50,6 +50,15 @@ another tool are only counted.
 with the same amount, method and reference, whichever key or person made the first. An
 email the provider rejected or bounced may be sent again.
 
+The shared door answers a repeated `idempotency_key` from the saved first answer and
+does not mark it. `repeat-answers.ts` adds `repeat` in front of that answer: when the
+call was carried out, that nothing was done now and what to do instead. For a send,
+`sentBefore` in `repeats.ts` adds the revision that went out. When a newer one has not
+gone out, a repeat that names no revision is refused as `newer_revision_not_sent`, and a
+permission or dispute somebody has turned round since is refused as `changed_since`.
+Nothing runs in either case. The price-book tools take `expected_revision` and answer a
+repeat unmarked.
+
 Refusals carry the screen's own message and details: a visit clash returns its
 conflicts, and the agent can pick another time or repeat with those codes.
 Permission may be recorded from an agent only with where the customer gave it.

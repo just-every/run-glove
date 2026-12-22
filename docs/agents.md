@@ -78,6 +78,18 @@ key, an email already sent for that revision is refused as `already_sent`, and t
 payment (amount, method and reference) as `already_recorded`. Send `again: true` only
 when the customer asked for another copy or their address was corrected.
 
+**Did it really leave?** An answer with `repeat` belongs to an earlier call with that key:
+`repeat.at` says when and `repeat.revision` which revision went out then. Nothing was sent
+or recorded now. A send the owner approved while you waited is answered this way too, and
+one approved after the document was revised is refused.
+
+Give each send the `revision` you read, and a new `idempotency_key` for each revision; if
+the document has moved on, the call is refused as `revision` and nothing leaves.
+Without `revision`, an old key for a document revised since is refused as
+`newer_revision_not_sent`, and `next` says how to send the newer one. Tell a customer it is
+on its way only after an answer that names the revision they expect. `emails` on
+`glove.quotes.read` and `glove.invoices.read` shows how each one went.
+
 The books tools need Pantry v0.3.25 or newer, which has the sales ledger. An older
 Pantry is refused as `pantry_too_old` and nothing is recorded there. To keep Pantry up to date, call `glove.books.send` with no arguments and follow
 `next` when it is refused. Then call `glove.books.check` with the first and last
