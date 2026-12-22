@@ -23,6 +23,11 @@ export const balanceCommands: Handler = async (c, type, p, db) => {
     return row
   }
   const held = type === 'payment.refund' && p.invoiceId === undefined ? find(c.s, 'payments', p.paymentId) : null
+  if (held?.invoiceId && !['refund', 'credit', 'allocation'].includes(held.kind)) {
+    // Only what this person may read is in c.s, so an invoice they may not see is not named.
+    const on = c.s.invoices.find(row => row.id === held.invoiceId)
+    fail('REFUND_STATE', `This payment is on ${on ? `invoice ${on.number}` : 'an invoice'}, and the refund did not name it. Nothing was refunded. Send it again with ${on ? `invoiceId ${on.id} and version ${on.version}` : 'that invoice’s id as invoiceId and its current version as version'}, keeping paymentId, paymentVersion, amount and reason.`, on ? { invoiceId: on.id, version: on.version } : null)
+  }
   const job = held && find(c.s, 'jobs', held.jobId)
   if (held && (!['deposit', 'financing'].includes(held.kind) || held.invoiceId || !job)) fail('REFUND_STATE', 'Choose a job-held deposit or funded financing payment without an invoice.')
   const inv = held ? { id: null as any, version: job!.version, number: held.invoiceNumber, customerId: held.customerId, jobId: held.jobId, branchId: held.branchId, revisions: [{ approval: true, totals: job!.totals }] } : find(c.s, 'invoices', p.invoiceId); expectVersion(inv, p.version)

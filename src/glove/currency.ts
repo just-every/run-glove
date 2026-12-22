@@ -7,6 +7,9 @@ export function gstRate(currency?: string) {
   return undefined
 }
 
+/** What a customer reads after a total. A price that charges no tax never says it includes any. */
+export const taxNote = (tax: string | undefined, currency?: string) => Number(tax) > 0 ? ` including ${gstRate(currency) ? 'GST' : 'tax'}` : ''
+
 export const defaultTaxCode = (currency?: string) => gstRate(currency) ? 'GST' : 'TAXABLE'
 
 /** The postal code of a service address where the business works: a US ZIP code, or four digits in Australia

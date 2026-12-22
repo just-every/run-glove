@@ -1,4 +1,5 @@
 import { useEffect, useState, type PointerEvent } from 'react'
+import { gstRate, taxNote } from '../glove/currency'
 import { Field, useMoney } from './controls'
 import type { Rec } from './api'
 
@@ -19,7 +20,7 @@ export function CustomerSigning({ quote, choice, busy, name, capacity, setName, 
     {!selected ? <p>Choose an option and any add-ons, then review the selected work before signing.</p> : <>
       <section aria-label="Selected work"><h4>{selected.choice.optionName || 'Quoted work'}{selected.choice.addOnNames.length ? ` + ${selected.choice.addOnNames.join(' + ')}` : ''}</h4>
         <ul>{selected.document.lines.map((l: Rec, i: number) => <li key={i}>{l.description} · {l.quantity} × {money(l.unitPrice)}</li>)}</ul>
-        <p>Subtotal: {money(selected.document.totals.subtotal)} · {selected.document.totals.currency === 'NZD' ? 'GST (15%)' : 'Tax'}: {money(selected.document.totals.tax)}</p><p><strong>Selected total including tax: {money(selected.document.totals.total)}</strong></p>
+        <p>Subtotal: {money(selected.document.totals.subtotal)} · {selected.document.totals.currency === 'NZD' ? Number(selected.document.totals.tax) > 0 ? 'GST (15%)' : 'GST' : gstRate(selected.document.totals.currency) ? 'GST' : 'Tax'}: {money(selected.document.totals.tax)}</p><p><strong>Selected total{taxNote(selected.document.totals.tax, selected.document.totals.currency)}: {money(selected.document.totals.total)}</strong></p>
       </section>
       <form onSubmit={e => { e.preventDefault(); void respond('approve', { choice, documentHash: quote.documentHash, selectionHash: selected.hash, consent: { version: quote.disclosure.version, hash: quote.disclosure.hash, affirmed: consent }, signature: kind === 'typed' ? { kind, text: typed } : { kind, width: 600, height: 200, strokes } }) }}>
         <p>Your name and capacity are claimed, not verified. A forwarded link can be used.</p>

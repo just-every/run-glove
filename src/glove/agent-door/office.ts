@@ -9,7 +9,8 @@ import { messageStates } from '../mail'
 import { load } from '../storage'
 import { nativeActor } from './native'
 import { deskRecords, deskView, shown } from './office-reads'
-import { emailed, recorded, type Delivery, type Repeat } from './repeats'
+import type { Repeats } from './repeat-answers'
+import { emailed, recorded, recordedBefore, revisionOf, sentBefore, type Delivery, type First, type Repeat, type Standing } from './repeats'
 
 // The office month through the agent door. Each tool is one command the screens
 // already send: it fills in the record version, runs the same checks, commit and
@@ -25,6 +26,8 @@ type Office = {
   effect: (args: Args, proposed: Proposed) => Effect
   /** The same payment or email already in the records, made under another key. */
   repeated?: (args: Args, s: State, delivery: Delivery) => Repeat | undefined
+  /** Where the work of an earlier call under this same key stands now. */
+  standing?: (args: Args, s: State, first: First, delivery: Delivery) => Standing | undefined
   /** The record the answer shows, when it is not the command's own result. */
   answer?: (args: Args, result: Row) => [Collection, string]
 }
@@ -42,6 +45,7 @@ const rule = object({ unit: oneOf('week', 'month'), interval: { type: 'integer',
 const billing = object({ mode: oneOf('per-visit', 'fixed-monthly', 'fixed-after-visit', 'on-close', 'as-needed'), lines: many(line), paused: flag, autoApprove: flag }, ['mode'])
 const quote = { title: string(), lines: many(line), options: many(priced, 5), addOns: many(priced, 10), discount, notes: free(5000), terms: free(5000), validUntil: day }
 const again = { ...flag, description: 'true to email this revision once more, when the customer asked for another copy or their address was corrected.' }
+const read = { ...whole, description: 'The revision you read. If the current one is another, nothing is sent.' }
 const acknowledge = { ...many(string(60), 20), description: 'Codes from a conflict_review refusal the office has looked at and accepts.' }
 
 const standard = (): ClassAndFacts => ({ class: 'standard', facts: { measure: 1 } })
@@ -86,6 +90,10 @@ export const office: Office[] = [
       const saved = known(s, 'customers', args.customerId), shared = { customerId: saved.id, version: saved.version, purpose: args.purpose, enabled: args.allowed }
       return args.channel === 'email' ? { type: 'reminder.consent', payload: { ...shared, reference: args.source } }
         : { type: 'sms.consent', payload: { ...shared, address: saved.phone, source: args.source, wording: args.wording ?? wording, timezone: args.timezone ?? s.business[0]?.timezone } }
+    },
+    standing: (args, s, first) => {
+      const saved = row(s, 'customers', args.customerId), now = !!(args.channel === 'email' ? saved?.automaticEmail : saved?.automaticSms)?.[args.purpose]?.enabled
+      return recordedBefore(first, `permission for ${args.purpose} by ${args.channel} was ${now ? 'given' : 'withdrawn'}`, args.allowed, now)
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, args.customerId), items: [`${args.allowed ? 'Allows' : 'Withdraws'} ${args.purpose} by ${args.channel}`, `Said: ${args.source}`] } }) },
   { name: 'glove.jobs.create', title: 'Create a job', clauses: ['GLOVE-05', 'BOOK-002'], classes: ['standard'],
@@ -133,9 +141,10 @@ export const office: Office[] = [
     schema: object({ quoteId: string(), revision: whole }, ['quoteId', 'revision']), record: args => ['quotes', args.quoteId],
     command: (args, s) => ({ type: 'quote.approve', payload: { ...args, version: version(s, 'quotes', args.quoteId) } }), effect: (_args, proposed) => quoted(proposed) },
   { name: 'glove.quotes.send', title: 'Send an approved quote', clauses: ['QUOTE-004', 'COMM-001'], classes: ['external', 'standard'],
-    description: 'Emails the approved quote to the customer’s address through the company’s connected email. For a quote handed over another way, give channel printed, in person or phone to record that. A revision already emailed is not sent twice unless again is true.',
-    schema: object({ quoteId: string(), channel: oneOf('email', 'printed', 'in person', 'phone'), note: free(500), again }, ['quoteId']), record: args => ['quotes', args.quoteId],
-    command: ({ again: _again, ...args }, s) => byEmail(args) ? { type: 'email.send', payload: { kind: 'quote', id: args.quoteId, version: version(s, 'quotes', args.quoteId) } } : { type: 'quote.markSent', payload: { ...args, version: version(s, 'quotes', args.quoteId) } },
+    description: 'Emails the approved quote to the customer’s address through the company’s connected email. Give the revision you read, and a new idempotency_key for each revision. For a quote handed over another way, give channel printed, in person or phone to record that. A revision already emailed is not sent twice unless again is true. An answer with repeat is an earlier call’s: nothing was sent now.',
+    schema: object({ quoteId: string(), revision: read, channel: oneOf('email', 'printed', 'in person', 'phone'), note: free(500), again }, ['quoteId']), record: args => ['quotes', args.quoteId],
+    standing: (args, s, first, delivery) => { const saved = row(s, 'quotes', args.quoteId); return saved && sentBefore(s, delivery, 'quote', saved, first, args.revision) },
+    command: ({ again: _again, ...args }, s) => byEmail(args) ? { type: 'email.send', payload: { kind: 'quote', id: args.quoteId, version: version(s, 'quotes', args.quoteId), ...given(args, 'revision') } } : { type: 'quote.markSent', payload: { ...args, version: version(s, 'quotes', args.quoteId) } },
     repeated: (args, s, delivery) => byEmail(args) && !args.again ? emailed(s, delivery, 'quote', known(s, 'quotes', args.quoteId)) : undefined,
     effect: (args, proposed) => sending(proposed, known(proposed.before, 'quotes', args.quoteId), args), answer: args => ['quotes', args.quoteId] },
   { name: 'glove.quotes.answer', title: 'Record a customer’s answer to a quote', clauses: ['GLOVE-04', 'QUOTE-001'], classes: ['commitment'],
@@ -159,14 +168,16 @@ export const office: Office[] = [
     schema: object({ invoiceId: string(), revision: whole, poNumber: string(60) }, ['invoiceId', 'revision']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: 'invoice.approve', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }), effect: (_args, proposed) => billed(proposed) },
   { name: 'glove.invoices.send', title: 'Send an approved invoice', clauses: ['PAY-001', 'COMM-001'], classes: ['external'],
-    description: 'Emails the approved invoice to the customer’s accounts address, else their email, through the company’s connected email. A revision already emailed, by anyone, is not sent twice unless again is true.',
-    schema: object({ invoiceId: string(), again }, ['invoiceId']), record: args => ['invoices', args.invoiceId], command: (args, s) => ({ type: 'email.send', payload: { kind: 'invoice', id: args.invoiceId, version: version(s, 'invoices', args.invoiceId) } }),
+    description: 'Emails the approved invoice to the customer’s accounts address, else their email, through the company’s connected email. Give the revision you read, and a new idempotency_key for each revision. A revision already emailed, by anyone, is not sent twice unless again is true. An answer with repeat is an earlier call’s: nothing was sent now.',
+    schema: object({ invoiceId: string(), revision: read, again }, ['invoiceId']), record: args => ['invoices', args.invoiceId], command: (args, s) => ({ type: 'email.send', payload: { kind: 'invoice', id: args.invoiceId, version: version(s, 'invoices', args.invoiceId), ...given(args, 'revision') } }),
+    standing: (args, s, first, delivery) => { const saved = row(s, 'invoices', args.invoiceId); return saved && sentBefore(s, delivery, 'invoice', saved, first, args.revision) },
     repeated: (args, s, delivery) => args.again ? undefined : emailed(s, delivery, 'invoice', known(s, 'invoices', args.invoiceId)),
     effect: (args, proposed) => sending(proposed, known(proposed.before, 'invoices', args.invoiceId), args), answer: args => ['invoices', args.invoiceId] },
   { name: 'glove.invoices.dispute', title: 'Pause or resume reminders on a disputed bill', clauses: ['PAY-005'], classes: ['standard'],
     description: 'Marks an invoice disputed, with what the customer said, so its payment reminders stop; or marks the dispute settled so they resume. The amount owed does not change.',
     schema: object({ invoiceId: string(), disputed: flag, reason: string(500) }, ['invoiceId', 'disputed', 'reason']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: 'invoice.dispute', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }),
+    standing: (args, s, first) => { const now = !!row(s, 'invoices', args.invoiceId)?.dispute?.active; return recordedBefore(first, now ? 'the bill was disputed again' : 'the dispute was settled', args.disputed, now) },
     effect: (args, { before }) => { const saved = known(before, 'invoices', args.invoiceId); return { classes: [standard()], summary: { target: { ...customer(before, saved.customerId) }, items: [`${args.disputed ? 'Pause' : 'Resume'} reminders on ${saved.number}`, args.reason] } } } },
   { name: 'glove.payments.record', title: 'Record a payment received', clauses: ['PAY-021'], classes: ['money'],
     description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of; for money on a bank statement use glove.statement.record. The same amount, method and reference is recorded once on an invoice.',
@@ -191,9 +202,9 @@ function billed({ c, result }: Proposed, classes?: ClassAndFacts[]): Effect {
   return { classes: classes ?? [promised(c.s, revision.totals.total)], summary: { target: { ...customer(c.s, saved.customerId) }, amount: amount(c.s, revision.totals.total), items: facts(row(c.s, 'jobs', saved.jobId)?.title, ...items(revision.lines), classes ? undefined : `Approve ${saved.number}`) } }
 }
 function sending({ before, result }: Proposed, saved: Row, { channel = 'email', again }: Args): Effect {
-  const to = (result as Row).to, totals = saved.revisions.at(-1).totals
+  const to = (result as Row).to, { totals, n } = saved.revisions.at(-1)
   return { classes: [channel === 'email' ? { class: 'external', facts: { measure: 1, counterparty: 'known' } } : standard()],
-    summary: { target: { ...customer(before, saved.customerId) }, ...(channel === 'email' ? { recipients: [to] } : {}), amount: amount(before, totals.total), items: [`${channel === 'email' ? 'Email' : `Given by ${channel}:`} ${saved.number}${again ? ' once more' : ''}`] } }
+    summary: { target: { ...customer(before, saved.customerId) }, ...(channel === 'email' ? { recipients: [to] } : {}), amount: amount(before, totals.total), items: [`${channel === 'email' ? 'Email' : `Given by ${channel}:`} ${saved.number} revision ${n}${again ? ' once more' : ''}`] } }
 }
 /** Letting a round approve its own future invoices is the same promise as approving them one by one. */
 function round(args: Args, { before, c }: Proposed): Effect {
@@ -214,7 +225,7 @@ type Admission = { payload: Args; type: string; authority: string; effect: Effec
 const once = (tool: Office, args: Args, s: State, delivery: Delivery) => { const repeat = tool.repeated?.(args, s, delivery); if (repeat) { const { code, ...details } = repeat; throw new ToolRefusal(code, code, details) } }
 const same = (a: Effect, b: Effect) => canonicalJson(a) === canonicalJson(b)
 
-export function officeTools(env: Bindings): ToolDefinition[] {
+export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
   // One HTTP request's preparation only; an approval prepares again when it runs.
   const admitted = new Map<string, Admission>()
   const commandId = (ctx: ToolContext) => `door-${sha256(canonicalJson({ agent: ctx.agent.id, key: ctx.idempotencyKey }))}`
@@ -235,11 +246,28 @@ export function officeTools(env: Bindings): ToolDefinition[] {
     } catch (cause) { return refused(cause) }
   }
 
+  /** This key was carried out before, so nothing runs now: say what that call did and where its record stands today. */
+  async function replayed(tool: Office, args: Args, ctx: ToolContext) {
+    const { s } = await desk(ctx), command = await env.DB.prepare('SELECT created_at AS at,result FROM glove_commands WHERE id=?').bind(commandId(ctx)).first<{ at: string; result: string }>()
+    if (!command) return
+    const first: First = { at: command.at, id: JSON.parse(command.result)?.result?.id }, record = tool.record(args)
+    const delivery: Delivery = tool.repeated && record ? await messageStates(env.DB, s.messages.filter(message => message.subjectId === record[1])) : new Map()
+    const { code, details, message, next, revision } = tool.standing?.(args, s, first, delivery)
+      ?? { message: `This was already done at ${first.at} by an earlier call with this idempotency_key. Nothing was recorded or sent now.`, next: 'For new work, call with a new idempotency_key.' } as Standing
+    if (code) throw new ToolRefusal(code, code, { message, next, ...details })
+    repeats.note(ctx, answer => {
+      const now = (['customers', 'jobs', 'visits', 'quotes', 'invoices'] as const).map(kind => row(s, kind, answer.record?.id)).find(Boolean), state = answer.email && delivery.get(answer.email.id)
+      const changed = now && answer.record.version !== undefined && now.version !== answer.record.version
+      return { repeat: { at: first.at, ...(revision ? { revision } : {}), message: `${message}${changed ? ' The record has changed since; record shows it as it was then.' : ''}`, next }, ...answer,
+        ...(state ? { email: { ...answer.email, status: state.status, text: state.text, next: state.next ?? undefined } } : {}) }
+    })
+  }
+
   return office.map((tool): ToolDefinition => ({
     name: tool.name, title: tool.title, description: `${tool.description} Same checks and history as the office screen.`,
     scope: 'office:write', readOnly: false, inputSchema: tool.schema, outputSchema: { type: 'object' }, classes: tool.classes, clauses: [...tool.clauses, 'BASE-AGENT-002', 'BASE-AGENT-006', 'BASE-AGENT-012'], untrusted: true,
     async classify(args, ctx, completed) {
-      if (completed) { await desk(ctx); return [...completed] }
+      if (completed) { await replayed(tool, args, ctx); return [...completed] }
       return (await prepare(tool, args, ctx)).effect.classes
     },
     async summary(args, ctx) { return (admitted.get(`${tool.name}:${ctx.operationId}`) ?? await prepare(tool, args, ctx)).effect.summary },
@@ -260,10 +288,10 @@ export function officeTools(env: Bindings): ToolDefinition[] {
           return true
         })
         const after = await deskRecords(env, actor), result = outcome.result as Row, email = after.messages.find(message => admission.type === 'email.send' && message.id === result.id), [kind, id] = tool.answer?.(args, result) ?? tool.record(args) ?? ['customers', result.id]
-        const uri = `glove://${kind}/${id}`
+        const uri = `glove://${kind}/${id}`, saved = email && row(after, kind, id)
         ctx.emit('office.changed', uri, { tool: tool.name })
         return { result: { command: admission.type, record: shown(kind, after, id, new Date().toISOString()) ?? { id },
-          ...(email ? { email: { id: email.id, to: email.to, status: email.status, text: email.text, ...(email.next ? { next: email.next } : {}) } } : {}),
+          ...(email ? { email: { id: email.id, to: email.to, revision: saved && revisionOf(saved, email), status: email.status, text: email.text, ...(email.next ? { next: email.next } : {}) } } : {}),
           ...(result.duplicates?.length ? { possibleDuplicates: result.duplicates.map((entry: Row) => ({ id: entry.id, name: entry.name })) } : {}) } }
       } catch (cause) { return refused(cause) }
     },

@@ -77,6 +77,12 @@ await scenario(t, 'PAY-023 point 1: only the current signed-in Owner refunds and
   })
   await h.command('token.revoke', { tokenId: token.id })
   await unchanged(h, async () => assert.equal((await h.request('/api/glove/commands', { method: 'POST', headers: { authorization: 'Bearer ' + token.token }, body: { commandId: randomUUID(), type: 'payment.refund', payload } })).status, 401))
+  // A refund that leaves out the payment's invoice is told which one it is and how to send it again.
+  await unchanged(h, async () => {
+    const { message, details } = await h.command('payment.refund', { ...payload, invoiceId: undefined }, { error: 'REFUND_STATE' })
+    assert.deepEqual(details, { invoiceId: payload.invoiceId, version: payload.version })
+    assert.ok(message.startsWith(`This payment is on invoice ${card.invoice.number}, `) && message.includes(`invoiceId ${details.invoiceId} and version ${details.version}`), message)
+  })
   const first = await h.command('payment.refund', input(card.invoice, card.payment, '50.00'))
   h.stripePayments.refundStatus = 'pending'
   const pending = await h.command('payment.refund', input(card.invoice, card.payment, '20.00'))

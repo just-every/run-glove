@@ -49,7 +49,7 @@ export function booksTools(env: Bindings): ToolDefinition[] {
       badDebtAccountId: text('Pantry account for bad debts. Glove has no bad debts today, so leave it out.'), salesTaxCodeId: text('Pantry tax code for US sales tax. Needed only for US sales tax.'),
       recordLateOn: day('A date in an open month. Entries dated in a closed month are recorded on it, with their own date in the memo. Ask the accountant for the date.'),
       after: text('The after value of the last answer, to go on past entries Pantry refused.'),
-    }), outputSchema: object({ message: { type: 'string' }, currency: { type: 'string' }, booksStart: { type: 'string' }, counts: { type: 'object' }, refused: { type: 'array' }, waiting: { type: 'array' }, recordedLate: { type: 'array' }, changed: { type: 'object' }, other: { type: 'object' }, otherCurrency: { type: 'object' }, notSent: { type: 'array' }, more: { type: 'integer' }, after: { type: 'string' }, stopped: { type: 'object' } }, ['message', 'counts', 'refused', 'more']),
+    }), outputSchema: object({ repeat: { type: 'object' }, message: { type: 'string' }, currency: { type: 'string' }, booksStart: { type: 'string' }, counts: { type: 'object' }, refused: { type: 'array' }, waiting: { type: 'array' }, recordedLate: { type: 'array' }, changed: { type: 'object' }, other: { type: 'object' }, otherCurrency: { type: 'object' }, notSent: { type: 'array' }, more: { type: 'integer' }, after: { type: 'string' }, stopped: { type: 'object' } }, ['message', 'counts', 'refused', 'more']),
     classes: ['standard', 'commitment'], clauses: ['LEDGER-003', 'BASE-AGENT-002', 'BASE-AGENT-006', 'BASE-AGENT-012'],
     async classify(args, ctx, completed) {
       const standing = await bookkeeper(env, ctx)

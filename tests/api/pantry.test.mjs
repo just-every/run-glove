@@ -110,7 +110,9 @@ test('LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to P
   assert.equal(pantry.books.size, 17)
   const repeat = await send({ idempotency_key: key })
   assert.match(repeat.result.message, /Nothing new/)
-  assert.deepEqual([(await send({ idempotency_key: key })).result, pantry.books.size], [repeat.result, 17], 'a replayed key returns the first answer')
+  const { repeat: replayed, ...original } = (await send({ idempotency_key: key })).result
+  assert.deepEqual([original, pantry.books.size], [repeat.result, 17], 'a replayed key returns the first answer')
+  assert.ok(replayed.message.includes(replayed.at) && replayed.message.endsWith('Nothing was recorded or sent now.'), 'and says it is that one')
   const checked = await tool('glove.books.check', month)
   assert.deepEqual([checked.result.agrees, checked.result.figures.customersOwe, checked.result.figures.taxOnSales.tool], [true, { tool: 9300, pantry: 9300, elsewhere: 0, difference: 0 }, 6639])
 

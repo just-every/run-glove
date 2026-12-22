@@ -2,7 +2,7 @@ import { defaultTaxCode, dollarSymbol } from '../currency'
 import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
-import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, nextNumber, type Context, type Row, type State } from '../model'
+import { fail, text, oneOf, find, expectRevision, expectVersion, put, bump, event, newId, nextNumber, type Context, type Row, type State } from '../model'
 import { lines, totals, thousandths, quantity, signedCents, dollars, documentDiscount, taxCodes } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { isMemberDiscount, memberDiscount } from '../agreements'
@@ -177,6 +177,7 @@ export const quotes: Handler = async (c, type, p) => {
     }
     case 'quote.markSent': {
       const quote = open(c, p), rev = current(quote)
+      expectRevision(quote, p.revision)
       if (!rev.approval) fail('NOT_APPROVED', 'A person approves this revision\'s price before it goes to the customer.')
       if (!['approved', 'sent'].includes(quote.status)) fail('QUOTE_STATE', `This quote is ${quote.status}.`)
       const channel = oneOf(p.channel, ['email', 'printed', 'in person', 'phone'] as const, 'channel')
