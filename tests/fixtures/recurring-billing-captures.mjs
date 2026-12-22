@@ -227,6 +227,27 @@ export async function billedWithoutRule(t) {
   await s.cron('2025-03-01T16:00:00.000Z')
   const states = (await h.state()).jobs.filter(j => [monthly.id, ended.id].includes(j.id)).map(j => j.status)
   assert.deepEqual([states, await toBill()], [['completed', 'completed'], ['2025-02-14', '2025-02-14', '2025-02-21']])
+  // As-needed and paused rules bill nothing themselves, and a rule that cannot price a visit leaves it too: a person or agent still bills each once.
+  const listed = async jobId => (await h.request('/api/glove/recurring-billing', { as: agent.cookie }).then(r => r.json())).unbilledVisits.filter(v => v.jobId === jobId).map(v => [v.date, v.why])
+  for (const [title, billing, why] of [['Billed as needed', { mode: 'as-needed' }, 'The office bills this job as needed.'], ['Paused', { mode: 'per-visit', paused: true }, 'Invoicing was paused.']]) {
+    const left = await s.repeat(await s.job(title), billing, { date: '2025-03-04', until: '2025-03-11', ...(title === 'Paused' ? { start: '15:00', end: '16:00' } : {}) })
+    const visit = await s.serve(left.id, '2025-03-04')
+    assert.deepEqual([await listed(left.id), (await s.drafts(left.id)).length], [[['2025-03-04', why]], 0])
+    const refused = await agent.run('invoice.prepare', { jobId: left.id }, { error: 'RECURRING_BILLING' })
+    assert.deepEqual(refused.details.unbilledVisits.map(v => v.visitId), [visit.id], 'the refusal names the visits to bill')
+    await agent.run('invoice.prepare', { jobId: left.id, visitId: visit.id })
+    await s.office.run('invoice.prepare', { jobId: left.id, visitId: visit.id }, { error: 'DUPLICATE' })
+    assert.deepEqual([await listed(left.id), (await s.drafts(left.id)).length], [[], 1])
+  }
+  const odd = await s.repeat(await s.job('Odd part'), { mode: 'per-visit' }, { date: '2025-03-05', until: '2025-03-12' }), visit = await s.visitOn(odd.id, '2025-03-05')
+  await h.setTime(visit.startAt)
+  await s.field.run('visit.arrive', { visitId: visit.id, deviceTime: visit.startAt })
+  await s.field.run('visit.capture', { visitId: visit.id, deviceTime: visit.startAt, kind: 'material', description: 'Bracket from the van', quantity: '1' })
+  await s.field.run('visit.complete', { visitId: visit.id, deviceTime: visit.startAt, summary: 'Bracket replaced', signoff: { absentReason: 'Manager away' } })
+  await agent.run('invoice.prepare', { jobId: odd.id, visitId: visit.id }, { error: 'RECURRING_BILLING' })
+  await agent.run('invoice.prepare', { jobId: odd.id, visitId: visit.id, lines: [line('95.00', 'Maintenance with bracket')] })
+  await s.cron('2025-03-06T16:00:00.000Z')
+  assert.deepEqual((await s.drafts(odd.id)).map(shape), [[['Maintenance with bracket', '1', '95.00']]], 'the rule adds no second draft for the visit')
 }
 
 export async function progressStageClaimsNothing(t) {

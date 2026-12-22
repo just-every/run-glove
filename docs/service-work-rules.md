@@ -1798,7 +1798,7 @@ Modes are per-visit, fixed-monthly, fixed-after-visit, on-close and as-needed (o
 
 Fixed rules keep their explicit priced lines; per-visit drafts carry only that visit's work/materials and unbilled visit expenses.
 
-Skipped/canceled visits do not bill; paused periods do not bill; monthly fixed billing does not depend on whether visits ran.
+Skipped/canceled visits do not bill; paused periods do not bill by themselves; monthly fixed billing does not depend on whether visits ran.
 
 Stable job/visit/month/close identities commit with the invoice or reminder, so replay, concurrent commands and cron runs cannot duplicate them.
 
@@ -1808,7 +1808,7 @@ The Worker cron and ordinary mutations generate due drafts; opening state is rea
 
 The office can run `series.billingRun` and reads `/api/glove/recurring-billing` for dates without an invoice/reminder and the concrete missing-price/PO problem.
 
-Without a rule, or for visits finished before one was configured, each finished visit is listed as unbilled (`unbilledVisits` on `GET /api/glove/recurring-billing`, the morning brief, Today and Invoices) and `invoice.prepare {jobId,visitId}` drafts it once under the same visit identity a rule would use. This includes visits under a monthly or on-close rule that was replaced before it billed them. A completed series without a rule can still be invoiced as one job.
+Without a rule, or for visits finished before one was configured, each finished visit is listed as unbilled (`unbilledVisits` on `GET /api/glove/recurring-billing`, the morning brief, Today and Invoices) and `invoice.prepare {jobId,visitId}` drafts it once under the same visit identity a rule would use. This includes visits under a monthly or on-close rule that was replaced or paused before it billed them, visits while a rule is paused and visits under an as-needed rule; each is listed with the reason. A visit whose own rule could not price it can be prepared the same way with explicit lines. Turning on or changing a rule never bills or sends an earlier visit: the owner, the office or an agent chooses. A completed series without a rule can still be invoiced as one job.
 
 The desk and the agent read the crew's notes on the billed visits beside an invoice until it is emailed; the notes are not part of the invoice.
 

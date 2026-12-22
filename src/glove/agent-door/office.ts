@@ -117,7 +117,7 @@ export const office: Office[] = [
     schema: object({ jobId: string(), from: day, reason: string(500), rule, technicianId: string(), start: clock, end: clock, until: { anyOf: [day, { type: 'null' }] }, horizonDays: { type: 'integer', minimum: 7, maximum: 730 }, billing, acknowledge }, ['jobId', 'from', 'reason']),
     record: args => ['jobs', args.jobId], command: (args, s) => ({ type: 'series.change', payload: { ...args, version: version(s, 'jobs', args.jobId) } }), effect: (args, proposed) => round(args, proposed) },
   { name: 'glove.rounds.billing', title: 'Set how a round is invoiced', clauses: ['PLAN-005', 'PLAN-012'], classes: ['standard', 'commitment'],
-    description: 'Sets a round’s invoicing rule from today or a later date, with the reason: after each visit, a fixed amount per visit or month, when the job closes, or as needed. Drafts still need approval unless autoApprove is set on a fixed mode.',
+    description: 'Sets a round’s invoicing rule from today or a later date, with the reason: after each visit, a fixed amount per visit or month, when the job closes, or as needed. Drafts still need approval unless autoApprove is set on a fixed mode. Visits already finished are not billed by the new rule: the answer lists them in round.unbilledVisits, each for you to bill with glove.invoices.prepare or leave.',
     schema: object({ jobId: string(), from: day, reason: string(500), billing }, ['jobId', 'from', 'reason', 'billing']),
     record: args => ['jobs', args.jobId], command: (args, s) => ({ type: 'series.billing', payload: { ...args, version: version(s, 'jobs', args.jobId) } }), effect: (args, proposed) => round(args, proposed) },
   { name: 'glove.quotes.prepare', title: 'Prepare a quote', clauses: ['GLOVE-03', 'QUOTE-001'], classes: ['standard'],
@@ -147,7 +147,7 @@ export const office: Office[] = [
       return { classes: [promised(c.s, total)], summary: { target: { ...customer(c.s, saved.customerId) }, ...(args.accepted ? { amount: amount(c.s, total) } : {}), items: [`${args.customerName} ${args.accepted ? 'accepted' : 'declined'} ${saved.number}`, `${args.method}: ${args.note}`] } }
     } },
   { name: 'glove.invoices.prepare', title: 'Prepare an invoice', clauses: ['GLOVE-09', 'PAY-001'], classes: ['standard'],
-    description: 'Drafts the invoice for a completed job, one unbilled visit of a round (visitId), or a stage of a quoted job (progress). Without lines Glove uses the agreed prices and recorded work. It is not approved or sent.',
+    description: 'Drafts the invoice for a completed job, one finished visit of a round (jobId with its visitId, from unbilled in glove.work.read), or a stage of a quoted job (progress). Each visit is billed once. jobId alone on a finished round bills the job’s lines once for all its visits. Without lines Glove uses the agreed prices and recorded work; a visit whose own rule could not price it needs lines. It is not approved or sent.',
     schema: object({ jobId: string(), visitId: string(), lines: many(line), discount, progress: object({ name: string(100), final: flag }, ['name', 'final']) }, ['jobId']),
     record: args => ['jobs', args.jobId], command: args => ({ type: 'invoice.prepare', payload: args }), effect: (_args, proposed) => billed(proposed, [standard()]), answer: (_args, result) => ['invoices', result.id] },
   { name: 'glove.invoices.revise', title: 'Revise an invoice', clauses: ['GLOVE-09', 'PAY-001'], classes: ['standard'],

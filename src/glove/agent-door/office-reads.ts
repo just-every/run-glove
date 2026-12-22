@@ -6,7 +6,7 @@ import { branchState } from '../branch-access'
 import { quoteFollowupState } from '../followups'
 import { dollars } from '../money'
 import { invoiceDates, receivables } from '../receivables'
-import { recurringBillingDue, unbilledVisitList } from '../recurring-billing'
+import { recurringBillingDue, unbilledVisitList, visitsToBill } from '../recurring-billing'
 import { ruleLabel } from '../recurrence'
 import { messageStates } from '../mail'
 import { paymentReminderState } from '../reminders'
@@ -45,11 +45,11 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   customers: (s, row) => ({ ...pick(row, 'id', 'version', 'name', 'kind', 'email', 'phone', 'contact', 'billingAddress', 'billingContact', 'apEmail', 'requirePo', 'contacts', 'tags', 'mergedInto', 'erasedAt'),
     permissions: { email: permission(row.automaticEmail), text: permission(row.automaticSms) },
     sites: s.sites.filter(site => site.customerId === row.id).map(site => pick(site, 'id', 'version', 'address', 'zip', 'accessNotes', 'contact', 'contactPhone', 'contactEmail')) }) as unknown as Row,
-  jobs: (s, row) => {
+  jobs: (s, row, at) => {
     const revision = row.series?.revisions?.at(-1), billing = row.series?.billing?.revisions?.at(-1)
     return { ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId', 'siteId', 'quoteId', 'agreementId', 'completedAt'), customer: name(s, row.customerId), lines: lines(row.lines), totals: totals(row.totals),
       ...(revision ? { round: { repeats: ruleLabel(revision.rule, revision.from), ...pick(revision, 'from', 'start', 'end', 'technicianId', 'rule'), ...pick(row.series, 'until', 'through', 'missed'),
-        billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), lines: lines(billing.lines) } : null } } : {}) } as unknown as Row
+        billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), lines: lines(billing.lines) } : null, unbilledVisits: visitsToBill(s, row, at) } } : {}) } as unknown as Row
   },
   visits: (s, row) => {
     const job = s.jobs.find(item => item.id === row.jobId)

@@ -60,7 +60,7 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
   </div>
 }
 
-/** Finished visits of repeating jobs that no invoicing rule reaches; each is billed once. */
+/** Finished visits of repeating jobs that no invoicing rule bills, or that a rule could not price; each is billed once. */
 function VisitsToBill({ s, run }: { s: Glove; run: Run }) {
   const [visits, setVisits] = useState<Rec[]>([]), [problem, setProblem] = useState('')
   const reads = ['owner', 'office'].includes(s.actor.role)
@@ -68,13 +68,13 @@ function VisitsToBill({ s, run }: { s: Glove; run: Run }) {
     if (!reads) return
     let live = true
     fetch('/api/glove/recurring-billing', { credentials: 'same-origin', cache: 'no-store' })
-      .then(async response => { const body: any = await response.json(); if (!response.ok) throw new Error(body?.error?.message ?? 'Finished visits to invoice could not load.'); return body.unbilledVisits as Rec[] })
+      .then(async response => { const body: any = await response.json(); if (!response.ok) throw new Error(body?.error?.message ?? 'Finished visits to invoice could not load.'); return [...body.unbilledVisits, ...body.missed.filter((m: Rec) => m.visitId).map((m: Rec) => ({ ...m, date: m.dueDate, unpriced: true }))] as Rec[] })
       .then(rows => { if (live) { setVisits(rows); setProblem('') } }, (error: Error) => { if (live) setProblem(error.message) })
     return () => { live = false }
   }, [s.version, reads])
   if (!problem && !visits.length) return null
   return <section className="panel"><h2>Finished visits to invoice</h2>
-    {problem ? <p role="alert" className="problem">{problem}</p> : <p className="muted">Visits of repeating jobs without an invoicing rule when they were finished.</p>}
+    {problem ? <p role="alert" className="problem">{problem}</p> : <p className="muted">Visits of repeating jobs that no invoicing rule billed. Choose which to invoice; nothing goes to a customer until an invoice is approved and sent.</p>}
     <ul className="rows">{visits.map(v => { const job = byId(s.jobs, v.jobId); return job && <ReadyJob key={v.visitId} s={s} job={job} visit={v} run={run} /> })}</ul>
   </section>
 }
@@ -89,8 +89,8 @@ function ReadyJob({ s, job, visit, run }: { s: Glove; job: Rec; visit?: Rec; run
     ...(job.lines ?? []).map((l: Rec) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice ?? '', tax: l.tax ?? 'GST', serviceId: l.serviceId ?? '' })),
     ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, unitPrice: service?.unitPrice ?? '', tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
   ]
-  const prepare = async () => { const outcome = await act(run('invoice.prepare', target)); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
-  return <li><div><strong>{job.number} · {job.title}{visit ? ` · visit on ${visit.date}` : ''}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>
+  const prepare = async () => { if (visit?.unpriced) return setLines(draft()); const outcome = await act(run('invoice.prepare', target)); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
+  return <li><div><strong>{job.number} · {job.title}{visit ? ` · visit on ${visit.date}` : ''}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>{visit && <p className="muted">{visit.why ?? visit.reason}</p>}
     {lines ? <form onSubmit={e => { e.preventDefault(); void act(run('invoice.prepare', { ...target, lines: payloadLines(lines) })) }}>
       <p>Price the materials recorded on site that are not in the price book.</p>
       <LinesEditor s={s} lines={lines} setLines={setLines} />

@@ -2891,7 +2891,7 @@ Core · target · **partial** · From PLAN-005
 3. Its numbered revisions apply from a current/future local date and retain earlier billing.
 4. Modes are per-visit, fixed-monthly, fixed-after-visit, on-close and as-needed (one month-end office reminder, no invoice).
 5. Fixed rules keep their explicit priced lines; per-visit drafts carry only that visit's work/materials and unbilled visit expenses.
-6. Skipped/canceled visits do not bill; paused periods do not bill; monthly fixed billing does not depend on whether visits ran.
+6. Skipped/canceled visits do not bill; paused periods do not bill by themselves; monthly fixed billing does not depend on whether visits ran.
 7. Stable job/visit/month/close identities commit with the invoice or reminder, so replay, concurrent commands and cron runs cannot duplicate them.
 8. A capture already claimed by one invoice is not billed again after a forward rule change.
 
@@ -2907,7 +2907,7 @@ Core · target · **partial** · From PLAN-005 · Cites BASE-ROLE-001
 **Acceptance.**
 1. The Worker cron and ordinary mutations generate due drafts; opening state is read-only.
 2. The office can run series billing run action and reads the documented product door for dates without an invoice/reminder and the concrete missing-price/PO problem.
-3. Without a rule, or for visits finished before one was configured, each finished visit is listed as unbilled and can be invoiced once; a completed series without a rule can still be invoiced as one job.
+3. Every finished visit no rule bills (no rule, finished before one was configured, paused, as needed, or a rule replaced or unable to price it) is listed for the office and the agent and can be invoiced once; turning a rule on never bills or sends earlier visits; a completed series without a rule can still be invoiced as one job.
 4. The owner may explicitly authorize automatic approval only for a rule's fixed invoices.
 5. The pass rechecks the configuring owner's current active Owner role and branch scope at commit; no other person's rule or a later edited draft borrows that grant.
 6. Otherwise normal GLOVE-09 approval applies.

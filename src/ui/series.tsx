@@ -82,15 +82,15 @@ function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
   const [from, setFrom] = useState([today(zone), latest?.from ?? '', job.series.revisions[0].from].sort().at(-1)!)
   const [priceLines, setPriceLines] = useState<Rec[]>((latest?.mode.startsWith('fixed-') ? latest.lines : [{ description: job.title, quantity: '1', unitPrice: '', tax: defaultTaxCode(s.business[0]?.currency) }]).map((line: Rec) => ({ ...line })))
   const [paused, setPaused] = useState(latest?.paused ?? false), [autoApprove, setAutoApprove] = useState(latest?.autoApprove ?? false)
-  const [reason, setReason] = useState(''), [missed, setMissed] = useState<Rec[]>([]), [readError, setReadError] = useState('')
+  const [reason, setReason] = useState(''), [missed, setMissed] = useState<Rec[]>([]), [unbilled, setUnbilled] = useState<Rec[]>([]), [readError, setReadError] = useState('')
   const { error, act } = useAction(), fixed = mode.startsWith('fixed-')
   useEffect(() => {
     const controller = new AbortController()
     if (!can(s.actor, 'series.billingRun') && !can(s.actor, 'series.billing')) return
     fetch('/api/glove/recurring-billing', { signal: controller.signal, credentials: 'same-origin', cache: 'no-store' }).then(async response => {
-      const body = await response.json() as { missed: Rec[]; error?: { message?: string } }
+      const body = await response.json() as { missed: Rec[]; unbilledVisits: Rec[]; error?: { message?: string } }
       if (!response.ok) throw new Error(body.error?.message ?? 'Recurring billing could not load.')
-      setMissed(body.missed.filter((row: Rec) => row.jobId === job.id)); setReadError('')
+      setMissed(body.missed.filter((row: Rec) => row.jobId === job.id)); setUnbilled(body.unbilledVisits.filter((row: Rec) => row.jobId === job.id)); setReadError('')
     }).catch(error => { if (error.name !== 'AbortError') setReadError(error.message) })
     return () => controller.abort()
   }, [s.version, s.actor, job.id])
@@ -102,6 +102,7 @@ function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
     {job.series.billing?.revisions.map((rule: Rec) => <p key={rule.n}>From {rule.from}: {modes.find(([key]) => key === rule.mode)?.[1]}{rule.paused ? ' · paused' : ''}{rule.autoApprove ? ' · owner auto-approval of fixed invoices' : ' · drafts require approval'}{rule.mode.startsWith('fixed-') && <span> · {rule.lines.map((line: Rec) => `${line.description}: ${line.quantity} × ${money(line.unitPrice)} before tax`).join('; ')}</span>}</p>)}
     {readError && <p role="alert" className="problem">{readError}</p>}
     {missed.length > 0 && <div role="status"><h4>Billing dates needing review</h4><ul>{missed.map(row => <li key={row.key}>{row.dueDate}: {row.reason}</li>)}</ul></div>}
+    {unbilled.length > 0 && <div role="status"><h4>Finished visits not invoiced</h4><p>An invoicing rule does not bill these. Prepare the ones you want to charge; nothing is sent until you approve and send it.</p><ul>{unbilled.map(row => <li key={row.visitId}>{row.date}: {row.why} {can(s.actor, 'invoice.prepare') && <button type="button" aria-label={`Prepare invoice for the visit on ${row.date}`} onClick={() => void act(run('invoice.prepare', { jobId: job.id, visitId: row.visitId }))}>Prepare invoice</button>}</li>)}</ul></div>}
     {invoices.length > 0 && <ul className="plain">{invoices.map(invoice => <li key={invoice.id}><a href={`#invoices/${invoice.id}`}>{invoice.number}</a> · {invoice.recurring.dueDate} · {invoice.status === 'draft' ? 'Proposed — not approved, not sent' : invoice.status}{invoice.dates?.approvedAfterPeriodEnd ? ' · approved after period end' : ''}</li>)}</ul>}
     {can(s.actor, 'series.billingRun') && <button type="button" onClick={() => void act(run('series.billingRun', {}))}>Check recurring billing</button>}
     {s.actor.role === 'owner' && can(s.actor, 'series.billing') && <form aria-label="Recurring invoicing rule" onSubmit={event => { event.preventDefault(); void save() }}>

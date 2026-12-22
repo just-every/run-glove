@@ -11,7 +11,7 @@ import { priceTax } from '../sales-tax'
 import { localParts } from '../time'
 import { approval, selfApproval } from './quotes'
 import { expenseLines } from './expenses'
-import { claimedCaptures, finishedOn, unbilledVisits, visitBillingKey } from '../recurring-billing'
+import { claimedCaptures, finishedOn, visitBillingKey, visitsToBill, visitToBill } from '../recurring-billing'
 import type { Handler } from './types'
 
 // Invoice preparation for the business's own books: a completed job's
@@ -72,7 +72,8 @@ function prepare(c: Context, p: any) {
   const job = find(c.s, 'jobs', p.jobId)
   if (c.actor.branch && branchIdOf(c.s, job) !== c.actor.branch.id) fail('NOT_FOUND', 'No such job in your branch.', null, 404)
   if (p.visitId !== undefined) return prepareVisit(c, job, p)
-  if (job.series?.billing) fail('RECURRING_BILLING', 'This job has an invoicing rule. Run its recurring billing rather than preparing a second job-wide invoice.')
+  if (job.series?.billing) fail('RECURRING_BILLING', `${job.number} has an invoicing rule, so it takes no invoice for the whole job. Prepare a finished visit the rule does not bill on its own, with its visitId.`, { unbilledVisits: visitsToBill(c.s, job, c.now) })
+  if (job.series && p.progress === undefined && job.status === 'open') fail('JOB_STATE', `${job.number} repeats, so it is still open. Prepare each finished visit on its own, with its visitId.`, { unbilledVisits: visitsToBill(c.s, job, c.now) })
   if (p.progress === undefined && job.status !== 'completed') fail('JOB_STATE', `Invoices are prepared for completed jobs; ${job.number} is ${job.status}.`)
   if (p.progress === undefined && c.s.invoices.some(i => i.jobId === job.id)) fail('DUPLICATE', `${job.number} already has an invoice; revise or correct it.`)
   if (p.progress !== undefined && !['open', 'completed'].includes(job.status)) fail('JOB_STATE', 'Prepare progress invoices on an open or completed job.')
@@ -97,7 +98,7 @@ function prepare(c: Context, p: any) {
   return row
 }
 
-/** One finished visit of a repeating job that no billing rule reaches. It takes the same key a per-visit rule would give it, so it is billed once. */
+/** One finished visit of a repeating job that no billing rule bills. It takes the same key a per-visit rule would give it, so it is billed once. */
 function prepareVisit(c: Context, job: Row, p: any) {
   if (p.progress !== undefined) fail('INPUT', 'Prepare a progress stage for the job, not for one visit.', null, 400)
   if (!job.series) fail('NOT_SERIES', `${job.number} does not repeat; prepare its invoice without visitId.`)
@@ -105,7 +106,8 @@ function prepareVisit(c: Context, job: Row, p: any) {
   if (visit.status !== 'completed') fail('JOB_STATE', `Invoices are prepared for finished visits; this visit is ${visit.status}.`)
   const key = visitBillingKey(job, visit), earlier = c.s.invoices.find(i => i.recurring?.key === key)
   if (earlier) fail('DUPLICATE', `This visit is already on ${earlier.number}; revise or correct it.`)
-  if (!unbilledVisits(c.s, job, c.now).some(v => v.id === visit.id)) fail('RECURRING_BILLING', `This visit is covered by ${job.number}'s invoicing rule or an invoice for the whole job.`)
+  const open = visitToBill(c.s, job, visit, c.now) ?? fail('RECURRING_BILLING', `This visit is covered by ${job.number}'s invoicing rule or an invoice for the whole job.`)
+  if (open.missed && p.lines === undefined) fail('RECURRING_BILLING', `${job.number}'s invoicing rule could not price this visit: ${open.missed} Give the lines to price it.`)
   // The visit's captures and expenses are settled here, also when a person priced the lines, so no later invoice adds them again.
   const claimed = claimedCaptures(c.s, job), captureIds = billableCaptures(c, job, visit.id, claimed).map(x => x.id)
   const billed = expenseLines({ ...c, s: { ...c.s, expenses: c.s.expenses.filter(e => e.visitId === visit.id) } }, job)
