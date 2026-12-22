@@ -26,7 +26,7 @@ Glove adds GST to every line marked GST, whether or not you are registered. If y
 
 There are no migrations.
 
-**Returning to v0.1.7.** To return to v0.1.7, use its source on the same stores. No data change is needed. v0.1.7 still shows four-digit post codes and still uses them for service areas. It refuses to save a technician's availability while the area holds one, and saving a site again clears its four-digit code. Its request form and booking page refuse those codes, and its invoice emails and printed invoices go back to the earlier wording.
+**Returning to v0.1.7.** To return to v0.1.7, use its source on the same stores. No data change is needed. v0.1.7 still shows four-digit post codes and still uses them for service areas. It refuses to save a technician's availability while the area holds one. Saving a site again through the API clears its four-digit code, or is refused if the code is sent. Its request form and booking page refuse those codes, and its invoice emails and printed invoices go back to the earlier wording.
 
 ## 0.1.7 (18 Dec 2026)
 

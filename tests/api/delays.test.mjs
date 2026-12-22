@@ -36,7 +36,7 @@ test('AGENT-003, AGENT-010: a job runs long, the agent proposes moving the next 
     const long = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-10-22', start: '09:00', end: '10:00' })
     const next = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-10-22', start: '10:20', end: '11:20' })
     await b.priyaPerson.run('visit.arrive', { visitId: long.id, deviceTime: long.startAt })
-    const site = await h.command('site.save', { ...b.site, address: '100 Recovery Street, Chicago IL 60601' })
+    const site = await h.command('site.save', { ...b.site, address: '100 Recovery Street, Chicago IL 60601', zip: '60601' })
     const service = await h.command('service.save', { code: 'DELAY-GAS', name: 'Gas recovery', unitPrice: '20.00', requiredSkills: ['gas'] })
     const gasJob = await b.dispatcher.run('job.create', { customerId: b.customer.id, siteId: site.id, title: 'Skilled recovery', lines: [{ serviceId: service.id, description: 'Gas recovery', quantity: '1', unitPrice: '20.00' }] })
     // The original two visits use an unrestricted job; a separate delayed
