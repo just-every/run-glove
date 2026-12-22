@@ -1,4 +1,4 @@
-import { collections, type State, type Row } from './model'
+import { collections, noName, type State, type Row } from './model'
 
 /** Follow ownership, never a free-text mention, into the erased group. */
 export function privacyScope(s: State, customerId: string, references: string[] = []) {
@@ -27,7 +27,10 @@ export function privacyScope(s: State, customerId: string, references: string[] 
     add(c.taxExemption?.certificateNumber)
   }
   for (const site of records.sites) for (const key of ['address', 'contact', 'contactPhone', 'contactEmail']) add(site[key])
-  for (const enquiry of records.enquiries) for (const key of ['name', 'phone', 'email']) add(enquiry.intake?.contact?.[key])
+  for (const enquiry of records.enquiries) for (const key of ['name', 'phone', 'email']) { add(enquiry.intake?.contact?.[key]); add(enquiry.website?.contact?.[key]) }
+  for (const enquiry of records.enquiries) add(enquiry.website?.address)
+  // The placeholder of a customer whose form gave no name is shared text, not anyone's name.
+  personal.delete(noName)
   // Record IDs and provider references are unique machine strings: match them wherever they appear.
   // A typed identifier is redacted only where it occurs as that value, never inside a longer word
   // (Ann in Annual, Lee in Leeds). JSON escapes such as \n before a value do not count as word text.

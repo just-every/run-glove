@@ -623,6 +623,20 @@ Its audience export follows the customer CSV permission boundary.
 7. The slot start is not a creation timestamp; the acknowledgment due time starts at Glove receipt.
 8. No live integration is claimed; see [lead source formats](docs/lead-sources.md).
 
+#### BOOK-018 — Requests from the company's own website
+
+*Tier:* Core · *Cites:* BASE-ACCESS-003, BASE-SECRET-001, BASE-DATA-003
+
+**Requirement.** A form sent on the company's website becomes one request with its customer, without anyone retyping it. The request shows what the form left out and what to ask. The website can ask what became of it. See [the format](docs/lead-sources.md#your-companys-website).
+
+**Acceptance.**
+1. Only the owner connects the website (`tool.connect`); the signing secret is shown once and stored encrypted, a new one stops the earlier one at once, and it never enters records, saved outcomes, exports or the archive.
+2. A request signed with that secret within five minutes becomes one request; the same event with the same body is the same request, with another body it is refused, and an unsigned, wrongly signed or old one writes nothing.
+3. It joins a customer already here only when exactly one has the same email or phone; a shared name never joins, several matches make a new customer and name the possible ones, and nothing on an existing customer is overwritten.
+4. A street address, post code, contact or name the form left out is listed as missing with what to ask, is never guessed and never refuses the request; the address learned later goes on the request (`enquiry.site`).
+5. The office gets a notice in Glove; nobody is written to and nothing is booked.
+6. Outcomes come from the records: received, answered, booked, won, lost, or unknown for an event this installation does not hold.
+
 #### BOOK-005 — Service calls booked without a quote
 
 *Tier:* Core · *Cites:* BASE-AUDIT-001
@@ -3652,8 +3666,8 @@ Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 3 | 10 | 0 | 13 |
-| Target and push further | 44 | 181 | 25 | 250 |
-| All | 47 | 191 | 25 | 263 |
+| Target and push further | 45 | 181 | 25 | 251 |
+| All | 48 | 191 | 25 | 264 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3753,6 +3767,7 @@ Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9
 | `BOOK-015` | Lead costs and acknowledgments | target | done | `tests/api/pipeline.test.mjs`, `tests/browser/journey.spec.ts`; `tests/api/pipeline.test.mjs` (BOOK-003 requests from four sources move through the pipeline into the conversion-by-source report); `tests/browser/journey.spec.ts` (BOOK-004, BOOK-014, BOOK-015, BOOK-016, BOOK-017 Reserve with Google request intake and external-send attestation at 1440 and 390) | |
 | `BOOK-016` | Explicit lead acknowledgment execution | target | done | `tests/api/pipeline.test.mjs`, `tests/browser/journey.spec.ts`; `tests/api/pipeline.test.mjs` (BOOK-016 point 1: overdue acknowledgments remain queued through rules, scheduled reads, replay and Worker restart until a person acts) | |
 | `BOOK-017` | Reserve with Google request intake | target | done | `tests/api/pipeline.test.mjs`, `tests/browser/journey.spec.ts`; `tests/api/lead-matching.test.mjs` (BOOK-014 leads match exactly one live customer and retain source, sites and duplicate review across replay and restart); `tests/browser/journey.spec.ts` (BOOK-004, BOOK-014, BOOK-015, BOOK-016, BOOK-017 Reserve with Google request intake and external-send attestation at 1440 and 390) | |
+| `BOOK-018` | Requests from the company's own website | target | done | `tests/api/pipeline.test.mjs` (BOOK-018 a signed website form becomes one request with its customer, says what is missing and answers its outcome) | |
 | `QUOTE-002` | Online approval with e-signature | target | done | `tests/browser/customer-quotes.spec.ts`, `tests/api/customer-quotes.test.mjs`, `tests/portable.mjs`; `tests/api/quote-approval.test.mjs` (QUOTE-002 points 1–8: customer approval binds the chosen work and claimed signer under live revision authority); `tests/browser/quote-link-custody.spec.ts` (QUOTE-009 fragment links use only Authorization for real customer reads and responses through revision and expiry at 1440 and 390) | |
 | `QUOTE-008` | First quote decision freezes the revision | target | partial | `tests/browser/customer-quotes.spec.ts`, `tests/api/customer-quotes.test.mjs`, `tests/portable.mjs` | The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — Requesting changes keeps the link live. See docs/contract/DONE-AUDIT.md for each named outcome. |
 | `QUOTE-009` | Quote-link custody and expiry | target | partial | `tests/browser/customer-quotes.spec.ts`, `tests/api/customer-quotes.test.mjs`, `tests/portable.mjs` | The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — The token is shown once, hashed separately at rest, sent in the URL fragment and Authorization header only, and absent from queries, logs, saved command outcomes, Activity, business exports and installation archives.; point 2 — An older revision's link shows only “a newer revision was sent” and refuses decisions.; point 3 — An expired quote remains readable and offers an update request once per revision until the link expires 90 days after validity.; point 4 — Restore retains records and document hashes but requires new links; erasure follows DATA-001, DATA-005, DATA-006, DATA-007, DATA-008.; point 5 — The quote-validity setting is owner-only, 1–3650 calendar days, default 30 for new revisions.; point 6 — Drafts and revisions take an optional real valid-until date date; validity includes that date in the frozen branch/business zone, and the link expires at local midnight starting the day after validity plus 90 calendar days.; point 7 — Defaults change later revisions only.; point 8 — Legacy revisions without validity must be revised and price-approved before a link can be issued. See docs/contract/DONE-AUDIT.md for each named outcome. |

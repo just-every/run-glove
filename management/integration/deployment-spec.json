@@ -390,6 +390,12 @@
       "name": "0067_local_mail_authority.sql",
       "sha256": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
       "sql": "-- Installation-local proof of the current owner mailbox. Never backfill\n-- this table from a consumed claim or grant ledger. Apply after owner-mailboxes.\nCREATE TABLE IF NOT EXISTS oa_local_mail_authority (\n operator_id TEXT PRIMARY KEY REFERENCES oa_owner_mailboxes(operator_id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0070_tool_links.sql",
+      "sha256": "4d469e3cc1739b52d816e6a4325dbaaa1540f32f7f29d0ae9f09fcff32a2ffe7",
+      "sql": "-- BOOK-018: the company's website posts signed requests to Glove, and Glove posts\n-- signed events to the company's review tool. One row per connected tool. The\n-- signing secret is sealed before it is stored; like every other credential it\n-- never enters records, exports or the installation archive (excludeTables).\nCREATE TABLE glove_tool_links (\n  tool TEXT PRIMARY KEY CHECK(tool IN ('website','reviews')),\n  connection TEXT NOT NULL,\n  address TEXT,\n  secret TEXT NOT NULL,\n  since TEXT NOT NULL,\n  connected_at TEXT NOT NULL,\n  set_by TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

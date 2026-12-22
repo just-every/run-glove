@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { installation, business, assertTrail } from './harness.mjs'
 import { recorded } from '../fixtures/leads.mjs'
 import { connectMail } from '../fixtures/mail-providers.mjs'
+import { installerKey, officeAgent } from '../fixtures/agent-office.mjs'
 
 test('BOOK-003 requests from four sources move through the pipeline into the conversion-by-source report', async t => {
   await scenario(t, 'BOOK-003 requests from four sources move through the pipeline into the conversion-by-source report', async (t) => {
@@ -937,10 +938,81 @@ test('BOOK-003 requests from four sources move through the pipeline into the con
   assert.ok(exported.timeline.some(e => e.kind === 'intake.photoUseAuthorized'))
   assert.equal(exported.timeline.filter(e => e.kind === 'intake.photosWithdrawn').length, 3)
 })
+  await scenario(t, 'BOOK-018 a signed website form becomes one request with its customer, says what is missing and answers its outcome', async t => {
+    const installer = installerKey(), h = await installation({ installerKeys: installer.keys })
+    t.after(h.close)
+    const b = await business(h), door = '/api/glove/leads/website'
+    let secret = 'x'.repeat(64)
+    const post = (body, { path = '', at = Math.floor(Date.now() / 1000), key = secret } = {}) => {
+      const raw = JSON.stringify(body)
+      return h.mf.dispatchFetch(h.origin + door + path, { method: 'POST', body: raw, headers: { 'content-type': 'application/json', 'x-orbit-timestamp': String(at), 'x-orbit-signature': createHmac('sha256', key).update(`${at}.${raw}`).digest('hex') } })
+    }
+    const form = (eventId, email, data) => ({ eventId, type: 'form.submitted', subject: 'Website inquiry', occurredAt: new Date().toISOString(), ...(email ? { email } : {}), data })
+    const outcomes = async (...eventIds) => (await (await post({ eventIds }, { path: '/outcomes' })).json()).outcomes.map(o => o.state)
+    const full = form('synthetic-glove-form-1', 'jo@reed.example', { name: 'Harbourview Dental', phone: '0412 345 678', message: 'Contact form\nName: Harbourview Dental\nStreet address: 7 Mort St\r\nBalmain NSW 2041\nPreferred date: 2030-06-20\nMessage: It drips.', page: 'contact' })
+    assert.equal((await post(full)).status, 404)
+    for (const person of [b.office, b.agent]) await person.run('tool.connect', { tool: 'website' }, { error: 'FORBIDDEN' })
+    const connected = await h.command('tool.connect', { tool: 'website' })
+    assert.equal(connected.address, h.origin + door)
+    secret = connected.secret
+    const before = await durable(h)
+    assert.equal((await post(full, { key: 'y'.repeat(64) })).status, 401)
+    assert.equal((await post(full, { at: Math.floor(Date.now() / 1000) - 400 })).status, 401)
+    assert.deepEqual(await durable(h), before, 'a request that is not signed now by this website writes nothing')
+
+    // Delivered at once and again: one request. The shared company name never joins a customer.
+    assert.deepEqual((await Promise.all([post(full), post(full)])).map(r => r.status).sort(), [200, 201])
+    assert.equal((await post({ ...full, subject: 'Other' })).status, 409)
+    // Same phone, written another way, and only a suburb.
+    assert.equal((await post(form('synthetic-glove-form-2', '', { name: 'Mei', phone: '+61 2 9555 0101', address: 'Balmain', roofType: 'Tile', message: 'Unit two is noisy' }))).status, 201)
+    const read = async id => (await b.agent.state()).enquiries.find(e => e.website?.eventId === id)
+    let one = await read(full.eventId), two = await read('synthetic-glove-form-2'), state = await b.agent.state()
+    assert.equal(state.enquiries.length, 2)
+    assert.notEqual(one.customerId, b.customer.id)
+    assert.equal(state.sites.find(x => x.id === one.siteId).address, '7 Mort St, Balmain NSW 2041')
+    assert.deepEqual(one.missing, [])
+    assert.equal(two.customerId, b.customer.id)
+    assert.equal(state.customers.find(x => x.id === b.customer.id).name, 'Harbourview Dental')
+    assert.equal(two.siteId, null)
+    assert.match(two.description, /Roof Type: Tile/)
+    assert.deepEqual(two.missing.map(m => m.field), ['street address'])
+    assert.match(two.missing[0].ask, /They wrote "Balmain".*14 Harbour St/)
+    assert.ok((await b.office.state()).notices.some(n => n.enquiryId === two.id && /missing: street address/.test(n.message)))
+    assert.deepEqual([h.email.sent.length, state.visits.length], [0, 0])
+
+    // Someone here twice over: neither is guessed.
+    await h.command('customer.save', { name: 'Ann', phone: '02 9555 0101' })
+    assert.equal((await post(form('synthetic-glove-form-3', '', { phone: '02 9555 0101', message: 'Hello' }))).status, 201)
+    const three = await read('synthetic-glove-form-3')
+    assert.equal(three.website.possible.length, 2)
+    assert.deepEqual(three.missing.map(m => m.field), ['street address', 'name'])
+    // The agent's own work list says the same.
+    const { call } = await officeAgent(h, installer, new Date().toISOString()), waiting = (await call('glove.work.read')).enquiries
+    assert.deepEqual(waiting.new.map(row => [row.id, (row.missing ?? []).map(m => m.field)]), [[one.id, []], [two.id, ['street address']], [three.id, ['street address', 'name']]])
+
+    // Outcomes follow the records; learning the address is not an answer.
+    two = await b.agent.run('enquiry.site', { enquiryId: two.id, version: two.version, siteId: b.site.id })
+    assert.deepEqual((await read('synthetic-glove-form-2')).missing, [])
+    assert.deepEqual(await outcomes(full.eventId, 'synthetic-glove-form-2', 'never'), ['received', 'received', 'unknown'])
+    await b.office.run('enquiry.contact', { enquiryId: two.id, version: two.version })
+    await b.office.run('enquiry.close', { enquiryId: three.id, version: three.version, reason: 'Wrong number' })
+    const job = await b.dispatcher.run('job.create', { enquiryId: one.id, title: 'Service call' })
+    const visit = await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2030-06-20', start: '09:00', end: '10:00' })
+    assert.deepEqual(await outcomes(full.eventId, 'synthetic-glove-form-2', 'synthetic-glove-form-3'), ['booked', 'answered', 'lost'])
+    const now = new Date().toISOString()
+    await b.priyaPerson.run('visit.arrive', { visitId: visit.id, deviceTime: now })
+    await b.priyaPerson.run('visit.complete', { visitId: visit.id, deviceTime: now, summary: 'Cleared the drain', signoff: { absentReason: 'Customer out' } })
+    assert.deepEqual(await outcomes(full.eventId), ['won'])
+
+    const kept = JSON.stringify([await durable(h), (await h.db.prepare('SELECT * FROM glove_tool_links').all()).results, (await h.db.prepare('SELECT * FROM glove_commands').all()).results, await (await h.request('/api/glove/export')).text(), await (await h.request('/api/glove/tools', { as: b.agent.cookie })).text()])
+    assert.ok(!kept.includes(secret), 'the secret is shown once and kept only sealed')
+    await h.command('tool.connect', { tool: 'website' })
+    assert.equal((await post(full)).status, 401, 'a new secret stops the earlier one')
+  })
 })
 
 // Consented website intake and its private request originals (BOOK-001).
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 
 const endpoint = '/api/glove/public/intake'
 const embed = 'https://synthetic-glove-1.example.test'

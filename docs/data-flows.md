@@ -62,6 +62,10 @@ The owner connects Google Local Services, Angi, Thumbtack and Yelp under Team. A
 
 Reserve with Google request intake accepts an integration-relayed REST Booking record through a separate owner-connected Basic-password door. It retains the booking ID, merchant/service IDs, requested slot and source status, and uses the given/family name, phone and email for the same customer matching. It does not treat the user address as a service location, retain payment details, book a visit, or call Google. Acknowledgments remain a person’s task; recording an external send is an attestation, not delivery confirmation. See [formats and live-integration limits](/docs/lead-sources).
 
+## Your company's website
+
+When the owner connects the company's website, it sends each submitted form to Glove. Glove sends nothing to it on its own. When the website asks about events it sent, Glove answers with one word each (received, answered, booked, won, lost or unknown) and the time, and nothing about the customer or the job. The website keeps its own copy of the form; erasing a person in Glove does not erase it there. The signing secret is stored encrypted, is left out of exports and archives, and must be made again after a restore. See [the format](/docs/lead-sources).
+
 ## Website service requests
 
 The sender explicitly asks the business to contact them about the submitted work. Service, description, supplied contact, service address, preferred times and up to two originals stay in the installation for its authenticated desk. The anonymous receipt discloses no existing-customer match or identifier. The office receives an in-app notice; nothing books or sends automatically. Cloudflare’s Turnstile widget runs on the request page; server verification sends only the private verification key and challenge token. The key stays in installation-private provider custody and is excluded from archives and exports. A failed challenge writes nothing. Customer privacy export and erasure include the request metadata and originals.
