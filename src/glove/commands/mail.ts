@@ -1,10 +1,11 @@
-import { formatMoney, type Currency } from '../currency'
+import { formatMoney, gstRate, type Currency } from '../currency'
 import { allow } from '../access'
 import { callbackAuth, hash, password, snsSettings } from '../mail-callbacks'
 import { sesKey } from '../mail-send'
 import { address, connection, mailProviders, outboundMailConnection, providerName, queueEmail } from '../mail'
+import { documentIdentity, invoiceTemplate } from '../documents'
 import { optionsOf } from './quotes'
-import { bump, business, event, expectVersion, fail, find, newId, oneOf, text, type Context, type Row } from '../model'
+import { bump, business, event, expectVersion, fail, find, newId, oneOf, text, type Context, type Row, type State } from '../model'
 import type { Handler } from './types'
 
 // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: the owner connects customer email (mail.connect) and may turn on the
@@ -20,6 +21,16 @@ function quoteText(b: Row, quote: Row, rev: Row) {
   const options = optionsOf(rev)
   const body = options.length > 1 ? options.map(o => `${o.name}: ${formatMoney(o.totals.total, o.totals.currency ?? b.currency)} including tax\n${lines(o.lines, o.totals.currency ?? b.currency)}`).join('\n\n') : `${lines(rev.lines, rev.totals.currency ?? b.currency)}\n\nTotal: ${formatMoney(rev.totals.total, rev.totals.currency ?? b.currency)} including tax`
   return `${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}\n\n${body}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
+}
+
+/** The emailed bill carries what the printed one does: tax identity, the sum down to the total, and the owner's invoice terms (how to pay). */
+function invoiceText(s: State, inv: Row, rev: Row, job: Row) {
+  const b = documentIdentity(s), template = invoiceTemplate(s, rev.totals), t = rev.totals, currency = t.currency ?? business(s).currency
+  const money = (value: string) => formatMoney(value, currency), tax = gstRate(currency) ? 'GST' : 'tax'
+  const head = [`${b.name} ${template.heading === 'Tax invoice' ? 'tax invoice' : 'invoice'} ${inv.number} for ${job.number} ${job.title}`,
+    ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
+  const sum = [`Subtotal: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): -${money(t.discount.amount)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)} including ${tax}`]
+  return [head.join('\n'), lines(rev.lines, currency), sum.join('\n'), template.terms, `Reply to this email or call ${b.phone || 'us'} with any question.`, `${b.name}${b.address ? `\n${b.address}` : ''}`, template.footer].filter(Boolean).join('\n\n')
 }
 
 export const mail: Handler = async (c, type, p, db) => {
@@ -109,8 +120,7 @@ export const mail: Handler = async (c, type, p, db) => {
     // A business customer's invoices go to its accounts-payable address (CUST-001).
     const on = customer.apEmail || customer.email
     const to = on ? address(on, 'the customer\'s email') : fail('EMAIL', `${customer.name} has no email address; add it on the customer first.`)
-    const due = inv.dates ? `\nIssued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.` : ''
-    return queueEmail(c, { kind, subjectKind: 'invoice', subjectId: inv.id, customerId: customer.id, jobId: inv.jobId, to, subject: `Invoice ${inv.number} from ${b.name}`, text: `${b.name} invoice ${inv.number} for ${job.number} ${job.title}${inv.poNumber ? `\nYour PO: ${inv.poNumber}` : ''}${due}\n\n${lines(rev.lines, rev.totals.currency ?? b.currency)}\n\nTotal: ${formatMoney(rev.totals.total, rev.totals.currency ?? b.currency)} including tax\n\nReply to this email or call ${b.phone || 'us'} with any question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`, label: `invoice ${inv.number} revision ${rev.n}` })
+    return queueEmail(c, { kind, subjectKind: 'invoice', subjectId: inv.id, customerId: customer.id, jobId: inv.jobId, to, subject: `Invoice ${inv.number} from ${b.name}`, text: invoiceText(c.s, inv, rev, job), label: `invoice ${inv.number} revision ${rev.n}` })
   }
   allow(c.actor, 'po.send')
   const po = find(c.s, 'purchaseOrders', p.id); expectVersion(po, p.version)

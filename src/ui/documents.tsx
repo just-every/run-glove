@@ -66,7 +66,7 @@ export function FinancialDocument({ document: d }: { document: any }) {
   const money = useMoney(d.totals.currency)
   return <article className="printable-document" aria-label={`${d.kind} document`}><DocumentTools /><DocumentIdentity business={d.business} /><h1>{d.template?.heading} {d.number}</h1><h2>{d.title}</h2><p>{d.customer.name}</p><p>{d.customer.billingAddress}</p><p>{d.site.address}</p><p>{documentDate(d.date, d.totals.currency)}{d.due ? ` · Due ${documentDate(d.due, d.totals.currency)}` : ''} · {d.status}{d.revision ? ` · Revision ${d.revision}` : ''}</p>
     <ul className="rows">{d.lines.map((l: any, i: number) => <li key={i}><div><strong>{l.description}</strong><p>{l.customerDescription}</p>{(l.images ?? []).map((file: any) => <DocumentImage key={file.fileId} file={file} alt={l.description} />)}<p>{l.quantity} × {money(l.unitPrice)} · {money(l.total)}</p></div></li>)}</ul>
-    <p>Subtotal: {money(d.totals.subtotal)}</p>{d.totals.tax !== null && <p>{d.totals.currency === 'NZD' ? 'GST (15%)' : 'Tax'}: {money(d.totals.tax)}</p>}<p><strong>Total: {money(d.totals.total)}</strong></p>
+    <p>Subtotal: {money(d.totals.subtotal)}</p>{d.totals.discount && <p>Discount ({d.totals.discount.reason}): −{money(d.totals.discount.amount)}</p>}{d.totals.tax !== null && <p>{d.totals.currency === 'NZD' ? 'GST (15%)' : d.totals.currency === 'AUD' ? 'GST (10%)' : 'Tax'}: {money(d.totals.tax)}</p>}<p><strong>Total: {money(d.totals.total)}</strong></p>
     {d.photos.map((p: any, i: number) => <figure key={i}><DocumentImage file={p.file} alt={p.caption || 'Document photo'} /><figcaption>{p.caption}</figcaption></figure>)}<DocumentTerms template={d.template} />
   </article>
 }

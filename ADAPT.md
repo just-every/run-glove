@@ -13,7 +13,7 @@ installation, use the [Juniper Legal runbook](examples/juniper-legal/RUNBOOK.md)
 | --- | --- | --- |
 | Installation name and accent | `APP_NAME` and `PRIMARY_COLOR` in a local answers file passed to `rer setup` | The installed Lobby and sign-in frames; new customer document identities also capture the installation accent |
 | Business name and customer logo | **Team → Business** | The name on customer surfaces and the logo on customer documents |
-| Customer document wording | **Team → Document templates** | Plain-text heading, terms and footer by document kind. Quote links and completed reports freeze the wording and identity when created |
+| Customer document wording | **Team → Document templates** | Plain-text heading, terms and footer by document kind. Invoice terms and footer also go in the invoice email; put how to pay in the terms. An AUD business with an ABN heads a bill that charges GST “Tax invoice” unless the owner chooses another heading. Quote links and completed reports freeze the wording and identity when created |
 | Customer fields | **Customers → Custom fields** | The owner defines fields. Active customer fields appear on **New customer**, on the customer list, and in customer search. Use **Customer fields** to edit values later |
 | Reporting on custom fields | **Customers → Segments** | Filter by a field and value, or leave filters blank for all live customers. An owner or office user can download the segment CSV, with one column per active customer field |
 | Intake workflow | **Rules → New rule** | For example, when a request is created, leave an in-app notice for its reviewer. Check the run log after creating a request |
