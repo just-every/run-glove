@@ -6576,7 +6576,7 @@
       "executable": false
     },
     "tests/browser/receivables.spec.ts": {
-      "sha256": "0b352434768ccb18146309213a2413eae55bb351a1950562a01b33fbccc293b3",
+      "sha256": "9aca9bef42ba77a1820c13a27b1d3d60744d3c0f44cf791d0b0ab5b00fa23d6d",
       "executable": false
     },
     "tests/browser/recurring-billing.spec.ts": {

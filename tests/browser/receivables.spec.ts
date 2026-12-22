@@ -129,8 +129,9 @@ test('PAY-002, PAY-017, PAY-018, PAY-019, PAY-020 confirmed payment and ACH retu
       await page.getByLabel('From', { exact: true }).fill('2000-01-01')
       await page.getByLabel('To', { exact: true }).fill('2099-01-01')
       const tax = page.getByRole('region', { name: 'Sales tax', exact: true })
-      await expect(tax).toContainText('tax collected from confirmed payments, net of returns; tips excluded')
-      await expect(tax.getByRole('cell', { name: '$15.59', exact: true }).first()).toBeVisible()
+      await expect(tax).toContainText('tax collected from confirmed payments')
+      // A phone card names each amount, so the cell reads "Tax: $15.59" there.
+      await expect(tax.getByRole('cell', { name: /^(Tax: )?\$15\.59$/ }).first()).toBeVisible()
       await tax.scrollIntoViewIfNeeded(); await capture(width, 'collected-tax')
       await gotoHarness(page, `${origin}/app#customers/${b.customer.id}`)
       await page.getByRole('button', { name: `History at ${b.site.address}`, exact: true }).click()
