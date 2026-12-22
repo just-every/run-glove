@@ -12,7 +12,8 @@ import { TaxTotalRows } from './tax-totals'
 import { useEffect, useState } from 'react'
 import { byId, roleName, when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
-import { LinesEditor, payloadLines, type LineDraft } from './lines'
+import { shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
+import { LinesEditor, enteredPrice, lineDraft, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload } from './discount'
 import { can } from './roles'
 
@@ -86,8 +87,8 @@ function ReadyJob({ s, job, visit, run }: { s: Glove; job: Rec; visit?: Rec; run
   const [lines, setLines] = useState<LineDraft[] | null>(null)
   // Materials recorded without a price-book entry need a price from the office.
   const draft = (): LineDraft[] => [
-    ...(job.lines ?? []).map((l: Rec) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice ?? '', tax: l.tax ?? 'GST', serviceId: l.serviceId ?? '' })),
-    ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, unitPrice: service?.unitPrice ?? '', tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
+    ...(job.lines ?? []).map(lineDraft),
+    ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, ...enteredPrice(service), tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
   ]
   const prepare = async () => { if (visit?.unpriced) return setLines(draft()); const outcome = await act(run('invoice.prepare', target)); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
   return <li><div><strong>{job.number} · {job.title}{visit ? ` · visit on ${visit.date}` : ''}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>{visit && <p className="muted">{visit.why ?? visit.reason}</p>}
@@ -104,7 +105,7 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
   const money = useMoney(rev.totals.currency)
   const [editing, setEditing] = useState(false)
   const [reason, setReason] = useState(''), [discount, setDiscount] = useState(discountDraft(rev.discount))
-  const [lines, setLines] = useState<LineDraft[]>(rev.lines.map((l: Rec) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, tax: l.tax, serviceId: l.serviceId ?? '' })))
+  const [lines, setLines] = useState<LineDraft[]>(rev.lines.map(lineDraft))
   const { error, act } = useAction()
   const exported = invoice.status === 'exported', type = exported ? 'invoice.correct' : 'invoice.revise'
   const customer = byId(s.customers, invoice.customerId), [po, setPo] = useState(invoice.poNumber ?? '')
@@ -119,8 +120,8 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
     {rev.corrects && <p><Badge tone="gold">Correction</Badge> Corrects revision {rev.corrects.revision} ({money(rev.corrects.total)}) exported in {rev.corrects.exportNumber}: {rev.reason}</p>}
     {s.crewNotes?.[invoice.id] && <section aria-labelledby="crew-notes-title"><h3 id="crew-notes-title">What the crew wrote</h3><p className="muted">Check this against the lines before you send. The customer's invoice does not show it.</p>
       <ul className="plain">{s.crewNotes[invoice.id].map(v => <li key={v.visitId}><strong>{v.date}</strong>{v.notes.map((note, i) => <p key={i}>{note}</p>)}</li>)}</ul></section>}
-    <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>Unit before tax</th><th>Line</th></tr></thead><tbody>{rev.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label="Unit before tax">{money(l.unitPrice)}</td><td>{money(l.total)}</td></tr>)}</tbody>
-      <tfoot><tr><td colSpan={3}>Subtotal</td><td>{money(rev.totals.subtotal)}</td></tr><DiscountRows totals={rev.totals} lines={rev.lines} /><TaxTotalRows totals={rev.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(rev.totals.total)}</strong></td></tr></tfoot></table>
+    <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>{unitLabel(rev.lines)}</th><th>Line</th></tr></thead><tbody>{rev.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label={unitLabel(rev.lines)}>{shownUnit(l, money)}</td><td>{shownTotal(l, money)}</td></tr>)}</tbody>
+      <tfoot><tr><td colSpan={3}>{subtotalLabel(rev.lines)}</td><td>{money(rev.totals.subtotal)}</td></tr><DiscountRows totals={rev.totals} lines={rev.lines} /><TaxTotalRows totals={rev.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(rev.totals.total)}</strong></td></tr></tfoot></table>
     {invoice.openingBalance && <p>Opening balance {money(invoice.openingBalance.amount)} as of {invoice.openingBalance.asOf}. Imported from {invoice.source.system}; this is source history, not a new Glove sale or accounting posting.</p>}
     {!invoice.openingBalance && <><p><a href={`/document?kind=invoice&id=${invoice.id}`}>Open customer document</a></p><DocumentPhotos s={s} run={run} kind="invoice" record={invoice} /><DocumentEmail s={s} run={run} record={invoice} kind="invoice" to={customer?.apEmail || customer?.email} ready={['approved', 'exported'].includes(invoice.status)} />
     <QuickBooksPayload s={s} invoice={invoice} /></>}
@@ -139,7 +140,7 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
     </div>
     {editing && <form onSubmit={e => { e.preventDefault(); void act(run(type, { invoiceId: invoice.id, version: invoice.version, reason, lines: payloadLines(lines), discount: discountPayload(discount) }), () => setEditing(false)) }}>
       <LinesEditor s={s} lines={lines} setLines={setLines} />
-      <DiscountFields value={discount} onChange={setDiscount} />
+      <DiscountFields currency={rev.totals.currency ?? s.business[0]?.currency} value={discount} onChange={setDiscount} />
       <Field label={exported ? 'What this correction fixes' : 'Why the lines changed'}>{p => <input {...p} value={reason} onChange={e => setReason(e.target.value)} required />}</Field>
       {exported && <p className="muted">The exported revision stays as it was; the correction is approved and exported on its own.</p>}
       <div className="actions"><button className="primary" type="submit">Save revision {rev.n + 1}</button></div>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { send, type Failure, type Rec } from './api'
 import { Field, Problem, useMoney } from './controls'
+import { shownUnit } from '../glove/currency'
+import { pricePayload } from './lines'
 
 type Catalog = {
   policy: { minPercent: number; maxPercent: number }
-  services: { id: string; code: string; name: string; unitPrice: string }[]
+  services: { id: string; code: string; name: string; unitPrice: string; unitPriceWithTax?: string }[]
   quotes: { id: string; number: string; title: string; status: string }[]
 }
 type Line = { id: string; serviceId: string; quantity: string; unitPrice: string }
@@ -70,6 +72,9 @@ function FieldQuoteComposer({ visitId, assessment, online, close }: { visitId: s
     updateOption(optionId, option => ({ ...option, lines: option.lines.map(line => line.id === lineId ? { ...line, ...fields } : line) }))
   }
 
+  // A changed price is entered the way the price book enters it.
+  const withTax = (serviceId: string) => !!catalog?.services.find(item => item.id === serviceId)?.unitPriceWithTax
+
   async function submit() {
     if (!online || !catalog || saving) return
     const commandId = unconfirmed ?? crypto.randomUUID()
@@ -79,7 +84,7 @@ function FieldQuoteComposer({ visitId, assessment, online, close }: { visitId: s
       // Keep this online command in memory so prices never enter the day or outbox.
       const { status, body } = await send(commandId, 'fieldQuote.draft', {
         visitId, title, notes, changeOrder: !assessment && changeOrder,
-        options: options.map(option => ({ name: option.name, lines: option.lines.map(({ serviceId, quantity, unitPrice }) => ({ serviceId, quantity, ...(unitPrice ? { unitPrice } : {}) })) })),
+        options: options.map(option => ({ name: option.name, lines: option.lines.map(({ serviceId, quantity, unitPrice }) => ({ serviceId, quantity, ...(unitPrice ? pricePayload({ unitPrice, withTax: withTax(serviceId) }) : {}) })) })),
       })
       if (status >= 500 || body.error?.code === 'UNCONFIRMED') throw new Error('Unconfirmed draft')
       setUnconfirmed(null)
@@ -121,11 +126,11 @@ function FieldQuoteComposer({ visitId, assessment, online, close }: { visitId: s
           }} />}</Field>
           {option.lines.map((line, lineIndex) => <div key={line.id} className="field-quote-line" role="group" aria-label={`Line ${lineIndex + 1}`}>
             <Field label="Price-book item">{p => <select {...p} required value={line.serviceId} onChange={e => updateLine(option.id, line.id, { serviceId: e.target.value, unitPrice: '' })}>
-              <option value="">Choose an item</option>{catalog.services.map(item => <option key={item.id} value={item.id}>{item.name} ({item.code}) · {money(item.unitPrice)}</option>)}
+              <option value="">Choose an item</option>{catalog.services.map(item => <option key={item.id} value={item.id}>{item.name} ({item.code}) · {shownUnit(item, money)}</option>)}
             </select>}</Field>
             <div className="field-grid">
               <Field label="Quantity">{p => <input {...p} inputMode="decimal" required value={line.quantity} onChange={e => updateLine(option.id, line.id, { quantity: e.target.value })} />}</Field>
-              <Field label="Unit price (optional)" hint="Leave blank to use the book price.">{p => <input {...p} inputMode="decimal" value={line.unitPrice} onChange={e => updateLine(option.id, line.id, { unitPrice: e.target.value })} />}</Field>
+              <Field label="Unit price (optional)" hint={withTax(line.serviceId) ? 'Including GST. Leave blank to use the book price.' : 'Leave blank to use the book price.'}>{p => <input {...p} inputMode="decimal" value={line.unitPrice} onChange={e => updateLine(option.id, line.id, { unitPrice: e.target.value })} />}</Field>
             </div>
             {option.lines.length > 1 && <button type="button" onClick={() => updateOption(option.id, current => ({ ...current, lines: current.lines.filter(item => item.id !== line.id) }))}>Remove line</button>}
           </div>)}

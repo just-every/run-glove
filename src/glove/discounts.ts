@@ -26,7 +26,8 @@ export const givenCents = (rows: Line[], totals: Totals) => rows.reduce((n, l) =
 
 /** Refuse a discount above the actor's limit; carrying an accepted discount unchanged is not giving one. */
 export function checkDiscount(c: Context, rows: Line[], totals: Totals, carried = 0) {
-  const given = givenCents(rows, totals)
+  // Splitting GST out of prices and discounts that include it can put the last cent on either side of the amount before GST.
+  const given = givenCents(rows, totals) - (totals.discount?.amountWithTax || rows.some(l => l.totalWithTax) ? 1 : 0)
   if (given <= carried || c.actor.role === 'owner') return
   const gross = rows.reduce((n, l) => n + Math.max(0, signedCents(l.total, 'total')), 0)
   const limit = business(c.s).discountLimits?.[c.actor.role]

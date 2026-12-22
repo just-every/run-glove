@@ -1,4 +1,4 @@
-import { formatMoney, gstRate, type Currency } from '../currency'
+import { formatMoney, gstRate, shownDiscount, shownUnit, subtotalLabel, type Currency } from '../currency'
 import { allow } from '../access'
 import { callbackAuth, hash, password, snsSettings } from '../mail-callbacks'
 import { sesKey } from '../mail-send'
@@ -15,7 +15,7 @@ import type { Handler } from './types'
 // record as sent. Booking links are emailed by agreement.offer (PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011).
 
 const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
-const lines = (rows: Row[], currency?: Currency) => rows.map(l => `- ${l.description} × ${l.quantity}${l.unitPrice ? ` at ${formatMoney(l.unitPrice, currency)}` : ''}`).join('\n')
+const lines = (rows: Row[], currency?: Currency) => rows.map(l => `- ${l.description} × ${l.quantity}${l.unitPrice ? ` at ${shownUnit(l, value => formatMoney(value, currency))}` : ''}`).join('\n')
 
 function quoteText(b: Row, quote: Row, rev: Row) {
   const options = optionsOf(rev)
@@ -30,7 +30,7 @@ function invoiceText(s: State, inv: Row, rev: Row, job: Row, customer: Row) {
   const money = (value: string) => formatMoney(value, currency), tax = gstRate(currency) ? 'GST' : 'tax'
   const head = [`${b.name} ${/^tax invoice$/i.test(template.heading.trim()) ? 'tax invoice' : 'invoice'} ${inv.number} for ${job.number} ${job.title}`,
     ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), `Billed to: ${customer.name}`, ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
-  const sum = [`Subtotal: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): -${money(t.discount.amount)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)}${Number(t.gst) > 0 ? ` including ${tax}` : ''}`]
+  const sum = [`${subtotalLabel(rev.lines)}: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): ${shownDiscount(t.discount, money)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)}${Number(t.gst) > 0 ? ` including ${tax}` : ''}`]
   return [head.join('\n'), lines(rev.lines, currency), sum.join('\n'), template.terms, `Reply to this email or call ${b.phone || 'us'} with any question.`, `${b.name}${b.address ? `\n${b.address}` : ''}`, template.footer].filter(Boolean).join('\n\n')
 }
 

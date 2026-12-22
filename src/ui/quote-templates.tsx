@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { byId, type Glove, type Rec, type Run } from './api'
 import { Field, Problem, useAction } from './controls'
-import { blankLine } from './lines'
+import { blankLine, enteredPrice, pricePayload } from './lines'
 import { OptionsEditor, type Block } from './options'
 
 const draftBlocks = (blocks: Rec[]): Block[] => blocks.map(block => ({
@@ -11,18 +11,18 @@ const draftBlocks = (blocks: Rec[]): Block[] => blocks.map(block => ({
     description: line.description ?? '',
     quantity: line.quantity,
     followPriceBook: !!line.serviceId && line.unitPrice === undefined,
-    unitPrice: line.unitPrice ?? '',
+    ...enteredPrice(line),
     tax: line.tax ?? 'TAXABLE',
   })),
 }))
 
 const templateBlocks = (blocks: Block[]) => blocks.map(({ name, lines }) => ({
   name,
-  lines: lines.map(({ serviceId, description, quantity, followPriceBook, unitPrice, tax }) => ({
+  lines: lines.map(({ serviceId, description, quantity, followPriceBook, unitPrice, withTax, tax }) => ({
     serviceId: serviceId || undefined,
     description,
     quantity,
-    ...(serviceId && followPriceBook ? {} : { unitPrice, tax }),
+    ...(serviceId && followPriceBook ? {} : { ...pricePayload({ unitPrice, withTax, tax }), tax }),
   })),
 }))
 

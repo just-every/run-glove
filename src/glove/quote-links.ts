@@ -1,3 +1,4 @@
+import { priceOf } from './money'
 import { localParts } from './time'
 import { documentIdentity, documentTemplate } from './documents'
 import { allow } from './access'
@@ -15,7 +16,7 @@ export const unavailableQuote = (): never => fail('QUOTE_LINK', 'This quote link
 /** Only customer document fields: no costs, internal evidence or other records. */
 export function quoteDocument(c: Context, q: Row, r: Row) {
   const b = business(c.s)
-  const lines = (items: Row[]) => items.map(l => ({ description: l.description, customerDescription: l.customerDescription ?? '', images: structuredClone(l.images ?? []), quantity: l.quantity, unitPrice: l.unitPrice, tax: l.tax }))
+  const lines = (items: Row[]) => items.map(l => ({ description: l.description, customerDescription: l.customerDescription ?? '', images: structuredClone(l.images ?? []), quantity: l.quantity, ...priceOf(l), tax: l.tax }))
   const totals = (t: Row) => ({ subtotal: t.subtotal, tax: t.gst, total: t.total, currency: t.currency ?? b.currency })
   const block = (o: Record<string, any>) => ({ id: o.id, name: o.name, lines: lines(o.lines), totals: totals(o.totals) })
   const identity = documentIdentity(c.s), photos = structuredClone(q.documentPhotos ?? [])

@@ -593,6 +593,8 @@ The document discount is a percent of the subtotal (above 0 to 100, two places, 
 
 It comes off the non-taxable lines first (line order, each line at most its own amount), then taxable lines in line order; tax is the jurisdiction rate on the remaining taxable cents, rounded half up once, and the total is subtotal − discount + tax.
 
+Where GST is charged, a price-book item or a line may instead be priced with GST (`unitPriceWithTax`). The document's total is then exactly those prices times their quantities: the GST inside them is worked out once on their sum, rounded half up to the cent, and the lines' amounts before GST and their GST add up to the document's subtotal and GST. Such a line shows its price with GST on every document. A discount with `includesTax`, and any percentage discount on a document with lines priced with GST, comes off the total; tax is what the remaining total contains. The accounting CSV then adds Xero's `TaxAmount` column with each line's GST. Sales tax depends on the address, so a US business prices before tax.
+
 Each quote option carries its own discount; add-ons take discount lines only; on acceptance the chosen option's discount applies to the accepted lines (a percent re-applies to their subtotal, an amount stays fixed).
 
 The job and invoice carry it; an invoice revision or correction keeps it unless the payload sets another.

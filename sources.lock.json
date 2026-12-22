@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "6f55d1887753595a2293834490338007fea6e4a84a3c2436092dedb0c60ac174",
+      "sha256": "525995d28358da42d7bbaf352f6e10bca637d6f915ed3b7c50f695331fbeab8e",
       "executable": false
     },
     "base-copies.json": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "f1766e7836262b942fc917e18e414ced49cc5bea8d56b3b793ccca98123f6b06",
+      "sha256": "a775af7df7b806400e969219473651586558c3ab5130c90b9217d740c7a932c7",
       "executable": false
     },
     "docs/site.json": {
@@ -1940,11 +1940,11 @@
       "executable": false
     },
     "src/glove/agent-door/office-reads.ts": {
-      "sha256": "3a752125c7a106767c499e20a835ec4614b5a3ff937c5ae95f89da1f11180558",
+      "sha256": "e31c25dc47acdd2445f2e8403bd194d979372d2174dc6d3e7397d188267f2e49",
       "executable": false
     },
     "src/glove/agent-door/office.ts": {
-      "sha256": "018c797e1879ed101c824d622a37c1fbb90ae7d496b78bd7e791869fb51df33b",
+      "sha256": "5eab7e7107960efca0c6ead5ca02a4e447218a45650e63694b8608c795764e03",
       "executable": false
     },
     "src/glove/agent-door/packed-statements.ts": {
@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/glove/agent-door/tools.ts": {
-      "sha256": "b6e5e98f924d1d5f28eb4cac0b8ba3ec13f21b8b1ee5b05e89f17554bbb31271",
+      "sha256": "e0213243ada45c96429a7f565a8f9341f61ecd3550cf6a20ae03a6f385e2d137",
       "executable": false
     },
     "src/glove/agreement-agent.ts": {
@@ -2060,7 +2060,7 @@
       "executable": false
     },
     "src/glove/commands/dispatch.ts": {
-      "sha256": "63b8cfeb883118ae024f8a9f8815c291114402acc6e580d87813f2b7a0375f12",
+      "sha256": "7e8f744cdb05e955ae48f7478927a9da420899c3ec0ae2d33c1ea03798963e69",
       "executable": false
     },
     "src/glove/commands/equipment.ts": {
@@ -2088,7 +2088,7 @@
       "executable": false
     },
     "src/glove/commands/invoices.ts": {
-      "sha256": "1b3be942830f777a578b1d9af24d27456d494a4af2f1844471248ee08635f2da",
+      "sha256": "7225fa3d63efd32ffad5766d63ab7c950902b74d9f70b909027290dcb1e7678d",
       "executable": false
     },
     "src/glove/commands/leads.ts": {
@@ -2096,7 +2096,7 @@
       "executable": false
     },
     "src/glove/commands/mail.ts": {
-      "sha256": "8a785d4f62dcc1f0f82b2af3537a046d2a171369298f533d4fb3dfe81a7a0216",
+      "sha256": "3d0fbf499f60e8bc14d91bd3c631740b3b7b1af3791e5fd6986b42c0210ba658",
       "executable": false
     },
     "src/glove/commands/maps.ts": {
@@ -2124,7 +2124,7 @@
       "executable": false
     },
     "src/glove/commands/pricebook.ts": {
-      "sha256": "b86e5ddbb873ee6fe7fbf263e7f2ba115e331aaaa60a343a32b5dbcd4cbcd1db",
+      "sha256": "558962902c17464326463b6b9244a4cdef2812e1090d3477a01a1f380e5f222e",
       "executable": false
     },
     "src/glove/commands/purchasing.ts": {
@@ -2140,7 +2140,7 @@
       "executable": false
     },
     "src/glove/commands/quotes.ts": {
-      "sha256": "95ffbe2b8d6c2aa3e8d360ca1875c045b90b71b03923580322e9cd412180bf34",
+      "sha256": "9f15a1b05cf29223b41a5a06602d4c83e5e17f4ed3efd130e2ac97e7b94bba26",
       "executable": false
     },
     "src/glove/commands/routing.ts": {
@@ -2156,11 +2156,11 @@
       "executable": false
     },
     "src/glove/commands/service-reports.ts": {
-      "sha256": "b164fe65c114b6787b727f92472b243f9e7c99362c7d807d8052ed0cf84b5258",
+      "sha256": "92ed443ac4dc7c578de61eea53401c5ebbdcfe12c0b81e40ae0160c577e6d586",
       "executable": false
     },
     "src/glove/commands/setup.ts": {
-      "sha256": "39cd14022a682d80cdbd3a91a69d122fecb044f3c21d213ea9516c67c2a40d60",
+      "sha256": "df95bf7323ddb4ffe8f49408abe4600498658a103c81d1c8a75878d4be9c6edf",
       "executable": false
     },
     "src/glove/commands/stock.ts": {
@@ -2168,7 +2168,7 @@
       "executable": false
     },
     "src/glove/commands/suggest.ts": {
-      "sha256": "2ab8c68f5150124ce9898276d1b7ff949d2ffd02397566348ccfcf0148867ea5",
+      "sha256": "5163d0588f036b6d12213fa7755417f2af4a4ed511209f393d3fae7768bd4222",
       "executable": false
     },
     "src/glove/commands/tax-certificates.ts": {
@@ -2220,7 +2220,7 @@
       "executable": false
     },
     "src/glove/currency.ts": {
-      "sha256": "967f3a76410df880aa236cff81caf20a7343e8609f8ffa43ae0643eef3ea2bad",
+      "sha256": "45cec3beaafeb1881a6d4e2116a0560ede72579928b7cd2b8b7c3cc133f05ec7",
       "executable": false
     },
     "src/glove/customer-hub-links.ts": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/glove/customer-hub.ts": {
-      "sha256": "9f7b589adcabb52862482ed5dea5f30c67e6ba71c4f15822b9da894ebbd3883f",
+      "sha256": "192accc53ff8fddf1daa1007bc1064bc5311bb326a08974dc036340d551b4ca8",
       "executable": false
     },
     "src/glove/dashboard.ts": {
@@ -2244,7 +2244,7 @@
       "executable": false
     },
     "src/glove/discounts.ts": {
-      "sha256": "583045aa1b926ef1df242c859f485265867198d9c926cd62dd7607e0aab13400",
+      "sha256": "856a845b9d642f8c6a3652ceee43b0017ccea5c4786c8b4ad716433346b8e0c7",
       "executable": false
     },
     "src/glove/dispatch-readiness.ts": {
@@ -2256,7 +2256,7 @@
       "executable": false
     },
     "src/glove/documents.ts": {
-      "sha256": "e912efd47bf0d4d761362cd9d49eeee636e9175f7878d0c200273fc1122677fa",
+      "sha256": "9b95f60d7df2ef2ba6be58889b6f8b0b73f7fc4957e1f6c5f886ba34216ac2d8",
       "executable": false
     },
     "src/glove/duplicates.ts": {
@@ -2276,11 +2276,11 @@
       "executable": false
     },
     "src/glove/field-invoices.ts": {
-      "sha256": "7ce4311036c27b2732dad96e76a58f3bf774cb1e1f99ecba65a9fe47cf12cd46",
+      "sha256": "4669fff9db182a642a37626ceb26b4d4caf918c585a188dd6d03b2fe7a36fbba",
       "executable": false
     },
     "src/glove/field-quotes.ts": {
-      "sha256": "5f9ab5aeb325ca6a7a8f6ec45fbee1ba266160d88bdfe2593fc48d2df2cf689d",
+      "sha256": "e50719b1927dd47440abe7e7fa180a221f751dd0c068e3a8684795b24c64c962",
       "executable": false
     },
     "src/glove/financing.ts": {
@@ -2360,7 +2360,7 @@
       "executable": false
     },
     "src/glove/money.ts": {
-      "sha256": "a8739d7957e9983832e15b6feaa5b8df067c1617a91b141f083682ae3824101d",
+      "sha256": "bdb53c2fc4c3e37b8cca683e8f6d39b293de0f752cbabe28f92013ea284abe02",
       "executable": false
     },
     "src/glove/morning-brief.ts": {
@@ -2480,7 +2480,7 @@
       "executable": false
     },
     "src/glove/pricebook.ts": {
-      "sha256": "8ba02ba0f06341a21c31e385196b0f5e12133fa5bc1802a016e22aaf8c2dc912",
+      "sha256": "37d0bdbc9d2b7ade258b6becce7b1554ca20c1a398f9cf14a3b06ef21a131536",
       "executable": false
     },
     "src/glove/privacy-imports.ts": {
@@ -2500,7 +2500,7 @@
       "executable": false
     },
     "src/glove/privacy.ts": {
-      "sha256": "5c703b6dad238724bcff74bcac58d75c8660d34e5022f70455dd4171a34dc8fe",
+      "sha256": "737a20f934fd4c96ad494ef096eec52336a9e5fc0148edef7a4fcb71b254c658",
       "executable": false
     },
     "src/glove/progress-invoices.ts": {
@@ -2512,7 +2512,7 @@
       "executable": false
     },
     "src/glove/public-booking.ts": {
-      "sha256": "21981239ed0fd4dc157989fb004bfa004963d30f0b18798deee5ee873def593a",
+      "sha256": "f3e5ea8cc669ba916be2ea072a50e915e8db226a2c3469c6509f475d2305208e",
       "executable": false
     },
     "src/glove/public-customer-hub.ts": {
@@ -2564,11 +2564,11 @@
       "executable": false
     },
     "src/glove/quote-links.ts": {
-      "sha256": "516412d77f327162a38e0b0a81add143e5e0b9c489b779f8aaa8e8066bf93242",
+      "sha256": "c84fce9a4a30229a1e7fe91bbef8a1a66c4276b3b1bb945ef7ae4ae41e857822",
       "executable": false
     },
     "src/glove/quote-signing.ts": {
-      "sha256": "e379a03f33fecd052b2448abdf088f7b38d33aa81fbb35d2b96b15432653d060",
+      "sha256": "3ae07f979bd8e06cf742f61d92494b72a7132735cc01808d89e50b89185405c1",
       "executable": false
     },
     "src/glove/quote-validity.ts": {
@@ -2584,7 +2584,7 @@
       "executable": false
     },
     "src/glove/recurring-billing.ts": {
-      "sha256": "98c1bf4df98403e6f86d3e0a7380760690fe55d7a0712b249cabcf303f51fa8e",
+      "sha256": "102ddf696ede87477790fe44651c88d506d54353e518af1edea4f4298768563a",
       "executable": false
     },
     "src/glove/refunds.ts": {
@@ -2620,7 +2620,7 @@
       "executable": false
     },
     "src/glove/sales-tax.ts": {
-      "sha256": "2d8d0f3d4663aa6c649c2b3d9ddc573f38e49f454b48f5d17a56cd6018751818",
+      "sha256": "75e18d7990e30aec70cf332251534f08721d56f2a55dd57a9d5cf33a4d3cbed8",
       "executable": false
     },
     "src/glove/saved-cards-provider.ts": {
@@ -2704,7 +2704,7 @@
       "executable": false
     },
     "src/glove/view.ts": {
-      "sha256": "a482261fba500aca73406f4a49b2e5f73fc73e0df5506412d6a26b0e1a956eed",
+      "sha256": "1a8a51a40c7d6862047f8f94593c04df9a2aaa6e29c888ca5660a3f0f953697d",
       "executable": false
     },
     "src/glove/visit-arrival-notice.ts": {
@@ -5488,7 +5488,7 @@
       "executable": false
     },
     "src/ui/customer-hub-documents.tsx": {
-      "sha256": "b61c713b3ab99cf4d678a088ce807a1c1004070d9f9ad02f91c79d0ec591710d",
+      "sha256": "91bb4f868141a1533324a71bcfa4ff239ce7f421f1134e99a2fa8d8c5998520a",
       "executable": false
     },
     "src/ui/customer-hub-preview.tsx": {
@@ -5500,7 +5500,7 @@
       "executable": false
     },
     "src/ui/customer-quote.tsx": {
-      "sha256": "d987fe9bae930cca049d6a9461570f10a43245512aa0285ada8cc394a2e89b19",
+      "sha256": "4de59fcf4f274995026fae36b8edb47afaed70e77d7db1c7a4de766a485890a9",
       "executable": false
     },
     "src/ui/customer-sms.tsx": {
@@ -5520,7 +5520,7 @@
       "executable": false
     },
     "src/ui/discount.tsx": {
-      "sha256": "135489347273a3f141ac88cf1ab98e4094aab7318f6488effc68d593e1ab5211",
+      "sha256": "f998077f36c028cefc046a793c1fe52b1141a5b64d9725d18f801f4bc407b053",
       "executable": false
     },
     "src/ui/dispatch-board.tsx": {
@@ -5556,7 +5556,7 @@
       "executable": false
     },
     "src/ui/documents.tsx": {
-      "sha256": "ab47411c7f6db2596ce6dbb371331be8d63ffd889ad3ecccd7d791db6b500f0e",
+      "sha256": "58d3f258079eea754bf08eb93e8679d872ac673d7a0f5f5f6843da16ad5302d3",
       "executable": false
     },
     "src/ui/due-visits.tsx": {
@@ -5584,11 +5584,11 @@
       "executable": false
     },
     "src/ui/field-invoices.tsx": {
-      "sha256": "48bbc303242cad23a00883513f6a4e73399ddaa87b23526d9914c1a25d347d34",
+      "sha256": "3b1d04f8aa7785693358a5c7d26dd940d4fa8b827972d335fad62053fc15064d",
       "executable": false
     },
     "src/ui/field-quotes.tsx": {
-      "sha256": "05ff2b103581869769c79deb7e3b3c09898f381a507e76e00d0ea3868bed61c6",
+      "sha256": "c93e5d26e605366af797df940f21165cf52c80704e6e8518f7207557bb244cd4",
       "executable": false
     },
     "src/ui/financing.tsx": {
@@ -5628,7 +5628,7 @@
       "executable": false
     },
     "src/ui/invoices.tsx": {
-      "sha256": "ce70a28e3af9668be7b7d5f1eb7197e8bc919c96a9334158ca55157da6cdb775",
+      "sha256": "7b5b5f93c95a87cebb24428afa401de3994e4cd502aad875d9fe2c72a271929a",
       "executable": false
     },
     "src/ui/jobs.tsx": {
@@ -5640,7 +5640,7 @@
       "executable": false
     },
     "src/ui/lines.tsx": {
-      "sha256": "c222bb5943a37b843e6e6fd1ff72bf61150d50ad63cbd11308c54fbf00cb6e48",
+      "sha256": "b54ac7fa7d89941c12826d3fe43c3223dece1ea4ee40598b66ed3e3f17375a0c",
       "executable": false
     },
     "src/ui/message-templates.tsx": {
@@ -5664,7 +5664,7 @@
       "executable": false
     },
     "src/ui/options.tsx": {
-      "sha256": "962c43fa6b52106496a27ad63d16ae1c50d83aa31f08212def5486bcd8c9aee8",
+      "sha256": "b8e54bb7c930238adcbfab3c330e901184b3848dec97e6cafe4bc7772159bd11",
       "executable": false
     },
     "src/ui/outbox.ts": {
@@ -5688,7 +5688,7 @@
       "executable": false
     },
     "src/ui/price-book.tsx": {
-      "sha256": "ef89852a9f35e80f882f67c1ef5f9a896ea6be95450f73b18acdfe832fb744ef",
+      "sha256": "0c9c10b6ebb39d48cf2e5a2b634e089a8d95e69608268d33934c97c6c8fc7a10",
       "executable": false
     },
     "src/ui/privacy-cache.ts": {
@@ -5736,11 +5736,11 @@
       "executable": false
     },
     "src/ui/quote-signing.tsx": {
-      "sha256": "7268d952c1375f840d9ffb3b430e8fc724dccb3220a4f5da2d38f96fdc45fa56",
+      "sha256": "38b5c11117330828d1c1ed1a088d5d99aed937cdcaf2bcdcb9a9bf4bee1de448",
       "executable": false
     },
     "src/ui/quote-templates.tsx": {
-      "sha256": "05e3c5143c205e7a4856dc919569a60c5da566d26a2609a92731688ddd647d99",
+      "sha256": "ba5b15142cfe0bbe25aa32e9e39c403a97a943c3a4b49df5cd548d28a184da57",
       "executable": false
     },
     "src/ui/quotes.tsx": {
@@ -5784,7 +5784,7 @@
       "executable": false
     },
     "src/ui/series.tsx": {
-      "sha256": "aaf28fab1860ec7fe60aae41b7f7e06b24b77efbc67ba9d3debe97218b19bac3",
+      "sha256": "4a7d9e0d739635bbc10a0e86cfe49ab9316f7307ab84e58c5dfc6e098f0a7702",
       "executable": false
     },
     "src/ui/service-call.tsx": {
@@ -5792,7 +5792,7 @@
       "executable": false
     },
     "src/ui/service-report-links.tsx": {
-      "sha256": "036c19e353f6b9bd87af722f4a497a0782e3f4f77ef480d8d98c133793620351",
+      "sha256": "9dd750c70642cbb368dd4584ede31f4253ebceafd705bcfb77726e8577009d53",
       "executable": false
     },
     "src/ui/service-report.tsx": {
@@ -5812,7 +5812,7 @@
       "executable": false
     },
     "src/ui/style/controls.css": {
-      "sha256": "fb1dc1b35e323a9c6bc30405902c11f79f8e24c77958fa2854bf7122dcc6ee5f",
+      "sha256": "0afa6d59ae5db1b0f61c5a874f0e427db6495f038659123eef176fc3ca2022fa",
       "executable": false
     },
     "src/ui/style/customer-quote.css": {
@@ -6120,7 +6120,7 @@
       "executable": false
     },
     "tests/api/money.test.mjs": {
-      "sha256": "6d75f94d2555ca3ba121a464a213b4536a2e956436442b8304c061bb1ab18b13",
+      "sha256": "22e84129b96179c72262adde2fff2ce9c98279eab33477fa7e71c18f5f51a244",
       "executable": false
     },
     "tests/api/morning-brief.test.mjs": {

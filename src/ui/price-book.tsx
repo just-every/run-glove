@@ -1,4 +1,5 @@
-import { defaultTaxCode, gstRate } from '../glove/currency'
+import { defaultTaxCode, gstRate, shownUnit } from '../glove/currency'
+import { PriceEntered, pricePayload } from './lines'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
@@ -11,21 +12,22 @@ import { QuoteTemplates } from './quote-templates'
 // customer's description, images and checklists; category markups, bulk
 // price changes, and the price book as CSV.
 
-const blank = { code: '', name: '', kind: 'service', category: '', unit: 'each', unitCost: '', pricing: 'fixed', unitPrice: '', tax: 'TAXABLE', description: '', parts: '', components: '', checklist: '', requiredSkills: '' }
+const blank = { code: '', name: '', kind: 'service', category: '', unit: 'each', unitCost: '', pricing: 'fixed', unitPrice: '', withTax: false, tax: 'TAXABLE', description: '', parts: '', components: '', checklist: '', requiredSkills: '' }
 const list = (v: string) => v.split(/[;\n]/).map(x => x.trim()).filter(Boolean)
 
 export function PriceBook({ s, run }: { s: Glove; run: Run }) {
   const money = useMoney()
   const categories: Rec[] = s.business[0]?.priceCategories ?? []
   const owner = can(s.actor, 'service.save')
+  const priceLabel = s.services.some(x => x.unitPriceWithTax) ? 'Price' : 'Price before tax'
   const code = (id: string) => s.services.find(x => x.id === id)?.code ?? id
   return <section className="panel"><h2>Price book</h2>
     {s.actor.reads.includes('export') && <div className="actions"><a className="button" href="/api/glove/pricebook.csv" download>Export price book CSV</a></div>}
-    {!s.services.length ? <Empty title="No services yet">Add the services, materials and flat-rate tasks you charge for.</Empty> : <table className="table"><thead><tr><th>Code</th><th>Item</th><th>Cost</th><th>Price before tax</th><th>Inside or checklist</th></tr></thead><tbody>{s.services.map(x => <tr key={x.id}>
+    {!s.services.length ? <Empty title="No services yet">Add the services, materials and flat-rate tasks you charge for.</Empty> : <table className="table"><thead><tr><th>Code</th><th>Item</th><th>Cost</th><th>{priceLabel}</th><th>Inside or checklist</th></tr></thead><tbody>{s.services.map(x => <tr key={x.id}>
       <td className="nowrap">{x.code}</td>
       <td>{x.name} {x.kind && x.kind !== 'service' && <Badge tone="blue">{x.kind === 'task' ? 'Flat rate' : x.kind === 'discount' ? 'Discount' : 'Material'}</Badge>}{x.category && <span className="muted"> · {x.category}</span>}{x.parts?.length > 0 && <span className="muted"> · {x.parts.map((p: Rec) => `${p.supplier} ${p.partNumber}`).join(', ')}</span>}</td>
       <td data-label="Cost">{x.unitCost !== undefined ? money(x.unitCost) : '—'}</td>
-      <td data-label="Price before tax">{money(x.unitPrice)} / {x.unit}{x.pricing === 'markup' && <span className="muted"> (markup)</span>}</td>
+      <td data-label={priceLabel}>{shownUnit(x, money)} / {x.unit}{x.pricing === 'markup' && <span className="muted"> (markup)</span>}</td>
       <td data-label="Inside or checklist">{x.components?.length ? x.components.map((c: Rec) => `${code(c.serviceId)} × ${c.quantity}`).join(', ') : x.checklist.length ? `${x.checklist.length} checklist items` : '—'}</td>
     </tr>)}</tbody></table>}
     {owner && <ItemForm s={s} run={run} categories={categories} />}
@@ -75,7 +77,7 @@ function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[
   const payload = () => ({
     code: form.code, name: form.name, kind: form.kind, category: form.category, unit: form.unit, tax: form.tax, pricing: form.pricing, description: form.description,
     ...(form.kind === 'task' ? { components: list(form.components).map(l => { const [c = '', q = '1'] = l.split(/\s+x\s+/i); return { serviceId: byCode(c.trim()), quantity: q.trim() } }) } : { unitCost: form.unitCost || '0' }),
-    ...(form.pricing === 'fixed' ? { unitPrice: form.unitPrice } : {}),
+    ...(form.pricing === 'fixed' ? pricePayload(form) : {}),
     parts: list(form.parts).map(l => { const i = l.indexOf(':'); return { supplier: i < 0 ? '' : l.slice(0, i).trim(), partNumber: l.slice(i + 1).trim() } }),
     requiredSkills: form.requiredSkills.split(',').map(x => x.trim()).filter(Boolean),
     checklist: form.checklist.split('\n').map(l => l.trim()).filter(Boolean).map(l => ({ label: l.replace(/^\*\s*/, ''), required: l.startsWith('*') })),
@@ -91,7 +93,8 @@ function ItemForm({ s, run, categories }: { s: Glove; run: Run; categories: Rec[
       <Field label="Unit">{p => <input {...p} value={form.unit} onChange={set('unit')} />}</Field>
       {form.kind !== 'task' && <Field label="Unit cost">{p => <input {...p} inputMode="decimal" value={form.unitCost} onChange={set('unitCost')} />}</Field>}
       <Field label="Pricing">{p => <select {...p} value={form.pricing} onChange={set('pricing')}><option value="fixed">Fixed price</option><option value="markup">Category markup on cost</option></select>}</Field>
-      {form.pricing === 'fixed' && <Field label="Price before tax">{p => <input {...p} inputMode="decimal" value={form.unitPrice} onChange={set('unitPrice')} required />}</Field>}
+      {form.pricing === 'fixed' && <><Field label={form.withTax && form.tax !== 'FREE' ? 'Price including GST' : 'Price before tax'}>{p => <input {...p} inputMode="decimal" value={form.unitPrice} onChange={set('unitPrice')} required />}</Field>
+        <PriceEntered s={s} tax={form.tax} withTax={form.withTax} onChange={withTax => setForm({ ...form, withTax })} /></>}
       <Field label="Tax treatment">{p => <select {...p} value={form.tax} onChange={set('tax')}><option value={initial.tax}>{rate ? `GST (${rate}%)` : 'Taxable (site jurisdiction)'}</option><option value="FREE">Not taxable</option></select>}</Field>
       <Field label="Required skills (optional)" hint="Comma-separated, such as gas">{p => <input {...p} value={form.requiredSkills} onChange={set('requiredSkills')} />}</Field>
       <Field label="Image (optional)">{p => <input {...p} type="file" accept="image/*" onChange={async e => { const f = e.target.files?.[0]; setImage(f ? await shrink(f) : null) }} />}</Field>

@@ -2,6 +2,8 @@ import { DocumentEmail } from './document-email'
 import { useState } from 'react'
 import { type Glove, type Rec, type Run } from './api'
 import { Field, Problem, useAction } from './controls'
+import { defaultTaxCode } from '../glove/currency'
+import { PriceEntered, enteredPrice, pricePayload } from './lines'
 import { can } from './roles'
 import { ServiceReportDocument } from './service-report'
 
@@ -9,10 +11,11 @@ type ReportState = Glove & { serviceReports: Rec[]; serviceReportLinks: Rec[] }
 
 function QuoteRecommendation({ s, report, recommendation, run }: { s: Glove; report: Rec; recommendation: Rec; run: Run }) {
   const action = useAction(), item = s.services.find(x => x.id === recommendation.serviceId)
-  const [price, setPrice] = useState(item?.unitPrice ?? ''), [quote, setQuote] = useState<Rec | null>(null)
-  return <form onSubmit={e => { e.preventDefault(); void action.act(run('report.quote', { reportId: report.id, recommendationId: recommendation.id, unitPrice: price }), setQuote) }}>
+  const tax = item?.tax ?? defaultTaxCode(s.business[0]?.currency)
+  const [price, setPrice] = useState(enteredPrice(item)), [quote, setQuote] = useState<Rec | null>(null)
+  return <form onSubmit={e => { e.preventDefault(); void action.act(run('report.quote', { reportId: report.id, recommendationId: recommendation.id, ...pricePayload({ ...price, tax }) }), setQuote) }}>
     <h4>{recommendation.title}</h4><p>{recommendation.description}</p>
-    {quote ? <p role="status"><a href="#quotes">{quote.number} drafted</a> · A person must approve its price before it is sent.</p> : <><Field label="Unit price">{p => <input {...p} inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} required />}</Field><button type="submit">Draft quote from recommendation</button></>}
+    {quote ? <p role="status"><a href="#quotes">{quote.number} drafted</a> · A person must approve its price before it is sent.</p> : <><Field label="Unit price">{p => <input {...p} inputMode="decimal" value={price.unitPrice} onChange={e => setPrice({ ...price, unitPrice: e.target.value })} required />}</Field><PriceEntered s={s} tax={tax} withTax={price.withTax} onChange={withTax => setPrice({ ...price, withTax })} /><button type="submit">Draft quote from recommendation</button></>}
     <Problem error={action.error} />
   </form>
 }

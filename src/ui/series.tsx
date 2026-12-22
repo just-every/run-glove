@@ -1,4 +1,5 @@
-import { defaultTaxCode } from '../glove/currency'
+import { shownUnit } from '../glove/currency'
+import { PriceEntered, blankLine, lineDraft, payloadLines, type LineDraft } from './lines'
 import { useEffect, useState } from 'react'
 import { occurrences, addDays, endingVisits } from '../glove/recurrence'
 import { byId, today, timeRange, type Glove, type Rec, type Run } from './api'
@@ -100,7 +101,7 @@ function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
   const latest = job.series.billing?.revisions.at(-1), zone = s.business[0]?.timezone ?? 'UTC'
   const [mode, setMode] = useState(latest?.mode ?? 'per-visit')
   const [from, setFrom] = useState([today(zone), latest?.from ?? '', job.series.revisions[0].from].sort().at(-1)!)
-  const [priceLines, setPriceLines] = useState<Rec[]>((latest?.mode.startsWith('fixed-') ? latest.lines : [{ description: job.title, quantity: '1', unitPrice: '', tax: defaultTaxCode(s.business[0]?.currency) }]).map((line: Rec) => ({ ...line })))
+  const [priceLines, setPriceLines] = useState<LineDraft[]>(latest?.mode.startsWith('fixed-') ? latest.lines.map(lineDraft) : [{ ...blankLine(s.business[0]?.currency), description: job.title }])
   const [paused, setPaused] = useState(latest?.paused ?? false), [autoApprove, setAutoApprove] = useState(latest?.autoApprove ?? false)
   const [reason, setReason] = useState(''), [missed, setMissed] = useState<Rec[]>([]), [unbilled, setUnbilled] = useState<Rec[]>([]), [readError, setReadError] = useState('')
   const { error, act } = useAction(), fixed = mode.startsWith('fixed-')
@@ -114,12 +115,12 @@ function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
     }).catch(error => { if (error.name !== 'AbortError') setReadError(error.message) })
     return () => controller.abort()
   }, [s.version, s.actor, job.id])
-  const save = () => act(run('series.billing', { jobId: job.id, version: job.version, from, reason, billing: { mode, paused, autoApprove: fixed && autoApprove, ...(fixed ? { lines: priceLines } : {}) } }))
+  const save = () => act(run('series.billing', { jobId: job.id, version: job.version, from, reason, billing: { mode, paused, autoApprove: fixed && autoApprove, ...(fixed ? { lines: payloadLines(priceLines) } : {}) } }))
   const invoices = s.invoices.filter(i => i.jobId === job.id && i.recurring)
   return <section aria-label={`Recurring billing for ${job.number}`}>
     <h3>Recurring billing</h3>
     <p>Invoices stay proposed until approved. Payments, automatic charges, receipts and dunning are not available.</p>
-    {job.series.billing?.revisions.map((rule: Rec) => <p key={rule.n}>From {rule.from}: {modes.find(([key]) => key === rule.mode)?.[1]}{rule.paused ? ' · paused' : ''}{rule.autoApprove ? ' · owner auto-approval of fixed invoices' : ' · drafts require approval'}{rule.mode.startsWith('fixed-') && <span> · {rule.lines.map((line: Rec) => `${line.description}: ${line.quantity} × ${money(line.unitPrice)} before tax`).join('; ')}</span>}</p>)}
+    {job.series.billing?.revisions.map((rule: Rec) => <p key={rule.n}>From {rule.from}: {modes.find(([key]) => key === rule.mode)?.[1]}{rule.paused ? ' · paused' : ''}{rule.autoApprove ? ' · owner auto-approval of fixed invoices' : ' · drafts require approval'}{rule.mode.startsWith('fixed-') && <span> · {rule.lines.map((line: Rec) => `${line.description}: ${line.quantity} × ${shownUnit(line, money)}${line.unitPriceWithTax ? '' : ' before tax'}`).join('; ')}</span>}</p>)}
     {readError && <p role="alert" className="problem">{readError}</p>}
     {missed.length > 0 && <div role="status"><h4>Billing dates needing review</h4><ul>{missed.map(row => <li key={row.key}>{row.dueDate}: {row.reason}</li>)}</ul></div>}
     {unbilled.length > 0 && <div role="status"><h4>Finished visits not invoiced</h4><p>An invoicing rule does not bill these. Prepare the ones you want to charge; nothing is sent until you approve and send it.</p><ul>{unbilled.map(row => <li key={row.visitId}>{row.date}: {row.why} {can(s.actor, 'invoice.prepare') && <button type="button" aria-label={`Prepare invoice for the visit on ${row.date}`} onClick={() => void act(run('invoice.prepare', { jobId: job.id, visitId: row.visitId }))}>Prepare invoice</button>}</li>)}</ul></div>}
@@ -133,7 +134,8 @@ function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
       {fixed && priceLines.map((line, index) => <div className="form-grid" key={index}>
         <Field label={`Recurring line ${index + 1} description`}>{p => <input {...p} value={line.description} onChange={event => setPriceLines(priceLines.map((l, i) => i === index ? { ...l, description: event.target.value } : l))} required />}</Field>
         <Field label={`Recurring line ${index + 1} quantity`}>{p => <input {...p} inputMode="decimal" value={line.quantity} onChange={event => setPriceLines(priceLines.map((l, i) => i === index ? { ...l, quantity: event.target.value } : l))} required />}</Field>
-        <Field label={`Recurring line ${index + 1} unit price before tax`}>{p => <input {...p} inputMode="decimal" value={line.unitPrice} onChange={event => setPriceLines(priceLines.map((l, i) => i === index ? { ...l, unitPrice: event.target.value } : l))} required />}</Field>
+        <PriceEntered s={s} tax={line.tax} withTax={line.withTax} label={`Recurring line ${index + 1} price is`} onChange={withTax => setPriceLines(priceLines.map((l, i) => i === index ? { ...l, withTax } : l))} />
+        <Field label={`Recurring line ${index + 1} unit price ${line.withTax && line.tax !== 'FREE' ? 'including GST' : 'before tax'}`}>{p => <input {...p} inputMode="decimal" value={line.unitPrice} onChange={event => setPriceLines(priceLines.map((l, i) => i === index ? { ...l, unitPrice: event.target.value } : l))} required />}</Field>
         <Field label={`Recurring line ${index + 1} tax`}>{p => <select {...p} value={line.tax} onChange={event => setPriceLines(priceLines.map((l, i) => i === index ? { ...l, tax: event.target.value } : l))}><option value="FREE">Tax free</option><option value="GST">GST</option><option value="TAXABLE">Taxable</option></select>}</Field>
       </div>)}
       <p><label><input type="checkbox" checked={paused} onChange={event => setPaused(event.target.checked)} /> Pause billing from this date</label></p>

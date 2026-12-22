@@ -3,6 +3,7 @@ import { ToolRefusal, type ApprovalSummary, type ClassAndFacts, type ClassId, ty
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { runCommand, type Proposed } from '../api'
 import { authority } from '../access'
+import { shownUnit } from '../currency'
 import { cents } from '../money'
 import { Problem, type Collection, type Row, type State } from '../model'
 import { messageStates } from '../mail'
@@ -34,8 +35,8 @@ const flag = { type: 'boolean' }, whole = { type: 'integer', minimum: 1 }, day =
 const oneOf = (...values: string[]) => ({ type: 'string', enum: values })
 const many = (items: unknown, maxItems = 100) => ({ type: 'array', maxItems, items })
 const object = (properties: Record<string, unknown>, required: string[] = []): JsonSchemaObject => ({ type: 'object', properties: properties as JsonSchemaObject['properties'], required, additionalProperties: false })
-const line = object({ description: string(500), quantity: string(20), unitPrice: string(20), tax: oneOf('TAXABLE', 'GST', 'FREE'), serviceId: string() }, ['description', 'quantity', 'unitPrice'])
-const discount = object({ kind: oneOf('percent', 'amount'), value: string(20), reason: string(100) }, ['kind', 'value', 'reason'])
+const line = object({ description: string(500), quantity: string(20), unitPrice: { ...string(20), description: 'Before tax. Send this or unitPriceWithTax.' }, unitPriceWithTax: { ...string(20), description: 'For a business that charges GST: the price including GST. The total is then exactly quantity × this price.' }, tax: oneOf('TAXABLE', 'GST', 'FREE'), serviceId: string() }, ['description', 'quantity'])
+const discount = object({ kind: oneOf('percent', 'amount'), value: string(20), reason: string(100), includesTax: { ...flag, description: 'true to take it off the total including GST. A percentage of lines priced with GST already is.' } }, ['kind', 'value', 'reason'])
 const priced = object({ name: string(), lines: many(line), discount }, ['name', 'lines'])
 const window = { anyOf: [object({ start: clock, end: clock }, ['start', 'end']), { type: 'null' }] }
 const rule = object({ unit: oneOf('week', 'month'), interval: { type: 'integer', minimum: 1, maximum: 52 }, months: many({ type: 'integer', minimum: 1, maximum: 12 }, 12), day: { type: 'integer', minimum: 1, maximum: 31 }, nth: { type: 'integer', minimum: -1, maximum: 4 }, weekday: oneOf('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday') }, ['unit'])
@@ -53,7 +54,7 @@ const missing = (): never => { throw new ToolRefusal('not_found', 'not_found', {
 const version = (s: State, kind: Collection, id: string) => known(s, kind, id).version
 const customer = (s: State, id: string | undefined) => { const item = s.customers.find(entry => entry.id === id); return item ? { id: item.id, name: item.name } : {} }
 const amount = (s: State, value: string) => ({ value: Number(value), currency: currency(s) })
-const items = (rows: Row[] | undefined) => (rows ?? []).map(item => `${item.quantity} × ${item.description} at ${item.unitPrice}`)
+const items = (rows: Row[] | undefined) => (rows ?? []).map(item => `${item.quantity} × ${item.description} at ${shownUnit(item, value => value)}`)
 const given = (args: Args, ...keys: string[]) => Object.fromEntries(keys.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
 const facts = (...lines: (string | undefined | false)[]) => lines.filter((entry): entry is string => !!entry)
 const priceLines = (revision: Row) => (revision.options ?? [{ name: '', lines: revision.lines, totals: revision.totals }]).flatMap((option: Row) => [...facts(option.name && `${option.name}: ${option.totals.total}`), ...items(option.lines)])

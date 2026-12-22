@@ -330,6 +330,61 @@ test('DATA-002, DATA-009, DATA-010 / MONEY-001, MONEY-004, MONEY-005 address and
     assert.equal(exported.currency, 'NZD')
     assert.deepEqual(exported.invoices.find(i => i.id === invoice.id).revisions[0].totals, totals)
   })
+  await scenario(t, 'A price entered with GST is exactly the total on the quote, job, invoice, customer document, export and tax report', async t => {
+    for (const [currency, timezone, address, rate] of [['NZD', 'Pacific/Auckland', '1 Queen Street, Auckland 1010', 15], ['AUD', 'Australia/Sydney', '1 George Street, Sydney 2000', 10]]) {
+      const h = await installation()
+      t.after(() => h.close())
+      await h.command('business.save', { name: 'Harbour Plumbing', timezone, currency })
+      const cents = value => Math.round(Number(value) * 100)
+      const adds = totals => assert.equal(cents(totals.subtotal) - cents(totals.discount?.amount ?? 0) + cents(totals.gst), cents(totals.total))
+      const item = await h.command('service.save', { code: 'CALL', name: 'Call-out', unitPriceWithTax: '80.00' })
+      assert.deepEqual([item.unitPriceWithTax, item.unitPrice], ['80.00', rate === 15 ? '69.57' : '72.73'])
+      const again = await h.command('service.save', { ...item, name: 'Call-out fee' })
+      assert.equal(again.unitPriceWithTax, '80.00', 'saving the item again keeps its price')
+      const customer = await h.command('customer.save', { name: 'Harbour Dental' })
+      const site = await h.command('site.save', { customerId: customer.id, address })
+      const draft = (lines, extra = {}) => h.command('quote.draft', { customerId: customer.id, siteId: site.id, title: 'Repair', lines, ...extra })
+      const line = (unitPriceWithTax, quantity = '1') => ({ description: 'Repair', quantity, unitPriceWithTax, tax: 'GST' })
+      for (const price of ['80.00', '264.00', '0.05', '79.99', '99.95', '1234.56']) {
+        const { totals, lines } = (await draft([line(price)])).revisions[0]
+        assert.deepEqual([lines[0].unitPriceWithTax, lines[0].totalWithTax, totals.total], [price, price, price], `${currency} ${price}`)
+        adds(totals)
+      }
+      for (const [discount, total] of [[{ kind: 'percent', value: '10' }, '381.60'], [{ kind: 'amount', value: '24.00', includesTax: true }, '400.00']]) {
+        const totals = (await draft([line('80.00', '2'), line('264.00')], { discount: { ...discount, reason: 'Regular customer' } })).revisions[0].totals
+        assert.equal(totals.total, total, `${currency} ${discount.kind} discount`)
+        adds(totals)
+      }
+      const quote = await draft([{ serviceId: item.id, description: item.name, quantity: '1', unitPriceWithTax: item.unitPriceWithTax }, line('264.00'), { description: 'Sundries', quantity: '1', unitPrice: '10.00', tax: 'GST' }])
+      const totals = quote.revisions[0].totals, expected = rate === 15 ? '355.50' : '355.00'
+      assert.equal(totals.total, expected)
+      adds(totals)
+      const approved = await h.command('quote.approve', { quoteId: quote.id, version: quote.version, revision: 1 })
+      await h.command('quote.accept', { quoteId: quote.id, version: approved.version, revision: 1, method: 'phone', customerName: customer.name })
+      const job = await h.command('job.create', { quoteId: quote.id })
+      assert.deepEqual(job.totals, totals)
+      const person = await h.person('Harbour Technician', 'technician')
+      const tech = await h.command('technician.save', { name: 'Harbour Technician', operatorId: person.id })
+      const visit = await h.command('visit.book', { jobId: job.id, technicianId: tech.id, date: '2026-11-24', start: '09:00', end: '10:00' })
+      await person.run('visit.arrive', { visitId: visit.id, deviceTime: visit.startAt })
+      await person.run('visit.complete', { visitId: visit.id, deviceTime: visit.endAt, summary: 'Repaired', signoff: { absentReason: 'Customer left' } })
+      const invoice = await h.command('invoice.prepare', { jobId: job.id })
+      const issued = await h.command('invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: 1 })
+      assert.deepEqual(issued.revisions[0].totals, totals)
+      const document = await (await h.request(`/api/glove/documents/invoice/${invoice.id}`)).json()
+      assert.deepEqual(document.lines.map(l => l.totalWithTax ?? l.total), ['80.00', '264.00', '10.00'])
+      assert.equal(document.totals.total, expected)
+      const batch = await h.command('invoice.export', {})
+      const [header, ...rows] = (await (await h.request(`/api/glove/exports/${batch.id}.csv`)).text()).trimEnd().split('\r\n').map(row => row.split(','))
+      const column = name => header.indexOf(name)
+      assert.equal(rows.reduce((sum, row) => sum + cents(row[column('*UnitAmount')]) * Number(row[column('*Quantity')]), 0), cents(totals.subtotal))
+      assert.equal(rows.reduce((sum, row) => sum + cents(row[column('TaxAmount')]), 0), cents(totals.gst))
+    }
+    const us = await installation()
+    t.after(() => us.close())
+    await us.command('business.save', { name: 'Exact Trade', timezone: 'America/Chicago' })
+    await us.command('service.save', { code: 'CALL', name: 'Call-out', unitPriceWithTax: '80.00' }, { error: 'INPUT' })
+  })
   await scenario(t, 'NZD ServiceM8 move-in reconciles its GST invoice against the source and keeps the balance in NZD', async t => {
     const h = await installation()
     t.after(() => h.close())

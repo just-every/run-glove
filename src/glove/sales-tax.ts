@@ -1,7 +1,7 @@
 import { gstRate, type Currency } from './currency'
 import { branchIdOf, branchZone } from './branches'
 import { business, fail, find, text, type Row, type State } from './model'
-import { cents, dollars, signedCents, type DiscountAllocation, type DocumentDiscount, type Line, type Totals } from './money'
+import { cents, dollars, lineTax, signedCents, taxWithin, type DiscountAllocation, type DocumentDiscount, type Line, type Totals } from './money'
 import { localParts } from './time'
 
 export type TaxJurisdiction = { id: string; name: string; rate: string; zips: string[]; taxLabor: boolean }
@@ -73,10 +73,17 @@ export function taxContext(s: State, record: Row, now: string): TaxContext {
  * QUOTE-007, QUOTE-019: the document discount comes off non-taxable lines first, then
  * taxable lines in line order; each line gives at most its own amount.
  */
-function allocate(rows: Line[], taxed: (l: Line) => boolean, d: DocumentDiscount, subtotal: bigint, nonTaxable: bigint): DiscountAllocation {
-  const amount = d.kind === 'amount' ? BigInt(cents(d.value, 'discount.value')) : (subtotal * BigInt(Math.round(Number(d.value) * 100)) + 5000n) / 10000n
-  if (amount > subtotal) fail('DISCOUNT', 'The discount cannot exceed the subtotal.', null, 400)
-  const fromNonTaxable = amount < nonTaxable ? amount : nonTaxable, lines: DiscountAllocation['lines'] = []
+function allocate(rows: Line[], taxed: (l: Line) => boolean, d: DocumentDiscount, subtotal: bigint, nonTaxable: bigint, withTax?: { tax: bigint; rate: number }): DiscountAllocation {
+  // A discount that includes GST is taken off the total; what remains is split into its amount before GST and its GST.
+  const whole = subtotal + (withTax?.tax ?? 0n)
+  const given = d.kind === 'amount' ? BigInt(cents(d.value, 'discount.value')) : (whole * BigInt(Math.round(Number(d.value) * 100)) + 5000n) / 10000n
+  if (given > whole) fail('DISCOUNT', `The discount cannot exceed the ${withTax ? 'total' : 'subtotal'}.`, null, 400)
+  const fromNonTaxable = given < nonTaxable ? given : nonTaxable, lines: DiscountAllocation['lines'] = []
+  let amount = given
+  if (withTax && given > fromNonTaxable) {
+    const taxable = subtotal - nonTaxable, left = whole - given, kept = left - taxWithin(left, withTax.rate)
+    amount = fromNonTaxable + taxable - (kept < taxable ? kept : taxable)
+  }
   for (const [pool, wanted] of [[false, fromNonTaxable], [true, amount - fromNonTaxable]] as const) {
     let rest = wanted
     rows.forEach((line, i) => {
@@ -87,10 +94,10 @@ function allocate(rows: Line[], taxed: (l: Line) => boolean, d: DocumentDiscount
       lines.push({ line: i + 1, amount: dollars(take) })
     })
   }
-  return { ...d, amount: dollars(amount), nonTaxable: dollars(fromNonTaxable), taxable: dollars(amount - fromNonTaxable), lines }
+  return { ...d, amount: dollars(amount), ...(withTax ? { amountWithTax: dollars(given) } : {}), nonTaxable: dollars(fromNonTaxable), taxable: dollars(amount - fromNonTaxable), lines }
 }
 
-/** Round the combined jurisdiction rate once on the document's discounted taxable cents. */
+/** Round the combined jurisdiction rate once on the document's discounted taxable cents. Prices and discounts that include GST keep the total they were entered at. */
 export function priceTax(s: State, record: Row, rows: Line[], now: string, snapshot?: TaxContext, discount?: DocumentDiscount | null): TaxTotals | Totals {
   const context = snapshot ?? taxContext(s, record, now)
   const taxed = (line: Line) => line.tax !== 'FREE' && !context.exempt && (context.taxLabor || !line.serviceId || !context.laborServiceIds.includes(line.serviceId))
@@ -101,9 +108,14 @@ export function priceTax(s: State, record: Row, rows: Line[], now: string, snaps
   }
   // A discount line reduces only lines that share its tax treatment.
   if (nonTaxable < 0n || taxable < 0n) fail('DISCOUNT', 'Discount lines cannot exceed the lines that share their tax treatment.', null, 400)
-  const subtotal = nonTaxable + taxable, allocation = discount ? allocate(rows, taxed, discount, subtotal, nonTaxable) : null
-  const base = taxable - (allocation ? BigInt(cents(allocation.taxable, 'taxable')) : 0n), net = subtotal - (allocation ? BigInt(cents(allocation.amount, 'discount')) : 0n)
-  const rate = context.jurisdictionId ? rateUnits(context.rate) : 0n, tax = (base * rate + 500000n) / 1000000n
+  const rate = context.jurisdictionId ? rateUnits(context.rate) : 0n, before = lineTax(rows, taxed, rate), gst = gstRate(context.currency)
+  if (discount?.includesTax && !gst) fail('INPUT', 'Only a business that charges GST gives a discount that includes tax.', { field: 'discount.includesTax' }, 400)
+  // A percentage off lines priced with GST is a percentage off the total they show.
+  const withTax = discount && gst && (discount.includesTax || (discount.kind === 'percent' && rows.some(line => line.totalWithTax))) ? { tax: before, rate: gst } : undefined
+  const subtotal = nonTaxable + taxable, allocation = discount ? allocate(rows, taxed, discount, subtotal, nonTaxable, withTax) : null
+  const off = allocation ? BigInt(cents(allocation.taxable, 'taxable')) : 0n
+  const base = taxable - off, net = subtotal - (allocation ? BigInt(cents(allocation.amount, 'discount')) : 0n)
+  const tax = allocation?.amountWithTax ? subtotal + before - BigInt(cents(allocation.amountWithTax, 'discount')) - net : off ? (base * rate + 500000n) / 1000000n : before
   const plain = { subtotal: dollars(subtotal), gst: dollars(tax), total: dollars(net + tax), ...(allocation ? { discount: allocation } : {}) }
   // Preserve the public shape of existing Australian documents.
   if (context.currency === 'AUD') return plain

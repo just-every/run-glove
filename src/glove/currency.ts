@@ -17,6 +17,15 @@ export const postcode = (currency?: string) => gstRate(currency)
 
 export const dollarSymbol = (currency?: string) => currency === 'NZD' ? 'NZ$' : '$'
 
+type Shown = (value: string) => string
+type PricedLine = Record<string, any>
+/** A line shows its price as it was entered, so one entered with GST reads with GST. */
+export const shownUnit = (line: PricedLine, money: Shown) => line.unitPriceWithTax ? `${money(line.unitPriceWithTax)} incl. GST` : money(line.unitPrice ?? '')
+export const shownTotal = (line: PricedLine, money: Shown) => line.totalWithTax ? `${money(line.totalWithTax)} incl. GST` : money(line.total ?? '')
+export const unitLabel = (lines: PricedLine[]) => lines.some(line => line.unitPriceWithTax) ? 'Unit price' : 'Unit before tax'
+export const subtotalLabel = (lines: PricedLine[]) => lines.some(line => line.unitPriceWithTax) ? 'Subtotal before GST' : 'Subtotal'
+export const shownDiscount = (discount: { amount: string; amountWithTax?: string }, money: Shown) => `-${money(discount.amount)}${discount.amountWithTax ? ` (-${money(discount.amountWithTax)} incl. GST)` : ''}`
+
 const locales = { USD: 'en-US', AUD: 'en-AU', NZD: 'en-NZ' } as const
 export const currencyLocale = (currency: Currency = 'USD') => locales[currency]
 

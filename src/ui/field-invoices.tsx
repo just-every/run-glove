@@ -4,6 +4,7 @@ import { Problem, useMoney, useAction } from './controls'
 import { TaxTotalRows } from './tax-totals'
 import { DiscountRows } from './discount'
 import { type Queued } from './outbox'
+import { shownTotal, shownUnit, subtotalLabel } from '../glove/currency'
 
 export function FieldInvoicePermission({ t, run }: { t: Rec; run: Run }) {
   const { error, act } = useAction()
@@ -29,8 +30,8 @@ export function PhoneInvoice({ s, visit, queued, queue, keptAt }: { s: Glove; vi
       {keptAt && <p role="status">Kept on this phone {new Date(keptAt).toLocaleString('en-US')}. Changes to approval, permission or customer data made since then cannot be checked until reconnecting.</p>}
       {invoice.poNumber && <p>Purchase order {invoice.poNumber}</p>}
       {invoice.dates && <p>Issued {invoice.dates.issuedOn} · Due {invoice.dates.dueOn}</p>}
-      <ul className="plain">{rev.lines.map((line: Rec, n: number) => <li key={n}><strong>{line.customerDescription || line.description}</strong> · {line.quantity} × {money(line.unitPrice)} · {money(line.total)}</li>)}</ul>
-      <table className="table"><tfoot><tr><td colSpan={3}>Subtotal</td><td>{money(rev.totals.subtotal)}</td></tr><DiscountRows totals={rev.totals} lines={rev.lines} /><TaxTotalRows totals={rev.totals} /><tr><td colSpan={3}><strong>Approved total</strong></td><td><strong>{money(rev.totals.total)}</strong></td></tr></tfoot></table>
+      <ul className="plain">{rev.lines.map((line: Rec, n: number) => <li key={n}><strong>{line.customerDescription || line.description}</strong> · {line.quantity} × {shownUnit(line, money)} · {shownTotal(line, money)}</li>)}</ul>
+      <table className="table"><tfoot><tr><td colSpan={3}>{subtotalLabel(rev.lines)}</td><td>{money(rev.totals.subtotal)}</td></tr><DiscountRows totals={rev.totals} lines={rev.lines} /><TaxTotalRows totals={rev.totals} /><tr><td colSpan={3}><strong>Approved total</strong></td><td><strong>{money(rev.totals.total)}</strong></td></tr></tfoot></table>
       <p className="muted">This is the approved invoice amount. Ask the office for the current payment balance.</p>
     </article> })}
     {!invoices.length && <p>No approved invoice is available on this phone. Preparing a draft keeps office approval as the next step.</p>}

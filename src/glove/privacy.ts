@@ -22,7 +22,7 @@ export function ownerPrivacy(c: Context) {
 const pick = (r: Row, keys: string[]) => Object.fromEntries(keys.filter(k => r[k] !== undefined).map(k => [k, r[k]]))
 // Retain numeric tax evidence and classifications, never exemption identifiers.
 const totals = (t: any) => t ? { ...t, ...(t.discount ? { discount: { ...t.discount, reason: 'Retained discount' } } : {}), taxContext: t.taxContext ? { ...t.taxContext, exemption: null } : undefined } : t
-const line = (l: Row) => ({ ...pick(l, ['quantity', 'unitPrice', 'unitCost', 'serviceId', 'tax', 'total', 'gst', 'discount']), description: 'Retained invoice line', customerDescription: '' })
+const line = (l: Row) => ({ ...pick(l, ['quantity', 'unitPrice', 'unitPriceWithTax', 'unitCost', 'serviceId', 'tax', 'total', 'totalWithTax', 'gst', 'discount']), description: 'Retained invoice line', customerDescription: '' })
 const revision = (r: Row) => ({ ...pick(r, ['n', 'preparedAt', 'preparedBy', 'approval', 'export', 'corrects', 'issuedAt', 'dueAt', 'dueDate', 'issueDate']), lines: r.lines.map(line), totals: totals(r.totals), discount: r.discount ? { ...r.discount, reason: 'Retained discount' } : null })
 const sql = (sql: string, ...params: unknown[]) => ({ sql, params })
 

@@ -11,7 +11,7 @@ const standard = () => [{ class: 'standard' as const, facts: { measure: 1 } }]
 const fields = {
   id: string, code: { type: 'string', minLength: 1, maxLength: 40 }, name: { type: 'string', minLength: 1, maxLength: 200 },
   kind: { type: 'string', enum: ['service', 'material', 'task', 'discount'] }, unit: { type: 'string', maxLength: 20 },
-  unitPrice: string, unitCost: string, pricing: { type: 'string', enum: ['fixed', 'markup'] }, category: { type: 'string', maxLength: 60 },
+  unitPrice: { ...string, description: 'Before tax. Send this or unitPriceWithTax.' }, unitPriceWithTax: { ...string, description: 'For a business that charges GST: the price including GST, kept exactly.' }, unitCost: string, pricing: { type: 'string', enum: ['fixed', 'markup'] }, category: { type: 'string', maxLength: 60 },
   description: { type: 'string', maxLength: 2000 }, tax: { type: 'string', enum: ['TAXABLE', 'FREE', 'GST'] }, archived: { type: 'boolean' },
   checklist: { type: 'array', maxItems: 30, items: object({ label: { type: 'string', minLength: 1, maxLength: 200 }, required: { type: 'boolean' } }, ['label']) },
   requiredSkills: { type: 'array', items: string },
@@ -40,7 +40,7 @@ export function pricebookTools(env: Bindings): ToolDefinition[] {
     async run(_args, ctx) { return { result: await catalogue(env, ctx), resources: [{ uri: 'glove://pricebook/catalogue', name: 'Current price book' }] } },
   }
   const specifications = [
-    { name: 'glove.pricebook.update', title: 'Update a price-book item', command: 'service.save', schema: object(fields, ['id', 'code', 'name', 'unitPrice']), clauses: ['MONEY-003', 'FIELD-002'],
+    { name: 'glove.pricebook.update', title: 'Update a price-book item', command: 'service.save', schema: object(fields, ['id', 'code', 'name']), clauses: ['MONEY-003', 'FIELD-002'],
       items: (args: Record<string, unknown>) => [String(args.name)] },
     { name: 'glove.pricebook.category', title: 'Set a category markup', command: 'pricebook.category', schema: object({ name: string, markupPercent: string }, ['name', 'markupPercent']), clauses: ['MONEY-003'],
       items: (args: Record<string, unknown>) => [`${args.name}: ${args.markupPercent}% markup`] },

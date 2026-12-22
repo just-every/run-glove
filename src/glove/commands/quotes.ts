@@ -1,9 +1,9 @@
-import { defaultTaxCode, dollarSymbol } from '../currency'
+import { defaultTaxCode, dollarSymbol, gstRate } from '../currency'
 import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, nextNumber, type Context, type Row, type State } from '../model'
-import { lines, totals, thousandths, quantity, signedCents, dollars, documentDiscount, taxCodes } from '../money'
+import { lines, totals, thousandths, quantity, dollars, documentDiscount, priceOf, taxCodes, unitCents } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { isMemberDiscount, memberDiscount } from '../agreements'
 import { priceTax, taxContext } from '../sales-tax'
@@ -29,7 +29,7 @@ export function selfApproval(c: Context, preparedBy: { id: string; role: string 
 }
 
 // A price-book line keeps the item's unit cost at the time it was priced (MONEY-003, MONEY-006).
-const priced = (c: Context, value: unknown, name: string) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) })) : value, name).map(l => { const item = l.serviceId ? c.s.services.find(x => x.id === l.serviceId) : undefined; return item ? { ...l, unitCost: item.unitCost ?? '0.00', customerDescription: item.description ?? '', images: structuredClone(item.images ?? []) } : l })
+const priced = (c: Context, value: unknown, name: string) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) })) : value, name, gstRate(c.s.business[0]?.currency)).map(l => { const item = l.serviceId ? c.s.services.find(x => x.id === l.serviceId) : undefined; return item ? { ...l, unitCost: item.unitCost ?? '0.00', customerDescription: item.description ?? '', images: structuredClone(item.images ?? []) } : l })
 
 /**
  * QUOTE-001: a revision holds 1 to 5 options (each its own lines and total) and
@@ -65,17 +65,19 @@ function templateLines(c: Context, value: unknown, name: string) {
   if (!Array.isArray(value) || !value.length || value.length > 100) return fail('INPUT', `Add between 1 and 100 ${name}.`, { field: name }, 400)
   return value.map((l: any, i: number) => {
     const at = `${name}[${i}]`, item = l?.serviceId ? find(c.s, 'services', l.serviceId) : null
-    if (!item && l?.unitPrice === undefined) fail('INPUT', `${at} is a price-book item or fixes its own price.`, { field: `${at}.unitPrice` }, 400)
+    const follows = l?.unitPrice === undefined && l?.unitPriceWithTax === undefined
+    if (!item && follows) fail('INPUT', `${at} is a price-book item or fixes its own price.`, { field: `${at}.unitPrice` }, 400)
     const draft = { serviceId: item?.id ?? null, description: text(l?.description, `${at}.description`, { optional: !!item, max: 500 }), quantity: quantity(thousandths(l?.quantity ?? '1', `${at}.quantity`)) }
-    if (l?.unitPrice === undefined) return draft
+    if (follows) return draft
     const tax = oneOf(l.tax ?? item?.tax ?? defaultTaxCode(c.s.business[0]?.currency), taxCodes, `${at}.tax`)
-    return { ...draft, unitPrice: dollars(signedCents(l.unitPrice, `${at}.unitPrice`)), tax }
+    const { unit, withTax } = unitCents(l, at, gstRate(c.s.business[0]?.currency), tax !== 'FREE')
+    return { ...draft, unitPrice: dollars(unit), ...(withTax === undefined ? {} : { unitPriceWithTax: dollars(withTax) }), tax }
   })
 }
 
 /** A quote payload from a template, at today's price-book prices where the template does not fix them. */
 function fromTemplate(c: Context, t: Row) {
-  const line = (l: Row) => { const item = l.serviceId ? find(c.s, 'services', l.serviceId) : null; return { description: l.description || item!.name, quantity: l.quantity, unitPrice: l.unitPrice ?? item!.unitPrice, tax: l.tax ?? item!.tax, serviceId: l.serviceId ?? undefined } }
+  const line = (l: Row) => { const item = l.serviceId ? find(c.s, 'services', l.serviceId) : null; return { description: l.description || item!.name, quantity: l.quantity, ...priceOf(l.unitPrice === undefined ? item! : l), tax: l.tax ?? item!.tax, serviceId: l.serviceId ?? undefined } }
   return { options: t.options.map((o: Row) => ({ name: o.name, lines: o.lines.map(line) })), addOns: t.addOns.map((a: Row) => ({ name: a.name, lines: a.lines.map(line) })), notes: t.notes, terms: t.terms, templateId: t.id }
 }
 

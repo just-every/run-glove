@@ -1,5 +1,6 @@
 import { allow } from './access'
 import { branchZone } from './branches'
+import { gstRate } from './currency'
 import { addCalendarDays, calendarDate } from './receivables'
 import { lines, type Line } from './money'
 import { bump, event, expectVersion, fail, find, newId, oneOf, Problem, put, text, type Context, type Row, type State } from './model'
@@ -31,7 +32,7 @@ export function configureBilling(c: Context, job: Row, input: any, from: string,
   for (const flag of ['paused', 'autoApprove']) if (input[flag] !== undefined && typeof input[flag] !== 'boolean') fail('INPUT', `billing.${flag} is true or false.`, null, 400)
   if (input.autoApprove && !fixed) fail('INPUT', 'Only fixed invoices may have owner auto-approval.', null, 400)
   const sourceLines = input.lines ?? job.lines
-  const priceLines = mode === 'as-needed' || (!fixed && Array.isArray(sourceLines) && !sourceLines.length) ? [] : lines(sourceLines, 'billing.lines')
+  const priceLines = mode === 'as-needed' || (!fixed && Array.isArray(sourceLines) && !sourceLines.length) ? [] : lines(sourceLines, 'billing.lines', gstRate(c.s.business[0]?.currency))
   if (priceLines.some(l => l.discount)) fail('INPUT', 'Use non-negative recurring price lines.', null, 400)
   const rule = { n: (revisions(job).at(-1)?.n ?? 0) + 1, from, mode, lines: priceLines, discount: fixed ? null : structuredClone(job.discount ?? null), paused: input.paused === true, autoApprove: input.autoApprove === true, by: who(c), at: c.now }
   const row = bump(c.s, 'jobs', job, { series: { ...job.series, billing: { ...job.series.billing, revisions: [...revisions(job), rule], missed: job.series.billing?.missed ?? [] } } })
@@ -182,7 +183,7 @@ export async function generateRecurringBilling(c: Context) {
           const extras = due.mode === 'per-visit' || due.mode === 'on-close' ? expenseLines(scoped, currentJob) : []
           const billedCaptures = claimedCaptures(item.s, currentJob)
           const captureIds = due.mode.startsWith('fixed-') ? [] : billableCaptures(item, currentJob, due.visitId, billedCaptures).map(x => x.id)
-          const priced: Line[] = due.mode.startsWith('fixed-') ? rule.lines : lines([...suggested(item, currentJob, due.visitId, rule.lines, billedCaptures), ...extras.map(e => e.line)])
+          const priced: Line[] = due.mode.startsWith('fixed-') ? rule.lines : lines([...suggested(item, currentJob, due.visitId, rule.lines, billedCaptures), ...extras.map(e => e.line)], 'lines', gstRate(item.s.business[0]?.currency))
           const metadata = { key: due.key, mode: due.mode, dueDate: due.dueDate, ruleRevision: rule.n, ruleBy: rule.by, captureIds, ...(due.visitId ? { visitId: due.visitId } : {}), ...(due.periodEnd ? { periodStart: due.periodStart, periodEnd: due.periodEnd, proposedIssuedOn: due.periodEnd } : {}) }
           const invoice = prepareRecurringInvoice(item, currentJob, priced, metadata, rule.discount)
           for (const extra of extras) bump(item.s, 'expenses', find(item.s, 'expenses', extra.expense.id), { invoiceId: invoice.id })

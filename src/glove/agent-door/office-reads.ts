@@ -38,7 +38,7 @@ export async function deskRecords(env: Bindings, actor: Actor) {
 type Kind = 'customers' | 'jobs' | 'visits' | 'quotes' | 'invoices'
 const permission = (record: Row | undefined) => Object.fromEntries(Object.entries(record ?? {}).map(([purpose, row]: [string, any]) => [purpose, pick(row, 'enabled', 'address', 'reference', 'source', 'at')]))
 const totals = (row: Row | undefined) => row && pick(row, 'subtotal', 'gst', 'total', 'currency')
-const lines = (rows: Row[] | undefined) => (rows ?? []).map(line => pick(line, 'description', 'quantity', 'unitPrice', 'tax', 'serviceId', 'total'))
+const lines = (rows: Row[] | undefined) => (rows ?? []).map(line => pick(line, 'description', 'quantity', 'unitPrice', 'unitPriceWithTax', 'tax', 'serviceId', 'total', 'totalWithTax'))
 const choice = (row: Row) => ({ ...pick(row, 'id', 'name'), lines: lines(row.lines), totals: totals(row.totals) })
 
 const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {

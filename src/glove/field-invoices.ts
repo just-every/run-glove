@@ -1,4 +1,5 @@
 import { fail, find, expectVersion, bump, event, type Actor, type Context, type Row, type State } from './model'
+import { pricedOf } from './money'
 
 /** A distinct owner grant: field quoting never authorizes offline invoices. */
 export function fieldInvoiceVisit(s: State, actor: Actor, visitId: unknown) {
@@ -33,6 +34,6 @@ export function fieldInvoiceProjection(s: State, actor: Actor, jobs: Row[]) {
     const rev = invoice.revisions.findLast((r: Row) => r.approval)
     if (!rev) return []
     const { subtotal, gst, total, currency, taxBreakdown, discount } = rev.totals
-    return [{ id: invoice.id, version: invoice.version, number: invoice.number, jobId: invoice.jobId, customerId: invoice.customerId, status: 'approved', dates: invoice.dates, poNumber: invoice.poNumber ?? '', ...(invoice.progress ? { progress: { name: invoice.progress.name, final: invoice.progress.final, sequence: invoice.progress.sequence } } : {}), revisions: [{ n: rev.n, approval: { name: rev.approval.name, at: rev.approval.at }, lines: rev.lines.map(({ description, customerDescription, quantity, unitPrice, tax, total }: Row) => ({ description, customerDescription, quantity, unitPrice, tax, total })), totals: { subtotal, gst, total, currency, taxBreakdown, discount } }] }]
+    return [{ id: invoice.id, version: invoice.version, number: invoice.number, jobId: invoice.jobId, customerId: invoice.customerId, status: 'approved', dates: invoice.dates, poNumber: invoice.poNumber ?? '', ...(invoice.progress ? { progress: { name: invoice.progress.name, final: invoice.progress.final, sequence: invoice.progress.sequence } } : {}), revisions: [{ n: rev.n, approval: { name: rev.approval.name, at: rev.approval.at }, lines: rev.lines.map((l: Row) => ({ description: l.description, customerDescription: l.customerDescription, quantity: l.quantity, ...pricedOf(l), tax: l.tax })), totals: { subtotal, gst, total, currency, taxBreakdown, discount } }] }]
   })
 }

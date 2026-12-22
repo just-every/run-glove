@@ -1,10 +1,11 @@
 import type { customerHubProjection } from '../glove/customer-hub'
-import { formatMoney, type Currency } from '../glove/currency'
+import { formatMoney, shownTotal, shownUnit, type Currency } from '../glove/currency'
 
 type Quote = ReturnType<typeof customerHubProjection>['quotes'][number]
 
 export function DocumentLines({ lines, currency }: { currency: Currency; lines: Quote['lines'] }) {
-  return <ul>{lines.map((line, index) => <li key={index}>{line.description}{line.customerDescription && <p>{line.customerDescription}</p>}<p>{line.quantity} × {formatMoney(line.unitPrice, currency)} · {formatMoney(line.total, currency)}</p></li>)}</ul>
+  const money = (value: string) => formatMoney(value, currency)
+  return <ul>{lines.map((line, index) => <li key={index}>{line.description}{line.customerDescription && <p>{line.customerDescription}</p>}<p>{line.quantity} × {shownUnit(line, money)} · {shownTotal(line, money)}</p></li>)}</ul>
 }
 
 export function QuoteOptions({ quote }: { quote: Quote }) {

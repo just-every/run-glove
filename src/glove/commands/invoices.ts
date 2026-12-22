@@ -5,7 +5,7 @@ import { configureFieldInvoices, fieldInvoiceVisit } from '../field-invoices'
 import { addCalendarDays, invoiceDates } from '../receivables'
 import { branchIdOf, branchZone } from '../branches'
 import { Problem, fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, type Context, type Row } from '../model'
-import { lines, cents, dollars, signedCents, documentDiscount, type DocumentDiscount, type Line } from '../money'
+import { lines, cents, dollars, signedCents, documentDiscount, priceOf, type DocumentDiscount, type Line } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { priceTax } from '../sales-tax'
 import { localParts } from '../time'
@@ -40,11 +40,11 @@ export function suggested(c: Context, job: Row, visitId?: string, base: Line[] =
   const added = captures.filter(x => x.kind === 'line')
   return lines([...base, ...added.map(a => {
     const service = find(c.s, 'services', a.serviceId)
-    return { description: `${a.description} (added on site, approved by ${a.approval.customerName})`, quantity: a.quantity, unitPrice: service.unitPrice, tax: service.tax, serviceId: service.id }
+    return { description: `${a.description} (added on site, approved by ${a.approval.customerName})`, quantity: a.quantity, ...priceOf(service), tax: service.tax, serviceId: service.id }
   }), ...materials.map(m => {
     const service = find(c.s, 'services', m.serviceId)
-    return { description: `${m.description} (used on site)`, quantity: m.quantity, unitPrice: service.unitPrice, tax: service.tax, serviceId: service.id }
-  })])
+    return { description: `${m.description} (used on site)`, quantity: m.quantity, ...priceOf(service), tax: service.tax, serviceId: service.id }
+  })], 'lines', gstRate(business(c.s).currency))
 }
 
 /** QUOTE-007, QUOTE-019: a revision keeps its document discount; giving more than the job's accepted discount needs the owner's limit. */
@@ -56,7 +56,7 @@ function revision(c: Context, job: Row, priced: Line[], n: number, extra: Record
 }
 
 /** Explicit invoice edits default to the referenced item's tax treatment. */
-const invoiceLines = (c: Context, value: unknown) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) })) : value)
+const invoiceLines = (c: Context, value: unknown) => lines(Array.isArray(value) ? value.map(l => ({ ...l, tax: l?.tax ?? c.s.services.find(x => x.id === l?.serviceId)?.tax ?? defaultTaxCode(c.s.business[0]?.currency) })) : value, 'lines', gstRate(c.s.business[0]?.currency))
 
 const csvCell = (v: string) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
 const dayFirstDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -66,6 +66,26 @@ export const exportColumns = ['*ContactName', 'EmailAddress', 'POAddressLine1', 
 // US exports carry recorded tax amounts, rather than asking an AU import to
 // recalculate them. Document tax columns are written on the first line only.
 export const salesTaxExportColumns = [...exportColumns, 'Branch', 'TaxJurisdiction', 'TaxRate', 'DocumentTaxableSubtotal', 'DocumentTaxAmount', 'DocumentTotal']
+
+/** A line priced with GST, as Xero reads it: a unit amount before GST (up to four places) that gives the line's exact amount, or one lot of it when none does. */
+function exportUnit(line: Line) {
+  const amount = signedCents(line.total, 'total') / 100, unit = (amount / Number(line.quantity)).toFixed(4)
+  return Math.round(Number(unit) * Number(line.quantity) * 100) === Math.round(amount * 100) ? [line.description, line.quantity, unit.replace(/0{1,2}$/, '')] : [`${line.quantity} × ${line.description}`, '1', line.total]
+}
+
+/** Each line's GST, and the GST its document discount takes off, adding up to the revision's own. */
+function exportTaxes(rev: Row, rate: number) {
+  let base = 0, given = 0
+  const lines = (rev.lines as Line[]).map(line => {
+    if (line.tax === 'FREE') return 0
+    if (line.totalWithTax) return signedCents(line.totalWithTax, 'totalWithTax') - signedCents(line.total, 'total')
+    base += signedCents(line.total, 'total')
+    const through = Math.sign(base) * Math.round(Math.abs(base) * rate / 100), own = through - given
+    given = through
+    return own
+  })
+  return { lines, discount: cents(rev.totals.gst, 'gst') - lines.reduce((sum, tax) => sum + tax, 0) }
+}
 
 /** Shared single-job preparation, including its pricing and approval boundary. */
 function prepare(c: Context, p: any) {
@@ -80,7 +100,7 @@ function prepare(c: Context, p: any) {
   const progress = p.progress === undefined ? null : progressStage(c, job, p.progress)
   if (progress && p.lines === undefined) fail('INPUT', 'Enter the exact lines for this stage; prior stages and extras are never billed automatically.', null, 400)
   const billed = p.lines === undefined ? expenseLines(c, job) : []
-  const priced = p.lines === undefined ? lines([...suggested(c, job), ...billed.map(b => b.line)]) : invoiceLines(c, p.lines)
+  const priced = p.lines === undefined ? invoiceLines(c, [...suggested(c, job), ...billed.map(b => b.line)]) : invoiceLines(c, p.lines)
   // Only a default-priced invoice carries the job's captures; explicit lines (every progress stage) price exactly what they list and claim none.
   const capturesPriced = p.lines === undefined ? billableCaptures(c, job).map(x => x.id) : []
   const row = put(c.s, 'invoices', { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'invoice', branchIdOf(c.s, job)), branchId: branchIdOf(c.s, job), jobId: job.id, customerId: job.customerId, status: 'draft', ...(progress ? { progress } : {}), ...(capturesPriced.length ? { capturesPriced } : {}), revisions: [revision(c, job, priced, 1, {}, p.discount === undefined ? progress ? null : job.discount ?? null : documentDiscount(p.discount))] })
@@ -111,7 +131,7 @@ function prepareVisit(c: Context, job: Row, p: any) {
   // The visit's captures and expenses are settled here, also when a person priced the lines, so no later invoice adds them again.
   const claimed = claimedCaptures(c.s, job), captureIds = billableCaptures(c, job, visit.id, claimed).map(x => x.id)
   const billed = expenseLines({ ...c, s: { ...c.s, expenses: c.s.expenses.filter(e => e.visitId === visit.id) } }, job)
-  const priced = p.lines === undefined ? lines([...suggested(c, job, visit.id, job.lines, claimed), ...billed.map(b => b.line)]) : invoiceLines(c, p.lines)
+  const priced = p.lines === undefined ? invoiceLines(c, [...suggested(c, job, visit.id, job.lines, claimed), ...billed.map(b => b.line)]) : invoiceLines(c, p.lines)
   const row = prepareRecurringInvoice(c, job, priced, { key, mode: 'per-visit', dueDate: finishedOn(c.s, job, visit), ruleRevision: null, ruleBy: null, captureIds, visitId: visit.id }, p.discount === undefined ? job.discount ?? null : documentDiscount(p.discount))
   for (const b of billed) bump(c.s, 'expenses', b.expense, { invoiceId: row.id })
   return row
@@ -204,6 +224,7 @@ export const invoices: Handler = async (c, type, p) => {
       if (!ready.length) fail('NOTHING_TO_EXPORT', 'No approved invoice revision is waiting for export.')
       const number = nextNumber(c, 'export')
       const us = ready.some(inv => (current(inv).totals.currency ?? b.currency) === 'USD')
+      const withTaxes = !us && ready.some(inv => current(inv).totals.discount?.amountWithTax || current(inv).lines.some((line: Line) => line.totalWithTax))
       const rows: string[][] = []
       const included = ready.map(inv => {
         const rev = current(inv), customer = find(c.s, 'customers', inv.customerId), job = find(c.s, 'jobs', inv.jobId)
@@ -218,10 +239,13 @@ export const invoices: Handler = async (c, type, p) => {
         const branchId = branchIdOf(c.s, job), branch = c.s.branches.find(x => x.id === branchId)?.name ?? 'Main business'
         const invoiceNumber = rev.corrects ? `${inv.number}-R${rev.n}` : inv.number
         const reference = (inv.poNumber ? `PO ${inv.poNumber} · ` : '') + (rev.corrects ? `${job.number} corrects ${inv.number} rev ${rev.corrects.revision} (${rev.corrects.exportNumber}): ${rev.reason}` : job.number)
+        // Prices with GST keep their GST to the cent, so the file gives each line's GST instead of leaving it to be worked out again.
+        const taxes = gstRate(currency) && (rev.totals.discount?.amountWithTax || rev.lines.some((line: Line) => line.totalWithTax)) ? exportTaxes(rev, gstRate(currency)!) : null
         for (const [index, line] of (rev.lines as Line[]).entries()) {
           const taxable = line.tax !== 'FREE' && !context?.exempt && (context?.taxLabor !== false || !line.serviceId || !context.laborServiceIds.includes(line.serviceId))
           const taxType = exportTaxType(taxable)
-          const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), line.description, line.quantity, line.unitPrice, '200', taxType, currency]
+          const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), ...(line.totalWithTax ? exportUnit(line) : [line.description, line.quantity, line.unitPrice]), '200', taxType, currency]
+          if (withTaxes) row.push(taxes ? dollars(taxes.lines[index]) : '')
           if (us) row.push(branch, index === 0 ? breakdown.map((x: Row) => x.jurisdiction).join('; ') : '', index === 0 ? breakdown.map((x: Row) => x.rate).join('; ') : '', index === 0 ? breakdown.map((x: Row) => x.taxable).join('; ') : '', index === 0 ? rev.totals.gst : '', index === 0 ? rev.totals.total : '')
           rows.push(row)
         }
@@ -231,12 +255,13 @@ export const invoices: Handler = async (c, type, p) => {
           if (cents(part, 'discount') === 0) continue
           const taxType = exportTaxType(taxable)
           const row = [customer.name, customer.apEmail || customer.email || '', customer.billingAddress ?? '', invoiceNumber, reference, displayDate(date), displayDate(dates.dueOn), `Discount: ${d.reason} (${d.kind === 'percent' ? `${d.value}%` : `${dollarSymbol(currency)}${d.value}`}) on ${taxable ? 'taxable' : 'non-taxable'} lines`, '1', `-${part}`, '200', taxType, currency]
+          if (withTaxes) row.push(taxes ? dollars(taxable ? taxes.discount : 0) : '')
           if (us) row.push(branch, '', '', '', '', '')
           rows.push(row)
         }
         return { invoiceId: inv.id, revision: rev.n, invoiceNumber, total: rev.totals.total, currency, branchId, taxBreakdown: breakdown }
       })
-      const csv = [us ? salesTaxExportColumns : exportColumns, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
+      const csv = [us ? salesTaxExportColumns : withTaxes ? [...exportColumns, 'TaxAmount'] : exportColumns, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
       const total = dollars(included.reduce((sum, i) => sum + cents(i.total, 'total'), 0))
       const exported = put(c.s, 'exports', { id: newId(), version: 1, createdAt: c.now, number, format: us ? 'glove-sales-invoice-csv' : 'xero-sales-invoice-csv', invoices: included, total, csv, by: who(c) })
       for (const inv of ready) {

@@ -2,7 +2,8 @@ import { TaxTotalRows } from './tax-totals'
 import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Field, Problem, useMoney, useAction } from './controls'
-import { LinesEditor, blankLine, payloadLines, type LineDraft } from './lines'
+import { shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
+import { LinesEditor, blankLine, enteredPrice, lineDraft, payloadLines, pricePayload, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload, noDiscount, type DiscountDraft } from './discount'
 
 // Good, better and best options and add-ons (QUOTE-001): the editor for a
@@ -10,9 +11,8 @@ import { DiscountFields, DiscountRows, discountDraft, discountPayload, noDiscoun
 // saving a revision's options as a reusable template.
 
 export type Block = { name: string; lines: LineDraft[]; discount?: DiscountDraft }
-const draftLines = (lines: Rec[]): LineDraft[] => lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, tax: l.tax, serviceId: l.serviceId ?? '' }))
 export const blocksOf = (rev: Rec | null, currency?: string): { options: Block[]; addOns: Block[] } => rev
-  ? { options: (rev.options ?? [{ name: '', lines: rev.lines }]).map((o: Rec) => ({ name: o.name, lines: draftLines(o.lines), discount: discountDraft(o.discount) })), addOns: (rev.addOns ?? []).map((a: Rec) => ({ name: a.name, lines: draftLines(a.lines) })) }
+  ? { options: (rev.options ?? [{ name: '', lines: rev.lines }]).map((o: Rec) => ({ name: o.name, lines: o.lines.map(lineDraft), discount: discountDraft(o.discount) })), addOns: (rev.addOns ?? []).map((a: Rec) => ({ name: a.name, lines: a.lines.map(lineDraft) })) }
   : { options: [{ name: '', lines: [blankLine(currency)] }], addOns: [] }
 
 /** A one-option quote without add-ons keeps the plain `lines` payload. */
@@ -27,9 +27,9 @@ export function OptionsEditor({ s, options, setOptions, addOns, setAddOns, templ
     {options.map((o, i) => many ? <fieldset key={`o${i}`} className="option"><legend>Option {i + 1}</legend>
       <Field label="Option name">{p => <input {...p} value={o.name} onChange={e => set(options, setOptions, i, { name: e.target.value })} placeholder={['Good', 'Better', 'Best', 'Premium', 'Ultimate'][i]} />}</Field>
       <LinesEditor s={s} lines={o.lines} setLines={l => set(options, setOptions, i, { lines: l })} template={template} />
-      {!template && <DiscountFields value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} />}
+      {!template && <DiscountFields currency={s.business[0]?.currency} value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} />}
       {options.length > 1 && <button type="button" className="quiet" onClick={() => setOptions(options.filter((_, j) => j !== i))}>Remove option</button>}
-    </fieldset> : <div key={`o${i}`}><LinesEditor s={s} lines={o.lines} setLines={l => set(options, setOptions, i, { lines: l })} /><DiscountFields value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} /></div>)}
+    </fieldset> : <div key={`o${i}`}><LinesEditor s={s} lines={o.lines} setLines={l => set(options, setOptions, i, { lines: l })} /><DiscountFields currency={s.business[0]?.currency} value={o.discount ?? noDiscount} onChange={d => set(options, setOptions, i, { discount: d })} /></div>)}
     {addOns.map((a, i) => <fieldset key={`a${i}`} className="option"><legend>Add-on {i + 1}</legend>
       <Field label="Add-on name">{p => <input {...p} value={a.name} onChange={e => set(addOns, setAddOns, i, { name: e.target.value })} required />}</Field>
       <LinesEditor s={s} lines={a.lines} setLines={l => set(addOns, setAddOns, i, { lines: l })} template={template} />
@@ -44,8 +44,8 @@ export function OptionsEditor({ s, options, setOptions, addOns, setAddOns, templ
 
 function LinesTable({ block }: { block: Rec }) {
   const money = useMoney(block.totals.currency)
-  return <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>Unit before tax</th><th>Line</th></tr></thead><tbody>{block.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label="Unit before tax">{money(l.unitPrice)}</td><td>{money(l.total)}</td></tr>)}</tbody>
-    <tfoot><tr><td colSpan={3}>Subtotal</td><td>{money(block.totals.subtotal)}</td></tr><DiscountRows totals={block.totals} lines={block.lines} /><TaxTotalRows totals={block.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(block.totals.total)}</strong></td></tr></tfoot></table>
+  return <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>{unitLabel(block.lines)}</th><th>Line</th></tr></thead><tbody>{block.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label={unitLabel(block.lines)}>{shownUnit(l, money)}</td><td>{shownTotal(l, money)}</td></tr>)}</tbody>
+    <tfoot><tr><td colSpan={3}>{subtotalLabel(block.lines)}</td><td>{money(block.totals.subtotal)}</td></tr><DiscountRows totals={block.totals} lines={block.lines} /><TaxTotalRows totals={block.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(block.totals.total)}</strong></td></tr></tfoot></table>
 }
 
 /** A revision's options and add-ons; a one-option quote reads as one price table. */
@@ -73,7 +73,7 @@ export function ChoiceFields({ rev, choice, setChoice }: { rev: Rec; choice: Cho
 export function SaveTemplate({ quote, rev, run }: { quote: Rec; rev: Rec; run: Run }) {
   const [name, setName] = useState(quote.title)
   const { error, act } = useAction()
-  const lines = (list: Rec[]) => list.map(l => l.serviceId ? { serviceId: l.serviceId, description: l.description, quantity: l.quantity } : { description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, tax: l.tax })
+  const lines = (list: Rec[]) => list.map(l => l.serviceId ? { serviceId: l.serviceId, description: l.description, quantity: l.quantity } : { description: l.description, quantity: l.quantity, ...pricePayload(enteredPrice(l)), tax: l.tax })
   const options = rev.options ?? [{ name: '', lines: rev.lines }]
   return <form className="inline-form" onSubmit={e => { e.preventDefault(); void act(run('template.save', { name, options: options.map((o: Rec) => ({ name: o.name, lines: lines(o.lines) })), addOns: (rev.addOns ?? []).map((a: Rec) => ({ name: a.name, lines: lines(a.lines) })), notes: rev.notes, terms: rev.terms })) }}>
     <Field label="Template name">{p => <input {...p} value={name} onChange={e => setName(e.target.value)} required />}</Field>

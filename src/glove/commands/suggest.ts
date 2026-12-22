@@ -1,4 +1,5 @@
 import { fail, find, bump, event, business, type Context, type Row } from '../model'
+import { priceOf } from '../money'
 import { askModel } from '../provider'
 import { requestModelPhotos } from '../request-model-photos'
 import { touched, today } from '../equipment'
@@ -76,7 +77,7 @@ export const suggest: Handler = async (c, type, p, db) => {
       fields(l, ['code', 'quantity'])
       const item = items.get(l.code) ?? bad()
       if (typeof l.quantity !== 'string' || !/^\d{1,4}(\.\d{1,3})?$/.test(l.quantity) || Number(l.quantity) <= 0) bad()
-      return { serviceId: item.id, description: item.name, quantity: l.quantity, unitPrice: item.unitPrice }
+      return { serviceId: item.id, description: item.name, quantity: l.quantity, ...priceOf(item) }
     })
     return { name: names[tier], reason: words(o.reason, 600), lines }
   })

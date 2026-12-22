@@ -13,6 +13,7 @@ import { publicJsonBody } from './intake'
 import { address as emailAddress } from './mail'
 import { mapsKey, relocate } from './maps'
 import { bump, event, fail, Problem, newId, put, text, type Actor, type Context, type Row, type State } from './model'
+import { priceOf } from './money'
 import { refuseUndoing } from './movein/kit'
 import { addDays } from './recurrence'
 import { taxContext } from './sales-tax'
@@ -151,7 +152,7 @@ async function catalogue(request: Request, env: Bindings, action: string) {
     // No customer lookup by unverified contact details. The address is staged
     // in memory for the normal service-area and directed-travel checks.
     const site = put(c.s, 'sites', { id: newId(), version: 1, createdAt: now, createdBy: actor.id, branchId: null, ...fields })
-    const lines = [{ serviceId, description: service.name, quantity: '1', unitPrice: service.unitPrice }]
+    const lines = [{ serviceId, description: service.name, quantity: '1', ...priceOf(service) }]
     const proposed = { id: '', version: 0, siteId: site.id, branchId: null, number: service.name, lines }
     try { taxContext(c.s, proposed, now) }
     catch (error) {

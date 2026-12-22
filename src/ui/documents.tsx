@@ -1,5 +1,5 @@
 import { documentDate, documentPhone } from '../glove/document-format'
-import { gstRate } from '../glove/currency'
+import { gstRate, shownDiscount, shownTotal, shownUnit, subtotalLabel } from '../glove/currency'
 import { useEffect, useRef, useState } from 'react'
 import { DocumentImage } from './document-image'
 import { Field, Problem, useMoney, useAction } from './controls'
@@ -66,8 +66,8 @@ export function DocumentTemplates({ s, run }: { s: Glove; run: Run }) {
 export function FinancialDocument({ document: d }: { document: any }) {
   const money = useMoney(d.totals.currency)
   return <article className="printable-document" aria-label={`${d.kind} document`}><DocumentTools /><DocumentIdentity business={d.business} /><h1>{d.template?.heading} {d.number}</h1><h2>{d.title}</h2><p>{d.customer.name}</p><p>{d.customer.billingAddress}</p><p>{d.site.address}</p><p>{documentDate(d.date, d.totals.currency)}{d.due ? ` · Due ${documentDate(d.due, d.totals.currency)}` : ''} · {d.status}{d.revision ? ` · Revision ${d.revision}` : ''}</p>
-    <ul className="rows">{d.lines.map((l: any, i: number) => <li key={i}><div><strong>{l.description}</strong><p>{l.customerDescription}</p>{(l.images ?? []).map((file: any) => <DocumentImage key={file.fileId} file={file} alt={l.description} />)}<p>{l.quantity} × {money(l.unitPrice)} · {money(l.total)}</p></div></li>)}</ul>
-    <p>Subtotal: {money(d.totals.subtotal)}</p>{d.totals.discount && <p>Discount ({d.totals.discount.reason}): −{money(d.totals.discount.amount)}</p>}{d.totals.tax !== null && <p>{gstRate(d.totals.currency) ? `GST${Number(d.totals.tax) > 0 ? ` (${gstRate(d.totals.currency)}%)` : ''}` : 'Tax'}: {money(d.totals.tax)}</p>}<p><strong>Total: {money(d.totals.total)}</strong></p>
+    <ul className="rows">{d.lines.map((l: any, i: number) => <li key={i}><div><strong>{l.description}</strong><p>{l.customerDescription}</p>{(l.images ?? []).map((file: any) => <DocumentImage key={file.fileId} file={file} alt={l.description} />)}<p>{l.quantity} × {shownUnit(l, money)} · {shownTotal(l, money)}</p></div></li>)}</ul>
+    <p>{subtotalLabel(d.lines)}: {money(d.totals.subtotal)}</p>{d.totals.discount && <p>Discount ({d.totals.discount.reason}): {d.totals.discount.amountWithTax ? shownDiscount(d.totals.discount, money) : <>−{money(d.totals.discount.amount)}</>}</p>}{d.totals.tax !== null && <p>{gstRate(d.totals.currency) ? `GST${Number(d.totals.tax) > 0 ? ` (${gstRate(d.totals.currency)}%)` : ''}` : 'Tax'}: {money(d.totals.tax)}</p>}<p><strong>Total: {money(d.totals.total)}</strong></p>
     {d.photos.map((p: any, i: number) => <figure key={i}><DocumentImage file={p.file} alt={p.caption || 'Document photo'} /><figcaption>{p.caption}</figcaption></figure>)}<DocumentTerms template={d.template} />
   </article>
 }

@@ -1,5 +1,6 @@
 import { allow } from '../access'
 import { address, queueEmail, requireOutboundMail } from '../mail'
+import { priceOf } from '../money'
 import { reminderText } from '../reminders'
 import { bump, event, expectVersion, fail, find, newId, put, text, type Row } from '../model'
 import { newReportToken, reportTokenHash, type Recommendation } from '../service-reports'
@@ -47,8 +48,8 @@ export const serviceReports: Handler = async (c, type, p, db) => {
   const recommendation = (report.recommendations as Recommendation[]).find(r => r.id === p.recommendationId) ?? fail('NOT_FOUND', 'Choose a recommendation on this report.', null, 404)
   const item = recommendation.serviceId ? find(c.s, 'services', recommendation.serviceId) : null
   if (item?.archived || item?.kind === 'discount') fail('INPUT', 'Update this recommendation’s price-book item before quoting it.', null, 400)
-  const unitPrice = text(p.unitPrice ?? item?.unitPrice, 'unitPrice', { max: 30 })
-  const quote = await quotes(c, 'quote.draft', { customerId: report.customerId, siteId: report.siteId, title: recommendation.title, notes: recommendation.description, lines: [{ description: recommendation.title, quantity: recommendation.quantity, unitPrice, ...(item ? { serviceId: item.id, tax: item.tax } : {}) }] }, db) as Row
+  const price = (p.unitPriceWithTax ?? undefined) !== undefined ? { unitPrice: p.unitPrice, unitPriceWithTax: p.unitPriceWithTax } : (p.unitPrice ?? undefined) === undefined && item ? priceOf(item) : { unitPrice: text(p.unitPrice, 'unitPrice', { max: 30 }) }
+  const quote = await quotes(c, 'quote.draft', { customerId: report.customerId, siteId: report.siteId, title: recommendation.title, notes: recommendation.description, lines: [{ description: recommendation.title, quantity: recommendation.quantity, ...price, ...(item ? { serviceId: item.id, tax: item.tax } : {}) }] }, db) as Row
   const row = put(c.s, 'quotes', { ...quote, serviceReport: { reportId: report.id, visitId: report.visitId, recommendationId: recommendation.id } })
   event(c, { jobId: report.jobId, subjectKind: 'serviceReport', subjectId: report.id, kind: 'report.recommendation.quoted', summary: `${c.actor.name} turned “${recommendation.title}” into ${row.number}, a draft awaiting price approval`, data: { reportId: report.id, recommendationId: recommendation.id, quoteId: row.id } })
   return row

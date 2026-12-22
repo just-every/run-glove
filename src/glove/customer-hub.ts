@@ -1,6 +1,7 @@
 import { allow } from './access'
 import { optionsOf } from './commands/quotes'
 import { event, fail, type Row, type State } from './model'
+import { pricedOf } from './money'
 import type { Handler } from './commands/types'
 
 /** Preparatory owner inspection only. This is never a customer credential or sign-in. */
@@ -33,7 +34,7 @@ export function customerHubProjection(s: State, customer: Row, upcomingFrom?: st
   const { siteIds, jobs, jobIds } = scope
   const quoteRows = s.quotes.filter(r => r.customerId === customer.id && !r.erasedAt && siteIds.has(r.siteId) && ['sent', 'accepted', 'declined'].includes(r.status) && r.revisions.at(-1)?.approval)
   const invoiceRows = s.invoices.filter(r => r.customerId === customer.id && !r.erasedAt && jobIds.has(r.jobId) && ['approved', 'exported'].includes(r.status))
-  const line = (l: Row) => ({ description: l.description, customerDescription: l.customerDescription ?? s.services.find(item => item.id === l.serviceId)?.description ?? '', quantity: l.quantity, unitPrice: l.unitPrice, total: l.total })
+  const line = (l: Row) => ({ description: l.description, customerDescription: l.customerDescription ?? s.services.find(item => item.id === l.serviceId)?.description ?? '', quantity: l.quantity, ...pricedOf(l) })
   const totals = (r: Row) => ({ currency: r.currency ?? s.business[0]?.currency, subtotal: r.subtotal, tax: r.gst, total: r.total })
   const quotes = quoteRows.map(q => {
     const r = q.revisions.at(-1)

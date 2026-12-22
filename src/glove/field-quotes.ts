@@ -1,5 +1,6 @@
 import { fail, find, expectVersion, bump, event, newId, type Actor, type Row, type State } from './model'
-import { cents, type Line } from './money'
+import { gstRate } from './currency'
+import { cents, priceOf, unitCents, type Line } from './money'
 import { priceTax } from './sales-tax'
 import { canonicalJson } from '../modules/import-kit/src/d1/index'
 import { formsFor } from './forms'
@@ -23,7 +24,7 @@ export function fieldQuoteView(s: State, actor: Actor, visitId: unknown) {
   const { tech, visit } = fieldQuoteVisit(s, actor, visitId)
   return {
     visitId: visit.id, policy: tech.fieldPricing,
-    services: s.services.filter(x => !x.archived).map(({ id, code, name, description, unit, unitPrice, tax }) => ({ id, code, name, description, unit, unitPrice, tax })),
+    services: s.services.filter(x => !x.archived).map(({ id, code, name, description, unit, unitPrice, unitPriceWithTax, tax }) => ({ id, code, name, description, unit, ...priceOf({ unitPrice, unitPriceWithTax }), tax })),
     quotes: s.quotes.filter(q => !q.erasedAt && q.fieldQuote?.technicianId === tech.id && q.fieldQuote?.visitId === visit.id && q.revisions[0]?.preparedBy?.id === actor.id).map(q => visibleCosts(q, actor)),
   }
 }
@@ -84,11 +85,15 @@ export const fieldQuotes: Handler = async (c, type, p, db) => {
   const line = (value: any) => {
     const item = find(c.s, 'services', value?.serviceId)
     if (item.archived) fail('INPUT', 'Archived items cannot be added to a field quote.', null, 400)
-    const price = value.unitPrice === undefined ? item.unitPrice : value.unitPrice
-    const amount = BigInt(cents(price, 'unitPrice')), base = BigInt(cents(item.unitPrice, 'price-book price'))
+    const given = value.unitPrice !== undefined || value.unitPriceWithTax !== undefined
+    const price = given ? { unitPrice: value.unitPrice, unitPriceWithTax: value.unitPriceWithTax } : priceOf(item)
+    // Like is compared with like: a price with GST against the item's price with GST where both have one.
+    const { unit, withTax } = unitCents(price, '', gstRate(c.s.business[0]?.currency), item.tax !== 'FREE'), both = withTax !== undefined && item.unitPriceWithTax
+    if (unit < 0) fail('MONEY', 'unitPrice must be a dollar amount such as 120 or 120.50.', { field: 'unitPrice' }, 400)
+    const amount = BigInt(both ? withTax! : unit), base = BigInt(cents(both ? item.unitPriceWithTax : item.unitPrice, 'price-book price'))
     if (amount * 100n < base * BigInt(tech.fieldPricing.minPercent) || amount * 100n > base * BigInt(tech.fieldPricing.maxPercent)) outsideRange = true
     // Descriptions, tax and costs always come from the current price book.
-    return { serviceId: item.id, description: item.name, quantity: value.quantity, unitPrice: price, tax: item.tax }
+    return { serviceId: item.id, description: item.name, quantity: value.quantity, ...price, tax: item.tax }
   }
   const options = Array.isArray(p.options) && p.options.length > 0 && p.options.length <= 5 ? p.options : fail('INPUT', 'A field quote holds 1 to 5 options.', null, 400)
   const normalized = options.map((option: any) => {

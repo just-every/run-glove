@@ -62,6 +62,7 @@
 .glove-app .lines { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 2px; margin: 0 0 14px; }
 .glove-app .lines legend { font-weight: 650; padding: 0 6px; }
 .glove-app .line { display: grid; grid-template-columns: 1.2fr 1.6fr .6fr .7fr .7fr auto; gap: 0 12px; align-items: end; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.glove-app .line-gst { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .glove-app .line .remove { margin-bottom: 14px; }
 .glove-app .template-lines .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .glove-app .table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }

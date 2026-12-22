@@ -1,7 +1,7 @@
-import { defaultTaxCode } from '../currency'
+import { defaultTaxCode, gstRate } from '../currency'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
-import { fail, text, put, bump, event, newId, business, type Context } from '../model'
-import { cents, dollars } from '../money'
+import { fail, text, put, bump, event, newId, business, type Context, type Row } from '../model'
+import { cents, dollars, unitCents } from '../money'
 import { categoriesOf, hundredths, percent, scale, reprice, planPriceBook } from '../pricebook'
 import type { Handler } from './types'
 
@@ -27,7 +27,12 @@ export const pricebook: Handler = async (c, type, p) => {
       const category = text(p.category, 'category', { max: 60 }), h = hundredths(p.percent, 'percent', { min: -9999, max: 100000 })
       const items = c.s.services.filter(x => (x.category ?? '').toLowerCase() === category.toLowerCase() && (x.pricing ?? 'fixed') === 'fixed' && !x.archived)
       if (!items.length) fail('NOT_FOUND', `No fixed-price items in ${category}.`, null, 404)
-      const changed = items.map(x => bump(c.s, 'services', x, { unitPrice: dollars(scale(cents(x.unitPrice, 'unitPrice'), h)), updatedAt: c.now, updatedBy: c.actor.id }))
+      // An item priced with GST has that price changed, and its price before GST follows.
+      const price = (x: Row) => {
+        const { unit, withTax } = unitCents(x.unitPriceWithTax ? { unitPriceWithTax: dollars(scale(cents(x.unitPriceWithTax, 'unitPriceWithTax'), h)) } : { unitPrice: dollars(scale(cents(x.unitPrice, 'unitPrice'), h)) }, '', gstRate(business(c.s).currency))
+        return { unitPrice: dollars(unit), ...(withTax === undefined ? {} : { unitPriceWithTax: dollars(withTax) }) }
+      }
+      const changed = items.map(x => bump(c.s, 'services', x, { ...price(x), updatedAt: c.now, updatedBy: c.actor.id }))
       reprice(c.s, c.now)
       event(c, { jobId: null, subjectKind: 'business', subjectId: 'business', kind: 'pricebook.adjusted', summary: `Price book: ${category} prices ${h < 0 ? 'lowered' : 'raised'} ${percent(Math.abs(h))}% (${changed.length} item${changed.length === 1 ? '' : 's'})`, data: { category, percent: percent(h), items: changed.map(r => r.id) } })
       return { category, percent: percent(h), items: changed.map(r => ({ id: r.id, code: r.code, unitPrice: r.unitPrice })) }

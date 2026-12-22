@@ -1,6 +1,6 @@
-import { defaultTaxCode } from './currency'
+import { defaultTaxCode, gstRate } from './currency'
 import { Problem, fail, text, oneOf, bump, type Row, type State } from './model'
-import { cents, dollars, signedCents, thousandths, quantity, taxCodes } from './money'
+import { cents, dollars, signedCents, thousandths, quantity, taxCodes, unitCents } from './money'
 import { parseCsv, formatCsv, unguard } from './csv-format'
 
 // MONEY-003, MONEY-006: the price book. Every item (a service, a material, or a flat-rate
@@ -45,17 +45,26 @@ function components(s: State, v: unknown, selfId: string | undefined) {
   })
 }
 
+/** An item's fixed price. One entered with GST is kept beside its price before GST, also when the item is saved again at that same price. */
+function itemPrice(s: State, p: any, existing: Row | null | undefined, tax: string, discount: boolean) {
+  const same = p.unitPriceWithTax === undefined && existing?.unitPriceWithTax && tax !== 'FREE' && signedCents(p.unitPrice, 'unitPrice') === signedCents(existing.unitPrice, 'unitPrice')
+  const { unit, withTax } = unitCents({ unitPrice: p.unitPrice, unitPriceWithTax: same ? existing!.unitPriceWithTax : p.unitPriceWithTax }, '', gstRate(s.business[0]?.currency), tax !== 'FREE')
+  if (discount && unit >= 0) fail('INPUT', 'A discount item has a fixed negative price such as -25.00.', { field: 'unitPrice' }, 400)
+  if (!discount) cents(dollars(unit), 'unitPrice')
+  return { unitPrice: dollars(unit), ...(withTax !== undefined ? { unitPriceWithTax: dollars(withTax) } : existing?.unitPriceWithTax ? { unitPriceWithTax: null } : {}) }
+}
+
 /** The price-book fields of service.save beyond code, name, checklist and skills. */
 export function itemFields(s: State, p: any, existing: Row | null) {
   const kind = oneOf(p.kind ?? existing?.kind ?? 'service', kinds, 'kind')
   const pricing = oneOf(p.pricing ?? 'fixed', pricings, 'pricing')
   const category = text(p.category, 'category', { optional: true, max: 60 })
-  if (kind === 'discount' && (pricing !== 'fixed' || signedCents(p.unitPrice, 'unitPrice') >= 0)) fail('INPUT', 'A discount item has a fixed negative price such as -25.00.', { field: 'unitPrice' }, 400)
+  if (kind === 'discount' && pricing !== 'fixed') fail('INPUT', 'A discount item has a fixed negative price such as -25.00.', { field: 'unitPrice' }, 400)
   if (pricing === 'markup' && !categoriesOf(s).some(c => categoryKey(c.name) === categoryKey(category))) fail('INPUT', 'A markup price needs a category with a markup (pricebook.category).', { field: 'pricing' }, 400)
   return {
     kind, pricing, category: categoriesOf(s).find(c => categoryKey(c.name) === categoryKey(category))?.name ?? category,
     unitCost: kind === 'task' || kind === 'discount' ? '0.00' : dollars(cents(p.unitCost ?? '0', 'unitCost')),
-    unitPrice: pricing === 'fixed' ? dollars(kind === 'discount' ? signedCents(p.unitPrice, 'unitPrice') : cents(p.unitPrice, 'unitPrice')) : existing?.unitPrice ?? '0.00',
+    ...(pricing === 'fixed' ? itemPrice(s, p, existing, p.tax ?? defaultTaxCode(s.business[0]?.currency), kind === 'discount') : { unitPrice: existing?.unitPrice ?? '0.00', ...(existing?.unitPriceWithTax ? { unitPriceWithTax: null } : {}) }),
     description: text(p.description, 'description', { optional: true, max: 2000 }),
     parts: p.parts === undefined ? existing?.parts ?? [] : parts(p.parts),
     components: kind === 'task' ? components(s, p.components, existing?.id) : [],
@@ -79,18 +88,18 @@ export function reprice(s: State, now: string) {
 
 // The price book as CSV: one row per item; a category's markup on each of its rows.
 export const priceColumns = {
-  code: 'Code', name: 'Name', kind: 'Kind', category: 'Category', categoryMarkup: 'Category markup %', unit: 'Unit', unitCost: 'Unit cost', pricing: 'Pricing', unitPrice: 'Price', tax: 'Tax',
+  code: 'Code', name: 'Name', kind: 'Kind', category: 'Category', categoryMarkup: 'Category markup %', unit: 'Unit', unitCost: 'Unit cost', pricing: 'Pricing', unitPrice: 'Price', unitPriceWithTax: 'Price with GST', tax: 'Tax',
   description: 'Customer description', parts: 'Supplier part numbers', components: 'Task contents', archived: 'Archived',
 } as const
 type PriceField = keyof typeof priceColumns
 
 export function priceBookCsv(s: State, costs = true) {
-  const fields = (Object.keys(priceColumns) as PriceField[]).filter(f => costs || f !== 'unitCost')
+  const fields = (Object.keys(priceColumns) as PriceField[]).filter(f => (costs || f !== 'unitCost') && (f !== 'unitPriceWithTax' || s.services.some(x => x.unitPriceWithTax)))
   const markup = new Map(categoriesOf(s).map(c => [categoryKey(c.name), c.markupPercent]))
   const code = (id: string) => s.services.find(r => r.id === id)?.code ?? id
   const rows = s.services.map(x => {
     const v: Record<PriceField, string> = {
-      code: x.code, name: x.name, kind: x.kind ?? 'service', category: x.category ?? '', categoryMarkup: markup.get(categoryKey(x.category ?? '')) ?? '', unit: x.unit, unitCost: x.unitCost ?? '0.00', pricing: x.pricing ?? 'fixed', unitPrice: x.unitPrice, tax: x.tax,
+      code: x.code, name: x.name, kind: x.kind ?? 'service', category: x.category ?? '', categoryMarkup: markup.get(categoryKey(x.category ?? '')) ?? '', unit: x.unit, unitCost: x.unitCost ?? '0.00', pricing: x.pricing ?? 'fixed', unitPrice: x.unitPrice, unitPriceWithTax: x.unitPriceWithTax ?? '', tax: x.tax,
       description: x.description ?? '', parts: (x.parts ?? []).map((p: Row) => `${p.supplier}: ${p.partNumber}`).join('; '), components: (x.components ?? []).map((c: Row) => `${code(c.serviceId)} x ${c.quantity}`).join('; '), archived: x.archived ? 'yes' : 'no',
     }
     return fields.map(f => v[f])
@@ -152,8 +161,12 @@ export function planPriceBook(s: State, file: unknown, given: unknown) {
       }
       const pricing = fields.pricing ?? existing?.pricing ?? 'fixed'
       const discountItem = (fields.kind ?? existing?.kind) === 'discount'
-      if (pricing === 'fixed') fields.unitPrice = 'unitPrice' in mapping || !existing ? dollars(discountItem ? signedCents(v.unitPrice, 'unitPrice') : cents(v.unitPrice, 'unitPrice')) : existing.unitPrice
-      if (discountItem && (pricing !== 'fixed' || signedCents(fields.unitPrice ?? existing?.unitPrice, 'unitPrice') >= 0)) fail('INPUT', `${code}: a discount item has a fixed negative price such as -25.00.`, { field: 'unitPrice' }, 400)
+      if (discountItem && pricing !== 'fixed') fail('INPUT', `${code}: a discount item has a fixed negative price such as -25.00.`, { field: 'unitPrice' }, 400)
+      // A changed Price replaces the price with GST; a row that gives a Price with GST is priced by it.
+      if (pricing === 'fixed') {
+        const price = v.unitPriceWithTax && v.unitPriceWithTax !== existing?.unitPriceWithTax ? { unitPriceWithTax: v.unitPriceWithTax } : { unitPrice: 'unitPrice' in mapping || !existing ? v.unitPrice : existing.unitPrice }
+        Object.assign(fields, itemPrice(s, price, existing, fields.tax ?? existing?.tax ?? defaultTaxCode(s.business[0]?.currency), discountItem))
+      } else if (existing?.unitPriceWithTax) fields.unitPriceWithTax = null
       seen.set(code, row)
       planned.push({ row, code, status: existing ? 'unchanged' : 'new', fields, changes: [] })
       if (markup) {
