@@ -34,15 +34,16 @@ export function morningBrief(s: State, at: string) {
     const why = !v.technicianId ? 'no technician is assigned' : v.status !== 'arrived' && now >= Date.parse(v.startAt) + late ? `${technician(v.technicianId)} has not arrived 15 minutes after the start` : v.status === 'arrived' && now >= Date.parse(v.endAt) ? `${technician(v.technicianId)} is still on site after the planned end` : null
     return why ? [{ kind: 'atRisk', id: v.id, text: `${label} for ${customer(j?.customerId)}: ${why}`, action: { label: 'Open dispatch', href: '#dispatch' } }] : []
   })
+  const visitsToBill = unbilledVisitList(s, at)
   const unbilled: Item[] = s.jobs.flatMap(j => {
     const drafts = s.invoices.filter(i => i.jobId === j.id && i.status === 'draft')
     if (j.series?.billing || s.invoices.some(i => i.jobId === j.id && i.recurring)) return drafts.map(inv => ({ kind: 'unbilled', id: inv.id, text: `${j.number}: ${inv.number} is proposed and awaits approval; not sent`, action: { label: 'Review proposed invoice', href: `#invoices/${inv.id}` } }))
-    if (j.status !== 'completed') return []
+    if (j.status !== 'completed' || visitsToBill.some(v => v.jobId === j.id)) return []
     const inv = s.invoices.find(i => i.jobId === j.id)
     if (inv && inv.status !== 'draft') return []
     return [{ kind: 'unbilled', id: j.id, text: `${j.number} for ${customer(j.customerId)} is complete ${inv ? `and ${inv.number} awaits approval` : 'with no invoice'}`, action: { label: inv ? 'Approve invoice' : 'Prepare invoice', href: '#invoices' } }]
   })
-  for (const v of unbilledVisitList(s)) unbilled.push({ kind: 'unbilledVisit', id: v.visitId, text: `${v.number} for ${customer(v.customerId)}: the visit on ${v.date} is finished with no invoice`, action: { label: 'Prepare invoice', href: '#invoices' } })
+  for (const v of visitsToBill) unbilled.push({ kind: 'unbilledVisit', id: v.visitId, text: `${v.number} for ${customer(v.customerId)}: the visit on ${v.date} is finished with no invoice`, action: { label: 'Prepare invoice', href: '#invoices' } })
   for (const missed of recurringBillingDue(s, at)) unbilled.push({ kind: 'recurringBilling', id: missed.key, text: `${missed.number}: billing date ${missed.dueDate} passed: ${missed.reason}`, action: { label: 'Review recurring billing', href: `#jobs/${missed.jobId}` } })
   const overEstimate: Item[] = s.jobs.filter(j => j.status === 'open').flatMap(j => {
     const k = costing(s, j), estimate = cents(k.estimate.cost, 'estimate'), actual = cents(k.actual.cost, 'actual')

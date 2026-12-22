@@ -105,7 +105,7 @@ function prepareVisit(c: Context, job: Row, p: any) {
   if (visit.status !== 'completed') fail('JOB_STATE', `Invoices are prepared for finished visits; this visit is ${visit.status}.`)
   const key = visitBillingKey(job, visit), earlier = c.s.invoices.find(i => i.recurring?.key === key)
   if (earlier) fail('DUPLICATE', `This visit is already on ${earlier.number}; revise or correct it.`)
-  if (!unbilledVisits(c.s, job).some(v => v.id === visit.id)) fail('RECURRING_BILLING', `This visit is covered by ${job.number}'s invoicing rule or an invoice for the whole job.`)
+  if (!unbilledVisits(c.s, job, c.now).some(v => v.id === visit.id)) fail('RECURRING_BILLING', `This visit is covered by ${job.number}'s invoicing rule or an invoice for the whole job.`)
   // The visit's captures and expenses are settled here, also when a person priced the lines, so no later invoice adds them again.
   const claimed = claimedCaptures(c.s, job), captureIds = billableCaptures(c, job, visit.id, claimed).map(x => x.id)
   const billed = expenseLines({ ...c, s: { ...c.s, expenses: c.s.expenses.filter(e => e.visitId === visit.id) } }, job)

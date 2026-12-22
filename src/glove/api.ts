@@ -579,7 +579,8 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
   if (url.pathname === '/api/glove/recurring-billing') {
     readRole(actor, 'state')
     if (!['owner', 'office', 'agent'].includes(actor.role)) fail('FORBIDDEN', 'The owner, the office and their agent review recurring billing.', null, 403)
-    return json({ missed: recurringBillingDue(s, new Date().toISOString()), unbilledVisits: unbilledVisitList(s) })
+    const at = new Date().toISOString()
+    return json({ missed: recurringBillingDue(s, at), unbilledVisits: unbilledVisitList(s, at) })
   }
   if (url.pathname === '/api/glove/export') {
     readRole(actor, 'export')

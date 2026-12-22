@@ -32,7 +32,7 @@ export function dashboard(s: State, now: string) {
   const accepted = s.quotes.filter(q => q.status === 'accepted' && today(q.acceptance?.at))
   const acceptedTotal = (q: Row) => cents((q.acceptance.totals ?? q.revisions.find((r: Row) => r.n === q.acceptance.revision).totals).total, 'total')
   const open = s.quotes.filter(q => ['draft', 'approved', 'sent'].includes(q.status))
-  const visitsToBill = groupBy(unbilledVisitList(s), v => v.jobId)
+  const visitsToBill = groupBy(unbilledVisitList(s, now), v => v.jobId)
   const unbilled = s.jobs.filter(j => j.status === 'completed' || visitsToBill.has(j.id) || s.invoices.some(i => i.jobId === j.id && i.status === 'draft' && (j.series?.billing || i.recurring)))
   const missedBilling = recurringBillingDue(s, now)
   const due = dueVisits(s, date)

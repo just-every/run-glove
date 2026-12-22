@@ -28,7 +28,8 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
   const [open, setOpen] = useState<string | null>(focus || null)
   const { error, act } = useAction()
   const invoice = byId(s.invoices, open)
-  const ready = s.jobs.filter(j => j.status === 'completed' && !j.series?.billing && !s.invoices.some(i => i.jobId === j.id))
+  // A finished repeating job waits visit by visit below; one invoice for all of it stays on the job.
+  const ready = s.jobs.filter(j => j.status === 'completed' && !j.series?.billing && !s.invoices.some(i => i.jobId === j.id) && !(j.series && s.visits.some(v => v.jobId === j.id && v.status === 'completed' && !v.completion?.imported)))
   const approved = s.invoices.filter(i => i.status === 'approved')
   const zone = s.business[0]?.timezone ?? 'America/Chicago'
   return <div className="page">

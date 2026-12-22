@@ -216,6 +216,17 @@ export async function billedWithoutRule(t) {
   assert.deepEqual(await toBill(), [])
   const drafts = await s.drafts(job.id)
   assert.deepEqual(drafts.map(i => [i.recurring.visitId, ...shape(i)]), [[first.id, visit50, filter('2')], [second.id, visit50, filter('1')], [third.id, visit50]], 'every finished visit is billed exactly once')
+  // A monthly rule replaced before its month ends bills nothing; a series that ran to its end without a rule keeps its visits waiting.
+  const monthly = await s.repeat(await s.job('Monthly at first'), { mode: 'fixed-monthly', lines: [line('200.00')] }, { date: '2025-02-14', until: '2025-02-21' })
+  const ended = await s.repeat(await s.job('Two visits'), undefined, { date: '2025-02-14', until: '2025-02-21', start: '13:00', end: '14:00' })
+  await s.serve(monthly.id, '2025-02-14'); await s.serve(ended.id, '2025-02-14')
+  assert.deepEqual(await toBill(), ['2025-02-14'], 'the month bills its own visits')
+  await h.setTime('2025-02-17T16:00:00.000Z')
+  await h.command('series.billing', { jobId: monthly.id, version: (await h.state()).jobs.find(j => j.id === monthly.id).version, from: '2025-02-17', reason: 'Bill each visit instead', billing: { mode: 'per-visit' } })
+  await s.serve(monthly.id, '2025-02-21'); await s.serve(ended.id, '2025-02-21')
+  await s.cron('2025-03-01T16:00:00.000Z')
+  const states = (await h.state()).jobs.filter(j => [monthly.id, ended.id].includes(j.id)).map(j => j.status)
+  assert.deepEqual([states, await toBill()], [['completed', 'completed'], ['2025-02-14', '2025-02-14', '2025-02-21']])
 }
 
 export async function progressStageClaimsNothing(t) {

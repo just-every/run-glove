@@ -41,29 +41,43 @@ export function configureBilling(c: Context, job: Row, input: any, from: string,
 
 type Due = { jobId: string; number: string; key: string; dueDate: string; mode: string; rule: Row; visitId?: string; periodStart?: string; periodEnd?: string }
 
-const visitModes = ['per-visit', 'fixed-after-visit']
+const visitModes = ['per-visit', 'fixed-after-visit'], monthModes = ['fixed-monthly', 'as-needed']
 const finishedVisits = (s: State, job: Row) => s.visits.filter(v => v.jobId === job.id && v.status === 'completed' && !v.completion?.imported)
 /** The branch-local date a finished visit is billed under. */
 export const finishedOn = (s: State, job: Row, visit: Row) => localParts(visit.completion.receivedAt, branchZone(s, job)).date
-/** The rule a finished visit falls under: rules apply forward, never to a visit finished before its rule. */
-const visitRule = (job: Row, visit: Row) => {
-  const rule = effective(job, visit.series?.occurrence ?? visit.local.date)
-  return rule && visitModes.includes(rule.mode) && !(visit.completion?.receivedAt >= rule.at) ? undefined : rule
+/** The on-close rule in force when the job closed, or now while it is open. */
+const closingRule = (s: State, job: Row, at: string) => {
+  const rule = effective(job, localParts(job.completedAt ?? at, branchZone(s, job)).date)
+  return rule?.mode === 'on-close' && !(job.completedAt < rule.at) ? rule : undefined
+}
+/** The rule that bills a finished visit. Rules apply forward, never to a visit finished before its rule; a monthly
+ * or on-close rule replaced before its month or its job closed bills nothing, so its visits are left to a person. */
+const visitRule = (s: State, job: Row, visit: Row, at: string) => {
+  const date = visit.series?.occurrence ?? visit.local.date, rule = effective(job, date)
+  if (!rule) return undefined
+  if (visitModes.includes(rule.mode)) return visit.completion?.receivedAt >= rule.at ? rule : undefined
+  return rule.mode === 'on-close' ? closingRule(s, job, at) && rule : monthModes.includes(effective(job, monthEnd(date))!.mode) ? rule : undefined
+}
+/** A monthly or closing invoice already carries the visit, whatever rule was set after it. */
+const carried = (job: Row, visit: Row, invoice: Row) => {
+  const { visitId, periodStart, periodEnd, ruleRevision } = invoice.recurring, date = visit.series?.occurrence ?? visit.local.date
+  if (visitId) return false
+  if (periodEnd) return periodStart <= date && date <= periodEnd
+  return revisions(job).some(r => r.mode === 'on-close' && r.from <= date && r.n <= ruleRevision)
 }
 export const visitBillingKey = (job: Row, visit: Row) => `${job.id}:visit:${visit.id}`
 
 /** Finished visits of a repeating job that no rule reaches and no invoice carries. Each is billed once, by invoice.prepare with its visitId. */
-export function unbilledVisits(s: State, job: Row): Row[] {
+export function unbilledVisits(s: State, job: Row, at: string): Row[] {
   const invoices = s.invoices.filter(i => i.jobId === job.id && !i.openingBalance)
   // A job-wide invoice or a contract billed in stages already covers every visit.
   if (!job.series || job.erasedAt || invoices.some(i => !i.recurring)) return []
-  return finishedVisits(s, job).filter(v => !visitRule(job, v) && !invoices.some(i => i.recurring.key === visitBillingKey(job, v)))
+  return finishedVisits(s, job).filter(v => !visitRule(s, job, v, at) && !invoices.some(i => i.recurring.key === visitBillingKey(job, v) || carried(job, v, i)))
 }
 
-/** The same visits across jobs. A completed job still without any invoice or rule is listed as a job instead, for its one job-wide invoice. */
-export function unbilledVisitList(s: State) {
-  return s.jobs.filter(j => j.series && (j.status !== 'completed' || j.series.billing || s.invoices.some(i => i.jobId === j.id && i.recurring)))
-    .flatMap(job => unbilledVisits(s, job).map(v => ({ jobId: job.id as string, number: job.number as string, title: job.title as string, customerId: job.customerId as string, visitId: v.id as string, date: v.local.date as string })))
+/** The same visits across jobs, also once the last one completed its job: a job-wide invoice prices the job's lines once, however many visits ran. */
+export function unbilledVisitList(s: State, at: string) {
+  return s.jobs.flatMap(job => unbilledVisits(s, job, at).map(v => ({ jobId: job.id as string, number: job.number as string, title: job.title as string, customerId: job.customerId as string, visitId: v.id as string, date: v.local.date as string })))
     .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number))
 }
 
@@ -81,15 +95,14 @@ function occurrences(s: State, job: Row, at: string): Due[] {
   for (let first = monthStart(rules[0].from); first <= today; first = nextMonth(first)) {
     if (job.series.until && first > job.series.until) break
     const end = monthEnd(first), rule = effective(job, end)
-    if (rule && ['fixed-monthly', 'as-needed'].includes(rule.mode)) add(rule, `month:${end}`, end, { periodStart: first < rule.from ? rule.from : first, periodEnd: end })
+    if (rule && monthModes.includes(rule.mode)) add(rule, `month:${end}`, end, { periodStart: first < rule.from ? rule.from : first, periodEnd: end })
   }
   for (const visit of finishedVisits(s, job)) {
-    const rule = visitRule(job, visit)
+    const rule = visitRule(s, job, visit, at)
     if (rule && visitModes.includes(rule.mode)) add(rule, `visit:${visit.id}`, finishedOn(s, job, visit), { visitId: visit.id })
   }
   if (job.completedAt && ['completed', 'invoiced'].includes(job.status)) {
-    const date = localParts(job.completedAt, branchZone(s, job)).date, rule = effective(job, date)
-    if (rule?.mode === 'on-close' && job.completedAt >= rule.at) add(rule, 'close', date)
+    add(closingRule(s, job, at), 'close', localParts(job.completedAt, branchZone(s, job)).date)
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.key.localeCompare(b.key))
 }

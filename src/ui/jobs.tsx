@@ -82,7 +82,7 @@ function JobDetail({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
       {job.sourcePriceUnavailable && <p className="muted">No source price was supplied; review pricing before preparing a new invoice.</p>}
       {job.totals && !job.sourcePriceUnavailable && !job.serviceCall && <p><span className="muted">{job.source ? 'Source price' : 'Accepted price'}</span><span className="job-total"><b className="num">{money(job.totals.total)}</b> incl. tax</span></p>}
       {job.invoiceAssignee && !invoice && <p className="muted">Invoice preparation assigned to {job.invoiceAssignee.name}</p>}
-      {job.status === 'completed' && !job.series?.billing && !invoice && can(s.actor, 'invoice.prepare') && <button className="primary" onClick={() => act(run('invoice.prepare', { jobId: job.id }), () => { window.location.hash = 'invoices' })}>Prepare invoice</button>}
+      {job.status === 'completed' && !job.series?.billing && !invoice && can(s.actor, 'invoice.prepare') && <button className="primary" onClick={() => act(run('invoice.prepare', { jobId: job.id }), () => { window.location.hash = 'invoices' })}>{job.series ? 'Prepare one invoice for the whole job' : 'Prepare invoice'}</button>}
       {job.series?.billing && invoices.length > 0 && <ul className="plain" aria-label="Recurring invoices">{invoices.map(i => <li key={i.id}><a href={`#invoices/${i.id}`}>{i.number}</a> · {i.recurring?.periodEnd ?? i.recurring?.dueDate ?? ''} · {i.status === 'draft' ? 'Proposed — not approved, not sent' : i.status}</li>)}</ul>}
     </div>
     <Problem error={error} /><CompanyCamJob s={s} job={job} run={run} />
