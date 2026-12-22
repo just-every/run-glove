@@ -6104,7 +6104,7 @@
       "executable": false
     },
     "tests/api/quote-approval.test.mjs": {
-      "sha256": "852c5a4106f0d6dba71351f895cab35d4990749be718d954177960a2c3f137af",
+      "sha256": "3e733a9f254c8c9595bd6b480d0d77690e9cc52f0fc7d5a60ccc3682f4c6f20f",
       "executable": false
     },
     "tests/api/quote-link-custody.test.mjs": {
