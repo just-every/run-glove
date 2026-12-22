@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
+import { installation, business } from '../api/harness.mjs'
+import { connectMail, textOf } from './mail-providers.mjs'
+
+// An office agent with the grant the owner's installer issues, over the real
+// /mcp door: the same business, records and refusals as the screens.
+export function installerKey() {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  return { keys: { install: publicKey.export({ format: 'jwk' }) }, privateKey }
+}
+const encoded = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+
+/** Ask for a grant as `rer agent-grant issue` does, then call tools with it. */
+export async function officeAgent(h, { privateKey }, now, scope = 'office:read office:write', name = 'Office agent') {
+  const iat = Math.floor(new Date(now).getTime() / 1000), aud = `${h.origin}/api/rer/agent-grants`
+  const input = `${encoded({ alg: 'ES256', typ: 'rer-agent-installer-grant+jwt', kid: 'install' })}.${encoded({ v: 1, aud, job: 'office', scope, agent: { id: name.toLowerCase().replaceAll(' ', '-'), name }, expires_in: 60 * 86400, iat, exp: iat + 60, jti: randomUUID() })}`
+  const jws = `${input}.${sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`
+  const issued = await h.request('/api/rer/agent-grants', { method: 'POST', as: '', body: { request: jws } })
+  assert.equal(issued.status, 201, await issued.clone().text())
+  const { grant } = await issued.json()
+  const rpc = async (method, params) => {
+    const response = await h.request('/mcp', { method: 'POST', as: '', headers: { authorization: `Bearer ${grant.token}`, accept: 'application/json, text/event-stream' }, body: { jsonrpc: '2.0', id: 1, method, params } })
+    return { status: response.status, body: await response.json() }
+  }
+  const call = async (tool, args = {}, { key = tool.endsWith('.read') ? undefined : randomUUID(), outcome = 'done', code } = {}) => {
+    const { body } = await rpc('tools/call', { name: tool, arguments: { ...args, ...(key ? { idempotency_key: key } : {}) } })
+    const meta = body.result?._meta ?? {}, failure = meta['com.runeditrun/error'], approval = meta['com.runeditrun/approval'] ?? failure?.approval
+    assert.equal(approval ? 'pending' : body.result && !failure ? 'done' : 'refused', outcome, `${tool}: ${JSON.stringify(body)}`)
+    if (code) assert.equal(failure.code, code, JSON.stringify(body))
+    return { ...(failure ?? body.result.structuredContent), approval, decision: meta['com.runeditrun/decision'] }
+  }
+  return { grant, rpc, call }
+}
+/** The owner answers one waiting request on /agents. */
+export async function decide(h, id, action = 'approve') {
+  const { approval } = await (await h.request(`/agents/api/approvals/${id}`)).json()
+  const response = await h.request(`/agents/api/approvals/${id}/${action}`, { method: 'POST', body: { revision: approval.revision, summary_sha256: approval.summary_sha256 } })
+  const body = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(body))
+  return { ...body.approval, asked: approval }
+}
+
+export async function agentRunsTheOffice(t) {
+  const at = '2026-11-02T00:00:00Z', key = installerKey(), h = await installation({ at, installerKeys: key.keys })
+  t.after(() => h.close())
+  const b = await business(h, { paymentTermsDays: 3 })
+  await connectMail(h, 'postmark')
+  const agent = await officeAgent(h, key, at), { call } = agent
+  assert.deepEqual(agent.grant.scopes, ['office:read', 'office:write'])
+
+  // A new customer, their site, and what they allowed and where they said it.
+  const { record: saved } = await call('glove.customers.update', { name: 'Rosa Quill', email: 'rosa@quill.example', phone: '+61400111222' })
+  const { record: renamed } = await call('glove.customers.update', { id: saved.id, contact: 'Rosa' })
+  assert.equal(renamed.email, 'rosa@quill.example', 'a change keeps the fields it leaves out')
+  const { record: placed } = await call('glove.sites.update', { customerId: saved.id, address: '3 Fern St, Balmain NSW 2041' })
+  for (const [channel, purpose] of [['email', 'visits'], ['email', 'payments'], ['text', 'visits']]) await call('glove.customers.permission', { customerId: saved.id, channel, purpose, allowed: true, source: 'Phone call 2 November' })
+  const [{ permissions, sites: [site] }] = (await call('glove.customers.read', { id: saved.id })).customers
+  assert.deepEqual([permissions.email.payments.reference, permissions.text.visits.source, site.id], ['Phone call 2 November', 'Phone call 2 November', placed.sites[0].id])
+  assert.match((await (await h.request('/api/glove/export')).json()).timeline.findLast(e => e.kind === 'sms.consent').summary, /^Office agent for Olivia Owner recorded visits text consent$/)
+
+  // Quote: prepared alone, its price held for the owner, then sent and answered.
+  const { record: quote } = await call('glove.quotes.prepare', { customerId: saved.id, siteId: site.id, title: 'Switchboard upgrade', lines: [{ description: 'New switchboard', quantity: '1', unitPrice: '900.00' }] })
+  await call('glove.quotes.send', { quoteId: quote.id }, { outcome: 'refused', code: 'not_approved' })
+  const priceKey = randomUUID(), held = await call('glove.quotes.approve', { quoteId: quote.id, revision: 1 }, { key: priceKey, outcome: 'pending' })
+  assert.equal((await h.state()).quotes.find(q => q.id === quote.id).status, 'draft')
+  const answered = await decide(h, held.approval.id)
+  assert.equal(answered.asked.summary.amount.value, 990, JSON.stringify(answered.asked.summary))
+  assert.equal((await call('glove.quotes.approve', { quoteId: quote.id, revision: 1 }, { key: priceKey })).record.status, 'approved')
+  const sendKey = randomUUID(), sent = await call('glove.quotes.send', { quoteId: quote.id }, { key: sendKey })
+  assert.deepEqual([sent.email.to, sent.record.status], ['rosa@quill.example', 'sent'])
+  await call('glove.quotes.send', { quoteId: quote.id }, { key: sendKey })
+  assert.equal(h.email.sent.filter(m => textOf(m).includes('Switchboard upgrade')).length, 1, 'a repeated call emails nobody twice')
+  await call('glove.quotes.answer', { quoteId: quote.id, revision: 1, accepted: true, method: 'phone', customerName: 'Rosa Quill', note: 'Rang the office on 2 November' })
+
+  // The job, a clash told in the screen's words, the visit, and the bill.
+  const { record: job } = await call('glove.jobs.create', { quoteId: quote.id })
+  const { record: visit } = await call('glove.visits.book', { jobId: job.id, technicianId: b.priya.id, date: '2026-11-04', start: '09:00', end: '11:00' })
+  const { record: other } = await call('glove.jobs.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Filter change', lines: [{ description: 'Filter change', quantity: '1', unitPrice: '80.00' }] })
+  const clash = await call('glove.visits.book', { jobId: other.id, technicianId: b.priya.id, date: '2026-11-04', start: '10:00', end: '11:00' }, { outcome: 'refused', code: 'conflict_review' })
+  assert.ok(clash.conflicts.length && clash.message)
+  await h.setTime('2026-11-04T00:30:00Z')
+  await b.priyaPerson.run('visit.arrive', { visitId: visit.id, deviceTime: '2026-11-03T22:00:00Z' })
+  await b.priyaPerson.run('visit.complete', { visitId: visit.id, deviceTime: '2026-11-04T00:00:00Z', summary: 'Done', signoff: { absentReason: 'Customer away' } })
+  assert.deepEqual((await call('glove.work.read')).unbilled.jobs.map(row => row.id), [job.id])
+  const { record: invoice } = await call('glove.invoices.prepare', { jobId: job.id })
+
+  // The owner may let the agent do more: a rule for commitments and payments replaces the hold.
+  const { document } = await (await h.request('/agents/api/policy')).json()
+  const rules = [{ id: 'prices', class: 'commitment', max: { amount: 200000, currency: 'AUD' }, do: 'autonomous' }, { id: 'larger-prices', class: 'commitment', do: 'approval', approver: ['role:owner'], wait: 'P1D' }, { id: 'received', class: 'money', max: { amount: 50000, currency: 'AUD' }, do: 'autonomous' }]
+  const chosen = await h.request('/agents/api/policy', { method: 'PUT', body: { document: { ...document, rules: [...rules, ...document.rules] } } })
+  assert.equal(chosen.status, 200, await chosen.text())
+  assert.equal((await call('glove.invoices.approve', { invoiceId: invoice.id, revision: 1 })).record.status, 'approved')
+  await call('glove.invoices.send', { invoiceId: invoice.id })
+  assert.equal((await call('glove.payments.record', { invoiceId: invoice.id, amount: '400.00', method: 'bank transfer', reference: 'QUILL 1' })).record.balanceDue, '590.00')
+  const larger = await call('glove.payments.record', { invoiceId: invoice.id, amount: '590.00', method: 'cash', reference: 'Receipt 7' }, { key: 'larger-payment', outcome: 'pending' })
+  await decide(h, larger.approval.id, 'reject')
+  assert.equal((await call('glove.invoices.dispute', { invoiceId: invoice.id, disputed: true, reason: 'Says one breaker is missing' })).record.reminders, 'Stopped: invoice disputed')
+  await h.setTime('2026-11-09T00:00:00Z')
+  const work = await call('glove.work.read')
+  assert.deepEqual([work.invoices.overdue.map(row => row.id), work.invoices.disputed.map(row => row.id)], [[invoice.id], [invoice.id]])
+  await h.setTime('2026-11-04T01:00:00Z')
+
+  // A round billed after each visit; approving its own future invoices is a commitment the policy sees.
+  const { record: round } = await call('glove.rounds.create', { jobId: other.id, rule: { unit: 'week', interval: 2 }, date: '2026-12-07', start: '09:00', end: '10:00', technicianId: b.tom.id, until: '2027-01-18', billing: { mode: 'per-visit' } })
+  assert.deepEqual([round.round.billing.mode, (await call('glove.visits.read', { jobId: other.id, status: 'booked' })).total], ['per-visit', 4])
+  const automatic = await call('glove.rounds.billing', { jobId: other.id, from: '2026-12-07', reason: 'Flat price', billing: { mode: 'fixed-after-visit', lines: [{ description: 'Filter change', quantity: '1', unitPrice: '80.00' }], autoApprove: true } })
+  assert.deepEqual(automatic.decision.classes.map(item => item.class), ['commitment'])
+
+  // Pause stops the next call; a narrower grant cannot write; the sponsor's own role still limits the agent.
+  await h.command('agents.pause', { paused: true })
+  await call('glove.customers.update', { id: saved.id, contact: 'R' }, { outcome: 'refused', code: 'agents_paused' })
+  await h.command('agents.pause', { paused: false })
+  const reader = await officeAgent(h, key, '2026-11-04T01:00:00Z','office:read', 'Reader')
+  await reader.call('glove.work.read')
+  assert.equal((await reader.rpc('tools/call', { name: 'glove.customers.update', arguments: { name: 'No', idempotency_key: 'reader-write' } })).status, 403)
+
+  // Erasing the customer also removes them from every call, approval and receipt the door kept.
+  await call('glove.payments.record', { invoiceId: invoice.id, amount: '590.00', method: 'cash', reference: 'Receipt 7' }, { outcome: 'pending' })
+  const kept = async () => (await Promise.all(['audit', 'calls', 'approvals', 'reviews', 'events'].map(async table => JSON.stringify((await h.db.prepare(`SELECT * FROM agent_door_${table}`).all()).results)))).join('\n')
+  const personal = [saved.id, invoice.id, 'Rosa', 'rosa@quill.example', '+61400111222', '3 Fern St', 'Switchboard upgrade', 'QUILL 1']
+  const beforeErasure = await kept()
+  assert.ok(personal.every(value => beforeErasure.includes(value)))
+  const { version } = (await h.state()).customers.find(c => c.id === saved.id)
+  const { fingerprint } = await h.command('privacy.preview', { customerId: saved.id, version })
+  await h.command('privacy.erase', { customerId: saved.id, version, fingerprint, confirm: 'ERASE' })
+  const afterErasure = await kept()
+  assert.deepEqual(personal.filter(value => afterErasure.includes(value)), [])
+  assert.ok(afterErasure.includes(b.customer.id), 'another customer’s work stays')
+  assert.equal((await agent.rpc('tools/call', { name: 'glove.customers.update', arguments: { id: saved.id, name: 'Rosa Quill', idempotency_key: 'after-erasure' } })).status, 409)
+  assert.ok(!(await kept()).includes(saved.id), 'a later call about them keeps nothing')
+}

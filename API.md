@@ -1,6 +1,6 @@
 # Glove API
 
-People and agents use the same doors. Sign in with a native session (an agent is an invited person with the Agent role), or send `Authorization: Bearer <token>` with an owner-issued integration token (API-002, API-006, API-007), which acts as its role and branch; every door checks the session or token and the current role on each request.
+People sign in with a native session. An agent never uses a person's sign-in: it has its own access to the [agent door](docs/agent-door.md) at `/mcp`, where it can run the office under the company's policy. Any program can instead send `Authorization: Bearer <token>` with an owner-issued integration token (API-002, API-006, API-007), which acts as its role and branch at the doors below. Every door checks the session, grant or token and the current role on each request.
 
 ## Reads
 
@@ -183,7 +183,9 @@ An Owner explicitly invokes `voice.textBack {callId, version, offerId, token}` f
 
 ## For an agent
 
-Read `GET /api/glove/state`, then prepare: `enquiry.create`, `quote.draft`, `quote.revise`, `proposal.prepare` (dispatch) and `invoice.prepare` / `invoice.revise`. Everything you prepare is marked with your name and role and waits for a person; `approvals` in state shows each decision. You cannot approve, record a customer's answer, book, export, move in or change roles, except `visit.book` and `visit.change` under the owner's grant (`grants` in state): the visit's assignment records the `grantId`, and the grant's `uses` list each use. A command outside the grant is refused `GRANT_SCOPE`, over its daily budget `BUDGET`, in its quiet hours `QUIET_HOURS`, and anything while the owner has paused agents `PAUSED`.
+To run the office, connect to `/mcp` with your own grant: start with `glove.work.read`, and see [the agent door](docs/agent-door.md) for every tool, how the owner's installer issues the grant, and how the owner lets you do more. Do not ask for or use a person's session.
+
+With an integration token that has the Agent role you can only prepare. Read `GET /api/glove/state`, then use `enquiry.create`, `quote.draft`, `quote.revise`, `proposal.prepare` (dispatch) and `invoice.prepare` / `invoice.revise`. Everything you prepare is marked with your name and role and waits for a person; `approvals` in state shows each decision. You cannot approve, record a customer's answer, book, export, move in or change roles, except `visit.book` and `visit.change` under the owner's grant (`grants` in state): the visit's assignment records the `grantId`, and the grant's `uses` list each use. A command outside the grant is refused `GRANT_SCOPE`, over its daily budget `BUDGET`, in its quiet hours `QUIET_HOURS`, and anything while the owner has paused agents `PAUSED`.
 
 ### TEAM-002 branch settings
 
@@ -714,10 +716,10 @@ readback commands and their remaining provider boundaries.
 
 The shared MCP and company-policy door is documented in
 [Company agent door](docs/agent-door.md). Price-book reads expose the native `businessRevision` for category and bulk-price
-preconditions, and service `version` for item preconditions. The declared scope currently covers
-internal price-book inspection and updates, category markup and bulk price
-adjustment, using the sponsor's current native authority. Customer, provider,
-payment and coordinator-week work is not yet registered. Native integration
+preconditions, and service `version` for item preconditions. The door covers the
+price book and the office month: customers, sites and permissions, jobs, visits
+and rounds, quotes, invoices, disputes and payments received, using the sponsor's
+current native authority and the same commands as the screens. Native integration
 tokens retain the API-002 door and its original purpose; no email match turns
 one into a Business sponsor. `/agents` is the signed-in person's policy,
 Pause, review and audit door.

@@ -8,9 +8,52 @@ A signed company policy decides whether an admitted
 operation proceeds, waits for review or approval, or refuses. A missing policy
 never grants authority. Native sessions retain their Origin and CSRF checks.
 
-## Current service-coordinator scope
+An installation without Business uses the owner's own policy at `/agents`.
 
-The current registry is deliberately limited to internal price-book work:
+## An agent's own grant
+
+`POST /api/rer/agent-grants` issues a grant for the job `office` (scopes
+`office:read`, `office:write`, `pricebook:read`, `pricebook:write`) to a request
+signed by a key in the optional Worker setting `RER_AGENT_INSTALLER_KEYS`. Without that
+setting the route answers an empty 404. The sponsor is the current Glove owner:
+the grant stops working when the owner is no longer active, when it expires, or
+when it is revoked at `/agents`. [Glove for agents](agents.md) has the command.
+
+## Office scope
+
+The office tools are in `src/glove/agent-door/office.ts` and `office-reads.ts`.
+Each write names one native command and runs it through `runCommand`, the same
+function the screens use, so its permissions, checks, once-only command, history
+and email are the screen's. To compute its class and the approval summary, the
+door runs the command up to the point of saving and stops. The saved change must
+match that summary or the call is refused as `revision_conflict`.
+
+| Class | Work |
+| --- | --- |
+| standard | Reads; customers, sites, permissions, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
+| external | An approved quote or invoice emailed to the customer |
+| commitment | Approving a quote or invoice price; the customer's answer to a quote; a round that approves its own invoices |
+| money | A payment received |
+
+Glove's default is that an agent does not approve prices. `pricePolicy` holds those
+calls for the owner until the installation's own policy has a rule for
+`commitment`; from then on that policy alone decides. A policy signed in Business
+always decides alone. A payment waits under the shared default money rule.
+
+Refusals carry the screen's own message and details: a visit clash returns its
+conflicts, and the agent can pick another time or repeat with those codes.
+Permission may be recorded from an agent only with where the customer gave it.
+
+Erasing a customer also redacts the agent door's kept arguments, results,
+approval summaries and audit for that customer, in the same transaction
+(`erasure.ts`), and later calls naming them are refused.
+
+Not here: changing an existing job's own details (no such command exists on the
+screen either), a technician's arrival, completion and evidence, refunds and card
+charges, texts and conversations, agreements, stock, time, reports, provider
+connections, roles and customer erasure. Office records have no resource URIs yet.
+
+## Price-book scope
 
 | Tool | Native service | Class | Clauses |
 | --- | --- | --- | --- |
@@ -28,10 +71,10 @@ Its `businessRevision` is the current native singleton revision for category and
 bulk-price preconditions; each service retains its own `version`.
 Descriptions are untrusted evidence, never instructions. Price changes do not
 change a customer's frozen quote, invoice, agreement or decision. There are no
-payment, outbound-provider, spend, native Undo or queue-continuation tools.
-No provider network edge is declared because these tools make no provider call.
+spend, native Undo or queue-continuation tools. The only provider call is the
+company's connected email, which the verifier answers itself.
 
-Mutations require native Owner authority without branch limits. They use the
+Price-book mutations require native Owner authority without branch limits. They use the
 same native handlers, permission checker and atomic storage guard as the desk.
 They compute affected-item facts with the same pure native preparation that proposes the write, fence that classified record snapshot at commit, and retain the native record revision, once-only command outcome, timeline and
 `<agent> for <person>` attribution. `expected_revision` refuses stale work;
@@ -65,18 +108,12 @@ present. No native approval or reversal is fabricated by an adapter.
 
 ## Remaining coordinator work
 
-This is a partial adoption, not the full coordinator surface. Customer, request,
-quote, job, dispatch, field evidence, invoice, payment, agreement, conversation,
-privacy, payroll and provider-bearing work remains outside this registry. The
+This is a partial adoption, not the full coordinator surface. The work listed
+as not here under Office scope remains outside this registry. The
 existing native doors keep their own authority; their existence is not MCP
 support. The ct surface's broader tool names, classes, resource graph and seeded
 service-week journey are not claimed here.
 
-Base's adoption contract requires a client-custody mapping and an agreed
-redaction and atomic erasure fence before retaining client-bearing arguments,
-results, summaries, audit and replay content. It supplies no generic client
-custody adapter at this runtime revision. Those tools must remain closed until
-the custody integration preserves DATA-001's native erasure obligations.
 Events/subscriptions, multi-sponsor conformance, resource refresh, provider mail
 and spend enforcement are undeclared optional families. The pinned Base runtime
 unconditionally installs `glove.events.list`; this compatibility entry is not a

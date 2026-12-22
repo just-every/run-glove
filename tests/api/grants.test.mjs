@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation, business } from './harness.mjs'
+import { scenario } from '../fixtures/scenario.mjs'
+import { agentRunsTheOffice } from '../fixtures/agent-office.mjs'
 
 // AGENT-009: the owner grants an agent named actions with limits, a daily
 // budget and quiet hours; every use records the grant; revoking applies to
@@ -60,4 +62,6 @@ test('AGENT-009: an agent books tune-ups under $200 only under an active grant',
   await b.agent.run('enquiry.create', { customerId: b.customer.id, description: 'Noisy unit' }, { error: 'PAUSED' })
   await h.command('agents.pause', { paused: false })
   await b.agent.run('enquiry.create', { customerId: b.customer.id, description: 'Noisy unit' })
+
+  await scenario(t, 'the owner’s installer grants an agent the office, which it runs from quote to payment under the company’s policy', agentRunsTheOffice)
 })

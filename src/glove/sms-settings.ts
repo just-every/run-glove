@@ -5,7 +5,8 @@ import { accountPattern, actorRef, owner, phone, zone } from './sms-shared'
 /** Private credentials are committed with settings, never returned in outcomes. */
 export const smsCommands: Handler = async (c, type, p) => {
   if (!['sms.connect', 'sms.configure', 'sms.consent'].includes(type)) return undefined
-  owner(c)
+  // The company's agent may record a customer's permission for the owner; the connection and switch stay with a signed-in owner.
+  owner(c, type === 'sms.consent')
   if (c.actor.reminderRun) fail('FORBIDDEN', 'A scheduled pass cannot change text settings.', null, 403)
   const b = business(c.s)
   if (type === 'sms.consent') {
@@ -16,7 +17,7 @@ export const smsCommands: Handler = async (c, type, p) => {
     if (p.address !== address) fail('CONSENT', 'Consent must name the current customer number.')
     if (p.enabled && customer.smsOptOut?.blocked && customer.smsOptOut.address === address) fail('CONSENT', 'The customer must send START before the owner records new purpose consent.')
     const consent = { enabled: p.enabled, address, at: c.now, source: text(p.source, 'consent source', { max: 300 }), wording: text(p.wording, 'consent wording', { max: 2000 }), timezone: zone(p.timezone), by: actorRef(c) }
-    event(c, { jobId: null, subjectKind: 'customer', subjectId: customer.id, kind: type, summary: `Owner recorded ${purpose} text ${p.enabled ? 'consent' : 'withdrawal'}`, data: { purpose, enabled: p.enabled } })
+    event(c, { jobId: null, subjectKind: 'customer', subjectId: customer.id, kind: type, summary: `${c.actor.agentDoor ? c.actor.name : 'Owner'} recorded ${purpose} text ${p.enabled ? 'consent' : 'withdrawal'}`, data: { purpose, enabled: p.enabled } })
     return bump(c.s, 'customers', customer, { automaticSms: { ...customer.automaticSms, [purpose]: consent } })
   }
   expectVersion(b, p.version)

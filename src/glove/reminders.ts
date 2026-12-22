@@ -82,13 +82,13 @@ export const reminderCommands: Handler = async (c, type, p) => {
     const address = purpose === 'payments' ? customer.apEmail || customer.email : customer.email
     if (p.enabled && !isAddress(address)) fail('INPUT', 'Record the customer email address first.', null, 400)
     const consent = { enabled: p.enabled, address: p.enabled ? address : null, at: c.now, by: who(c), reference: text(p.reference, 'customer consent or withdrawal reference', { max: 300 }) }
-    event(c, { jobId: null, subjectKind: 'customer', subjectId: customer.id, kind: type, summary: `Owner recorded ${purpose} email ${p.enabled ? 'consent' : 'withdrawal'}`, data: { purpose, enabled: p.enabled } })
+    event(c, { jobId: null, subjectKind: 'customer', subjectId: customer.id, kind: type, summary: `${c.actor.agentDoor ? c.actor.name : 'Owner'} recorded ${purpose} email ${p.enabled ? 'consent' : 'withdrawal'}`, data: { purpose, enabled: p.enabled } })
     return bump(c.s, 'customers', customer, { automaticEmail: { ...customer.automaticEmail, [purpose]: consent } })
   }
   const inv = find(c.s, 'invoices', p.invoiceId); expectVersion(inv, p.version)
   if (typeof p.disputed !== 'boolean') fail('INPUT', 'disputed is true or false.', null, 400)
   const dispute = { active: p.disputed, at: c.now, by: who(c), reason: text(p.reason, 'reason', { max: 500 }) }
-  event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: type, summary: `Owner ${p.disputed ? 'paused reminders for a disputed invoice' : 'resolved the invoice dispute'}`, data: dispute })
+  event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: type, summary: `${c.actor.agentDoor ? c.actor.name : 'Owner'} ${p.disputed ? 'paused reminders for a disputed invoice' : 'resolved the invoice dispute'}`, data: dispute })
   return bump(c.s, 'invoices', inv, { dispute })
 }
 

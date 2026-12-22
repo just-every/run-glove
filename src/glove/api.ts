@@ -60,7 +60,8 @@ import { activityPage, eventColumns, visibleChanges } from './activity'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { customerPreviewAuthorityMessage, allow, authority, currentActor, fieldRole, grantable, grants, mayRead, type Door } from './access'
-import { Problem, fail, type Actor, type Context } from './model'
+import { Problem, fail, type Actor, type Context, type State } from './model'
+import { eraseAgentWork } from './agent-door/erasure'
 import { load, saved, commit } from './storage'
 import { visible, visibleJobIds, visibleOutcome, visibleCosts } from './view'
 import { sourceReport } from './pipeline'
@@ -612,6 +613,18 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
   if (type !== 'customer.certificate' && raw.length > 2_500_000) fail('SIZE', 'A command is at most 2.5 MB.', null, 413)
   if (typeof commandId !== 'string' || !/^[-a-zA-Z0-9_]{8,100}$/.test(commandId) || typeof type !== 'string') fail('COMMAND', 'Send a unique commandId and a command type.', null, 400)
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) fail('INPUT', 'payload is an object.', null, 400)
+  return json(await runCommand(env, actor, { commandId, type, payload }))
+}
+
+/** A finished proposal: the records it read, the changes it would commit and its answer. */
+export type Proposed = { before: State; c: Context; result: unknown }
+
+/**
+ * One command for every door: the screens' POST and the agent door run these same
+ * checks, rules, commit and deliveries. `admit` sees each finished proposal before
+ * it commits; false stops there with nothing saved, sent or queued.
+ */
+export async function runCommand(env: Bindings, actor: Actor, { commandId, type, payload }: { commandId: string; type: string; payload: any }, admit?: (proposed: Proposed) => boolean): Promise<any> {
   // An agent books or moves visits only under the owner's grant (AGENT-009), checked against the records below.
   const granted = actor.role === 'agent' && (agentActions as readonly string[]).includes(type)
   if (!granted) allow(actor, type)
@@ -629,7 +642,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     if (!view.visits.some(v => v.id === payload.visitId)) fail('FORBIDDEN', 'This visit is not currently assigned to you.', null, 403)
   }
   const previous = await saved(env.DB, commandId, digest, actor)
-  if (previous) return json(previous)
+  if (previous) return previous
   // A lost optimistic race recomputes from the current records; a stale
   // record version the person saw is still refused by the command itself.
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -637,9 +650,9 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     // The import journal commits before its batch record is settled below.
     // Keep the original schedule for the notification after that final commit.
     const notificationBefore = before
-    const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none' })
+    const fresh = (): Context => ({ s: structuredClone(before), actor, commandId, now: new Date().toISOString(), events: [], files: [], sql: [], local: env.AUTH_LOCAL === 'true', origin: new URL(env.AUTH_ORIGIN).origin, mailOff: env.MAIL_PROVIDER === 'none', eraseAgentWork: subject => eraseAgentWork(env, subject) })
     let c = fresh(), result: unknown
-    if (actor.role === 'agent' && before.business[0]?.agentsPaused) fail('PAUSED', 'The owner has paused every agent.', null, 403)
+    if ((actor.role === 'agent' || actor.agentDoor) && before.business[0]?.agentsPaused) fail('PAUSED', 'The owner has paused every agent.', null, 403)
     result = await inBranch(c, async () => {
     if (granted) c.grant = useGrant(c, type, payload)
     await refreshBookingCalendars(c, env.DB, type, payload)
@@ -662,12 +675,13 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     return result
     })
     await refuseUndoing(env.DB, before, c)
+    if (admit && !admit({ before, c, result })) return null
     let committed
     try { committed = await commit(env.DB, c, before, type, digest, result) }
     catch (error) {
       if (type === 'customer.hubPreview') await current(env.DB, actor, type)
       const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return json(replay)
+      if (replay) return replay
       if ((await load(env.DB)).version !== before.version) continue
       await current(env.DB, actor, type)
       throw error
@@ -686,7 +700,7 @@ async function command(request: Request, env: Bindings, actor: Actor): Promise<R
     await deliverCalendars(env.DB)
     if (c.reminderInvoiceId) await runReminders(env, c.now, c.reminderInvoiceId)
     // API-002, API-006, API-007: a new token is in this response only; the saved outcome a replay returns never holds it.
-    return json(visibleOutcome(c.reveal ? { ...committed, result: { ...(committed.result as object), ...c.reveal } } : committed, type, actor))
+    return visibleOutcome(c.reveal ? { ...committed, result: { ...(committed.result as object), ...c.reveal } } : committed, type, actor)
   }
   return fail('BUSY', 'Records kept changing. Send the same command again.', null, 409)
 }

@@ -172,6 +172,7 @@ export const privacy: Handler = async (c, type, p, db) => {
     const recipients = new Set(scope.records.messages.map(m => m.to).filter(Boolean))
     for (const to of recipients) c.sql.push(sql('DELETE FROM rer_mail_event_states WHERE recipient=?', to))
     for (const row of (await db.prepare('SELECT provider,tenant_id,event_namespace,event_id,event_json FROM rer_mail_event_receipts').all<any>()).results) if (scope.matches(row.event_json)) c.sql.push(sql('DELETE FROM rer_mail_event_receipts WHERE provider=? AND tenant_id=? AND event_namespace=? AND event_id=?', row.provider, row.tenant_id, row.event_namespace, row.event_id))
+    if (c.eraseAgentWork) c.sql.push(...await c.eraseAgentWork({ ids: [...scope.ids], matches: scope.matches, receiptId, at: c.now }))
     c.sql.push(sql('DELETE FROM glove_privacy_guard'))
     const prepared = [...await redactionStatements(db), ...await invalidateTransfersStatements(db)]
     c.privacy = { customerId: customer.id, ids: [...scope.ids], values: [...scope.personal, ...xeroReferences, ...routeReferences, ...preview.retiredBatches.map(r => r.operationKey)], fields: preview.fields, sourceIds: preview.sourceIds, sourceOriginalHashes: preview.sourceOriginalHashes, checkpoint: prepared.map((p: any) => ({ sql: p.statement, params: p.params })) }

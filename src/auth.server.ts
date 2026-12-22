@@ -32,6 +32,8 @@ export interface Bindings {
  RER_OWNER_CLAIM_ISSUER?: string
  RER_OWNER_CLAIM_INSTALLATION_ID?: string
  RER_INSTALLATION_ID?: string
+ /** Public keys of whoever installs Glove: JWKs by kid, as JSON. Without them no agent grant can be issued. */
+ RER_AGENT_INSTALLER_KEYS?: string
  RER_MANAGEMENT_ORIGIN?: string
  OWNER_EMAIL: string
  SESSION_SECRET: string

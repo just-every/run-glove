@@ -7,7 +7,7 @@ import { roleSql } from '../access'
 interface Operator extends NativeOperator { effectiveRole: string }
 
 /** Business subjects never select a native person by a token's email. */
-export function glovePeople(env: Bindings): PeopleAdapter {
+export function glovePeople(env: Bindings): PeopleAdapter & { owner(): Promise<Person | null> } {
   const db = env.DB
   const policyRoles = new Map<string, 'owner' | 'editor' | null>()
   const owner = () => db.prepare("SELECT o.id FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id WHERE b.singleton=1 AND o.role='owner'").first<{ id: string }>()
@@ -25,6 +25,8 @@ export function glovePeople(env: Bindings): PeopleAdapter {
   }
   return {
     person,
+    /** The installation's current owner, whom an installer's grant acts for. */
+    async owner() { const native = await owner(); return native ? person(native.id) : null },
     // A locally promoted native admin is never a Business editor.
     businessRole: p => policyRoles.get(p.id) ?? null,
     businessStopped: async () => !!await db.prepare('SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1').first(),
