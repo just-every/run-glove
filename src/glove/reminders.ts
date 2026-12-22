@@ -11,7 +11,7 @@ import { invoiceDates, addCalendarDays } from './receivables'
 import { dollars } from './money'
 import { load, commit } from './storage'
 import { localParts } from './time'
-import { addDays, replacedReason, ruleLabel } from './recurrence'
+import { addDays, endedReason, replacedReason, ruleLabel } from './recurrence'
 import { quoteFollowups, stopQuoteCallTasks } from './followups'
 import type { Handler } from './commands/types'
 
@@ -98,11 +98,20 @@ export type Reminder = { key: string; channel?: 'email' | 'sms' | 'call'; kind: 
 const visitReminder = (s: State, job: Row, visit: Row) => ({ row: visit, customerId: job.customerId, jobId: job.id, subjectKind: 'visit',
   values: { date: visit.local.date, time: `${visit.local.start} (${visit.local.timezone ?? branchZone(s, job)})`, title: job.title, number: job.number } })
 
-/** A series tells the customer once per booking or change, through its first visit. Its visits' own
- * confirmations, and the cancellations of visits a change replaced, are never sent: the ones an
+/** A series tells the customer once per booking, change or end, through its first visit. Its visits' own
+ * confirmations, and the cancellations of visits a change or its end took away, are never sent: the ones an
  * older version left waiting are read here too, so an upgrade sends no backlog. */
 const toldBySeries = (visit: Row) => !!visit.series && (visit.notice.kind === 'confirmation'
-  || visit.notice.kind === 'cancelled' && visit.cancelled.reason.startsWith(replacedReason))
+  || visit.notice.kind === 'cancelled' && [replacedReason, endedReason].some(reason => visit.cancelled.reason.startsWith(reason)))
+
+/** One message when a series ends, also once that completed its job. */
+function endedReminders(s: State, at: string, policy: Row): Reminder[] {
+  return s.jobs.filter(j => j.series?.ended && !j.erasedAt && j.series.ended.at >= policy.approvedAt).flatMap((job): Reminder[] => {
+    const { at: endedAt, cancelled } = job.series.ended as { at: string; cancelled: Row[] }, first = s.visits.find(v => v.id === cancelled[0]?.id)
+    if (!first || first.erasedAt || Date.parse(first.startAt) <= Date.parse(at)) return []
+    return [{ ...visitReminder(s, job, first), kind: 'cancelled', key: `series:${job.id}:ended:${endedAt}`, ...(cancelled.length > 1 ? { also: 'The repeating visits after it are cancelled too.' } : {}) }]
+  })
+}
 
 function seriesReminders(s: State, at: string, policy: Row): Reminder[] {
   const jobs = s.jobs.filter(j => j.series && j.status === 'open' && !j.erasedAt)
@@ -129,7 +138,7 @@ function seriesReminders(s: State, at: string, policy: Row): Reminder[] {
 }
 
 export function visitReminders(s: State, at: string, policy: Row): Reminder[] {
-  return [...seriesReminders(s, at, policy), ...s.visits.flatMap(visit => {
+  return [...seriesReminders(s, at, policy), ...endedReminders(s, at, policy), ...s.visits.flatMap(visit => {
     const job = s.jobs.find(j => j.id === visit.jobId)
     if (!job || job.erasedAt || visit.erasedAt) return []
     const base = visitReminder(s, job, visit)

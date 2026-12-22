@@ -48,7 +48,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   jobs: (s, row, at) => {
     const revision = row.series?.revisions?.at(-1), billing = row.series?.billing?.revisions?.at(-1)
     return { ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId', 'siteId', 'quoteId', 'agreementId', 'completedAt'), customer: name(s, row.customerId), lines: lines(row.lines), totals: totals(row.totals),
-      ...(revision ? { round: { repeats: ruleLabel(revision.rule, revision.from), ...pick(revision, 'from', 'start', 'end', 'technicianId', 'rule'), ...pick(row.series, 'until', 'through', 'missed'),
+      ...(revision ? { round: { repeats: ruleLabel(revision.rule, revision.from), ...pick(revision, 'from', 'start', 'end', 'technicianId', 'rule'), ...pick(row.series, 'until', 'through', 'missed'), ...(row.series.ended ? { ended: pick(row.series.ended, 'from', 'reason', 'at', 'cancelled', 'staying') } : {}),
         billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), lines: lines(billing.lines) } : null, unbilledVisits: visitsToBill(s, row, at) } } : {}) } as unknown as Row
   },
   visits: (s, row) => {
@@ -114,7 +114,7 @@ async function work(env: Bindings, ctx: ToolContext | ResourceContext) {
     enquiries: unanswered(s, at),
     technicians: s.technicians.filter(row => row.active !== false).map(row => pick(row, 'id', 'name', 'skills')),
     quotes: { toApprove: s.quotes.filter(row => row.status === 'draft').map(named), toSend: s.quotes.filter(row => row.status === 'approved').map(named), waitingForAnswer: s.quotes.filter(row => row.status === 'sent').map(named), acceptedWithoutJob: s.quotes.filter(row => row.status === 'accepted' && !row.jobId).map(named) },
-    unscheduledJobs: s.jobs.filter(row => row.status === 'open' && !s.visits.some(visit => visit.jobId === row.id && visit.status !== 'cancelled')).map(named),
+    unscheduledJobs: s.jobs.filter(row => row.status === 'open' && !row.series?.ended && !s.visits.some(visit => visit.jobId === row.id && visit.status !== 'cancelled')).map(named),
     nextVisits: s.visits.filter(row => ['booked', 'arrived', 'started'].includes(row.status) && row.local?.date >= today).sort((a, b) => `${a.local.date} ${a.local.start}`.localeCompare(`${b.local.date} ${b.local.start}`)).slice(0, 15).map(row => shapes.visits(s, row, at)),
     unbilled: { visits: unbilledVisitList(s, at), jobs: s.jobs.filter(row => row.status === 'completed' && !row.series && !invoiced.has(row.id)).map(named), missedRounds: recurringBillingDue(s, at) },
     invoices: { toApprove: s.invoices.filter(row => row.status === 'draft').map(invoice), toSend: s.invoices.filter(row => ['approved', 'exported'].includes(row.status) && !row.openingBalance && !s.messages.some(message => message.subjectId === row.id && message.kind === 'invoice') && (invoiceBalance(s, row) ?? 0) > 0).map(invoice),

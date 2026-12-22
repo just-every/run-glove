@@ -1,7 +1,7 @@
 import { branchZone } from '../branches'
 import { Problem, fail, text, find, expectVersion, put, bump, event, newId, business, type Context, type Row } from '../model'
 import { dayLabel, localParts } from '../time'
-import { rule as parseRule, occurrences, addDays, replacedReason, ruleLabel } from '../recurrence'
+import { rule as parseRule, occurrences, addDays, endedReason, endingVisits, replacedReason, ruleLabel } from '../recurrence'
 import { openSlotOnly } from './grants'
 import { conflicts, reviewed, slot, who } from './dispatch'
 import type { Handler } from './types'
@@ -18,7 +18,9 @@ import { configureBilling } from '../recurring-billing'
 // booked again. Changing the series from a date adds a revision there: the
 // visits on or after that date that are still booked and untouched (no arrival,
 // never moved) are canceled and booked again under the new revision; earlier
-// visits, and moved, skipped or started ones, stay as they are.
+// visits, and moved, skipped or started ones, stay as they are. Ending the
+// series from a date adds no revision and books nothing: the visits still booked
+// from that date are canceled, and the job completes once no visit is left.
 
 const date = (v: unknown, name: string) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : fail('INPUT', `${name} is a date (YYYY-MM-DD).`, { field: name }, 400)
 const horizon = (v: unknown) => v === undefined ? 365 : Number.isInteger(v) && (v as number) >= 7 && (v as number) <= 730 ? v as number : fail('INPUT', 'horizonDays is a whole number of days from 7 to 730.', { field: 'horizonDays' }, 400)
@@ -65,9 +67,18 @@ function revision(c: Context, p: any, n: number, from: string, base: Row | null)
   return { n, from, rule: r, start: first.local.start, end: first.local.end, technicianId: first.technicianId, by: who(c), at: c.now }
 }
 
+/** An ended series with no visit left to do completes its job, so whatever is not billed yet can be. One that never had a visit done stays open. */
+function closeEnded(c: Context, job: Row) {
+  const visits = c.s.visits.filter(v => v.jobId === job.id && v.status !== 'cancelled')
+  if (!job.series.ended || job.series.through !== job.series.until || !visits.length || visits.some(v => v.status !== 'completed')) return job
+  const row = bump(c.s, 'jobs', job, { status: 'completed', completedAt: c.now })
+  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.completed', summary: `${job.number} completed: its series ended and no visit is left; ready for invoice preparation`, data: null })
+  return row
+}
+
 /** After every command: open recurring jobs book their next occurrences as the horizon rolls forward. */
 export function extendSeries(c: Context) {
-  for (const job of c.s.jobs.filter(j => j.series && j.status === 'open')) generate(c, job, null)
+  for (const job of c.s.jobs.filter(j => j.series && j.status === 'open')) closeEnded(c, generate(c, job, null))
 }
 
 export const series: Handler = async (c, type, p) => {
@@ -104,10 +115,27 @@ export const series: Handler = async (c, type, p) => {
       // The past stays: only booked, untouched visits from the date are replaced.
       const replaced = c.s.visits.filter(v => v.jobId === job.id && v.series && v.series.occurrence >= from && v.status === 'booked' && !v.arrival && v.assignments.length === 1)
       for (const v of replaced) bump(c.s, 'visits', v, { status: 'cancelled', cancelled: { by: who(c), at: c.now, reason: `${replacedReason}${from}: ${reason}` } })
-      let row = bump(c.s, 'jobs', job, { series: { ...job.series, revisions: [...revs.filter(r => r.from < from), rev], until, horizonDays: p.horizonDays === undefined ? job.series.horizonDays : horizon(p.horizonDays) } })
+      let row = bump(c.s, 'jobs', job, { series: { ...job.series, revisions: [...revs.filter(r => r.from < from), rev], until, ended: until === job.series.until ? job.series.ended ?? null : null, horizonDays: p.horizonDays === undefined ? job.series.horizonDays : horizon(p.horizonDays) } })
       if (p.billing !== undefined) row = configureBilling(c, row, p.billing, from, reason)
       event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.changed', summary: `${c.actor.name} changed ${job.number}'s series from ${from} to repeat ${ruleLabel(rev.rule, from)}${until ? ` until ${until}` : ''}, ${rev.start}–${rev.end} with ${find(c.s, 'technicians', rev.technicianId).name}: ${reason}; ${replaced.length} untouched visit${replaced.length === 1 ? '' : 's'} replaced`, data: { replaced: replaced.map(v => v.id) } })
       return generate(c, row, { acknowledge: p.acknowledge })
+    }
+    case 'series.end': {
+      const job = find(c.s, 'jobs', p.jobId); expectVersion(job, p.version)
+      if (!job.series) fail('NOT_SERIES', `${job.number} does not repeat.`)
+      if (job.status !== 'open') fail('JOB_STATE', `${job.number} is ${job.status}.`)
+      const from = date(p.from, 'from'), reason = text(p.reason, 'reason', { max: 500 }), today = localParts(c.now, branchZone(c.s, job)).date
+      if (from < today) fail('INPUT', `End the series from today (${today}) or a later date.`, { field: 'from' }, 400)
+      // No revision and no occurrence: the series keeps its rule and stops the day before.
+      const last = addDays(from, -1), until = job.series.until && job.series.until < last ? job.series.until : last
+      const going = endingVisits(c.s.visits, c.s.captures, job.id, from)
+      for (const v of going) bump(c.s, 'visits', v, { status: 'cancelled', cancelled: { by: who(c), at: c.now, reason: `${endedReason}${from}: ${reason}` } })
+      const visits = (rows: Row[]) => rows.map(v => ({ id: v.id, date: v.local.date, start: v.local.start }))
+      const staying = c.s.visits.filter(v => v.jobId === job.id && !['cancelled', 'completed'].includes(v.status)).sort((a, b) => a.startAt < b.startAt ? -1 : 1)
+      const row = bump(c.s, 'jobs', job, { series: { ...job.series, until, ended: { from, reason, by: who(c), at: c.now, cancelled: visits(going), staying: visits(staying) } } })
+      const days = (rows: Row[]) => rows.map(v => dayLabel(v.local.date)).join(', ')
+      event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.ended', summary: `${c.actor.name} ended ${job.number}'s series from ${from}: ${reason}; ${going.length ? `${going.length} visit${going.length === 1 ? '' : 's'} canceled (${days(going)})` : 'no visit was booked from then'}${staying.length ? `; still to do: ${days(staying)}` : ''}`, data: { from, cancelled: going.map(v => v.id) } })
+      return closeEnded(c, generate(c, row, null))
     }
   }
 }

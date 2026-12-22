@@ -123,6 +123,9 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual([round.round.billing.mode, (await call('glove.visits.read', { jobId: other.id, status: 'booked' })).total], ['per-visit', 4])
   const automatic = await call('glove.rounds.billing', { jobId: other.id, from: '2026-12-07', reason: 'Flat price', billing: { mode: 'fixed-after-visit', lines: [{ description: 'Filter change', quantity: '1', unitPrice: '80.00' }], autoApprove: true } })
   assert.deepEqual(automatic.decision.classes.map(item => item.class), ['commitment'])
+  const { record: ended } = await call('glove.rounds.end', { jobId: other.id, from: '2026-12-08', reason: 'Closing the unit' })
+  assert.deepEqual(ended.round.ended.cancelled.map(row => row.date), ['2026-12-21', '2027-01-04', '2027-01-18'])
+  assert.equal((await call('glove.visits.read', { jobId: other.id, status: 'booked' })).total, 1)
 
   // Pause stops the next call; a narrower grant cannot write; the sponsor's own role still limits the agent.
   await h.command('agents.pause', { paused: true })

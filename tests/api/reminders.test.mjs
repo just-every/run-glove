@@ -70,6 +70,11 @@ async function seriesTellsOnce(t) {
   await mailed(at(2, '15:30'), new RegExp(`^Moved to ${day(3)} at 17:00 \\(UTC\\)\\. This visit repeats every week`))
   await h.command('visit.cancel', { visitId: single.id, version: single.version, reason: 'Customer away' })
   await mailed(at(2, '15:40'), new RegExp(`^Cancelled ${day(11)}`))
+  // Ending it cancels every later visit and says so once.
+  weekly = (await h.state()).jobs.find(j => j.id === weekly.id)
+  await h.command('series.end', { jobId: weekly.id, version: weekly.version, from: day(4), reason: 'Moved away' })
+  await mailed(at(2, '15:50'), /^Cancelled [\s\S]*The repeating visits after it are cancelled too\./)
+  await mailed(at(2, '15:55'))
 }
 
 test('COMM-003, COMM-019, COMM-020 owner-approved email templates confirm and move visits including assessments, respect consent and quiet hours, and never replay an attempt', async t => {

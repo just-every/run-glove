@@ -36,7 +36,7 @@ use a Business access token instead. Without valid credentials the door returns
 | `glove.customers.read`, `glove.jobs.read`, `glove.visits.read`, `glove.quotes.read`, `glove.invoices.read` | `office:read` | Find records, balances, email delivery and what is overdue. |
 | `glove.customers.update`, `glove.sites.update`, `glove.customers.permission` | `office:write` | Customers, addresses, and a permission with where the customer gave it. |
 | `glove.jobs.create`, `glove.visits.book`, `glove.visits.change`, `glove.visits.cancel` | `office:write` | Jobs and visits. |
-| `glove.rounds.create`, `glove.rounds.change`, `glove.rounds.billing` | `office:write` | Repeating jobs and how they are invoiced. |
+| `glove.rounds.create`, `glove.rounds.change`, `glove.rounds.end`, `glove.rounds.billing` | `office:write` | Repeating jobs, how they end and how they are invoiced. |
 | `glove.quotes.prepare`, `glove.quotes.revise`, `glove.quotes.approve`, `glove.quotes.send`, `glove.quotes.answer` | `office:write` | Quotes, and the customer's yes or no. |
 | `glove.invoices.prepare`, `glove.invoices.revise`, `glove.invoices.approve`, `glove.invoices.send`, `glove.invoices.dispute` | `office:write` | Bills, and pausing reminders on a disputed one. |
 | `glove.payments.record` | `office:write` | A payment already received. |

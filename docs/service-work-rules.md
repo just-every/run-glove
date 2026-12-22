@@ -1702,7 +1702,9 @@ Each visit is an ordinary visit carrying its rule revision and occurrence date: 
 
 Changing the series from a date (`series.change`, with a reason, not before its first date) starts a new rule revision there: visits on or after that date that are still booked and untouched (no arrival, never moved) are canceled with that reason and booked again under the new revision; earlier visits and moved, skipped, started or completed ones stay as they are.
 
-Completing one visit leaves a recurring job open; a visit completes the job only once the series has an end date, has booked through it and no other visit of the job is booked.
+Ending the series from a date (`series.end`, with a reason, today or later) books nothing and adds no rule revision: visits on or after that date that are still booked, moved ones included, are canceled with that reason and named; finished and started visits, and booked ones before the date, stay.
+
+Completing one visit leaves a recurring job open; a visit completes the job only once the series has an end date, has booked through it and no other visit of the job is booked. An ended series completes its job as soon as a visit was done and none is left to do.
 
 The series' invoicing rule comes with `PLAN-005`, which carries it in its text and acceptance; until then each finished visit waits as unbilled and is invoiced once by a person or agent, and a completed job can still be invoiced as one job under `GLOVE-09`.
 

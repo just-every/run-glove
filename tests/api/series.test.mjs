@@ -54,6 +54,15 @@ test('PLAN-001, PLAN-006 a quarterly series: skip one, move another, change the 
   ])
   assert.ok((await timeline()).some(s => s.includes('changed') && s.includes('from 2027-07-01 to repeat every 2 months on the first monday') && s.includes('1 untouched visit replaced')))
 
+  // Ending it from a date with no visit books none, cancels what is still booked, moved ones too, and completes the job.
+  await b.priyaPerson.run('series.end', { jobId: job.id, version: job.version, from: '2027-07-01', reason: 'Sold' }, { error: 'FORBIDDEN' })
+  await b.dispatcher.run('series.end', { jobId: job.id, version: job.version, from: '2026-11-09', reason: 'Sold' }, { error: 'INPUT' })
+  const before = await visitsOf(job)
+  job = await b.dispatcher.run('series.end', { jobId: job.id, version: job.version, from: '2027-07-01', reason: 'Building sold' })
+  assert.deepEqual([job.status, job.series.until, job.series.revisions.length, job.series.ended.staying], ['completed', '2027-06-30', 2, []])
+  assert.deepEqual(job.series.ended.cancelled.map(v => v.date), ['2027-07-05', '2027-07-20', '2027-09-06', '2027-11-01'])
+  assert.deepEqual(await visitsOf(job), before.map(([date, start, status, rev]) => [date, start, status === 'booked' ? 'cancelled' : status, rev]))
+
   // Twice a year in April and October on the 10th, with Tom.
   const twice = await newJob()
   await b.dispatcher.run('series.create', { jobId: twice.id, version: twice.version, rule: { unit: 'month', months: [4, 10], day: 10 }, date: '2027-01-01', start: '13:00', end: '14:00', technicianId: b.tom.id, until: '2028-06-30', horizonDays: 730 })

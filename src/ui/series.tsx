@@ -1,12 +1,12 @@
 import { defaultTaxCode } from '../glove/currency'
 import { useEffect, useState } from 'react'
-import { occurrences, addDays } from '../glove/recurrence'
+import { occurrences, addDays, endingVisits } from '../glove/recurrence'
 import { byId, today, timeRange, type Glove, type Rec, type Run } from './api'
 import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
 
 // Recurring jobs (PLAN-001, PLAN-006) on the job screen: make a job repeat on a rule, or
-// change its series from a date. Skipping or moving one visit is the ordinary
+// change or end its series from a date. Skipping or moving one visit is the ordinary
 // cancel or move on Dispatch. A conflict answer lists what to review first.
 
 const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -62,13 +62,33 @@ export function JobSeries({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
       <Problem error={error} />
       <div className="actions"><button className="primary" type="submit">{change ? 'Change series' : 'Make it repeat'}</button></div>
     </form>
+    {change && can(s.actor, 'series.end') && !job.series.ended && <EndSeries s={s} run={run} job={job} />}
     {change && <JobBilling s={s} run={run} job={job} />}
   </section>
+}
+
+/** Stop the series without booking anything, naming the visits that go before the person confirms. */
+function EndSeries({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
+  const zone = s.business[0]?.timezone ?? 'America/Chicago'
+  const [from, setFrom] = useState(today(zone)), [reason, setReason] = useState('')
+  const { error, act } = useAction()
+  const going = endingVisits(s.visits as (Rec & { id: string })[], s.captures as Rec[], job.id, from) as Rec[]
+  return <form className="panel" aria-label="End the series" onSubmit={e => { e.preventDefault(); void act(run('series.end', { jobId: job.id, version: job.version, from, reason })) }}>
+    <h3>End the series</h3>
+    <div className="form-grid">
+      <Field label="No visits from">{p => <input {...p} type="date" min={today(zone)} value={from} onChange={e => setFrom(e.target.value)} required />}</Field>
+      <Field label="Why it ends">{p => <input {...p} value={reason} onChange={e => setReason(e.target.value)} required maxLength={500} />}</Field>
+    </div>
+    {going.length ? <><p>{going.length === 1 ? 'This visit is canceled' : `These ${going.length} visits are canceled`}. Finished visits stay.</p><ul aria-label="Visits that will be canceled">{going.map(v => <li key={v.id}>{v.local.date} {timeRange(v.local.start, v.local.end)}</li>)}</ul></> : <p>No visit is booked from that date. Finished visits stay.</p>}
+    <Problem error={error} />
+    <div className="actions"><button className="danger" type="submit">End series</button></div>
+  </form>
 }
 
 function SeriesSummary({ s, job }: { s: Glove; job: Rec }) {
   return <div className="muted" aria-label="Series">
     {job.series.revisions.map((r: Rec) => <p key={r.n}>From {r.from}: {describe(r.rule)}, {timeRange(r.start, r.end)} with {byId(s.technicians, r.technicianId)?.name}</p>)}
+    {job.series.ended && <p>Ended from {job.series.ended.from} by {job.series.ended.by.name}: {job.series.ended.reason} · {job.series.ended.cancelled.length ? `canceled ${job.series.ended.cancelled.map((v: Rec) => v.date).join(', ')}` : 'no booked visit to cancel'}</p>}
     <p>{job.series.until ? `Ends ${job.series.until}` : 'No end date'} · visits booked through {job.series.through} (rolling {job.series.horizonDays} days){!job.series.billing && ' · no recurring invoicing rule: prepare an invoice for each finished visit on Invoices'}</p>
   </div>
 }

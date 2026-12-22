@@ -10,6 +10,16 @@ import { fail } from './model'
 /** How the reason on every visit a series change replaced begins; reminders tell those from a visit a person cancelled. */
 export const replacedReason = 'Series changed from '
 
+/** The same for the visits that go when a series ends. */
+export const endedReason = 'Series ended from '
+
+type Booked = { id: string; jobId?: string; status?: string; arrival?: unknown; series?: unknown; local?: { date: string; start: string } }
+/** The visits that go when a series ends from a date, in date order: still booked for that date or later, moved ones too, with nothing recorded on them. */
+export const endingVisits = <V extends Booked>(visits: V[], captures: { id: string; [field: string]: unknown }[], jobId: string, from: string): V[] => {
+  const recorded = new Set(captures.map(x => x.visitId))
+  return visits.filter(v => v.jobId === jobId && v.series && v.status === 'booked' && !v.arrival && v.local!.date >= from && !recorded.has(v.id)).sort((a, b) => `${a.local!.date} ${a.local!.start}`.localeCompare(`${b.local!.date} ${b.local!.start}`))
+}
+
 export const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
 export type Rule = { unit: 'week' | 'month'; interval: number; months: number[] | null; day: number | null; nth: number | null; weekday: (typeof weekdays)[number] | null }
 
