@@ -396,6 +396,12 @@
       "name": "0070_tool_links.sql",
       "sha256": "4d469e3cc1739b52d816e6a4325dbaaa1540f32f7f29d0ae9f09fcff32a2ffe7",
       "sql": "-- BOOK-018: the company's website posts signed requests to Glove, and Glove posts\n-- signed events to the company's review tool. One row per connected tool. The\n-- signing secret is sealed before it is stored; like every other credential it\n-- never enters records, exports or the installation archive (excludeTables).\nCREATE TABLE glove_tool_links (\n  tool TEXT PRIMARY KEY CHECK(tool IN ('website','reviews')),\n  connection TEXT NOT NULL,\n  address TEXT,\n  secret TEXT NOT NULL,\n  since TEXT NOT NULL,\n  connected_at TEXT NOT NULL,\n  set_by TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0071_tool_deliveries.sql",
+      "sha256": "3632b44c3e54a3b388644c329b7251bbbcb6c82504350a299d7397e081e45ce6",
+      "sql": "-- COMM-029: what Glove sends to the company's review tool, one row per event. The\n-- exact body is kept until the receiver takes it, so every attempt is identical.\n-- `copy` says whether the receiver holds it: 'possible' once an attempt left\n-- without a clear refusal, 'held' once it was accepted.\nCREATE TABLE glove_tool_deliveries (\n  seq INTEGER PRIMARY KEY AUTOINCREMENT,\n  event_id TEXT NOT NULL UNIQUE,\n  connection TEXT NOT NULL,\n  receiver TEXT NOT NULL,\n  type TEXT NOT NULL CHECK(type IN ('job.finished','customer.changed')),\n  unit TEXT,\n  job_id TEXT,\n  customer_id TEXT NOT NULL,\n  open_problem INTEGER NOT NULL,\n  do_not_contact INTEGER NOT NULL,\n  undone INTEGER NOT NULL DEFAULT 0,\n  occurred_at TEXT NOT NULL,\n  state TEXT NOT NULL DEFAULT 'waiting' CHECK(state IN ('waiting','retrying','delivered','failed')),\n  attempts INTEGER NOT NULL DEFAULT 0,\n  next_at INTEGER NOT NULL DEFAULT 0,\n  sending_until INTEGER,\n  body TEXT,\n  cause TEXT,\n  http_status INTEGER,\n  attempted_at INTEGER,\n  delivered_at INTEGER,\n  copy TEXT NOT NULL DEFAULT 'none' CHECK(copy IN ('none','possible','held'))\n);\nCREATE UNIQUE INDEX glove_tool_finished ON glove_tool_deliveries(connection,unit,occurred_at) WHERE type='job.finished';\nCREATE INDEX glove_tool_due ON glove_tool_deliveries(connection,state,next_at);\nCREATE INDEX glove_tool_customer ON glove_tool_deliveries(customer_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -1009,6 +1009,109 @@ test('BOOK-003 requests from four sources move through the pipeline into the con
     await h.command('tool.connect', { tool: 'website' })
     assert.equal((await post(full)).status, 401, 'a new secret stops the earlier one')
   })
+
+  await scenario(t, 'COMM-029 a finished job reaches the review tool once, with its problems and opt-outs, and erasure names the copy', async t => {
+    const secret = 'synthetic-glove-review-secret', hits = [], address = 'https://reviews.example.com/in'
+    let status = 200
+    // The review tool: its public host name, and the receiver behind it.
+    const answer = async request => {
+      const url = new URL(request.url)
+      if (url.hostname === 'cloudflare-dns.com') return Response.json({ Status: 0, Answer: url.searchParams.get('type') === 'A' ? [{ type: 1, data: '93.184.216.34' }] : [] })
+      if (url.hostname !== 'reviews.example.com') return
+      const raw = await request.text(), at = request.headers.get('x-orbit-timestamp')
+      hits.push({ raw, ...JSON.parse(raw) })
+      if (request.headers.get('x-orbit-signature') !== createHmac('sha256', secret).update(`${at}.${raw}`).digest('hex')) return new Response(null, { status: 401 })
+      return new Response(null, { status })
+    }
+    const h = await installation({ edge: { answer } })
+    t.after(h.close)
+    const b = await business(h), service = await h.command('service.save', { code: 'FILTER', name: 'Filter change', unitPrice: '189.00', tax: 'GST' })
+    let hour = 9
+    const create = () => b.dispatcher.run('job.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Gate code 4711', lines: [{ serviceId: service.id, description: 'Private wording', quantity: '1', unitPrice: '189.00' }] })
+    const complete = async visit => {
+      const deviceTime = new Date().toISOString()
+      await b.priyaPerson.run('visit.arrive', { visitId: visit.id, deviceTime })
+      await b.priyaPerson.run('visit.complete', { visitId: visit.id, deviceTime, summary: 'Private summary', signoff: { absentReason: 'Customer out' } })
+    }
+    const finish = async () => {
+      const job = await create()
+      await complete(await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.priya.id, date: '2030-06-20', start: `${String(hour).padStart(2, '0')}:00`, end: `${String(hour++).padStart(2, '0')}:45` }))
+      return job
+    }
+    const tools = async () => (await h.request('/api/glove/tools', { as: b.agent.cookie })).json()
+    // A pass runs after each command; the scheduled round makes sure of it. Wait for the state, not for a time.
+    const until = async ready => { for (let i = 0; i < 200; i++) { const now = await tools(); if (ready(now.deliveries)) return now.deliveries; await new Promise(r => setTimeout(r, 50)) } assert.fail(JSON.stringify(await tools())) }
+    const states = rows => rows.map(r => r.state)
+    const customer = async () => (await b.agent.state()).customers.find(c => c.id === b.customer.id)
+
+    await finish()
+    for (const person of [b.office, b.agent]) for (const type of ['tool.connect', 'tool.sendEarlier']) await person.run(type, { tool: 'reviews', address, secret, since: '2020-01-01' }, { error: 'FORBIDDEN' })
+    for (const bad of ['http://reviews.example.com/in', 'https://127.0.0.1/in', h.origin]) await h.command('tool.connect', { tool: 'reviews', address: bad, secret }, { error: 'INPUT' })
+    await h.command('tool.connect', { tool: 'reviews', address, secret: 'not-the-right-secret' })
+    await h.scheduled(new Date().toISOString())
+    assert.equal(hits.length, 0, 'a job finished before the connection is not sent')
+
+    // The wrong secret is a failure an agent can read; the right one releases it.
+    const job = await finish()
+    let [row] = await until(rows => rows[0]?.state === 'failed')
+    assert.match(`${row.reason} ${row.next}`, /HTTP 401.*owner.*signing secret/)
+    await h.command('tool.connect', { tool: 'reviews', address, secret })
+    await until(rows => rows.length === 1 && rows[0].state === 'delivered')
+    const taken = hits.at(-1)
+    assert.equal(taken.raw, hits[0].raw, 'every attempt sends the identical body')
+    assert.deepEqual([taken.type, taken.occurredAt, taken.data.job, taken.data.customer, taken.data.name, taken.data.invoice, taken.data.openProblem, taken.data.doNotContact], ['job.finished', job.completedAt ?? taken.occurredAt, job.id, b.customer.id, b.customer.name, 'none', false, false])
+    assert.doesNotMatch(taken.raw, /4711|Private|189/)
+    assert.ok(!('address' in taken.data))
+
+    // Down: it retries by itself, and an agent may send it at once when the tool is back.
+    status = 503
+    const later = await finish()
+    row = (await until(rows => rows[0].state === 'retrying'))[0]
+    assert.equal(row.jobId, later.id)
+    status = 200
+    assert.equal((await b.agent.run('tool.send', { eventId: row.eventId })).state, 'delivered')
+    await b.agent.run('tool.send', { eventId: row.eventId }, { error: 'DELIVERED' })
+
+    // A complaint and a wish not to be contacted.
+    let c = await customer()
+    c = await b.agent.run('customer.problem', { customerId: c.id, version: c.version, kind: 'complaint', jobId: job.id, note: 'Private complaint wording' })
+    await until(rows => rows.length === 3 && states(rows).every(s => s === 'delivered'))
+    assert.deepEqual(hits.at(-1).data, { customer: b.customer.id, openProblem: true, doNotContact: false, job: job.id, undone: false })
+    await b.agent.run('customer.problemClose', { customerId: c.id, version: c.version, problemId: c.problems[0].id, outcome: 'Settled' }, { error: 'FORBIDDEN' })
+    c = await b.office.run('customer.problemClose', { customerId: c.id, version: c.version, problemId: c.problems[0].id, outcome: 'Settled' })
+    await until(rows => rows.length === 4 && states(rows).every(s => s === 'delivered'))
+    c = await b.office.run('customer.tags', { customerId: c.id, version: c.version, tags: ['Do not contact'] })
+    await until(rows => rows.length === 5 && states(rows).every(s => s === 'delivered'))
+    assert.deepEqual(hits.at(-1).data, { customer: b.customer.id, openProblem: false, doNotContact: true, undone: false })
+    const sent = hits.length
+    await h.command('tool.connect', { tool: 'reviews', disconnect: true })
+    // Two visits of a repeating job, the last of which ends it; only the first is billed.
+    const inDays = n => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10), repeating = await create()
+    await b.dispatcher.run('series.create', { jobId: repeating.id, version: repeating.version, rule: { unit: 'week' }, date: inDays(2), until: inDays(9), start: '09:00', end: '10:00', technicianId: b.priya.id })
+    const visits = (await b.office.state()).visits.filter(v => v.jobId === repeating.id).sort((x, y) => x.startAt.localeCompare(y.startAt))
+    assert.equal(visits.length, 2)
+    for (const visit of visits) await complete(visit)
+    const bill = await b.office.run('invoice.prepare', { jobId: repeating.id, visitId: visits[0].id })
+    await h.command('invoice.approve', { invoiceId: bill.id, version: bill.version, revision: 1 })
+    await h.command('tool.connect', { tool: 'reviews', address, secret })
+    await h.scheduled(new Date().toISOString())
+    assert.equal(hits.length, sent, 'the same tool connected again gets nothing twice')
+    assert.equal((await h.command('tool.sendEarlier', { since: '2020-01-01' })).jobs, 5)
+    await until(rows => rows.length === 8 && states(rows).every(s => s === 'delivered'))
+    assert.deepEqual(hits.slice(sent).slice(-2).map(x => [x.data.job, x.data.invoice]), [[visits[0].id, 'open'], [visits[1].id, 'none']], 'each finished visit is one event with its own bill')
+    assert.equal(hits.length, sent + 3)
+
+    // Erasure says who holds a copy, and leaves none of it here.
+    const preview = await h.command('privacy.preview', { customerId: c.id, version: c.version })
+    assert.deepEqual(preview.otherTools.map(x => [x.tool, x.receiver, x.status, x.events.length]), [['review tool', 'reviews.example.com', 'holds a copy', 8]])
+    const receipt = await h.command('privacy.erase', { customerId: c.id, version: c.version, confirm: 'ERASE', fingerprint: preview.fingerprint })
+    assert.deepEqual(receipt.otherTools, preview.otherTools)
+    assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM glove_tool_deliveries').first()).n, 0)
+    const kept = JSON.stringify([await durable(h), (await h.db.prepare('SELECT * FROM glove_tool_links').all()).results, (await h.db.prepare('SELECT * FROM glove_commands').all()).results])
+    assert.ok(!kept.includes(secret) && !kept.includes('Private complaint wording'))
+    await h.scheduled(new Date().toISOString())
+    assert.equal(hits.length, sent + 3, 'nothing more is sent about an erased person')
+  })
 })
 
 // Consented website intake and its private request originals (BOOK-001).

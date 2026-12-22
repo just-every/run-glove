@@ -2,7 +2,16 @@ import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Field, Problem, useAction } from './controls'
 
-const storeLabel: Record<string, string> = { customers: 'Customer identities', sites: 'Properties', jobs: 'Jobs', visits: 'Visits', captures: 'Field captures', quotes: 'Quotes', invoices: 'Invoices', imports: 'Import records', merges: 'Merge records', privacyRequests: 'Privacy receipts', conversations: 'Conversations', equipment: 'Equipment', messages: 'Messages', glove_quote_signed_chunks: 'Signed quote file parts', glove_files: 'Original files', glove_tax_certificates: 'Exemption certificates', glove_tax_certificate_chunks: 'Certificate file parts', glove_events: 'Activity entries', glove_commands: 'Saved command outcomes', glove_companycam_uploads: 'Photo sync records', rer_mail_event_states: 'Mail delivery states', rer_mail_event_receipts: 'Mail provider events', importBatches: 'Import batches' }
+const storeLabel: Record<string, string> = { customers: 'Customer identities', sites: 'Properties', jobs: 'Jobs', visits: 'Visits', captures: 'Field captures', quotes: 'Quotes', invoices: 'Invoices', imports: 'Import records', merges: 'Merge records', privacyRequests: 'Privacy receipts', conversations: 'Conversations', equipment: 'Equipment', messages: 'Messages', glove_quote_signed_chunks: 'Signed quote file parts', glove_files: 'Original files', glove_tax_certificates: 'Exemption certificates', glove_tax_certificate_chunks: 'Certificate file parts', glove_events: 'Activity entries', glove_commands: 'Saved command outcomes', glove_companycam_uploads: 'Photo sync records', glove_tool_deliveries: 'Review tool events',rer_mail_event_states: 'Mail delivery states', rer_mail_event_receipts: 'Mail provider events', importBatches: 'Import batches' }
+
+/** Connected tools that keep their own copy, with the ids that find it there. */
+function OtherTools({ tools }: { tools?: Rec[] }) {
+  if (!tools?.length) return null
+  return <section aria-label="Copies in other tools"><h3>Copies in other tools</h3>
+    <p>Glove cannot erase these. Ask for their erasure in each tool.</p>
+    <ul>{tools.map(t => <li key={`${t.tool}:${t.receiver ?? ''}`}><strong>Your {t.tool}{t.receiver ? ` (${t.receiver})` : ''} {t.status}.</strong>{t.customers?.length > 0 && ` Customer ${t.customers.join(', ')}.`}{t.jobs?.length > 0 && ` Jobs ${t.jobs.join(', ')}.`} <details><summary>Event ids ({t.events.length})</summary>{t.events.join(', ')}</details></li>)}</ul>
+  </section>
+}
 
 /** Owner-only explicit requests; exported bytes live only in this download. */
 export function CustomerPrivacy({ s, run, customer }: { s: Glove; run: Run; customer: Rec }) {
@@ -33,6 +42,7 @@ export function CustomerPrivacy({ s, run, customer }: { s: Glove; run: Run; cust
           <section aria-label="Shared signed copies withdrawn"><h3>Shared signed copies withdrawn</h3>
             {preview.sharedSignedCopies?.length ? <><p>The peer quotes remain accepted. Their immutable signed copies and signature evidence will be withdrawn because those copies contain personal data covered by this erasure request.</p><ul>{preview.sharedSignedCopies.map((copy: Rec) => <li key={`${copy.quoteId}:${copy.revision}`}><strong>{copy.name}</strong> · {copy.peers} peer customer{copy.peers === 1 ? '' : 's'} affected<p>{copy.reason}</p><small>Signed copy SHA-256: {copy.sha256}</small></li>)}</ul></> : <p>No shared signed copies.</p>}
           </section>
+          <OtherTools tools={preview.otherTools} />
           <h3>Undo retired</h3>
           {preview.retiredBatches.length ? <ul>{preview.retiredBatches.map((b: Rec) => <li key={b.jobId}>{b.name} · {b.jobId}: {b.reason}</li>)}</ul> : <p>No batches retired. Peer Undo remains available.</p>}
         </section>}
@@ -42,6 +52,6 @@ export function CustomerPrivacy({ s, run, customer }: { s: Glove; run: Run; cust
       </form>
     </>}
     <Problem error={error} />
-    {receipts.length > 0 && <ul aria-label="Privacy request outcomes">{receipts.map(r => <li key={r.id}>{r.action === 'export' ? 'Export' : 'Erasure'} {r.outcome === 'complete' ? 'complete' : 'prepared with shared-source omissions'} · {r.customerIds.length} customer identities · {r.by.name} · {new Date(r.createdAt).toLocaleString('en-US')}</li>)}</ul>}
+    {receipts.length > 0 && <ul aria-label="Privacy request outcomes">{receipts.map(r => <li key={r.id}>{r.action === 'export' ? 'Export' : 'Erasure'} {r.outcome === 'complete' ? 'complete' : 'prepared with shared-source omissions'} · {r.customerIds.length} customer identities · {r.by.name} · {new Date(r.createdAt).toLocaleString('en-US')}<OtherTools tools={r.otherTools} /></li>)}</ul>}
   </section>
 }

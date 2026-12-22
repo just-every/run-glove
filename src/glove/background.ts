@@ -6,6 +6,7 @@ import { runtimeBindings, type Bindings } from '../auth.server'
 import { runRoutingJobs } from './routing'
 import { runAgreementRenewals } from './agreements'
 import { runReviewRequests } from './review-requests'
+import { runReviewTool } from './review-link'
 import { expireReplayCalls } from '../modules/agent-door/index.ts'
 
 /** Worker's bounded background passes; opening a page never runs them. */
@@ -20,4 +21,6 @@ export async function runBackground(env: Bindings, at: string) {
   await runReminders(env, at)
   await runReviewRequests(env, at)
   await expireReplayCalls({ options: { db }, now: Date.now })
+  // Last, so a slow receiver holds nothing else up.
+  await runReviewTool(env)
 }

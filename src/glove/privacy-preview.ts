@@ -6,8 +6,18 @@ import { loadPlans } from '../modules/import-kit/src/d1/plans'
 import { retirementScope } from '../modules/import-kit/src/d1/retirement-scope'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import type { privacyScope } from './privacy-scope'
-import { collections, type State } from './model'
+import { collections, groupBy, type State } from './model'
 import { readServiceFusion, serviceFusion } from './movein/service-fusion'
+
+/** BOOK-018, COMM-029: connected tools that keep their own copy, with the ids that find it there. Glove cannot erase it. */
+async function otherTools(db: D1Database, scope: ReturnType<typeof privacyScope>) {
+  const sent = (await db.prepare("SELECT receiver,event_id,unit,customer_id,copy FROM glove_tool_deliveries WHERE copy!='none' AND customer_id IN (SELECT value FROM json_each(?)) ORDER BY seq").bind(JSON.stringify([...scope.customers])).all<{ receiver: string; event_id: string; unit: string | null; customer_id: string; copy: string }>()).results
+  const forms = scope.records.enquiries.filter(e => e.website).map(e => scope.redact(e.website.eventId as string))
+  return [
+    ...[...groupBy(sent, row => row.receiver)].map(([receiver, rows]) => ({ tool: 'review tool', receiver, status: rows.some(r => r.copy === 'held') ? 'holds a copy' : 'may hold a copy', customers: [...new Set(rows.map(r => r.customer_id))], jobs: [...new Set(rows.map(r => r.unit).filter(Boolean))], events: rows.map(r => r.event_id) })),
+    ...(forms.length ? [{ tool: 'company website', status: 'holds a copy', events: forms }] : []),
+  ]
+}
 
 /** Preview the exact kit decisions, including its multi-target refusal. No
  * content is changed or held in a saved privacy-request record. */
@@ -60,11 +70,11 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
   const signedQuoteIds = new Set([...scope.records.quotes.map(q => q.id), ...sharedSignedCopies.map(q => q.quoteId)])
   const counts: Record<string, number> = Object.fromEntries(collections.map(k => [k, scope.records[k].length + s[k].filter(r => !scope.selected.has(`${k}:${r.id}`) && scope.matches(r)).length]).filter(([, n]) => Number(n) > 0))
   const certificateIds = new Set((await db.prepare('SELECT id,customer_id FROM glove_tax_certificates').all<any>()).results.filter(r => scope.customers.has(r.customer_id)).map(r => r.id))
-  for (const table of ['glove_quote_signed_chunks', 'glove_files', 'glove_tax_certificates', 'glove_tax_certificate_chunks', 'glove_events', 'glove_commands', 'glove_companycam_uploads', 'rer_mail_event_states', 'rer_mail_event_receipts']) {
+  for (const table of ['glove_quote_signed_chunks', 'glove_files', 'glove_tax_certificates', 'glove_tax_certificate_chunks', 'glove_events', 'glove_commands', 'glove_companycam_uploads', 'glove_tool_deliveries', 'rer_mail_event_states', 'rer_mail_event_receipts']) {
     const data = (await db.prepare(`SELECT * FROM ${table}`).all<any>()).results
     counts[table] = data.filter(r => table === 'glove_quote_signed_chunks' ? signedQuoteIds.has(r.quote_id) : scope.matches(r) || table === 'glove_tax_certificate_chunks' && certificateIds.has(r.file_id)).length
   }
   counts.importBatches = stagedWorkbooks.length + rows.filter(row => retiring.jobs.includes(row.id) || scope.matches(plans.get(row.id))).length
-  const visible = { customerIds: [...scope.customers].sort(), counts, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, peersAffected: peers.size }
-  return { ...visible, sourceIds, sourceOriginalHashes, fields: [...fields.values()], fingerprint: sha256(canonicalJson({ version, customerIds: visible.customerIds, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, imports: rows.map(r => [r.id, r.fingerprint]) })) }
+  const visible = { customerIds: [...scope.customers].sort(), counts, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, peersAffected: peers.size, otherTools: await otherTools(db, scope) }
+  return { ...visible, sourceIds, sourceOriginalHashes, fields: [...fields.values()], fingerprint: sha256(canonicalJson({ version, customerIds: visible.customerIds, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, otherTools: visible.otherTools, imports: rows.map(r => [r.id, r.fingerprint]) })) }
 }

@@ -62,7 +62,7 @@ at a time, so their size does not stop an erasure.
 Not here: changing an existing job's own details (no such command exists on the
 screen either), a technician's arrival, completion and evidence, refunds and card
 charges, texts and conversations, agreements, stock, time, reports, provider
-connections, roles and customer erasure. Office records have no resource URIs yet.
+connections, connected-tool deliveries, a customer's noted problems, roles and customer erasure. Office records have no resource URIs yet.
 
 ## Price-book, books and bank statement scope
 

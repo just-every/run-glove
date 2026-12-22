@@ -88,7 +88,10 @@ import { calendar } from './commands/calendar'
 import { maps } from './commands/maps'
 import { leads } from './commands/leads'
 import { leadDoor } from './leads'
+import { waitUntil } from 'cloudflare:workers'
+import { problems } from './commands/problems'
 import { tools } from './commands/tools'
+import { deliveryView, runReviewTool, sendReview, type Delivery } from './review-link'
 import { missingFrom, websiteDoor, websitePath } from './website-link'
 import { link, seal, secretOf } from './tool-links'
 import { mapBoard, mapDay, mapsKey, baseMap } from './maps'
@@ -156,7 +159,7 @@ import { tokens, tokenList } from './tokens'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, bankCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, tools, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
+const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, bankCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, tools, problems, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
 
 function readRole(actor: Actor, door: Door) {
   if (!mayRead(actor, door)) fail('FORBIDDEN', `Your role (${actor.custom?.name ?? actor.role}) cannot read this.`, null, 403)
@@ -247,7 +250,18 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     readRole(actor, 'state')
     if (fieldRole(actor)) fail('FORBIDDEN', 'The desk reads connected tools.', null, 403)
     const website = await link(db, 'website'), received = s.enquiries.filter(e => e.website)
+    // COMM-029: every unfinished delivery and the latest fifty others, for customers this person can see.
+    const reviews = await link(db, 'reviews'), mine = new Set(s.customers.map(x => x.id)), wide = actor.role === 'owner' && !actor.branch && !actor.token
+    const rows = (await db.prepare('SELECT * FROM glove_tool_deliveries ORDER BY seq DESC').all<Delivery>()).results.filter(r => mine.has(r.customer_id))
+    const events = rows.map(r => deliveryView(r, reviews?.connection ?? null)), count = (state: string) => events.filter((e, i) => e.state === state && rows[i].connection === reviews?.connection).length
+    let settled = 0
     return json({
+      reviews: reviews ? {
+        receiver: new URL(reviews.address!).hostname, ...(wide ? { address: reviews.address } : {}), connectedAt: reviews.connected_at, connectedBy: reviews.set_by, sendsJobsFinishedSince: reviews.since,
+        counts: { waiting: count('waiting'), retrying: count('retrying'), failed: count('failed'), delivered: count('delivered') },
+        ...(await secretOf(env, reviews) ? {} : { problem: 'Glove can no longer open the stored signing secret, so nothing is sent to the review tool.', next: 'The owner enters the address and secret again under More → Team → Connected tools.' }),
+      } : null,
+      deliveries: events.filter(e => e.state !== 'delivered' || settled++ < 50),
       website: website ? { address: `${new URL(env.AUTH_ORIGIN).origin}${websitePath}`, connectedAt: website.connected_at, connectedBy: website.set_by, requests: received.length, lastRequestAt: received.map(e => e.website.receivedAt).sort().at(-1) ?? null, ...(await secretOf(env, website) ? {} : { problem: 'Glove can no longer open the stored signing secret, so it refuses every request from the website.', next: 'The owner makes a new secret under More → Team → Connected tools and saves it in the website.' }) } : null,
     })
   }
@@ -714,6 +728,9 @@ export async function runCommand(env: Bindings, actor: Actor, { commandId, type,
     await deliverSms(env.DB, c)
     await deliverCalendars(env.DB)
     if (c.reminderInvoiceId) await runReminders(env, c.now, c.reminderInvoiceId)
+    // COMM-029: the review tool never holds up a command; the scheduled round repeats this pass.
+    if (type === 'tool.send') committed = { ...committed, result: await sendReview(env, (committed.result as { eventId: string }).eventId) ?? committed.result }
+    else waitUntil(runReviewTool(env).catch(error => console.error('review tool pass failed', error)))
     // API-002, API-006, API-007: a new token is in this response only; the saved outcome a replay returns never holds it.
     return visibleOutcome(c.reveal ? { ...committed, result: { ...(committed.result as object), ...c.reveal } } : committed, type, actor)
   }
