@@ -12,10 +12,13 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
   const [refundAmount, setRefundAmount] = useState(''), [refundTip, setRefundTip] = useState('0.00'), [reason, setReason] = useState(''), [balance, setBalance] = useState('owed'), [selected, setSelected] = useState('')
   const [sourceId, setSourceId] = useState(''), [creditAmount, setCreditAmount] = useState('')
   const [checkout, setCheckout] = useState<string | null>(null)
+  const [moving, setMoving] = useState(''), [moveTo, setMoveTo] = useState(''), [moveReason, setMoveReason] = useState('')
   const rev = invoice.revisions.findLast((r: Rec) => r.approval), total = invoice.openingBalance?.amount ?? rev?.totals.total
   if (total === undefined) return null
   const net = amountCents(total) - paid(s, invoice.id), rows = s.payments.filter(p => p.invoiceId === invoice.id || (p.qboImported || p.xeroImported) && p.effects?.some((e: Rec) => e.invoiceId === invoice.id))
   const originals = rows.filter(p => p.status === 'paid' && !(p.qboImported || p.xeroImported) && (!p.kind || p.kind === 'payment' || p.kind === 'deposit' || p.kind === 'financing'))
+  const movable = rows.filter(p => p.status === 'paid' && p.kind === 'payment' && ['cash', 'check', 'bank transfer', 'card elsewhere'].includes(p.method) && !p.qboImported && !p.xeroImported)
+  const moves = s.payments.flatMap(p => (p.moves ?? []).filter((m: Rec) => [m.from.invoiceId, m.to.invoiceId].includes(invoice.id)).map((move: Rec) => ({ p, move })))
   const source = s.invoices.find(i => i.id === sourceId)
   const sources = s.invoices.filter(i => i.id !== invoice.id && i.customerId === invoice.customerId && (i.branchId ?? null) === (invoice.branchId ?? null) && i.revisions.some((r: Rec) => r.approval) && paid(s, i.id) > amountCents(i.revisions.findLast((r: Rec) => r.approval).totals.total))
   return <section aria-labelledby="invoice-payments-title">
@@ -47,6 +50,13 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
       <Field label="After the refund">{p => <select {...p} value={balance} onChange={e => setBalance(e.target.value)}><option value="owed">The customer owes this amount again</option><option value="credited">The invoice is reduced by this amount</option></select>}</Field>
       <button>Refund through original method</button><p className="muted">For cash, check, bank transfer or a card taken elsewhere, record only a refund already returned through that method. Stripe refunds require provider confirmation.</p>
     </form>}
+    {can(s.actor, 'payment.move') && movable.length > 0 && <form onSubmit={e => { e.preventDefault(); const p = movable.find(p => p.id === moving); if (p) void act(run('payment.move', { paymentId: p.id, version: p.version, to: moveTo.trim(), reason: moveReason })) }}>
+      <Field label="Payment on the wrong invoice">{p => <select {...p} value={moving} onChange={e => setMoving(e.target.value)} required><option value="">Choose payment</option>{movable.map(p => <option key={p.id} value={p.id}>{p.method} · {money(p.amount)} · {p.reference}</option>)}</select>}</Field>
+      <Field label="Right invoice number">{p => <input {...p} value={moveTo} onChange={e => setMoveTo(e.target.value)} required />}</Field>
+      <Field label="Why it moves">{p => <input {...p} value={moveReason} onChange={e => setMoveReason(e.target.value)} required maxLength={200} />}</Field>
+      <button>Move payment</button><p className="muted">This invoice is owed again and keeps a note of the move. No money leaves the bank.</p>
+    </form>}
+    {moves.length > 0 && <ul className="rows" aria-label="Moved payments">{moves.map(({ p, move }) => <li key={`${p.id}:${move.at}`}><p>{money((move.amountCents / 100).toFixed(2))} moved {move.from.invoiceId === invoice.id ? `away to ${move.to.invoiceNumber}` : `here from ${move.from.invoiceNumber}`} by {move.by.name} on {move.at.slice(0, 10)}. {move.reason}</p></li>)}</ul>}
     <ul className="rows">{rows.map(p => <li key={p.id}><div><strong>{p.kind === 'refund' ? 'Refund' : p.kind === 'allocation' ? 'Credit transfer' : p.kind === 'credit' ? 'Credit' : 'Payment'} · {p.method} · {money((p.qboImported || p.xeroImported) ? ((p.effects ?? []).filter((e: Rec) => e.invoiceId === invoice.id).reduce((n: number, e: Rec) => n + e.amountCents, 0) / 100).toFixed(2) : p.kind === 'allocation' ? p.allocatedAmount : p.amount)}</strong><p>{p.kind === 'refund' && Number(p.tip ?? 0) > 0 ? `Tip refunded ${money(p.tip)} · ` : ''}{p.status}{p.providerReference ? ` · ${p.providerReference}` : ''}{p.reference ? ` · ${p.reference}` : ''}</p>{p.kind === 'refund' && p.status === 'reserved' && <p>Outcome unknown. Inspect Stripe; do not send another refund.</p>}
       {p.kind === 'refund' && p.status === 'pending' && can(s.actor, 'payment.refundRefresh') && <button onClick={() => act(run('payment.refundRefresh', { refundId: p.id, version: p.version }))}>Refresh refund status</button>}
       {p.status === 'paid' && !p.xeroImported && !['allocation', 'credit'].includes(p.kind) && can(s.actor, 'payment.receipt') && <button onClick={() => act(run('payment.receipt', { paymentId: p.id, version: p.version }))}>Email {p.kind === 'refund' ? 'refund' : 'payment'} receipt</button>}</div></li>)}</ul>

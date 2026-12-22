@@ -3,7 +3,8 @@ import { cents, dollars } from './money'
 import { event, find, newId, put, type Context, type Row, type State } from './model'
 
 /** Payments the office takes itself and records with a reference. Glove never moves this money; a card charged through Stripe is `card`. */
-export const officeMethods = ['cash', 'check', 'bank transfer', 'card elsewhere']
+export const BANK_TRANSFER = 'bank transfer'
+export const officeMethods = ['cash', 'check', BANK_TRANSFER, 'card elsewhere']
 
 /** A confirmed refund the owner marked `credited` lowers what the customer owes: a credit on the same invoice stops the refund reopening the balance. */
 export function creditRefund(c: Context, refund: Row) {

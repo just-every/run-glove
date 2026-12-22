@@ -80,6 +80,8 @@ export const permissions: Record<string, Role[]> = {
   'service.deposit': ['owner'],
   'payment.depositCheckout': ['owner'],
   'payment.record': ['owner', 'office'],
+  'payment.move': ['owner', 'office'],
+  'statement.record': ['owner', 'office'],
   'payment.credit': ['owner'],
   'payment.allocate': ['owner', 'office'],
   'payment.refund': ['owner'],
@@ -300,6 +302,8 @@ for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reco
   ownerOnly.add(type)
   branchReadOnly.add(type)
 }
+// One bank account serves every branch, so its lines and moves need the whole company's invoices.
+for (const type of ['statement.record', 'payment.move']) branchReadOnly.add(type)
 fieldOnly.add('visit.onMyWay')
 fieldOnly.add('technician.portrait')
 

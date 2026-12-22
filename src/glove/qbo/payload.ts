@@ -40,10 +40,14 @@ export function payloadFor(c: Context, kind: string, row: Row): { resource: stri
     const { DueDate: _due, DocNumber: _number, ...receipt } = payload
     return { resource: 'refundreceipt', body: { ...receipt, TxnDate: (row.confirmedAt ?? row.createdAt).slice(0, 10), PaymentRefNum: row.reference || row.id, TotalAmt: Number(row.amount) } }
   }
-  const effects = (row.effects ?? []).filter((e: Row) => e.amountCents > 0)
-  if (!effects.length || effects.reduce((n: number, e: Row) => n + e.amountCents, 0) !== cents(row.amount, 'amount')) fail('QBO_PAYMENT', 'Sync only invoice-applied payments with an exact allocation.')
-  return { resource: 'payment', body: { CustomerRef: { value: customer.remoteId }, TotalAmt: Number(row.amount), PaymentRefNum: row.reference || row.id, Line: effects.map((e: Row) => {
-    const invoice = find(c.s, 'invoices', e.invoiceId ?? row.invoiceId)
+  // A moved payment keeps the effects that put it on the old invoice and took it off, so each invoice counts its net.
+  const net = new Map<string, number>()
+  for (const e of (row.effects ?? []) as Row[]) net.set(e.invoiceId ?? row.invoiceId, (net.get(e.invoiceId ?? row.invoiceId) ?? 0) + e.amountCents)
+  const effects = [...net].filter(([, amountCents]) => amountCents > 0).map(([invoiceId, amountCents]) => ({ invoiceId, amountCents }))
+  if (!effects.length || effects.reduce((n, e) => n + e.amountCents, 0) !== cents(row.amount, 'amount')) fail('QBO_PAYMENT', 'Sync only invoice-applied payments with an exact allocation.')
+  // A statement's reference is the bank's whole line, longer than the field takes.
+  return { resource: 'payment', body: { CustomerRef: { value: customer.remoteId }, TotalAmt: Number(row.amount), PaymentRefNum: row.bankLine ? String(row.reference).slice(0, 21) : row.reference || row.id, Line: effects.map(e => {
+    const invoice = find(c.s, 'invoices', e.invoiceId)
     if (invoice.customerId !== row.customerId || !invoice.qboSync?.remoteId || invoice.qboSync.connectionId !== business(c.s).qbo.connectionId) fail('QBO_MAPPING', 'Sync every allocated invoice to this company first.')
     return { Amount: e.amountCents / 100, LinkedTxn: [{ TxnId: invoice.qboSync.remoteId, TxnType: 'Invoice' }] }
   }) } }

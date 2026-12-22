@@ -6,7 +6,7 @@ import type { Part, Parts } from './tax-parts'
 
 export type Applied = { invoice: string; amount: number }
 /** `left` can still be credited, by tax; `open` is still owed. */
-export type Bill = { id: string; open: number; left: Parts }
+export type Bill = { id: string; date: string; open: number; left: Parts }
 export type Money = { id: string; onAccount: number; used: { bill: Bill; amount: number }[] }
 /** One Glove invoice: its first bill, any later increases, and the money held against it. */
 export type InvoiceAccount = { bills: Bill[]; money: Money[]; approved: Parts }

@@ -17,7 +17,7 @@ globalThis.Date = new Proxy(SystemDate, {
   construct(target, args) { return Reflect.construct(target, args.length ? args : [testNow ?? SystemDate.now()]) },
   get(target, property) { return property === 'now' ? () => testNow ?? SystemDate.now() : Reflect.get(target, property) },
 })
-// The production Glove and auth doors, without the TanStack document layer.
+// The production agent, Glove and auth doors, without the TanStack document layer.
 export default withFirstRun({
   async fetch(request: Request, env: any) {
     if (new URL(request.url).pathname === '/__test/qbo-completion') {

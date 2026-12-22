@@ -7,6 +7,6 @@ export function officeInstaller(env: Bindings): InstallerGrantOptions {
   return {
     keys: env.RER_AGENT_INSTALLER_KEYS ? JSON.parse(env.RER_AGENT_INSTALLER_KEYS) : null,
     sponsor: () => glovePeople(env).owner(),
-    jobs: [{ id: 'office', title: 'Run the office', scopes: ['office:read', 'office:write', 'pricebook:read', 'pricebook:write', 'books:send', 'books:check', 'books:entries'] }],
+    jobs: [{ id: 'office', title: 'Run the office', scopes: ['office:read', 'office:write', 'payments:match', 'payments:record', 'pricebook:read', 'pricebook:write', 'books:send', 'books:check', 'books:entries'] }],
   }
 }

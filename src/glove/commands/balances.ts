@@ -3,7 +3,10 @@ import { allow } from '../access'
 import { business, bump, event, expectVersion, fail, find, newId, oneOf, put, text } from '../model'
 import { cents, dollars } from '../money'
 import { creditRefund, invoiceBalance, officeMethods } from '../balances'
+import { branchZone } from '../branches'
 import { paidCents } from '../payments'
+import { calendarDate } from '../receivables'
+import { instant, localParts } from '../time'
 const totalForTax = (inv: any) => inv.revisions.findLast((r: any) => r.approval)?.totals.total ?? inv.openingBalance?.amount
 import type { Handler } from './types'
 
@@ -33,7 +36,10 @@ export const balanceCommands: Handler = async (c, type, p, db) => {
   let row
   if (type === 'payment.record' || type === 'payment.credit') {
     const credit = type === 'payment.credit', method = credit ? 'credit' : oneOf(p.method, officeMethods, 'method')
-    row = put(c.s, 'payments', { ...base, kind: credit ? 'credit' : 'payment', method, taxTotalAmount: totalForTax(inv), taxBreakdown: credit ? [] : inv.revisions.findLast((r: any) => r.approval)?.totals.taxBreakdown ?? [], status: 'paid', confirmedAt: c.now, reference: text(p.reference, credit ? 'credit reason' : 'receipt, check, transfer or card reference', { max: 200 }), effects: [effect(amount)] })
+    const receivedOn = credit || p.receivedOn === undefined ? null : calendarDate(p.receivedOn), zone = branchZone(c.s, inv), noon = receivedOn ? instant(receivedOn, '12:00', zone, 'receivedOn') : c.now
+    if (receivedOn && receivedOn > localParts(c.now, zone).date) fail('INPUT', 'Money cannot be received in the future.', { field: 'receivedOn' }, 400)
+    const at = noon > c.now ? c.now : noon
+    row = put(c.s, 'payments', { ...base, kind: credit ? 'credit' : 'payment', method, taxTotalAmount: totalForTax(inv), taxBreakdown: credit ? [] : inv.revisions.findLast((r: any) => r.approval)?.totals.taxBreakdown ?? [], status: 'paid', confirmedAt: at, ...(receivedOn ? { receivedOn } : {}), reference: text(p.reference, credit ? 'credit reason' : 'receipt, check, transfer or card reference', { max: 200 }), effects: [{ ...effect(amount), at }] })
   } else if (type === 'payment.allocate') {
     const source = find(c.s, 'invoices', p.sourceInvoiceId); expectVersion(source, p.sourceVersion)
     const sourceNet = invoiceBalance(c.s, source)

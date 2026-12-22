@@ -1,5 +1,8 @@
 import { scenario } from '../fixtures/scenario.mjs'
 import { depositBatchQualification } from './deposit-batches.mjs'
+import { bankBooksMonth } from './bank-books-month.mjs'
+import { bankCases } from './bank-cases.mjs'
+import { bankStatementFlow } from './bank-statement-flow.mjs'
 import { receiptCreditQualification } from './receipt-credit.mjs'
 import { connectMail, receipt as mailReceipt } from '../fixtures/mail-providers.mjs'
 import test from 'node:test'
@@ -211,6 +214,11 @@ test('PAY-002, PAY-017, PAY-018, PAY-019, PAY-020 Stripe-hosted card and ACH set
 })
 
   await receiptCreditQualification(t)
+  await scenario(t, 'PAY-004 an agent records a month of bank transfers against a hand-made ledger, asks only about the unclear lines, and moves one payment', async t => {
+    await bankCases()
+    await bankStatementFlow(t)
+  })
+  await scenario(t, 'PAY-004 LEDGER-003 a month of bank transfers reaches Pantry once and agrees, also after a payment moves', bankBooksMonth)
   await scenario(t, 'PAY-004, PAY-021, PAY-022, PAY-023 three installments, original-card refund, cash/check overpayment and customer credit keep invoice, aging, brief and receipts exact', async t => {
   const h = await installation(); t.after(() => h.close())
   const b = await business(h, { currency: 'USD', timezone: 'America/New_York' })

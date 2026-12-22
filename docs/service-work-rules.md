@@ -1387,6 +1387,12 @@ Overpayments remain customer credit on their invoice.
 
 `payment.allocate` explicitly moves available credit to an unpaid invoice of the same customer, currency and branch; it never transfers money.
 
+`payment.record` also takes the method `bank transfer`, and an optional `receivedOn` date that puts the money on the day it arrived.
+
+`statement.record` reads a bank's own export and records every clear line as a bank transfer. A line is clear only when its words name the invoice or the customer and the amount fits one way; an amount alone never is. One transfer over several invoices becomes one payment for each, all naming the same bank line. A bank line is recorded once, however often it appears in a statement. Glove keeps an overpayment as credit on the last invoice the transfer paid.
+
+`payment.move` takes one cash, check or bank transfer payment off the wrong invoice and puts it on the right one, also another customer's. The payment keeps every earlier place, with who moved it, when and why, and the old invoice shows it. Balances and tax change on the day of the move, never before it. A payment that a provider confirmed, that is in QuickBooks or Xero, that was partly refunded or whose credit was used elsewhere does not move.
+
 The owner records a reasoned non-cash credit (`payment.credit`).
 
 Only the signed-in owner refunds (`payment.refund`), at most the original confirmed amount less earlier confirmed or unresolved refunds, using the original method.

@@ -7,7 +7,7 @@ import { localParts } from '../time'
 export type Move = { date: string; at: string } & (
   | { kind: 'approved'; invoice: Row; revision: Row }
   | { kind: 'opening'; invoice: Row }
-  | { kind: 'effect'; payment: Row; effects: Row[] }
+  | { kind: 'effect'; payment: Row; effects: Row[]; recorded?: { date: string; at: string } }
 )
 
 export const invoiceCurrency = (s: State, invoice: Row): string => invoice.revisions.at(-1)?.totals.currency ?? s.business[0]?.currency ?? 'AUD'
@@ -35,8 +35,11 @@ export function moves(s: State): Move[] {
   for (const payment of s.payments) {
     const zone = branchZone(s, payment), times = new Map<string, Row[]>()
     for (const effect of payment.effects ?? []) times.set(effect.at, [...times.get(effect.at) ?? [], effect])
-    for (const [at, effects] of times) list.push({ kind: 'effect', payment, effects, at, date: localParts(at, zone).date })
+    // Money entered after it arrived keeps its own date but takes its place when Glove recorded it, so entries already sent stay as they were.
+    for (const [at, effects] of times) list.push({ kind: 'effect', payment, effects, at, date: localParts(at, zone).date,
+      ...(payment.receivedOn && at < payment.createdAt ? { recorded: { at: payment.createdAt, date: localParts(payment.createdAt, zone).date } } : {}) })
   }
   const id = (move: Move) => move.kind === 'effect' ? move.payment.id : move.invoice.id
-  return list.sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at) || rank(a) - rank(b) || id(a).localeCompare(id(b)))
+  const place = (move: Move) => move.kind === 'effect' && move.recorded || move
+  return list.sort((a, b) => place(a).date.localeCompare(place(b).date) || place(a).at.localeCompare(place(b).at) || rank(a) - rank(b) || id(a).localeCompare(id(b)))
 }

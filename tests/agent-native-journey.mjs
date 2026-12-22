@@ -51,10 +51,15 @@ export default async function ({ request, origin, cookie, tool }) {
 /** The person and agent read back the same production records in both policies. */
 export async function afterStep({ request, origin, cookie, phase, step, args, result }) {
   if (!['autonomous', 'held'].includes(phase)) return
-  if (step.tool === 'glove.books.send') assert.deepEqual([result.counts.byStatus, result.more], [{ recorded: 3 }, 0])
+  // Each round has the bill a person approved at the desk, the agent's own bill and the payment it recorded. The first
+  // round also sends the two bank-statement bills. The second sends what the first did after sending: the transfer,
+  // put to the bill's own day because it arrived before the bill was made, and the move off that bill and onto the other.
+  const round = { autonomous: { sent: 5, kinds: [] }, held: { sent: 7, kinds: ['application 4000', 'payment 4000', 'refund 4000'] } }[phase]
+  assert.ok(round, phase)
+  if (step.tool === 'glove.books.send') assert.deepEqual([result.counts.byStatus, result.more], [{ recorded: round.sent }, 0])
   if (step.tool === 'glove.books.check') assert.equal(result.agrees, true)
-  // Each round has the bill a person approved at the desk, the agent's own bill and the payment it recorded.
-  if (step.tool === 'glove.books.entries') assert.deepEqual([...new Set(result.entries.map(entry => `${entry.kind} ${entry.total ?? entry.amount}`))].sort(), ['invoice 12500', 'invoice 25000', 'payment 10000'])
+  const figure = entry => entry.total ?? entry.amount ?? entry.applied.reduce((sum, row) => sum + row.amount, 0)
+  if (step.tool === 'glove.books.entries') assert.deepEqual([...new Set(result.entries.map(entry => `${entry.kind} ${figure(entry)}`))].sort(), ['invoice 10000', 'invoice 12500', 'invoice 25000', 'payment 10000', ...round.kinds].sort())
   const response = await request(origin + '/api/glove/state', { headers: { Cookie: cookie } })
   assert.equal(response.status, 200)
   const state = await response.json()
