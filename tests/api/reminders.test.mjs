@@ -49,6 +49,29 @@ async function connectSms(h, customerId, purpose) {
   await h.command('sms.consent', { customerId, version: customer.version, purpose, enabled: true, address: customer.phone, source: 'Customer asked the owner in person', wording: 'Send the requested service notices to this number; STOP ends them.', timezone: 'UTC' })
 }
 
+/** A repeating job tells the customer once per booking or change, then reminds before each visit. */
+async function seriesTellsOnce(t) {
+  const h = await installation(); t.after(() => h.close())
+  const { b } = await setup(h)
+  await clock(h, at(0))
+  await configure(h); await consent(h, b.customer.id, 'visits')
+  let weekly = await h.command('job.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Weekly service' })
+  weekly = await h.command('series.create', { jobId: weekly.id, version: weekly.version, date: day(3), rule: { unit: 'week' }, technicianId: b.priya.id, start: '15:00', end: '16:00' })
+  const mailed = async (from, ...texts) => { const before = h.email.sent.length; await tick(h, from); assert.equal(h.email.sent.length - before, texts.length, `mail at ${from}`); texts.forEach((text, i) => assert.match(body(h.email.sent[before + i]), text)) }
+  await mailed(at(0, '10:10'), new RegExp(`^Booked .* on ${day(3)} at 15:00 \\(UTC\\)\\. This visit repeats every week on [A-Z][a-z]+day\\. You will get a reminder before each visit\\.`))
+  await mailed(at(0, '10:20'))
+  await mailed(at(2, '15:10'), new RegExp(`^Bring access instructions for ${day(3)}`))
+  // A visit moved by hand stays as it is through a series change and still tells its own cancellation.
+  let single = (await h.state()).visits.find(v => v.jobId === weekly.id && v.local.date === day(10))
+  single = await h.command('visit.change', { visitId: single.id, version: single.version, date: day(11), start: '15:00', end: '16:00', reason: 'Customer asked' })
+  await mailed(at(2, '15:20'), new RegExp(`^Moved to ${day(11)} at 15:00 \\(UTC\\)\\.\\n`))
+  weekly = (await h.state()).jobs.find(j => j.id === weekly.id)
+  await h.command('series.change', { jobId: weekly.id, version: weekly.version, from: day(3), reason: 'Later start', start: '17:00', end: '18:00' })
+  await mailed(at(2, '15:30'), new RegExp(`^Moved to ${day(3)} at 17:00 \\(UTC\\)\\. This visit repeats every week`))
+  await h.command('visit.cancel', { visitId: single.id, version: single.version, reason: 'Customer away' })
+  await mailed(at(2, '15:40'), new RegExp(`^Cancelled ${day(11)}`))
+}
+
 test('COMM-003, COMM-019, COMM-020 owner-approved email templates confirm and move visits including assessments, respect consent and quiet hours, and never replay an attempt', async t => {
   await scenario(t, 'COMM-003, COMM-019, COMM-020 owner-approved email templates confirm and move visits including assessments, respect consent and quiet hours, and never replay an attempt', async t => {
   for (const provider of ['sendgrid', 'postmark', 'ses']) {
@@ -241,6 +264,7 @@ test('COMM-003, COMM-019, COMM-020 owner-approved email templates confirm and mo
   assert.equal((await h.request('/api/glove/public/reports', { as: '', headers: { authorization: `Bearer ${reportToken}` } })).status, 404)
   assert.ok(privateExport.timeline.some(e => e.kind === 'email.delivered'))
   }
+  await seriesTellsOnce(t)
   await automaticEmailRefusals(t)
 })
   await scenario(t, 'Erasure during an automatic provider attempt never restores recipient addresses in the outcome', async t => {

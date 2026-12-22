@@ -284,6 +284,7 @@ test('PAY-002, PAY-017, PAY-018, PAY-019, PAY-020 Stripe-hosted card and ACH set
     const row = (await h.state()).payments.find(p => p.id === paid.id)
     const receipt = await b.office.run('payment.receipt', { paymentId: row.id, version: row.version })
     assert.equal((await h.state()).messageStates[receipt.id].status, 'accepted')
+    assert.match(receipt.subject, paid === check ? /^Payment receipt from/ : /^Test payment receipt from/)
     assert.equal((await postEvents(h, edge ? edge.callback(mailReceipt(h, receipt)) : events.signed([{ email: receipt.to, timestamp: Math.floor(Date.now() / 1000), event: 'delivered', sg_event_id: randomUUID(), sg_message_id: 'synthetic-glove-mail-4', rer_delivery_id: receipt.id }]))).status, 200)
     assert.ok((await read(h, `/api/glove/payments/${row.id}/timeline`)).events.some(e => e.kind === 'email.delivered'))
   }

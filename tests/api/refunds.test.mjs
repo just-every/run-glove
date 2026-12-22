@@ -139,13 +139,20 @@ await scenario(t, 'PAY-023 point 3: a later Stripe dispute reverses only the pri
 
 await scenario(t, 'PAY-023 point 4: manual returns stay offline and durable Stripe reservations fence concurrent requests, replay and Worker restart', async t => {
   const { h, b } = await fixture(t), { invoice, payment } = await source(h, b)
-  for (const method of ['cash', 'check']) {
+  for (const method of ['cash', 'check', 'bank transfer', 'card elsewhere']) {
     const original = await b.office.run('payment.record', { invoiceId: invoice.id, version: invoice.version, amount: '10.00', method, reference: 'synthetic-glove-manual-' + method })
     const calls = h.stripePayments.calls.length
     const returned = await h.command('payment.refund', input(invoice, original, '10.00'))
     assert.deepEqual([returned.method, returned.status, returned.paymentId], [method, 'paid', original.id])
     assert.equal(h.stripePayments.calls.length, calls)
   }
+  // The owner says whether the refunded amount is owed again or comes off the invoice.
+  const second = await paidInvoice(h, b, '2026-10-19')
+  const transfer = await b.office.run('payment.record', { invoiceId: second.id, version: second.version, amount: '207.90', method: 'bank transfer', reference: 'synthetic-glove-transfer' })
+  await h.command('payment.refund', { ...input(second, transfer, '4.00'), balance: 'owed' })
+  assert.equal(await due(h, second), '4.00')
+  await h.command('payment.refund', { ...input(second, transfer, '6.00'), balance: 'credited' })
+  assert.equal(await due(h, second), '4.00')
   let release, entered
   const paused = new Promise(resolve => { release = resolve }), reached = new Promise(resolve => { entered = resolve })
   t.after(() => release())

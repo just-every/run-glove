@@ -1,4 +1,5 @@
 import { authority, allow } from './access'
+import { creditRefund } from './balances'
 import { load, commit } from './storage'
 import { business, bump, event, expectVersion, fail, find, newId, put, text, type Context, type Row } from './model'
 import { cents, dollars } from './money'
@@ -110,6 +111,7 @@ export async function wisetackRefundAfterCommit(db: D1Database, c: Context, resu
     const next: Context = { s: structuredClone(before), actor: c.actor, commandId: `wisetack-refund:${row.id}`, now: new Date().toISOString(), events: [], files: [], sql: [] }
     const updated = bump(next.s, 'payments', current, { ...receipt, effects: receipt.status === 'paid' ? [{ at: next.now, amountCents: -cents(row.amount, 'amount'), tipCents: 0 }] : [] })
     event(next, { jobId: row.jobId, subjectKind: 'payment', subjectId: row.id, kind: receipt.status === 'paid' ? 'refund.paid' : 'refund.unconfirmed', summary: receipt.status === 'paid' ? 'Wisetack test mode recorded the original-method refund; no bank settlement claim' : 'Wisetack refund outcome unknown; inspect provider before another request', data: { refundId: row.id, paymentId: row.paymentId, provider: 'Wisetack', providerReference: receipt.providerReference ?? null, status: receipt.status, amount: row.amount } }); next.events[0].actor = { id: 'provider:Wisetack', name: 'Wisetack', role: 'provider' as any }
+    creditRefund(next, updated)
     try { await commit(db, next, before, 'financing.refundOutcome', sha256(row.id), updated); return updated } catch (error) { if ((await load(db)).version !== before.version) continue; throw error }
   }
   return result

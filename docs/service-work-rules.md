@@ -923,6 +923,8 @@ A changed visit supersedes its unsent notice and old reminder times; cancelled v
 
 Every visit creation door uses the shared commit path, including assessments and recurring or customer-booked visits.
 
+A repeating job sends one confirmation for its first visit, followed by Glove's sentence on how it repeats, and one moved or cancelled notice per series change; its visits send only their own reminders and single-visit changes. Per-visit confirmations an earlier version left unsent are never sent; a series already confirmed visit by visit is not described again.
+
 The pass reserves at most 50 messages.
 
 PAY-005 uses frozen invoice due dates and current confirmed balances, stops on disputes and zero, and exposes actual state in aging.
@@ -1377,7 +1379,7 @@ DATA-002 inheritance: before this capability ships, every new command, communica
 
 `payment.checkout` accepts an optional positive installment amount up to the invoice’s unpaid balance; the owner-only, show-once test Checkout boundary of PAY-002 remains.
 
-The signed-in office or owner records cash/check receipts (`payment.record`) with a reference; these are staff records, never provider-confirmed claims.
+The signed-in office or owner records cash, check, bank transfer and card-taken-elsewhere receipts (`payment.record`) with a reference; these are staff records, never provider-confirmed claims.
 
 Overpayments remain customer credit on their invoice.
 
@@ -1391,7 +1393,9 @@ Refund `amount` is invoice principal and optional `tip` is separately bounded by
 
 A subsequent return reverses only the remaining principal/tip, not a second copy of a prior refund.
 
-Cash/check refunds record money already returned; Stripe refunds reserve durably before one provider attempt with an idempotency key.
+The refunding owner says whether the customer owes the amount again (`balance: owed`, the default) or it comes off the invoice (`credited`), which adds a linked credit when the refund is confirmed.
+
+Refunds of office-recorded payments record money already returned; Stripe refunds reserve durably before one provider attempt with an idempotency key.
 
 Each refund has its own payment-linked record; pending/unknown refunds have no balance effect and are never automatically resent.
 
@@ -1700,7 +1704,7 @@ Changing the series from a date (`series.change`, with a reason, not before its 
 
 Completing one visit leaves a recurring job open; a visit completes the job only once the series has an end date, has booked through it and no other visit of the job is booked.
 
-The series' invoicing rule comes with `PLAN-005`, which carries it in its text and acceptance; until then a recurring job is invoiced as one job under `GLOVE-09`.
+The series' invoicing rule comes with `PLAN-005`, which carries it in its text and acceptance; until then each finished visit waits as unbilled and is invoiced once by a person or agent, and a completed job can still be invoiced as one job under `GLOVE-09`.
 
 ## PLAN-002 operating rules
 
@@ -1804,7 +1808,9 @@ The Worker cron and ordinary mutations generate due drafts; opening state is rea
 
 The office can run `series.billingRun` and reads `/api/glove/recurring-billing` for dates without an invoice/reminder and the concrete missing-price/PO problem.
 
-Existing series retain their old job-wide workflow until the owner explicitly configures a rule.
+Without a rule, or for visits finished before one was configured, each finished visit is listed as unbilled (`unbilledVisits` on `GET /api/glove/recurring-billing`, the morning brief, Today and Invoices) and `invoice.prepare {jobId,visitId}` drafts it once under the same visit identity a rule would use. A completed series without a rule can still be invoiced as one job.
+
+The desk and the agent read the crew's notes on the billed visits beside an invoice until it is emailed; the notes are not part of the invoice.
 
 The owner may explicitly authorize automatic approval only for a rule's fixed invoices.
 

@@ -69,7 +69,7 @@ export function JobSeries({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
 function SeriesSummary({ s, job }: { s: Glove; job: Rec }) {
   return <div className="muted" aria-label="Series">
     {job.series.revisions.map((r: Rec) => <p key={r.n}>From {r.from}: {describe(r.rule)}, {timeRange(r.start, r.end)} with {byId(s.technicians, r.technicianId)?.name}</p>)}
-    <p>{job.series.until ? `Ends ${job.series.until}` : 'No end date'} · visits booked through {job.series.through} (rolling {job.series.horizonDays} days){!job.series.billing && ' · invoiced as one job until the owner sets a recurring invoicing rule'}</p>
+    <p>{job.series.until ? `Ends ${job.series.until}` : 'No end date'} · visits booked through {job.series.through} (rolling {job.series.horizonDays} days){!job.series.billing && ' · no recurring invoicing rule: prepare an invoice for each finished visit on Invoices'}</p>
   </div>
 }
 

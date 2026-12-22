@@ -102,6 +102,12 @@ export function event(c: Context, e: Omit<TimelineEvent, 'id' | 'actor'>) {
   c.events.push({ id: newId(), actor: { id: c.actor.id, name: c.actor.name, role }, ...e, ...(agent ? { data: { ...(e.data && typeof e.data === 'object' ? e.data : {}), preparedBy: { agent: { id: agent.agentId, name: agent.agentName }, for: { id: c.actor.id, name: agent.sponsorName }, label: c.actor.name }, approvers: agent.approvers } } : {}) })
 }
 
+export function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>()
+  for (const row of rows) { const group = groups.get(key(row)); if (group) group.push(row); else groups.set(key(row), [row]) }
+  return groups
+}
+
 /** The singleton business settings record. */
 export function business(s: State): Row {
   return s.business[0] ?? fail('BUSINESS', 'The owner sets up the business (name and timezone) first.')

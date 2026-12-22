@@ -155,7 +155,7 @@ test('COMM-016 Postmark outcomes retain exact message states and attributable fa
   const h = await installation(); t.after(() => h.close())
   const b = await business(h)
   const customer = await h.command('customer.save', { id: b.customer.id, version: b.customer.version, name: 'Harbourview Dental', email: 'mei@harbourview.example', apEmail: 'payables@harbourview.example', phone: '02 9555 0101', contact: 'Dr Mei Lin', billingAddress: '14 Harbour St, Balmain NSW 2041' })
-  const draft = await b.dispatcher.run('quote.draft', { customerId: customer.id, siteId: b.site.id, title: 'Replace condenser fan', lines: [{ description: 'Condenser fan motor', quantity: '1', unitPrice: '420.00', serviceId: b.service.id }] })
+  const draft = await b.dispatcher.run('quote.draft', { customerId: customer.id, siteId: b.site.id, title: 'Replace condenser fan', notes: 'Clear the plant room first.', terms: 'Half on booking.', lines: [{ description: 'Condenser fan motor', quantity: '1', unitPrice: '420.00', serviceId: b.service.id }] })
   let quote = await b.dispatcher.run('quote.approve', { quoteId: draft.id, version: draft.version, revision: 1 })
   await b.dispatcher.run('email.send', { kind: 'quote', id: quote.id, version: quote.version }, { error: 'MAIL' })
 
@@ -173,7 +173,7 @@ test('COMM-016 Postmark outcomes retain exact message states and attributable fa
   const quoteSent = h.email.sent.at(-1)
   assert.equal(quoteSent.authorization, `Bearer ${apiKey}`)
   assert.deepEqual([quoteSent.to, quoteSent.body.from.email, quoteSent.body.custom_args.rer_delivery_id], ['mei@harbourview.example', 'office@harbourair.example', quoteMail.id])
-  assert.match(quoteSent.body.content[0].value, new RegExp(`${quote.number} \\(revision 1\\)[\\s\\S]*Condenser fan motor[\\s\\S]*Total: \\$`))
+  assert.match(quoteSent.body.content[0].value, new RegExp(`${quote.number} \\(revision 1\\)[\\s\\S]*Condenser fan motor[\\s\\S]*Total: \\$[\\s\\S]*Clear the plant room first\\.[\\s\\S]*Half on booking\\.`))
   quote = (await h.state()).quotes.find(q => q.id === quote.id)
   assert.deepEqual([quote.status, quote.sent.at(-1).channel, quote.sent.at(-1).messageId], ['sent', 'email', quoteMail.id])
 

@@ -1,5 +1,6 @@
 import { wisetackRefundAfterCommit } from './financing'
 import { authority } from './access'
+import { creditRefund } from './balances'
 import { load, commit } from './storage'
 import { bump, event, type Context, type Actor } from './model'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
@@ -29,6 +30,7 @@ export async function refundAfterCommit(db: D1Database, c: Context, result: any)
       const confirmed = bump(next.s, 'payments', current, { status, providerReference: response.id, confirmedAt: status === 'paid' ? next.now : null, effects: status === 'paid' ? [{ at: next.now, invoiceId: row.invoiceId, amountCents: -cents(row.amount, 'amount'), tipCents: -cents(row.tip ?? '0.00', 'tip') }] : [] })
       event(next, { jobId: row.jobId, subjectKind: 'payment', subjectId: row.id, kind: `refund.${status}`, summary: `Stripe test mode refund ${status}: $${row.amount} through the original ${row.method}`, data: { refundId: row.id, paymentId: row.paymentId, provider: 'Stripe', providerReference: response.id, status, amount: row.amount, tip: row.tip ?? '0.00' } })
       next.events[0].actor.role = 'provider' as any
+      creditRefund(next, confirmed)
       try { await commit(db, next, before, 'refund.providerResult', sha256(canonicalJson({ id: c.commandId, status })), confirmed); return confirmed }
       catch (error) { if ((await load(db)).version !== before.version) continue; throw error }
     }

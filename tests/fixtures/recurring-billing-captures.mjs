@@ -184,6 +184,40 @@ export async function claimedOnce(t) {
   assert.equal((await claims(around.id)).length, 4)
 }
 
+export async function billedWithoutRule(t) {
+  const s = await shop(); t.after(() => s.h.close())
+  const { h, agent } = s
+  const job = await s.repeat(await s.job('No rule yet'), undefined)
+  const toBill = async (as = agent.cookie) => (await h.request('/api/glove/recurring-billing', { as }).then(r => r.json())).unbilledVisits.map(v => v.date)
+  const summaries = async () => JSON.stringify(await h.request('/api/glove/brief').then(r => r.json()))
+  const first = await s.serve(job.id, '2025-01-29', { materials: ['2'] }), second = await s.serve(job.id, '2025-02-05', { materials: ['1'] })
+  assert.deepEqual([await toBill(), await toBill(s.office.cookie)], [['2025-01-29', '2025-02-05'], ['2025-01-29', '2025-02-05']], 'both finished visits wait to be billed')
+  assert.match(await summaries(), /visit on 2025-01-29 is finished with no invoice/)
+  const draft = await agent.run('invoice.prepare', { jobId: job.id, visitId: first.id })
+  assert.deepEqual(shape(draft), [visit50, filter('2')], 'the draft carries that visit only')
+  await agent.run('invoice.prepare', { jobId: job.id, visitId: first.id }, { error: 'DUPLICATE' })
+  const waiting = await s.visitOn(job.id, '2025-02-12')
+  await s.office.run('invoice.prepare', { jobId: job.id, visitId: waiting.id }, { error: 'JOB_STATE' })
+  // Whoever approves reads the crew's own words; the customer's document never carries them.
+  assert.deepEqual((await agent.state()).crewNotes[draft.id], [{ visitId: first.id, date: '2025-01-29', notes: ['Maintenance complete'] }])
+  assert.equal((await s.field.state()).crewNotes, undefined)
+  assert.ok(!JSON.stringify((await h.state()).invoices).includes('Maintenance complete'))
+  // A rule added after the second visit bills later visits and leaves that one to a person or the agent.
+  const current = (await h.state()).jobs.find(j => j.id === job.id)
+  await h.setTime('2025-02-06T16:00:00.000Z')
+  await h.command('series.billing', { jobId: job.id, version: current.version, from: '2025-02-06', reason: 'Bill each visit', billing: { mode: 'per-visit' } })
+  await s.cron('2025-02-06T17:00:00.000Z')
+  assert.deepEqual(await toBill(), ['2025-02-05'])
+  const prepared = await Promise.allSettled([agent, s.office].map(person => person.run('invoice.prepare', { jobId: job.id, visitId: second.id })))
+  assert.equal(prepared.filter(x => x.status === 'fulfilled').length, 1, 'two people preparing at once bill the visit once')
+  const third = await s.serve(job.id, '2025-02-12')
+  await s.office.run('invoice.prepare', { jobId: job.id, visitId: third.id }, { error: 'DUPLICATE' })
+  await s.cron('2025-02-13T08:00:00.000Z')
+  assert.deepEqual(await toBill(), [])
+  const drafts = await s.drafts(job.id)
+  assert.deepEqual(drafts.map(i => [i.recurring.visitId, ...shape(i)]), [[first.id, visit50, filter('2')], [second.id, visit50, filter('1')], [third.id, visit50]], 'every finished visit is billed exactly once')
+}
+
 export async function progressStageClaimsNothing(t) {
   const s = await shop(); t.after(() => s.h.close())
   const { h } = s

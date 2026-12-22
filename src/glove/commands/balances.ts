@@ -2,7 +2,7 @@ import { dollarSymbol } from '../currency'
 import { allow } from '../access'
 import { business, bump, event, expectVersion, fail, find, newId, oneOf, put, text } from '../model'
 import { cents, dollars } from '../money'
-import { invoiceBalance } from '../balances'
+import { creditRefund, invoiceBalance, officeMethods } from '../balances'
 import { paidCents } from '../payments'
 const totalForTax = (inv: any) => inv.revisions.findLast((r: any) => r.approval)?.totals.total ?? inv.openingBalance?.amount
 import type { Handler } from './types'
@@ -32,8 +32,8 @@ export const balanceCommands: Handler = async (c, type, p, db) => {
   const effect = (amountCents: number, invoiceId = inv.id) => ({ at: c.now, invoiceId, amountCents, tipCents: 0 })
   let row
   if (type === 'payment.record' || type === 'payment.credit') {
-    const credit = type === 'payment.credit', method = credit ? 'credit' : oneOf(p.method, ['cash', 'check'] as const, 'method')
-    row = put(c.s, 'payments', { ...base, kind: credit ? 'credit' : 'payment', method, taxTotalAmount: totalForTax(inv), taxBreakdown: credit ? [] : inv.revisions.findLast((r: any) => r.approval)?.totals.taxBreakdown ?? [], status: 'paid', confirmedAt: c.now, reference: text(p.reference, credit ? 'credit reason' : 'receipt or check reference', { max: 200 }), effects: [effect(amount)] })
+    const credit = type === 'payment.credit', method = credit ? 'credit' : oneOf(p.method, officeMethods, 'method')
+    row = put(c.s, 'payments', { ...base, kind: credit ? 'credit' : 'payment', method, taxTotalAmount: totalForTax(inv), taxBreakdown: credit ? [] : inv.revisions.findLast((r: any) => r.approval)?.totals.taxBreakdown ?? [], status: 'paid', confirmedAt: c.now, reference: text(p.reference, credit ? 'credit reason' : 'receipt, check, transfer or card reference', { max: 200 }), effects: [effect(amount)] })
   } else if (type === 'payment.allocate') {
     const source = find(c.s, 'invoices', p.sourceInvoiceId); expectVersion(source, p.sourceVersion)
     const sourceNet = invoiceBalance(c.s, source)
@@ -50,13 +50,17 @@ export const balanceCommands: Handler = async (c, type, p, db) => {
     if (amount > paidCents(original) - reserved) fail('AMOUNT', 'Refunds cannot exceed the original confirmed amount, including pending requests.')
     const reservedTips = c.s.payments.filter(r => r.paymentId === original.id && r.kind === 'refund' && r.status !== 'failed').reduce((n, r) => n + cents(r.tip ?? '0.00', 'refund tip'), 0)
     if (refundTip > cents(original.tip ?? '0.00', 'original tip') - reservedTips) fail('AMOUNT', 'Refund tips cannot exceed the unrefunded original tip.')
-    const manual = ['cash', 'check'].includes(original.method)
+    // The owner says whether the customer owes the refunded amount again or it comes off the invoice.
+    const balance = oneOf(p.balance ?? 'owed', ['owed', 'credited'] as const, 'balance')
+    if (balance === 'credited' && !inv.id) fail('REFUND_STATE', 'A refund before the invoice has no balance to credit.')
+    const manual = officeMethods.includes(original.method)
     if (original.method === 'wisetack') {
       if (original.financeConnectionId !== business(c.s).wisetack?.connectionId || !(await db.prepare("SELECT 1 FROM glove_provider_keys WHERE provider='wisetack'").first())) fail('PAYMENT_SETUP', 'Reconnect the original Wisetack test account before requesting a refund.')
     } else if (!manual && (original.connectionId !== business(c.s).stripe?.connectionId || !(await db.prepare("SELECT 1 FROM glove_provider_keys WHERE provider='stripe-payments'").first()))) fail('PAYMENT_SETUP', 'Reconnect the original Stripe test account before requesting a refund.')
-    row = put(c.s, 'payments', { ...base, kind: 'refund', tip: dollars(refundTip), technicianIds: original.technicianIds ?? [], method: original.method, paymentId: original.id, financeConnectionId: original.financeConnectionId ?? null, financeTransactionId: original.method === 'wisetack' ? original.providerReference : null, intentId: original.intentId, connectionId: original.connectionId ?? null, taxTotalAmount: original.taxTotalAmount ?? original.amount, taxBreakdown: original.taxBreakdown ?? [], reason: text(p.reason, 'reason', { max: 200 }), status: manual ? 'paid' : 'reserved', confirmedAt: manual ? c.now : null, effects: manual ? [{ ...effect(-amount), tipCents: -refundTip }] : [] })
+    row = put(c.s, 'payments', { ...base, kind: 'refund', tip: dollars(refundTip), technicianIds: original.technicianIds ?? [], method: original.method, paymentId: original.id, financeConnectionId: original.financeConnectionId ?? null, financeTransactionId: original.method === 'wisetack' ? original.providerReference : null, intentId: original.intentId, connectionId: original.connectionId ?? null, taxTotalAmount: original.taxTotalAmount ?? original.amount, taxBreakdown: original.taxBreakdown ?? [], reason: text(p.reason, 'reason', { max: 200 }), balance, status: manual ? 'paid' : 'reserved', confirmedAt: manual ? c.now : null, effects: manual ? [{ ...effect(-amount), tipCents: -refundTip }] : [] })
     if (!manual) c.refundId = row.id
   }
-  event(c, { jobId: row.jobId, subjectKind: 'payment', subjectId: row.id, kind: type === 'payment.refund' ? 'refund.requested' : type === 'payment.allocate' ? 'payment.allocated' : type === 'payment.credit' ? 'payment.credited' : 'payment.recorded', summary: `${c.actor.name}: ${type.slice(8)} ${dollarSymbol(currency)}${dollars(amount)} on ${inv.number}; ${row.status === 'reserved' ? 'provider outcome not confirmed' : 'recorded'}`, data: { paymentId: row.id, originalPaymentId: row.paymentId ?? null, invoiceId: inv.id, amount: dollars(amount), tip: row.tip, method: row.method, status: row.status } })
+  event(c, { jobId: row.jobId, subjectKind: 'payment', subjectId: row.id, kind: type === 'payment.refund' ? 'refund.requested' : type === 'payment.allocate' ? 'payment.allocated' : type === 'payment.credit' ? 'payment.credited' : 'payment.recorded', summary: `${c.actor.name}: ${type.slice(8)} ${dollarSymbol(currency)}${dollars(amount)} on ${inv.number}; ${row.status === 'reserved' ? 'provider outcome not confirmed' : 'recorded'}`, data: { paymentId: row.id, originalPaymentId: row.paymentId ?? null, invoiceId: inv.id, amount: dollars(amount), tip: row.tip, method: row.method, status: row.status, ...(row.balance ? { balance: row.balance } : {}) } })
+  if (type === 'payment.refund') creditRefund(c, row)
   return row
 }

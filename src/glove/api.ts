@@ -37,7 +37,7 @@ import { checkoutAfterCommit, paymentWebhook, paymentReturn } from './payments'
 import { publicIntake } from './intake'
 import { intake } from './commands/intake'
 import { readSignedQuote } from './quote-signing'
-import { recurringBilling, generateRecurringBilling, recurringBillingDue } from './recurring-billing'
+import { recurringBilling, generateRecurringBilling, recurringBillingDue, unbilledVisitList } from './recurring-billing'
 import { routing } from './commands/routing'
 import { documents, deskDocument } from './documents'
 import { privacy } from './privacy'
@@ -66,6 +66,7 @@ import { visible, visibleJobIds, visibleOutcome, visibleCosts } from './view'
 import { sourceReport } from './pipeline'
 import { dashboard } from './dashboard'
 import { morningBrief } from './morning-brief'
+import { crewNotes } from './crew-notes'
 import { dispatchReadiness, readinessCommands } from './dispatch-readiness'
 import { emailedBrief } from './morning-email'
 import { propertyHistory } from './history'
@@ -227,7 +228,7 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const integrationTokens = actor.role === 'owner' ? await tokenList(db) : []
     // COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018: each message's provider-reported state, and customers whose latest email bounced or was marked as spam.
     const states = fieldRole(actor) ? new Map() : await messageStates(db, view.messages)
-    const mailState = fieldRole(actor) ? {} : { messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: await customerMailConnected(db, s), smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
+    const mailState = fieldRole(actor) ? {} : { crewNotes: crewNotes(s), messageStates: Object.fromEntries(states), emailWarnings: emailWarnings(view as typeof s, states), mailConnected: await customerMailConnected(db, s), smsConnected: !!s.business[0]?.sms && !!await db.prepare("SELECT 1 AS connected FROM glove_provider_keys WHERE provider='sms'").first() }
     const callback = actor.role === 'owner' && s.business[0]?.mail ? await callbackAuth(db, s.business[0].mail.namespace) : null
     const subscription = actor.role === 'owner' && s.business[0]?.mail?.provider === 'ses' ? await db.prepare("SELECT kind,summary FROM glove_events WHERE kind LIKE 'mail.subscription.%' ORDER BY sequence DESC LIMIT 1").first<{ kind: string; summary: string }>() : null
     const clientFences = (await db.prepare('SELECT operator_id AS operatorId,visit_id AS visitId,job_id AS jobId FROM glove_privacy_client_fences').all<any>()).results.filter(f => fieldRole(actor) ? f.operatorId === actor.id : view.jobs.some(j => j.id === f.jobId))
@@ -577,8 +578,8 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
   }
   if (url.pathname === '/api/glove/recurring-billing') {
     readRole(actor, 'state')
-    if (!['owner', 'office'].includes(actor.role)) fail('FORBIDDEN', 'The owner and office review recurring billing.', null, 403)
-    return json({ missed: recurringBillingDue(s, new Date().toISOString()) })
+    if (!['owner', 'office', 'agent'].includes(actor.role)) fail('FORBIDDEN', 'The owner, the office and their agent review recurring billing.', null, 403)
+    return json({ missed: recurringBillingDue(s, new Date().toISOString()), unbilledVisits: unbilledVisitList(s) })
   }
   if (url.pathname === '/api/glove/export') {
     readRole(actor, 'export')

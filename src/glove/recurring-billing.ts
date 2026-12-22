@@ -41,6 +41,32 @@ export function configureBilling(c: Context, job: Row, input: any, from: string,
 
 type Due = { jobId: string; number: string; key: string; dueDate: string; mode: string; rule: Row; visitId?: string; periodStart?: string; periodEnd?: string }
 
+const visitModes = ['per-visit', 'fixed-after-visit']
+const finishedVisits = (s: State, job: Row) => s.visits.filter(v => v.jobId === job.id && v.status === 'completed' && !v.completion?.imported)
+/** The branch-local date a finished visit is billed under. */
+export const finishedOn = (s: State, job: Row, visit: Row) => localParts(visit.completion.receivedAt, branchZone(s, job)).date
+/** The rule a finished visit falls under: rules apply forward, never to a visit finished before its rule. */
+const visitRule = (job: Row, visit: Row) => {
+  const rule = effective(job, visit.series?.occurrence ?? visit.local.date)
+  return rule && visitModes.includes(rule.mode) && !(visit.completion?.receivedAt >= rule.at) ? undefined : rule
+}
+export const visitBillingKey = (job: Row, visit: Row) => `${job.id}:visit:${visit.id}`
+
+/** Finished visits of a repeating job that no rule reaches and no invoice carries. Each is billed once, by invoice.prepare with its visitId. */
+export function unbilledVisits(s: State, job: Row): Row[] {
+  const invoices = s.invoices.filter(i => i.jobId === job.id && !i.openingBalance)
+  // A job-wide invoice or a contract billed in stages already covers every visit.
+  if (!job.series || job.erasedAt || invoices.some(i => !i.recurring)) return []
+  return finishedVisits(s, job).filter(v => !visitRule(job, v) && !invoices.some(i => i.recurring.key === visitBillingKey(job, v)))
+}
+
+/** The same visits across jobs. A completed job still without any invoice or rule is listed as a job instead, for its one job-wide invoice. */
+export function unbilledVisitList(s: State) {
+  return s.jobs.filter(j => j.series && (j.status !== 'completed' || j.series.billing || s.invoices.some(i => i.jobId === j.id && i.recurring)))
+    .flatMap(job => unbilledVisits(s, job).map(v => ({ jobId: job.id as string, number: job.number as string, title: job.title as string, customerId: job.customerId as string, visitId: v.id as string, date: v.local.date as string })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number))
+}
+
 /** All due occurrences, including ones already fulfilled; no reads write data. */
 function occurrences(s: State, job: Row, at: string): Due[] {
   const rules = revisions(job)
@@ -57,9 +83,9 @@ function occurrences(s: State, job: Row, at: string): Due[] {
     const end = monthEnd(first), rule = effective(job, end)
     if (rule && ['fixed-monthly', 'as-needed'].includes(rule.mode)) add(rule, `month:${end}`, end, { periodStart: first < rule.from ? rule.from : first, periodEnd: end })
   }
-  for (const visit of s.visits.filter(v => v.jobId === job.id && v.status === 'completed' && !v.completion?.imported)) {
-    const date = visit.series?.occurrence ?? visit.local.date, rule = effective(job, date)
-    if (rule && ['per-visit', 'fixed-after-visit'].includes(rule.mode) && visit.completion?.receivedAt >= rule.at) add(rule, `visit:${visit.id}`, localParts(visit.completion.receivedAt, branchZone(s, job)).date, { visitId: visit.id })
+  for (const visit of finishedVisits(s, job)) {
+    const rule = visitRule(job, visit)
+    if (rule && visitModes.includes(rule.mode)) add(rule, `visit:${visit.id}`, finishedOn(s, job, visit), { visitId: visit.id })
   }
   if (job.completedAt && ['completed', 'invoiced'].includes(job.status)) {
     const date = localParts(job.completedAt, branchZone(s, job)).date, rule = effective(job, date)
@@ -69,7 +95,7 @@ function occurrences(s: State, job: Row, at: string): Due[] {
 }
 
 /** Captures the job's invoices already carry: a recurring draft names its own; an ordinary invoice prepared with default lines names the captures it priced. Explicit-line invoices, progress stages among them, claim none. */
-const claimedCaptures = (s: State, job: Row): string[] => s.invoices.filter(i => i.jobId === job.id).flatMap(i => [...(i.recurring?.captureIds ?? []), ...(i.capturesPriced ?? [])])
+export const claimedCaptures = (s: State, job: Row): string[] => s.invoices.filter(i => i.jobId === job.id).flatMap(i => [...(i.recurring?.captureIds ?? []), ...(i.capturesPriced ?? [])])
 
 const fulfilled = (s: State, due: Due) => s.invoices.some(i => i.recurring?.key === due.key) || s.notices.some(n => n.recurringBillingKey === due.key)
 

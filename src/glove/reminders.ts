@@ -6,11 +6,12 @@ import { allow, roleSql } from './access'
 import { invoiceBalance } from './balances'
 import { branchZone } from './branches'
 import { deliverMail, isAddress, queueEmail } from './mail'
-import { bump, business, event, expectVersion, fail, find, oneOf, text, type Actor, type Context, type Row, type State } from './model'
+import { bump, business, event, expectVersion, fail, find, groupBy, oneOf, text, type Actor, type Context, type Row, type State } from './model'
 import { invoiceDates, addCalendarDays } from './receivables'
 import { dollars } from './money'
 import { load, commit } from './storage'
 import { localParts } from './time'
+import { addDays, replacedReason, ruleLabel } from './recurrence'
 import { quoteFollowups, stopQuoteCallTasks } from './followups'
 import type { Handler } from './commands/types'
 
@@ -91,21 +92,54 @@ export const reminderCommands: Handler = async (c, type, p) => {
   return bump(c.s, 'invoices', inv, { dispute })
 }
 
-export type Reminder = { key: string; channel?: 'email' | 'sms' | 'call'; kind: typeof kinds[number]; row: Row; customerId: string; jobId: string | null; subjectKind: string; values: Record<string, string> }
+/** `also` is Glove's own sentence after the owner's approved text. */
+export type Reminder = { key: string; channel?: 'email' | 'sms' | 'call'; kind: typeof kinds[number]; row: Row; customerId: string; jobId: string | null; subjectKind: string; values: Record<string, string>; also?: string }
+
+const visitReminder = (s: State, job: Row, visit: Row) => ({ row: visit, customerId: job.customerId, jobId: job.id, subjectKind: 'visit',
+  values: { date: visit.local.date, time: `${visit.local.start} (${visit.local.timezone ?? branchZone(s, job)})`, title: job.title, number: job.number } })
+
+/** A series tells the customer once per booking or change, through its first visit. Its visits' own
+ * confirmations, and the cancellations of visits a change replaced, are never sent: the ones an
+ * older version left waiting are read here too, so an upgrade sends no backlog. */
+const toldBySeries = (visit: Row) => !!visit.series && (visit.notice.kind === 'confirmation'
+  || visit.notice.kind === 'cancelled' && visit.cancelled.reason.startsWith(replacedReason))
+
+function seriesReminders(s: State, at: string, policy: Row): Reminder[] {
+  const jobs = s.jobs.filter(j => j.series && j.status === 'open' && !j.erasedAt)
+  if (!jobs.length) return []
+  const visitsOf = groupBy(s.visits.filter(v => v.series && !v.erasedAt), v => v.jobId)
+  const sent = groupBy(s.messages.filter(m => m.reminderKey && ['confirmation', 'moved'].includes(m.kind)), m => m.jobId)
+  return jobs.flatMap(job => (job.series.revisions as Row[]).flatMap((rev, i, revs): Reminder[] => {
+    const visits = (visitsOf.get(job.id) ?? []).sort((a, b) => a.startAt < b.startAt ? -1 : 1), mine = visits.filter(v => v.series.rev === rev.n)
+    const key = `series:${job.id}:${rev.n}`, messages = sent.get(job.id) ?? []
+    // An older version may already have confirmed some of these visits one by one: that customer knows.
+    if (rev.at < policy.approvedAt || messages.some(m => m.kind === 'confirmation' && m.reminderKey.startsWith('visit:') && mine.some(v => v.id === m.subjectId))) return []
+    const future = (v: Row) => Date.parse(v.startAt) > Date.parse(at)
+    const booked = mine.filter(v => v.status === 'booked' && future(v))
+    if (!booked.length) {
+      // The change booked nothing in place of the visits it cancelled: the series ends.
+      const ended = mine.length ? undefined : visits.find(v => v.status === 'cancelled' && v.series.occurrence >= rev.from && future(v))
+      return ended ? [{ ...visitReminder(s, job, ended), kind: 'cancelled', key, also: 'The repeating visits after it are cancelled too.' }] : []
+    }
+    const until = revs[i + 1] ? addDays(revs[i + 1].from, -1) : job.series.until
+    const pattern = ruleLabel(rev.rule, rev.from).replace(/\b[a-z]+day\b/g, d => d[0].toUpperCase() + d.slice(1))
+    return [{ ...visitReminder(s, job, booked[0]), kind: messages.some(m => ![key, `${key}:sms`].includes(m.reminderKey) && (m.kind === 'confirmation' || m.reminderKey.startsWith('series:'))) ? 'moved' : 'confirmation', key,
+      also: `This visit repeats ${pattern}${until ? ` until ${until}` : ''}.${policy.visitHours.length ? ' You will get a reminder before each visit.' : ''}` }]
+  }))
+}
 
 export function visitReminders(s: State, at: string, policy: Row): Reminder[] {
-  return s.visits.flatMap(visit => {
+  return [...seriesReminders(s, at, policy), ...s.visits.flatMap(visit => {
     const job = s.jobs.find(j => j.id === visit.jobId)
     if (!job || job.erasedAt || visit.erasedAt) return []
-    const values = { date: visit.local.date, time: `${visit.local.start} (${visit.local.timezone ?? branchZone(s, job)})`, title: job.title, number: job.number }
-    const base = { row: visit, customerId: job.customerId, jobId: job.id, subjectKind: 'visit', values }
+    const base = visitReminder(s, job, visit)
     const due: Reminder[] = []
-    if (visit.notice && visit.notice.at >= policy.approvedAt && (visit.status === 'cancelled' || Date.parse(visit.startAt) > Date.parse(at))) due.push({ ...base, kind: visit.notice.kind, key: `visit:${visit.id}:${visit.notice.key}` })
+    if (visit.notice && !toldBySeries(visit) && visit.notice.at >= policy.approvedAt && (visit.status === 'cancelled' || Date.parse(visit.startAt) > Date.parse(at))) due.push({ ...base, kind: visit.notice.kind, key: `visit:${visit.id}:${visit.notice.key}` })
     if (visit.status === 'booked' && Date.parse(visit.startAt) > Date.parse(at)) for (const hours of policy.visitHours) {
       if (Date.parse(at) >= Date.parse(visit.startAt) - hours * 3_600_000) due.push({ ...base, kind: 'visitReminder', key: `visit:${visit.id}:${visit.startAt}:${hours}` })
     }
     return due
-  })
+  })]
 }
 export function paymentReminders(s: State, at: string, policy: Row): Reminder[] {
   return s.invoices.flatMap(inv => {
@@ -174,16 +208,16 @@ export async function runReminders(env: Bindings, at: string, invoiceId?: string
       catch (error) { if ((await load(db)).version !== before.version) continue; throw error }
       continue
     }
-    const values = { ...candidate.values, customer: customer.name }
+    const values = { ...candidate.values, customer: customer.name }, template = [policy.templates[candidate.kind], candidate.also].filter(Boolean).join(' ')
     if (candidate.channel === 'sms') {
-      const message = queueSms(c, { kind: candidate.kind as Sms['kind'], subjectKind: candidate.subjectKind, subjectId: candidate.row.id, customerId: customer.id, jobId: candidate.jobId, to: customer.phone, text: mergeReminderFields(policy.templates[candidate.kind], values), label: candidate.kind })
+      const message = queueSms(c, { kind: candidate.kind as Sms['kind'], subjectKind: candidate.subjectKind, subjectId: candidate.row.id, customerId: customer.id, jobId: candidate.jobId, to: customer.phone, text: mergeReminderFields(template, values), label: candidate.kind })
       message.reminderKey = candidate.key; message.automationApprovedAt = policy.approvedAt
       try { await commit(db, c, before, 'reminder.run', candidate.key, { messageId: message.id }) }
       catch (error) { if ((await load(db)).version !== before.version) continue; throw error }
       await deliverSms(db, c)
       continue
     }
-    const message = queueEmail(c, { kind: candidate.kind, subjectKind: candidate.subjectKind, subjectId: candidate.row.id, customerId: customer.id, jobId: candidate.jobId, to, subject: `${business(c.s).name}: ${candidate.kind === 'paymentReminder' ? 'payment reminder' : candidate.kind === 'quoteFollowup' ? 'quote follow-up' : 'visit update'}`, text: reminderText(c.s, policy.templates[candidate.kind], { ...candidate.values, customer: customer.name }) + (candidate.kind === 'quoteFollowup' ? quoteEmailFooter(c, customer.id, to) : ''), label: candidate.kind })
+    const message = queueEmail(c, { kind: candidate.kind, subjectKind: candidate.subjectKind, subjectId: candidate.row.id, customerId: customer.id, jobId: candidate.jobId, to, subject: `${business(c.s).name}: ${candidate.kind === 'paymentReminder' ? 'payment reminder' : candidate.kind === 'quoteFollowup' ? 'quote follow-up' : 'visit update'}`, text: reminderText(c.s, template, values) + (candidate.kind === 'quoteFollowup' ? quoteEmailFooter(c, customer.id, to) : ''), label: candidate.kind })
     message.reminderKey = candidate.key
     message.automationApprovedAt = policy.approvedAt
     try { await commit(db, c, before, 'reminder.run', candidate.key, { messageId: message.id }) }

@@ -11,6 +11,7 @@ import { priceTax } from '../sales-tax'
 import { localParts } from '../time'
 import { approval, selfApproval } from './quotes'
 import { expenseLines } from './expenses'
+import { claimedCaptures, finishedOn, unbilledVisits, visitBillingKey } from '../recurring-billing'
 import type { Handler } from './types'
 
 // Invoice preparation for the business's own books: a completed job's
@@ -70,6 +71,7 @@ export const salesTaxExportColumns = [...exportColumns, 'Branch', 'TaxJurisdicti
 function prepare(c: Context, p: any) {
   const job = find(c.s, 'jobs', p.jobId)
   if (c.actor.branch && branchIdOf(c.s, job) !== c.actor.branch.id) fail('NOT_FOUND', 'No such job in your branch.', null, 404)
+  if (p.visitId !== undefined) return prepareVisit(c, job, p)
   if (job.series?.billing) fail('RECURRING_BILLING', 'This job has an invoicing rule. Run its recurring billing rather than preparing a second job-wide invoice.')
   if (p.progress === undefined && job.status !== 'completed') fail('JOB_STATE', `Invoices are prepared for completed jobs; ${job.number} is ${job.status}.`)
   if (p.progress === undefined && c.s.invoices.some(i => i.jobId === job.id)) fail('DUPLICATE', `${job.number} already has an invoice; revise or correct it.`)
@@ -95,11 +97,29 @@ function prepare(c: Context, p: any) {
   return row
 }
 
-/** Internal recurring occurrence preparation. Public invoice.prepare cannot supply this metadata. */
+/** One finished visit of a repeating job that no billing rule reaches. It takes the same key a per-visit rule would give it, so it is billed once. */
+function prepareVisit(c: Context, job: Row, p: any) {
+  if (p.progress !== undefined) fail('INPUT', 'Prepare a progress stage for the job, not for one visit.', null, 400)
+  if (!job.series) fail('NOT_SERIES', `${job.number} does not repeat; prepare its invoice without visitId.`)
+  const visit = c.s.visits.find(v => v.id === p.visitId && v.jobId === job.id) ?? fail('NOT_FOUND', `No such visit on ${job.number}.`, null, 404)
+  if (visit.status !== 'completed') fail('JOB_STATE', `Invoices are prepared for finished visits; this visit is ${visit.status}.`)
+  const key = visitBillingKey(job, visit), earlier = c.s.invoices.find(i => i.recurring?.key === key)
+  if (earlier) fail('DUPLICATE', `This visit is already on ${earlier.number}; revise or correct it.`)
+  if (!unbilledVisits(c.s, job).some(v => v.id === visit.id)) fail('RECURRING_BILLING', `This visit is covered by ${job.number}'s invoicing rule or an invoice for the whole job.`)
+  // The visit's captures and expenses are settled here, also when a person priced the lines, so no later invoice adds them again.
+  const claimed = claimedCaptures(c.s, job), captureIds = billableCaptures(c, job, visit.id, claimed).map(x => x.id)
+  const billed = expenseLines({ ...c, s: { ...c.s, expenses: c.s.expenses.filter(e => e.visitId === visit.id) } }, job)
+  const priced = p.lines === undefined ? lines([...suggested(c, job, visit.id, job.lines, claimed), ...billed.map(b => b.line)]) : invoiceLines(c, p.lines)
+  const row = prepareRecurringInvoice(c, job, priced, { key, mode: 'per-visit', dueDate: finishedOn(c.s, job, visit), ruleRevision: null, ruleBy: null, captureIds, visitId: visit.id }, p.discount === undefined ? job.discount ?? null : documentDiscount(p.discount))
+  for (const b of billed) bump(c.s, 'expenses', b.expense, { invoiceId: row.id })
+  return row
+}
+
+/** Internal recurring occurrence preparation. Public invoice.prepare cannot supply this metadata. Without a rule the person or agent asking is its preparer. */
 export function prepareRecurringInvoice(c: Context, job: Row, priced: Line[], recurring: Record<string, any>, discount: DocumentDiscount | null = null) {
   const existing = c.s.invoices.find(i => i.jobId === job.id && i.recurring?.key === recurring.key)
   if (existing) return existing
-  const row = put(c.s, 'invoices', { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'invoice', branchIdOf(c.s, job)), branchId: branchIdOf(c.s, job), jobId: job.id, customerId: job.customerId, status: 'draft', recurring, revisions: [revision(c, job, priced, 1, { preparedBy: { id: 'glove-recurring-billing', name: 'Glove recurring billing', role: 'automation', authorizedBy: recurring.ruleBy } }, discount)] })
+  const row = put(c.s, 'invoices', { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'invoice', branchIdOf(c.s, job)), branchId: branchIdOf(c.s, job), jobId: job.id, customerId: job.customerId, status: 'draft', recurring, revisions: [revision(c, job, priced, 1, recurring.ruleBy ? { preparedBy: { id: 'glove-recurring-billing', name: 'Glove recurring billing', role: 'automation', authorizedBy: recurring.ruleBy } } : {}, discount)] })
   event(c, { jobId: job.id, subjectKind: 'invoice', subjectId: row.id, kind: 'invoice.prepared', summary: `${row.number} proposed for ${job.number}, billing date ${recurring.dueDate}; not approved, not sent`, data: { revision: 1, recurringKey: recurring.key, ruleRevision: recurring.ruleRevision } })
   return row
 }

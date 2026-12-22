@@ -5,7 +5,7 @@ import { business, type Row, type State } from './model'
 import { cents, dollars } from './money'
 import { costing } from './costing'
 import { localParts, wallTime } from './time'
-import { recurringBillingDue } from './recurring-billing'
+import { recurringBillingDue, unbilledVisitList } from './recurring-billing'
 import branding from '../branding.json'
 
 // AGENT-008, AGENT-016: the owner's morning brief, prepared by Glove from its own records
@@ -14,7 +14,8 @@ import branding from '../branding.json'
 // - At risk today: visits on today's local date, not cancelled or completed,
 //   with no technician, not arrived 15 minutes after their start, or arrived and
 //   still open after their end.
-// - Unbilled: completed jobs whose invoice is missing or not yet approved.
+// - Unbilled: completed jobs whose invoice is missing or not yet approved, and
+//   finished visits of a repeating job that no invoicing rule or invoice covers.
 // - Over estimate: open jobs whose actual cost exceeds a non-zero estimated cost (COST-004).
 // - Leads waiting: requests still new or contacted 24 hours or more after they entered that stage.
 // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011 adds outstanding included visits with agreement and Dispatch links.
@@ -35,12 +36,13 @@ export function morningBrief(s: State, at: string) {
   })
   const unbilled: Item[] = s.jobs.flatMap(j => {
     const drafts = s.invoices.filter(i => i.jobId === j.id && i.status === 'draft')
-    if (j.series?.billing) return drafts.map(inv => ({ kind: 'unbilled', id: inv.id, text: `${j.number}: ${inv.number} is proposed and awaits approval; not sent`, action: { label: 'Review proposed invoice', href: `#invoices/${inv.id}` } }))
+    if (j.series?.billing || s.invoices.some(i => i.jobId === j.id && i.recurring)) return drafts.map(inv => ({ kind: 'unbilled', id: inv.id, text: `${j.number}: ${inv.number} is proposed and awaits approval; not sent`, action: { label: 'Review proposed invoice', href: `#invoices/${inv.id}` } }))
     if (j.status !== 'completed') return []
     const inv = s.invoices.find(i => i.jobId === j.id)
     if (inv && inv.status !== 'draft') return []
     return [{ kind: 'unbilled', id: j.id, text: `${j.number} for ${customer(j.customerId)} is complete ${inv ? `and ${inv.number} awaits approval` : 'with no invoice'}`, action: { label: inv ? 'Approve invoice' : 'Prepare invoice', href: '#invoices' } }]
   })
+  for (const v of unbilledVisitList(s)) unbilled.push({ kind: 'unbilledVisit', id: v.visitId, text: `${v.number} for ${customer(v.customerId)}: the visit on ${v.date} is finished with no invoice`, action: { label: 'Prepare invoice', href: '#invoices' } })
   for (const missed of recurringBillingDue(s, at)) unbilled.push({ kind: 'recurringBilling', id: missed.key, text: `${missed.number}: billing date ${missed.dueDate} passed: ${missed.reason}`, action: { label: 'Review recurring billing', href: `#jobs/${missed.jobId}` } })
   const overEstimate: Item[] = s.jobs.filter(j => j.status === 'open').flatMap(j => {
     const k = costing(s, j), estimate = cents(k.estimate.cost, 'estimate'), actual = cents(k.actual.cost, 'actual')

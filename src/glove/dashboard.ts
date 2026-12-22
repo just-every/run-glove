@@ -1,9 +1,9 @@
-import { business, type Row, type State } from './model'
+import { business, groupBy, type Row, type State } from './model'
 import { cents, dollars } from './money'
 import { localParts } from './time'
 import { dueVisits } from './agreement-due'
 import { receivables } from './receivables'
-import { recurringBillingDue } from './recurring-billing'
+import { recurringBillingDue, unbilledVisitList } from './recurring-billing'
 
 // The owner's dashboard (REPORT-001) for the business's local today. Today's
 // jobs are the jobs with a visit, not canceled, that starts on today's local
@@ -11,8 +11,8 @@ import { recurringBillingDue } from './recurring-billing'
 // revision's total (tax included) of every quote whose acceptance was recorded
 // today. Open quotes are drafts, approved and sent quotes, valued at their
 // latest revision's total. Unbilled jobs are completed jobs whose invoice has
-// not been exported. On the clock lists the technicians with a shift clocked
-// in and not out (COST-001), with the timer each is running. Agreements due
+// not been exported, and repeating jobs with finished visits still to bill. On
+// the clock lists the technicians with a shift clocked in and not out (COST-001), with the timer each is running. Agreements due
 // count each included visit due today or earlier and not completed, even
 // after booking or term end, until completed or the customer's
 // recorded decline (PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011). Tiles for payments and
@@ -32,7 +32,8 @@ export function dashboard(s: State, now: string) {
   const accepted = s.quotes.filter(q => q.status === 'accepted' && today(q.acceptance?.at))
   const acceptedTotal = (q: Row) => cents((q.acceptance.totals ?? q.revisions.find((r: Row) => r.n === q.acceptance.revision).totals).total, 'total')
   const open = s.quotes.filter(q => ['draft', 'approved', 'sent'].includes(q.status))
-  const unbilled = s.jobs.filter(j => j.status === 'completed' || (j.series?.billing && s.invoices.some(i => i.jobId === j.id && i.status === 'draft')))
+  const visitsToBill = groupBy(unbilledVisitList(s), v => v.jobId)
+  const unbilled = s.jobs.filter(j => j.status === 'completed' || visitsToBill.has(j.id) || s.invoices.some(i => i.jobId === j.id && i.status === 'draft' && (j.series?.billing || i.recurring)))
   const missedBilling = recurringBillingDue(s, now)
   const due = dueVisits(s, date)
   const shifts = s.times.filter(x => x.kind === 'shift' && !x.endAt)
@@ -47,6 +48,6 @@ export function dashboard(s: State, now: string) {
     onClock: { count: shifts.length, list: shifts.map(x => ({ technicianId: x.technicianId, technician: technician(x.technicianId), since: x.startAt, timer: timer(x.technicianId) })) },
     agreementsDue: { count: due.length, list: due.map(v => ({ id: v.id, customer: v.customer, plan: v.plan, next: v.due, left: 1 })) },
     ...(s.jobs.some(j => j.series?.billing) ? { recurringBilling: { count: missedBilling.length, list: missedBilling } } : {}),
-    unbilled: { count: unbilled.length, list: unbilled.map(j => ({ id: j.id, number: j.number, customer: customer(j.customerId), invoiceId: s.invoices.find(i => i.jobId === j.id && i.status === 'draft')?.id ?? s.invoices.find(i => i.jobId === j.id)?.id ?? null })) },
+    unbilled: { count: unbilled.length, list: unbilled.map(j => ({ id: j.id, number: j.number, customer: customer(j.customerId), invoiceId: s.invoices.find(i => i.jobId === j.id && i.status === 'draft')?.id ?? s.invoices.find(i => i.jobId === j.id)?.id ?? null, ...(visitsToBill.has(j.id) ? { visits: visitsToBill.get(j.id)!.length } : {}) })) },
   }
 }

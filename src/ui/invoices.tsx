@@ -9,7 +9,7 @@ import { DocumentEmail } from './document-email'
 import { InvoiceReminderDispute } from './payment-reminders'
 import { QuickBooksPayload } from './quickbooks-payload'
 import { TaxTotalRows } from './tax-totals'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { byId, roleName, when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { LinesEditor, payloadLines, type LineDraft } from './lines'
@@ -41,6 +41,7 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
           <InvoiceBatch s={s} run={run} jobs={ready} />
           {!ready.length ? <Empty title="Nothing waiting">Completed jobs appear here until an invoice is prepared.</Empty> : <ul className="rows">{ready.map(j => <ReadyJob key={j.id} s={s} job={j} run={run} />)}</ul>}
         </section>
+        <VisitsToBill s={s} run={run} />
         <ProgressInvoices s={s} run={run} />
         <section className="panel"><h2>Invoices</h2>
           {!s.invoices.length ? <Empty title="No invoices yet" /> : <table className="table"><thead><tr><th>Invoice</th><th>Customer</th><th>Total incl. tax</th><th>Status</th></tr></thead><tbody>
@@ -58,18 +59,38 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
   </div>
 }
 
-function ReadyJob({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
+/** Finished visits of repeating jobs that no invoicing rule reaches; each is billed once. */
+function VisitsToBill({ s, run }: { s: Glove; run: Run }) {
+  const [visits, setVisits] = useState<Rec[]>([]), [problem, setProblem] = useState('')
+  const reads = ['owner', 'office'].includes(s.actor.role)
+  useEffect(() => {
+    if (!reads) return
+    let live = true
+    fetch('/api/glove/recurring-billing', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async response => { const body: any = await response.json(); if (!response.ok) throw new Error(body?.error?.message ?? 'Finished visits to invoice could not load.'); return body.unbilledVisits as Rec[] })
+      .then(rows => { if (live) { setVisits(rows); setProblem('') } }, (error: Error) => { if (live) setProblem(error.message) })
+    return () => { live = false }
+  }, [s.version, reads])
+  if (!problem && !visits.length) return null
+  return <section className="panel"><h2>Finished visits to invoice</h2>
+    {problem ? <p role="alert" className="problem">{problem}</p> : <p className="muted">Visits of repeating jobs without an invoicing rule when they were finished.</p>}
+    <ul className="rows">{visits.map(v => { const job = byId(s.jobs, v.jobId); return job && <ReadyJob key={v.visitId} s={s} job={job} visit={v} run={run} /> })}</ul>
+  </section>
+}
+
+function ReadyJob({ s, job, visit, run }: { s: Glove; job: Rec; visit?: Rec; run: Run }) {
+  const target = { jobId: job.id, ...(visit ? { visitId: visit.visitId } : {}) }
   const money = useMoney()
   const { error, act } = useAction()
   const [lines, setLines] = useState<LineDraft[] | null>(null)
   // Materials recorded without a price-book entry need a price from the office.
   const draft = (): LineDraft[] => [
     ...(job.lines ?? []).map((l: Rec) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice ?? '', tax: l.tax ?? 'GST', serviceId: l.serviceId ?? '' })),
-    ...s.captures.filter(x => x.jobId === job.id && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, unitPrice: service?.unitPrice ?? '', tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
+    ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, unitPrice: service?.unitPrice ?? '', tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
   ]
-  const prepare = async () => { const outcome = await act(run('invoice.prepare', { jobId: job.id })); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
-  return <li><div><strong>{job.number} · {job.title}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>
-    {lines ? <form onSubmit={e => { e.preventDefault(); void act(run('invoice.prepare', { jobId: job.id, lines: payloadLines(lines) })) }}>
+  const prepare = async () => { const outcome = await act(run('invoice.prepare', target)); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
+  return <li><div><strong>{job.number} · {job.title}{visit ? ` · visit on ${visit.date}` : ''}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>
+    {lines ? <form onSubmit={e => { e.preventDefault(); void act(run('invoice.prepare', { ...target, lines: payloadLines(lines) })) }}>
       <p>Price the materials recorded on site that are not in the price book.</p>
       <LinesEditor s={s} lines={lines} setLines={setLines} />
       <div className="actions"><button className="primary" type="submit">Prepare invoice with these lines</button></div>
@@ -95,6 +116,8 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
     {invoice.dates && <p className="muted">Issued {invoice.dates.issuedOn} · Due {invoice.dates.dueOn} · {invoice.dates.termsDays} days ({invoice.dates.basis})</p>}
     {invoice.poNumber && <p className="muted">Purchase order {invoice.poNumber}</p>}
     {rev.corrects && <p><Badge tone="gold">Correction</Badge> Corrects revision {rev.corrects.revision} ({money(rev.corrects.total)}) exported in {rev.corrects.exportNumber}: {rev.reason}</p>}
+    {s.crewNotes?.[invoice.id] && <section aria-labelledby="crew-notes-title"><h3 id="crew-notes-title">What the crew wrote</h3><p className="muted">Check this against the lines before you send. The customer's invoice does not show it.</p>
+      <ul className="plain">{s.crewNotes[invoice.id].map(v => <li key={v.visitId}><strong>{v.date}</strong>{v.notes.map((note, i) => <p key={i}>{note}</p>)}</li>)}</ul></section>}
     <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>Unit before tax</th><th>Line</th></tr></thead><tbody>{rev.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label="Unit before tax">{money(l.unitPrice)}</td><td>{money(l.total)}</td></tr>)}</tbody>
       <tfoot><tr><td colSpan={3}>Subtotal</td><td>{money(rev.totals.subtotal)}</td></tr><DiscountRows totals={rev.totals} lines={rev.lines} /><TaxTotalRows totals={rev.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(rev.totals.total)}</strong></td></tr></tfoot></table>
     {invoice.openingBalance && <p>Opening balance {money(invoice.openingBalance.amount)} as of {invoice.openingBalance.asOf}. Imported from {invoice.source.system}; this is source history, not a new Glove sale or accounting posting.</p>}

@@ -20,7 +20,7 @@ type Dashboard = {
   openQuotes: { count: number; total: string }
   onClock: { count: number; list: { technicianId: string; technician: string; since: string; timer: { kind: string; job: string } | null }[] }
   agreementsDue: { count: number; list: { id: string; customer: string; plan: string; next: string; left: number }[] }
-  unbilled: { count: number; list: { id: string; number: string; customer: string; invoiceId: string | null }[] }
+  unbilled: { count: number; list: { id: string; number: string; customer: string; invoiceId: string | null; visits?: number }[] }
 }
 
 const tone = { open: 'gold', completed: 'green', invoiced: 'grey' } as const
@@ -67,7 +67,7 @@ export function Today({ s }: { s: Glove }) {
         {d.jobs.list.length ? <TodayRows label="today’s jobs">{d.jobs.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}<br /><span className="muted">{j.visits.map(v => `${timeRange(v.start, v.end)} ${v.technician}`).join(', ')}</span></span><Badge tone={tone[j.status as keyof typeof tone] ?? 'grey'}>{j.status}</Badge></li>)}</TodayRows> : <Empty title="No visits today" glyph="calendar" />}
       </Tile>
       <Tile id="tile-unbilled" title="Completed, not invoiced" figure={plural(d.unbilled.count, 'job')} href="#invoices">
-        {d.unbilled.list.length > 0 && <TodayRows label="completed jobs">{d.unbilled.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}</span><span className="muted">{j.invoiceId ? 'Invoice prepared' : 'No invoice yet'}</span></li>)}</TodayRows>}
+        {d.unbilled.list.length > 0 && <TodayRows label="completed jobs">{d.unbilled.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}</span><span className="muted">{j.visits ? `${plural(j.visits, 'visit')} to invoice` : j.invoiceId ? 'Invoice prepared' : 'No invoice yet'}</span></li>)}</TodayRows>}
       </Tile>
       <Tile id="tile-clock" title="On the clock" figure={plural(d.onClock.count, 'technician')} href="#jobs">
         {d.onClock.list.length > 0 && <TodayRows label="technicians">{d.onClock.list.map(t => <li key={t.technicianId}><span><strong>{t.technician}</strong><br /><span className="muted">since {clockTime(t.since, zone)}</span></span><span className="muted">{t.timer ? `${t.timer.kind === 'travel' ? 'Travel' : 'On the job'} · ${t.timer.job}` : 'No timer'}</span></li>)}</TodayRows>}

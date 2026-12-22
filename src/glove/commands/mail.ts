@@ -20,7 +20,8 @@ const lines = (rows: Row[], currency?: Currency) => rows.map(l => `- ${l.descrip
 function quoteText(b: Row, quote: Row, rev: Row) {
   const options = optionsOf(rev)
   const body = options.length > 1 ? options.map(o => `${o.name}: ${formatMoney(o.totals.total, o.totals.currency ?? b.currency)} including tax\n${lines(o.lines, o.totals.currency ?? b.currency)}`).join('\n\n') : `${lines(rev.lines, rev.totals.currency ?? b.currency)}\n\nTotal: ${formatMoney(rev.totals.total, rev.totals.currency ?? b.currency)} including tax`
-  return `${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}\n\n${body}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
+  const written = `${rev.notes ? `\n\nNotes:\n${rev.notes}` : ''}${rev.terms ? `\n\nTerms:\n${rev.terms}` : ''}`
+  return `${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}\n\n${body}${written}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
 }
 
 /** The emailed bill carries what the printed one does: tax identity, who is billed, the sum down to the total, and the owner's invoice terms (how to pay). A bill that charges no tax never says its total includes any. */

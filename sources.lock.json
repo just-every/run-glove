@@ -156,7 +156,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3ef35a7051dcc2b76402da5ad786b9ea353d14c8319c0494ede6b9b864f1f00c",
+      "sha256": "7be59cbe46a651b2e34a4f106ef09db2dd27fd4080ec46d390b48eebf52d5e13",
       "executable": false
     },
     "ADAPT.md": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c825a243fd6cbb969c0628b356bb2ce9f635e653034054cac665460bc5af488c",
+      "sha256": "4786560ba9691900e254f25e96ed11284072bb550a414c7a56d55bc6d14a851f",
       "executable": false
     },
     "base-copies.json": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ef1d6ca9016c50093cce5fce5df03a03135515f50756846c30c7968111055150",
+      "sha256": "0eeb75da86a5a4e38bf29832df34464504a4bbea086f8bab2a0881ac7919717d",
       "executable": false
     },
     "DEMO.md": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "5200eba1d0077748fb851a1ec151e25fbbfed8aaaf80548931fb8002d56defd4",
+      "sha256": "e55d978cbd68c4b76298d76182721625cd0045cc2673b7bdaf1eab605f858d7f",
       "executable": false
     },
     "docs/site.json": {
@@ -1944,7 +1944,7 @@
       "executable": false
     },
     "src/glove/api.ts": {
-      "sha256": "c44469d5f9f9ae17d3a7ad5e45e5d9f683ecd0d7b85e77e6697d3a25b13bfe24",
+      "sha256": "2057eaa2061ba9fbc5e7bcab3ed8d58ad0bbd9614c77f286d4d533fecf241884",
       "executable": false
     },
     "src/glove/autopay.ts": {
@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/glove/balances.ts": {
-      "sha256": "accfbcfea94ba2371bbb6e1ca2a7979e9c1748f5348cdad299ecd58d5f9305bc",
+      "sha256": "a6bc8e04197bbcae3675a6e52df0a858aa4f2a6037fa72cef58b957206c62194",
       "executable": false
     },
     "src/glove/billing-scheduler.ts": {
@@ -2004,7 +2004,7 @@
       "executable": false
     },
     "src/glove/commands/balances.ts": {
-      "sha256": "3c4b4d7c6594713a906de8648a9d494a15d32f5e7731f4a08821b31888f725ea",
+      "sha256": "8eaff18c1ac1ff2f354000dd40bccc1e45a68725f252e862ffe04a6ef4a38085",
       "executable": false
     },
     "src/glove/commands/branches.ts": {
@@ -2056,7 +2056,7 @@
       "executable": false
     },
     "src/glove/commands/invoices.ts": {
-      "sha256": "368ad5a22b4788ee828f622e8a41b466fc80e43d36aae5962e5d12306d81beda",
+      "sha256": "898f5aedb4072ff7695e75f55f1061ae6f846a293685b88c5609e5d91cdbcaa9",
       "executable": false
     },
     "src/glove/commands/leads.ts": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "src/glove/commands/mail.ts": {
-      "sha256": "eeae87f3734fe376918b5c5ba4f82834a2d9e8595d8c84fe8a4b38e9d7711fe2",
+      "sha256": "8a785d4f62dcc1f0f82b2af3537a046d2a171369298f533d4fb3dfe81a7a0216",
       "executable": false
     },
     "src/glove/commands/maps.ts": {
@@ -2084,7 +2084,7 @@
       "executable": false
     },
     "src/glove/commands/payments.ts": {
-      "sha256": "d1ee97ea0d40c989190ed4b503f4036961b24ecb7d27157adb2139597a886a50",
+      "sha256": "23f4e468440618f507b5b10aedb7f5a58409034ee88ca24332b9c6335a2ad6bb",
       "executable": false
     },
     "src/glove/commands/payouts.ts": {
@@ -2120,7 +2120,7 @@
       "executable": false
     },
     "src/glove/commands/series.ts": {
-      "sha256": "7259e420a843fdb6a2a6682739b3feb7b456d3c2bfb00b860040df6f3f48f5ad",
+      "sha256": "c479febfbcc90f67f46887d8e5c6bf0ead52ae7a7bab6c489a669966360d3418",
       "executable": false
     },
     "src/glove/commands/service-reports.ts": {
@@ -2179,6 +2179,10 @@
       "sha256": "3839d57df0fd763b021ff85d0085b34bbd2c417f6fdeabc3cc21a5d5eece0d0b",
       "executable": false
     },
+    "src/glove/crew-notes.ts": {
+      "sha256": "6b948a57227fef3dfe5bbd38bdc2ceb73848a738982c9a89964b777c3032f833",
+      "executable": false
+    },
     "src/glove/csv-format.ts": {
       "sha256": "d608acb3711f1be002bec05ffda94983f95da03f9f92bfa68250947974f4eca8",
       "executable": false
@@ -2196,7 +2200,7 @@
       "executable": false
     },
     "src/glove/dashboard.ts": {
-      "sha256": "4e27dc6602b10dc7ba9ed635384133f5d77f562436b9660d6dd92a64fd255462",
+      "sha256": "e16c4854fa5a98757f31832d8913ac6b4cd502e0632a9c4e05be9b18e825b7bb",
       "executable": false
     },
     "src/glove/delays.ts": {
@@ -2248,7 +2252,7 @@
       "executable": false
     },
     "src/glove/financing.ts": {
-      "sha256": "58e9c48c2c2c9c74eab8fdd04fbfa76cec08a8d94e784479ee8c3d504f1866d3",
+      "sha256": "a53498796fa25352dea9aa6d139227d41d18d461635403716154a29276af0333",
       "executable": false
     },
     "src/glove/first-run.ts": {
@@ -2320,7 +2324,7 @@
       "executable": false
     },
     "src/glove/model.ts": {
-      "sha256": "96051eb4a8bdcaf9ba38523215bb1c561530ab22822e1daa7257ad3e536fa1b6",
+      "sha256": "3a30d991666238d4d613e00d92f7504c8a966c3b0c039d42bd378e4c1bb163f0",
       "executable": false
     },
     "src/glove/money.ts": {
@@ -2328,7 +2332,7 @@
       "executable": false
     },
     "src/glove/morning-brief.ts": {
-      "sha256": "31439474177c8aa94d76099cba9c15cd887e12aa205815a2dbd2e1e0cbd8cdd3",
+      "sha256": "1af53818a28f535d54f671de3d402e7f04d8cabfbb9537b00b41f7b908f6f477",
       "executable": false
     },
     "src/glove/morning-email.ts": {
@@ -2508,19 +2512,19 @@
       "executable": false
     },
     "src/glove/recurrence.ts": {
-      "sha256": "ff05a35745c881f44c0388429a29e13013351ecf95f0d787d09264b06723cd27",
+      "sha256": "63538c629d9eb74400fce1b0174f82d033e593696761d92ab85d7f1d8f7e0050",
       "executable": false
     },
     "src/glove/recurring-billing.ts": {
-      "sha256": "b4e10c703c29951668f405ac2d2852556e4694f8a4b2ba404dc4cba49c4a01d0",
+      "sha256": "1c0749b48e0ce61f2a7cf686d867caa2eebc7b7e2b42aa6b7e80a0324a18eb0f",
       "executable": false
     },
     "src/glove/refunds.ts": {
-      "sha256": "f68f151d9a75d18c633ed2c79f91d7bce2f160fba0ee3917decdd0f2c78481f4",
+      "sha256": "e58167a3bb35225358809c0b832a5f6d1c85129636108340268e58fce96f4a5b",
       "executable": false
     },
     "src/glove/reminders.ts": {
-      "sha256": "e53594dbb6e7848aa0adb793ab8bd11e564d740f41714824fd795954f8749449",
+      "sha256": "5ffbb2306a587020ff28f2427fbd5729e9351a999e16924d98f0949bf3a32676",
       "executable": false
     },
     "src/glove/reports.ts": {
@@ -5344,7 +5348,7 @@
       "executable": false
     },
     "src/ui/api.ts": {
-      "sha256": "dd06af7acdc4bb4e279d4b13185728c99a2a58a71b7184db7e8644d5e7806847",
+      "sha256": "0eb6dbe14ecc2ada856b276c1b819ba28a67040c1816d10b6d867265f3bf2ac1",
       "executable": false
     },
     "src/ui/app.tsx": {
@@ -5548,7 +5552,7 @@
       "executable": false
     },
     "src/ui/invoice-payments.tsx": {
-      "sha256": "f77cb4577a9d2eaade0cedea0e1ee40bdf70a4c5a4dfe7997e10666f5214f2af",
+      "sha256": "389f2717008daa29e24e7c79b68b6645b04f1b1c000ad2d27e611e104cb64d3b",
       "executable": false
     },
     "src/ui/invoice-progress.tsx": {
@@ -5556,7 +5560,7 @@
       "executable": false
     },
     "src/ui/invoices.tsx": {
-      "sha256": "523b252e09a12ac9ca94c76e70b9db70ab8d3318cfc12ca271ecbe46f4a19a49",
+      "sha256": "4a5f5ef8becf2f78cda6a425622ed6349614963bab3de77cfc917ae4bba437b8",
       "executable": false
     },
     "src/ui/jobs.tsx": {
@@ -5712,7 +5716,7 @@
       "executable": false
     },
     "src/ui/series.tsx": {
-      "sha256": "d388039898857172a6cd0700f8dbc80f990d22b74c27beaa0a0ff10775241aa5",
+      "sha256": "552ab35361dd4c328127288672a7ce87f786a85c06839e4601163e12436af6ab",
       "executable": false
     },
     "src/ui/service-call.tsx": {
@@ -5808,7 +5812,7 @@
       "executable": false
     },
     "src/ui/today.tsx": {
-      "sha256": "cbef6b6d6a66985b52854b168b3d7e86afc5c411c75dae81475ff0a82a577b48",
+      "sha256": "38e98f20355e40a929769fdc3259679d89a1bc097e9aa493ad4395283f060c05",
       "executable": false
     },
     "src/ui/visit-panel.tsx": {
@@ -5956,7 +5960,7 @@
       "executable": false
     },
     "tests/api/email.test.mjs": {
-      "sha256": "0f4624c95373c4a2928172d865bcef8901965e1cd3a807df8e767ca96087d169",
+      "sha256": "43373b92d9e5e2c25ff089fa6a12154ddc44d1b4e9ba19b4dfbd629ac8ee753e",
       "executable": false
     },
     "tests/api/equipment.test.mjs": {
@@ -5968,7 +5972,7 @@
       "executable": false
     },
     "tests/api/fixed-monthly-dates.test.mjs": {
-      "sha256": "07f92663fdea96cae4e6a62f98b446257d7430bd1d5d25aaa87babc4bfd023f1",
+      "sha256": "d55955525b0cddd20466f5c3ead8bb44c540761a911118c2f0e7115dc16b0c20",
       "executable": false
     },
     "tests/api/fixed-monthly-reports.test.mjs": {
@@ -6056,7 +6060,7 @@
       "executable": false
     },
     "tests/api/payments.test.mjs": {
-      "sha256": "79251b9711e8f656bf4adbdcc21a30ab04a7e009d79e47c88155ba7bf8818510",
+      "sha256": "81e744eec66c0d9c43efddc2b97a268c19ff7d910c5401757d46db1e101f42ee",
       "executable": false
     },
     "tests/api/payout-reconciliation.test.mjs": {
@@ -6128,11 +6132,11 @@
       "executable": false
     },
     "tests/api/refunds.test.mjs": {
-      "sha256": "4d116ef275b8372166b04649f10dfef87980dc1951897e42bb274f3552df7b63",
+      "sha256": "d4863ee8417f385a42f07171d6e2456aa702f66893581b83c3dfe71a94e52f5f",
       "executable": false
     },
     "tests/api/reminders.test.mjs": {
-      "sha256": "370fd50e161e974add98de0330a9f76f8b3224fced39f48c9aa7e114fbb475a5",
+      "sha256": "15865e07d494083ec433345cca1824b0752c5159a7370a19f780d3487391e582",
       "executable": false
     },
     "tests/api/reports.test.mjs": {
@@ -6412,7 +6416,7 @@
       "executable": false
     },
     "tests/browser/recurring-billing.spec.ts": {
-      "sha256": "71fdae87729cf70743b40d5892eb98f79beff0714b1e6e834660ac171d308cda",
+      "sha256": "25091f967e5fa1e41df4ca7abad15edae5e59464029437f84fb0768685ba074b",
       "executable": false
     },
     "tests/browser/refunds.spec.ts": {
@@ -6716,11 +6720,11 @@
       "executable": false
     },
     "tests/fixtures/recurring-billing-captures.mjs": {
-      "sha256": "a50e38bcfc16e57f1f6c12dc3c6c4b36672d0a62c45268850036b7e8b8d96a7e",
+      "sha256": "19cf60cafa32fea8878cf7a10a01ca1fbc7db533d01f933ce0040bf5c5fdd4b8",
       "executable": false
     },
     "tests/fixtures/recurring-billing-plan.mjs": {
-      "sha256": "771c5ab59d2a59fd93915220b003644c93a52cf75f8212707cec63d5779853f6",
+      "sha256": "19503d2ad9d8df12bdeb7f44eeca24ca0aabf2e9d74f3259de6a1f751763d0df",
       "executable": false
     },
     "tests/fixtures/recurring-billing-steps.mjs": {

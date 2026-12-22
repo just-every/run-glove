@@ -1,7 +1,7 @@
 import { branchZone } from '../branches'
 import { Problem, fail, text, find, expectVersion, put, bump, event, newId, business, type Context, type Row } from '../model'
 import { dayLabel, localParts } from '../time'
-import { rule as parseRule, occurrences, addDays, ruleLabel } from '../recurrence'
+import { rule as parseRule, occurrences, addDays, replacedReason, ruleLabel } from '../recurrence'
 import { openSlotOnly } from './grants'
 import { conflicts, reviewed, slot, who } from './dispatch'
 import type { Handler } from './types'
@@ -103,7 +103,7 @@ export const series: Handler = async (c, type, p) => {
       const until = p.until === undefined ? job.series.until : p.until === null || p.until === '' ? null : date(p.until, 'until')
       // The past stays: only booked, untouched visits from the date are replaced.
       const replaced = c.s.visits.filter(v => v.jobId === job.id && v.series && v.series.occurrence >= from && v.status === 'booked' && !v.arrival && v.assignments.length === 1)
-      for (const v of replaced) bump(c.s, 'visits', v, { status: 'cancelled', cancelled: { by: who(c), at: c.now, reason: `Series changed from ${from}: ${reason}` } })
+      for (const v of replaced) bump(c.s, 'visits', v, { status: 'cancelled', cancelled: { by: who(c), at: c.now, reason: `${replacedReason}${from}: ${reason}` } })
       let row = bump(c.s, 'jobs', job, { series: { ...job.series, revisions: [...revs.filter(r => r.from < from), rev], until, horizonDays: p.horizonDays === undefined ? job.series.horizonDays : horizon(p.horizonDays) } })
       if (p.billing !== undefined) row = configureBilling(c, row, p.billing, from, reason)
       event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.changed', summary: `${c.actor.name} changed ${job.number}'s series from ${from} to repeat ${ruleLabel(rev.rule, from)}${until ? ` until ${until}` : ''}, ${rev.start}–${rev.end} with ${find(c.s, 'technicians', rev.technicianId).name}: ${reason}; ${replaced.length} untouched visit${replaced.length === 1 ? '' : 's'} replaced`, data: { replaced: replaced.map(v => v.id) } })

@@ -7,6 +7,9 @@ import { fail } from './model'
 // on the nth weekday of the month (1st–4th, or -1 for the last). Intervals count
 // from the anchor: the first date of the rule's revision.
 
+/** How the reason on every visit a series change replaced begins; reminders tell those from a visit a person cancelled. */
+export const replacedReason = 'Series changed from '
+
 export const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
 export type Rule = { unit: 'week' | 'month'; interval: number; months: number[] | null; day: number | null; nth: number | null; weekday: (typeof weekdays)[number] | null }
 
