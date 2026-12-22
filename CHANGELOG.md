@@ -27,6 +27,13 @@ Your agent can now bill every finished visit once, take your bank statement and 
 - **After a restore, or if `SESSION_SECRET` changes,** make a new website secret and put it into your website, and enter the review tool’s secret again. Glove cannot open the old ones.
 - Erasing a customer names every tool that holds a copy, with the ids to ask about. Glove cannot erase those copies for you.
 
+**Sending quotes and invoices**
+
+- An answer to a repeated call now says so, and that nothing was sent or recorded this time. If the quote or invoice was revised since and the new revision has not gone out, your agent is told that and how to send it.
+- Your agent can name the revision it read, so another one never goes out. Approving a send after the document was revised no longer sends the newer revision. A send still waiting for approval while you update must be asked for again.
+- A quote that charges no tax no longer says its total includes tax. One in Australia or New Zealand that does charge it says GST.
+- Your agent also sees corrected invoices that have not been sent, how each quote email went, and which invoice a refund must name.
+
 **Tax and revenue reports**
 
 - The sales tax report now takes credits, and refunds that reduce a bill, off the tax you owe, shown as their own amount. Revenue, technician revenue and job margins take them off too. Figures for past months change where you gave credits.
@@ -50,11 +57,11 @@ Your agent can now bill every finished visit once, take your bank statement and 
 
 This version adds two migrations, `0070_tool_links.sql` and `0071_tool_deliveries.sql`. They only add tables.
 
-**Returning to v0.1.10.** Use the v0.1.10 source on the same stores. The two new tables stay, no data change is needed and no email goes out because of it.
+**Returning to v0.1.10.** Use the v0.1.10 source on the same stores. The two new tables stay, no data change is needed and nothing is sent to a customer because of it.
 
 Deliveries to your review tool stop and waiting ones stay waiting. They are sent after you return, along with work finished in the meantime. Your website’s forms are not accepted while you are on v0.1.10.
 
-Erase customers before you go back or after you return, not in between: v0.1.10 does not erase what the delivery table holds about a customer. If you must erase one in between, erase nothing else in the other tools until you have checked them yourself.
+If you erase a customer on v0.1.10, what waited for your review tool about them stays stored until you return, and is then removed unsent. v0.1.10 does not tell you which tools already hold a copy. Do not erase the customer a moved payment first came from: balances stay right, but your books would then differ from Glove on that payment.
 
 A moved payment stays on the invoice you moved it to, and the balances stay right. Do not send to Pantry from v0.1.10 after you have moved a payment: it does not know moves and would send the old entries differently. v0.1.10 cannot move a payment back.
 
