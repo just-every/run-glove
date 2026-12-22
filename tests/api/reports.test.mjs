@@ -106,8 +106,8 @@ test('REPORT-002, REPORT-004 a month of work: each report against its records an
   r = await get('tax')
   assert.equal(Math.round(Number(r.jurisdictions[0].tax) * 100), sum('gst'))
   assert.deepEqual([r.jurisdictions[0].tax, r.jurisdictions[0].taxable], ['58.90', '589.00'])
-  assert.match(r.basis, /no payments/)
-  assert.equal((await csv('tax')).at(-1).split(',').slice(-2).join(','), '2,58.90')
+  assert.match(r.basis, /^tax on approved invoices/)
+  assert.match((await csv('tax')).find(row => row.includes(',total,')), /,total,2,58\.90,10,AUD,589\.00,58\.90,0,0\.00$/)
 
   // Reports are the desk's: a technician is refused; an unknown period is refused.
   assert.equal((await h.request(`/api/glove/reports/revenue.json?from=2026-10-01&to=${today}`, { as: b.priyaPerson.cookie })).status, 403)

@@ -56,7 +56,10 @@ export function parseCsv(text: string): string[][] {
 const guarded = (v: string): boolean => /^[=+\-@\t\r]/.test(v) || (v.startsWith("'") && guarded(v.slice(1)))
 export const unguard = (v: string) => v.startsWith("'") && guarded(v.slice(1)) ? v.slice(1) : v
 
+// A plain negative amount is a number, not a formula; guarding it would stop a spreadsheet adding it up.
+const negative = /^-\d+(\.\d+)?$/
+
 export function formatCsv(rows: string[][]) {
-  const cell = (raw: string) => { const v = guarded(raw) ? `'${raw}` : raw; return /[",\r\n]|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v }
+  const cell = (raw: string) => { const v = guarded(raw) && !negative.test(raw) ? `'${raw}` : raw; return /[",\r\n]|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v }
   return rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }

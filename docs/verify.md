@@ -142,7 +142,7 @@ The target contract (17 October 2026) adds the clauses below. Each row is the ac
 - The ServiceM8 kit is proven against `tests/fixtures/servicem8-small-hvac`, authored from ServiceM8's documented API field names. No real owner export has been reconciled; that is the next acceptance step with the first buyer.
 - The invoice CSV follows Xero's documented sales-invoice import columns; it has not been imported into a live Xero organization.
 - Phone capture is proven in headless Chromium with the network switched off; no physical device or long offline period was tested. Photos are kept in the browser's local storage while waiting, which is limited (the screen says so when full).
-- No hosted deployment, SMS, email delivery, maps, payments or accounting integration is claimed.
+- Email, texts, maps, payments and accounting connections are proven against fakes at the provider's edge. No hosted deployment, delivery by a real provider, live charge or live accounting post is claimed.
 
 ## COMM-001 callback authentication
 

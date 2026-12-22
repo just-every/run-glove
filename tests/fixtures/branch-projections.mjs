@@ -320,7 +320,11 @@ export async function reportsProjection(t) {
         if (kind === 'sources') assert.deepEqual(data, [[r.source, '1', '1', '100.0', r.gross, r.gross], ['total', '1', '1', '100.0', r.gross, r.gross]])
         if (kind === 'quotes') assert.deepEqual(data, [['1', '1', '0', '100.0', r.gross]])
         if (kind === 'margins') assert.deepEqual(data, [['Uncategorized', '1', r.net, '0.00', '0.00', '100.0', '100.0'], ['total', '1', r.net, '0.00', '0.00', '100.0', '100.0']])
-        if (kind === 'tax') assert.deepEqual(data, [[r.name, "GST (the business's tax)", '2026-11', '1', r.tax], [r.name, "GST (the business's tax)", 'total', '1', r.tax]])
+        if (kind === 'tax') {
+          const taxed = ['1', r.tax, '10', 'AUD', r.net, r.tax, '0', '0.00']
+          assert.deepEqual(data.slice(0, -1), [[r.name, "GST (the business's tax)", '2026-11', ...taxed], [r.name, "GST (the business's tax)", 'total', ...taxed]])
+          assert.equal(data.at(-1)[0], 'basis')
+        }
         if (kind === 'agreements') assert.deepEqual(data, [[`${r.name} Care`, '1'], ['total sold', '1'], ['active at period end', '1'], ['churn', '0'], ['sold value', r.net]])
         if (kind === 'receivables') assert.deepEqual(data, [[r.customer.name, 'AUD', r.invoice.number, '1', '2026-11-05', '2026-11-19', 'terms frozen at first approval', '0', 'current', r.gross, 'No reminders scheduled', `#invoices/${r.invoice.id}`]])
         if (kind === '1099') assert.deepEqual(data, [[`${r.name} Contracting`, `100${roots.indexOf(r)}`, '1', '75.00', 'no', 'Totals for your filing, not a filed 1099']])

@@ -1,4 +1,4 @@
-**Invoices** is where the office prepares invoices and exports them to the business's own accounting system. Glove prepares invoices; it does not take payments.
+**Invoices** is where the office prepares invoices and exports them to the business's own accounting system. Once an email provider is connected, a person can also email an approved invoice from Glove. Glove records what was paid, credited and refunded; it takes no real card or bank payments, only Stripe test ones.
 
 ## Prepare an invoice
 
@@ -15,3 +15,11 @@ A person approves one exact revision. An agent can prepare or revise a draft but
 ## Correct an exported invoice
 
 An exported invoice is never changed. **Record a correction** makes a new revision that names the revision and export it corrects. Once approved it exports as its own row with a new number, for example `INV-0001-R2`, and the original number is never exported again. The correction trail on the invoice shows every revision.
+
+## Tax after a credit or refund
+
+The sales tax report counts the tax on approved invoices by issue date, and takes off the tax in each credit on the day the credit was made. A credit in December for a November invoice lowers December. When a refund also comes off the bill, Glove keeps a credit beside it and counts the two once. Giving back an overpayment, a tip or a deposit does not change the tax on this basis.
+
+A credit covers the whole bill, so its tax is that share of the invoice's tax: a $50.00 credit on a $200.00 invoice takes off a quarter of it.
+
+Once Stripe test payments are connected, the report counts the tax in the money collected instead, up to what each invoice still charges. The report's first line and the last line of its CSV say which one you are reading.

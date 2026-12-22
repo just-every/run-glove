@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { installation } from './harness.mjs'
+import { scenario } from '../fixtures/scenario.mjs'
+import { australianLedger, taxTable, usLedger } from './tax-ledger.mjs'
 
-const approvedBasis = 'tax on approved invoices; Glove records no payments yet'
+const approvedBasis = /^tax on approved invoices by issue date, less the tax in credits by the date each credit was made\./
 const settings = (rate = '8.25', taxLabor = false, id = 'city') => ({ jurisdictions: [{ id, name: 'City, county', rate, taxLabor, zips: ['78704'] }] })
 const line = (price = '100.00') => ({ description: 'Valve, installed', quantity: '1', unitPrice: price, tax: 'TAXABLE' })
 const latest = (h, kind, id) => h.state().then(s => s[kind].find(x => x.id === id))
@@ -82,14 +84,14 @@ test('MONEY-004 ordinary tax stays on first local approval through manual receip
     const response = await h.request('/api/glove/reports/tax.json?' + query, { as: office.cookie })
     assert.equal(response.status, 200)
     const json = await response.json()
-    assert.equal(json.basis, approvedBasis)
+    assert.match(json.basis, approvedBasis)
     const table = csv(await h.request('/api/glove/reports/tax.csv?' + query, { as: office.cookie }).then(r => r.text()))
-    assert.deepEqual(table, [['branch', 'jurisdiction', 'month', 'invoices', 'tax'], ...json.jurisdictions.flatMap(j => [...j.byMonth.map(m => [j.branch, j.jurisdiction, m.month, String(m.invoices), m.tax]), [j.branch, j.jurisdiction, 'total', String(j.invoices), j.tax]])])
+    assert.deepEqual(table, taxTable(json))
     json.jurisdictions.sort((a, b) => a.branch.localeCompare(b.branch) || a.jurisdictionId.localeCompare(b.jurisdictionId))
     return json
   }
   const before = await report('2026-10-31', '2026-11-01')
-  assert.deepEqual(before.jurisdictions.map(j => [j.branch, j.taxable, j.tax, j.byMonth]), [
+  assert.deepEqual(before.jurisdictions.map(j => [j.branch, j.taxable, j.tax, j.byMonth.map(({ month, invoices, tax }) => ({ month, invoices, tax }))]), [
     ['East', '150.00', '15.00', [{ month: '2026-10', invoices: 1, tax: '5.00' }, { month: '2026-11', invoices: 1, tax: '10.00' }]],
     ['East', '40.00', '3.00', [{ month: '2026-11', invoices: 1, tax: '3.00' }]],
     ['West', '200.00', '10.00', [{ month: '2026-10', invoices: 1, tax: '10.00' }]],
@@ -101,8 +103,9 @@ test('MONEY-004 ordinary tax stays on first local approval through manual receip
   await office.run('payment.record', { invoiceId: a.id, version: a.version, method: 'check', reference: 'synthetic-glove-163', amount: '55.00' })
   assert.deepEqual(await report('2026-10-31', '2026-11-01'), before, 'an ordinary receipt changes neither tax basis nor first-approval dating')
   await h.command('payment.credit', { invoiceId: b.id, version: b.version, amount: '10.00', reference: 'Reasoned goodwill credit' })
-  assert.deepEqual(await report('2026-10-31', '2026-11-01'), before, 'a credit does not remove approved invoice tax')
-  assert.deepEqual((await report('2026-11-03', '2026-11-03')).jurisdictions, [])
+  assert.deepEqual(await report('2026-10-31', '2026-11-01'), before, 'a credit leaves the invoice\'s own period as it was')
+  const credited = (await report('2026-11-03', '2026-11-03')).jurisdictions
+  assert.deepEqual(credited.map(j => [j.branch, j.rate, j.invoices, j.taxable, j.taxBeforeReductions, j.reductions, j.taxReductions, j.tax]), [['West', '5', 0, '-9.52', '0.00', 1, '0.48', '-0.48']], 'the credit lowers tax on the day it was given, at its own branch and rate')
   await h.command('invoice.export', {})
   a = await latest(h, 'invoices', a.id)
   const beforeCorrection = await h.state()
@@ -121,6 +124,10 @@ test('MONEY-004 ordinary tax stays on first local approval through manual receip
   await h.restart()
   assert.deepEqual(await report('2026-10-31', '2026-11-01'), corrected)
   await trail(h, ['invoice.approved', 'invoice.corrected', 'payment.recorded', 'payment.credited'])
+  for (const [name, ledger] of [['United States dollars', usLedger], ['Australian dollars with GST', australianLedger]]) await scenario(t, `REPORT-002 an electrician's month in ${name} owes the tax a hand-made ledger owes, after credits and refunds`, async t => {
+    const h = await installation({ at: '2026-11-26T12:00:00.000Z' }); t.after(() => h.close())
+    await ledger(h, csv)
+  })
 })
 
 test('MONEY-004 private chunked certificates retain replaced originals, local expiry and erasure fences', async t => {

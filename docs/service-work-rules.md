@@ -1211,7 +1211,7 @@ Technicians and the office record expenses on a job (supply-house purchases, per
 
 Every job shows its quoted price and estimated cost against actual labor (time × each person's loaded cost rate), materials at cost, expenses and subcontractors, giving actual margin and the difference from estimate; reports roll this up by job type, technician and period.
 
-revenue is the latest person-approved invoice revision's subtotal before tax, else the accepted quote's subtotal.
+revenue is the latest person-approved invoice revision's subtotal before tax, less the part before tax of each credit on it, else the accepted quote's subtotal.
 
 The estimated cost is each accepted line's unit cost (kept when the line was priced from the price book, `MONEY-003`) × its quantity; a line without one counts at $0.00 and is named.
 
@@ -1961,13 +1961,15 @@ Reports for revenue by period, job type and branch; technician revenue, close ra
 
 every report takes a period of local dates in the business time zone, both ends included, and one filter, and answers as JSON or as a CSV of the same figures, read by the roles that read reports.
 
-Revenue is an invoice's latest person-approved revision subtotal before tax, counted once and dated by the invoice's first approval; the revenue report gives it by month and by job type (the category of the job's first price-book line, else Uncategorized, as in `COST-004`), filtered by job type.
+Revenue is an invoice's latest person-approved revision subtotal before tax, counted once and dated by the invoice's first approval, less the part before tax of each credit on it, dated by the day the credit was made; the revenue report gives it by month and by job type (the category of the job's first price-book line, else Uncategorized, as in `COST-004`), filtered by job type, and names the credits it took off.
 
-The technician report gives each technician's revenue (each such job's revenue split equally among the technicians who completed its visits, the cent remainder to the first by name), visits completed in the period, callbacks (a completed visit followed within 30 days by a new job at the same site) and their rate, and hours (their clocked shifts that began in the period, to a tenth of an hour), filtered by technician.
+The technician report gives each technician's revenue (each such job's revenue, credits taken off, split equally among the technicians who completed its visits, the cent remainder to the first by name), visits completed in the period, callbacks (a completed visit followed within 30 days by a new job at the same site) and their rate, and hours (their clocked shifts that began in the period, to a tenth of an hour), filtered by technician.
 
 Lead-source conversion counts the requests made in the period by source (`BOOK-003`'s figures), filtered by source; the quote win rate is quotes accepted ÷ quotes answered (accepted or declined) in the period, with the won value, filtered by the request's source; job margins are `COST-004`'s period roll-up, filtered by job type.
 
-The sales-tax report sums the tax on approved invoices by month in one row per branch and jurisdiction, from each invoice's frozen `MONEY-001` tax breakdown (an invoice approved before `MONEY-001`, which has no breakdown, reports its tax under the business's former single jurisdiction), and says its basis: tax on approved invoices, because Glove records no payments yet.
+The sales-tax report sums the tax on approved invoices by month in one row per branch, jurisdiction, rate and currency, from each invoice's frozen `MONEY-001` tax breakdown (an invoice approved before `MONEY-001`, which has no breakdown, reports its tax under the business's former single jurisdiction). It takes off each credit's share of its invoice's tax on the day the credit was made, as its own amount, and counts a refund and its linked credit once; a payment, a tip, a deposit or a refund that leaves the bill unchanged changes nothing. Once Stripe is connected it counts the tax in the money collected instead, up to what each invoice still charges. The report and its CSV say which basis they use and what it counts.
+
+A credit's share is its amount over the invoice total, applied to each tax line and rounded on the running total of that invoice's credits, so several credits never drift from the invoice's own cents or take off more than it charged. Credits saved without a tax breakdown count the same way. Credits on imported opening balances are not counted, because Glove does not hold their tax.
 
 Percentages are to one decimal, rounded half up.
 

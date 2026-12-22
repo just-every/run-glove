@@ -1,8 +1,9 @@
-import { gstRate } from './currency'
 import { branchState } from './branch-access'
 import { branchIdOf, branchZone } from './branches'
 import { fail, type Row, type State } from './model'
-import { cents, dollars, netCents, signedCents } from './money'
+import { cents, dollars, netCents } from './money'
+import { creditsOn } from './credits'
+import { taxReport, taxTable } from './tax-report'
 import { localParts } from './time'
 import { minutes } from './commands/time'
 import { costingReport, jobType } from './costing'
@@ -14,15 +15,15 @@ import { invoiceReportDate } from './receivables'
 // Job, revenue, technician, lead, quote and tax reports (REPORT-002, REPORT-004), each for
 // a period of local dates in the business time zone (bounds inclusive), with
 // one filter, as JSON or CSV. Revenue is an invoice's latest person-approved
-// revision subtotal before tax, dated by the invoice's first approval. A
+// revision subtotal before tax, dated by the invoice's first approval, less the
+// part before tax of each credit, dated when it was given. A
 // technician's revenue is each such job's revenue split equally among the
 // technicians who completed its visits (the cent remainder to the first by
 // name); their hours are their clocked shifts that started in the period; a
 // callback is a later job at the same site created within 30 days of a visit
 // they completed. Lead conversion counts requests made in the period by
 // source; the quote win rate is quotes accepted ÷ quotes answered in the
-// period. Tax is the approved revisions' tax, by the business's one tax
-// jurisdiction today. Margins are COST-004's. Agreements are PLAN-002's: sold
+// period. Tax is tax-report.ts's. Margins are COST-004's. Agreements are PLAN-002's: sold
 // (by the local date sold), active on the period's last day, and churn.
 
 export const reportKinds = ['revenue', 'technicians', 'sources', 'quotes', 'margins', 'tax', 'agreements'] as const
@@ -44,6 +45,14 @@ export function approvedInvoices(s: State, zone: string, from: string, to: strin
   })
 }
 
+/** Each credit given in the period on an approved invoice, with the price before tax it takes off. */
+function creditsIn(s: State, zone: string, from: string, to: string, branchLocal = false) {
+  return s.invoices.flatMap(inv => {
+    const job = s.jobs.find(j => j.id === inv.jobId)
+    return job ? creditsOn(s, inv).map(c => ({ job, net: c.net, date: localParts(c.at, branchLocal ? branchZone(s, job) : zone).date })).filter(c => c.date >= from && c.date <= to) : []
+  })
+}
+
 function lateApprovals(rows: ReturnType<typeof approvedInvoices>) {
   const late = rows.filter(x => x.inv.recurring?.mode === 'fixed-monthly' && x.inv.dates?.approvedAfterPeriodEnd).map(x => ({ invoiceId: x.inv.id, number: x.inv.number, issuedOn: x.date, approvedOn: x.inv.dates.approvedOn, dueOn: x.inv.dates.dueOn, label: 'approved after period end' }))
   return late.length ? { approvedAfterPeriodEnd: late } : {}
@@ -54,25 +63,30 @@ export const completers = (s: State, job: Row) => [...new Set(s.visits.filter(v 
 
 function revenue(s: State, zone: string, from: string, to: string, f: Filters) {
   if (f.branchId && f.branchId !== 'main' && !s.branches.some(b => b.id === f.branchId)) fail('NOT_FOUND', 'No such branch.', null, 404)
-  const rows = approvedInvoices(s, zone, from, to, true).filter(x => (!f.jobType || jobType(s, x.job) === f.jobType) && (!f.branchId || (branchIdOf(s, x.job) ?? 'main') === f.branchId))
-  const sum = (list: typeof rows) => dollars(list.reduce((n, x) => n + netCents(x.rev.totals), 0))
-  const months = [...new Set(rows.map(x => x.date.slice(0, 7)))].sort(), types = [...new Set(rows.map(x => jobType(s, x.job)))].sort()
+  const branchOf = (x: { job: Row }) => branchIdOf(s, x.job) ?? 'main', chosen = (x: { job: Row }) => (!f.jobType || jobType(s, x.job) === f.jobType) && (!f.branchId || branchOf(x) === f.branchId)
+  const rows = approvedInvoices(s, zone, from, to, true).filter(chosen), credits = creditsIn(s, zone, from, to, true).filter(chosen)
+  const entries = [...rows.map(x => ({ job: x.job, date: x.date, invoices: 1, net: netCents(x.rev.totals) })), ...credits.map(c => ({ ...c, invoices: 0, net: -c.net }))]
+  const sum = (list: typeof entries) => ({ invoices: list.reduce((n, x) => n + x.invoices, 0), revenue: dollars(list.reduce((n, x) => n + x.net, 0)) })
+  const months = [...new Set(entries.map(x => x.date.slice(0, 7)))].sort(), types = [...new Set(entries.map(x => jobType(s, x.job)))].sort()
   return {
     ...lateApprovals(rows),
-    total: { invoices: rows.length, revenue: sum(rows) },
-    byBranch: [...new Set(rows.map(x => branchIdOf(s, x.job) ?? 'main'))].map(branchId => { const list = rows.filter(x => (branchIdOf(s, x.job) ?? 'main') === branchId); return { branchId, branch: s.branches.find(b => b.id === branchId)?.name ?? 'Main business', invoices: list.length, revenue: sum(list) } }).sort((a, b) => a.branch.localeCompare(b.branch)),
-    byMonth: months.map(month => { const list = rows.filter(x => x.date.startsWith(month)); return { month, invoices: list.length, revenue: sum(list) } }),
-    byJobType: types.map(type => { const list = rows.filter(x => jobType(s, x.job) === type); return { type, invoices: list.length, revenue: sum(list) } }),
+    ...(credits.length ? { credits: { count: credits.length, amount: dollars(credits.reduce((n, c) => n + c.net, 0)) } } : {}),
+    total: sum(entries),
+    byBranch: [...new Set(entries.map(branchOf))].map(branchId => ({ branchId, branch: s.branches.find(b => b.id === branchId)?.name ?? 'Main business', ...sum(entries.filter(x => branchOf(x) === branchId)) })).sort((a, b) => a.branch.localeCompare(b.branch)),
+    byMonth: months.map(month => ({ month, ...sum(entries.filter(x => x.date.startsWith(month))) })),
+    byJobType: types.map(type => ({ type, ...sum(entries.filter(x => jobType(s, x.job) === type)) })),
   }
 }
 
 function technicians(s: State, zone: string, from: string, to: string, f: Filters) {
   const inPeriod = (iso: string) => { const d = localParts(iso, zone).date; return d >= from && d <= to }
   const money = new Map<string, number>()
-  for (const x of approvedInvoices(s, zone, from, to)) {
-    const people = completers(s, x.job), total = netCents(x.rev.totals)
-    people.forEach((t, i) => money.set(t.id, (money.get(t.id) ?? 0) + Math.floor(total / people.length) + (i === 0 ? total % people.length : 0)))
+  const split = (job: Row, total: number, sign: number) => {
+    const people = completers(s, job)
+    people.forEach((t, i) => money.set(t.id, (money.get(t.id) ?? 0) + sign * (Math.floor(total / people.length) + (i === 0 ? total % people.length : 0))))
   }
+  for (const x of approvedInvoices(s, zone, from, to)) split(x.job, netCents(x.rev.totals), 1)
+  for (const c of creditsIn(s, zone, from, to)) split(c.job, c.net, -1)
   return {
     technicians: s.technicians.filter(t => !f.technicianId || t.id === f.technicianId).map(t => {
       const done = s.visits.filter(v => v.status === 'completed' && (v.completion?.technicianId ?? v.technicianId) === t.id && v.completion?.receivedAt && inPeriod(v.completion.receivedAt))
@@ -99,29 +113,9 @@ function quotes(s: State, zone: string, from: string, to: string, f: Filters) {
   return { answered: answered.length, won: won.length, lost: answered.length - won.length, winRate: pct(won.length, answered.length), wonValue: dollars(value) }
 }
 
-function proportionalMoney(value: string, effect: number, total: number) {
-  const numerator = BigInt(cents(value, 'tax basis')) * BigInt(effect), denominator = BigInt(total), sign = numerator < 0n ? -1n : 1n
-  const absolute = numerator < 0n ? -numerator : numerator
-  return dollars(sign * ((2n * absolute + denominator) / (2n * denominator)))
-}
-
 function tax(s: State, zone: string, from: string, to: string) {
   const rows = approvedInvoices(s, zone, from, to, true)
-  // Disconnecting Stripe keeps the collected basis of its retained payments.
-  const collected = !!s.business[0]?.stripe || s.payments.some(p => p.mode === 'test' && ['card', 'ach'].includes(p.method))
-  const entries = collected ? s.payments.flatMap(p => (p.effects ?? []).flatMap((e: Row) => {
-    const date = localParts(e.at, branchZone(s, p)).date
-    if (date < from || date > to) return []
-    return (e.taxBreakdown ?? p.taxBreakdown ?? []).map((j: Row) => ({ ...j, date, invoiceId: e.invoiceId ?? p.invoiceId, taxable: proportionalMoney(j.taxable, e.amountCents, cents(e.taxTotalAmount ?? p.taxTotalAmount ?? p.amount, 'amount')), tax: proportionalMoney(j.tax, e.amountCents, cents(e.taxTotalAmount ?? p.taxTotalAmount ?? p.amount, 'amount')) }))
-  })) : rows.flatMap(x => (x.rev.totals.taxBreakdown ?? [{ branchId: branchIdOf(s, x.job), jurisdictionId: 'GST', jurisdiction: s.business[0]?.taxJurisdiction ?? "GST (the business's tax)", rate: String(gstRate(x.rev.totals.currency ?? 'AUD') ?? 10), taxable: dollars(x.rev.lines.filter((l: Row) => l.tax !== 'FREE').reduce((n: number, l: Row) => n + cents(l.total, 'line'), 0)), tax: x.rev.totals.gst }]).map((j: Row) => ({ ...j, date: x.date, invoiceId: x.inv.id })))
-  const keys = [...new Set(entries.map((j: Row) => JSON.stringify([j.branchId, j.jurisdictionId])))]
-  const sum = (list: Row[], k: string) => dollars(list.reduce((n, x) => n + signedCents(x[k], k), 0))
-  return { ...lateApprovals(rows), basis: collected ? 'Stripe test mode: tax collected from confirmed payments, net of returns; tips excluded' : 'tax on approved invoices; Glove records no payments yet', jurisdictions: keys.map(key => {
-    const list = entries.filter((j: Row) => JSON.stringify([j.branchId, j.jurisdictionId]) === key), first = list[0]
-    const months = [...new Set(list.map((j: Row) => j.date.slice(0, 7)))].sort()
-    return { branchId: first.branchId, branch: s.branches.find(b => b.id === first.branchId)?.name ?? 'Main business', jurisdictionId: first.jurisdictionId, jurisdiction: first.jurisdiction, invoices: new Set(list.map((j: Row) => j.invoiceId)).size, taxable: sum(list, 'taxable'), tax: sum(list, 'tax'), byMonth: months.map(month => { const m = list.filter((j: Row) => j.date.startsWith(month)); return { month, invoices: new Set(m.map((j: Row) => j.invoiceId)).size, tax: sum(m, 'tax') } }) }
-  }) }
-
+  return { ...lateApprovals(rows), ...taxReport(s, rows, from, to) }
 }
 
 function margins(s: State, from: string, to: string, f: Filters) {
@@ -149,7 +143,13 @@ export function reportCsv(r: ReturnType<typeof report>) {
     : r.kind === 'agreements' ? [['plan', 'sold'], ...x.byPlan.map((t: Row) => [t.plan, String(t.sold)]), ['total sold', String(x.sold)], ['active at period end', String(x.active)], ['churn', String(x.churn)], ['sold value', x.soldValue]]
     : r.kind === 'quotes' ? [['answered', 'won', 'lost', 'win rate', 'won value'], [String(x.answered), String(x.won), String(x.lost), x.winRate ?? '', x.wonValue]]
     : r.kind === 'margins' ? [['job type', 'jobs', 'revenue', 'estimated cost', 'actual cost', 'estimated margin', 'actual margin'], ...x.byJobType.map((t: Row) => [t.type, String(t.jobs), t.revenue, t.estimatedCost, t.actualCost, t.estimatedMargin ?? '', t.actualMargin ?? '']), ['total', String(x.total.jobs), x.total.revenue, x.total.estimatedCost, x.total.actualCost, x.total.estimatedMargin ?? '', x.total.actualMargin ?? '']]
-    : [['branch', 'jurisdiction', 'month', 'invoices', 'tax'], ...x.jurisdictions.flatMap((j: Row) => [...j.byMonth.map((m: Row) => [j.branch, j.jurisdiction, m.month, String(m.invoices), m.tax]), [j.branch, j.jurisdiction, 'total', String(j.invoices), j.tax]])]
-  for (const late of x.approvedAfterPeriodEnd ?? []) table.push(r.kind === 'revenue' ? [late.label, `${late.number}: issued ${late.issuedOn}; approved ${late.approvedOn}; due ${late.dueOn}`, '', ''] : [late.label, late.number, `issued ${late.issuedOn}; approved ${late.approvedOn}; due ${late.dueOn}`, '', ''])
+    : taxTable(x)
+  const width = table[0].length, add = (...cells: string[]) => table.push([...cells, ...Array(width - cells.length).fill('')])
+  for (const late of x.approvedAfterPeriodEnd ?? []) {
+    const dates = `issued ${late.issuedOn}; approved ${late.approvedOn}; due ${late.dueOn}`
+    if (r.kind === 'revenue') add(late.label, `${late.number}: ${dates}`); else add(late.label, late.number, dates)
+  }
+  if (x.credits) add('credits taken off, included above', `${x.credits.count} credits`, '', `-${x.credits.amount}`)
+  if (r.kind === 'tax') add('basis', x.basis)
   return formatCsv(table)
 }

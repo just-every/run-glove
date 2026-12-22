@@ -234,10 +234,14 @@ test('TEAM-005 current branch authority fences every read, shared write, replay 
         assert.ok(csv.split('\n').length > 2, `${kind} has actual report rows`)
         const csvRows = csv.trim().split(/\r?\n/).map(row => row.split(','))
         if (kind === 'quotes') assert.deepEqual(csvRows.slice(1), [[String(expected.length), String(expected.length), '0', '100.0', sum]])
-        if (kind === 'tax') assert.deepEqual(csvRows.slice(1).sort(), expected.flatMap(r => [
-          [r.name === 'Main' ? 'Main business' : r.name, 'Scope district', '2026-11', '1', '0.00'],
-          [r.name === 'Main' ? 'Main business' : r.name, 'Scope district', 'total', '1', '0.00'],
-        ]).sort())
+        if (kind === 'tax') {
+          const taxed = ['1', '0.00', '0', 'USD', '0.00', '0.00', '0', '0.00']
+          assert.deepEqual(csvRows.slice(1, -1).sort(), expected.flatMap(r => [
+            [r.name === 'Main' ? 'Main business' : r.name, 'Scope district', '2026-11', ...taxed],
+            [r.name === 'Main' ? 'Main business' : r.name, 'Scope district', 'total', ...taxed],
+          ]).sort())
+          assert.equal(csvRows.at(-1)[0], 'basis')
+        }
         if (kind === 'margins') assert.deepEqual(csvRows.filter(r => r[0] === 'total').map(r => r.slice(1, 4)), [[String(expected.length), sum, '0.00']])
         assert.ok(csv.includes(kind === 'tax' ? ',0.00' : kind === 'technicians' ? expected[0].tech.name : kind === 'sources' ? expected[0].leadSource : sum), `${kind} CSV contains its independent scoped figure`)
         for (const other of hidden) {

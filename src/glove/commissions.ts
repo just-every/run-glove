@@ -11,8 +11,8 @@ import { approvedInvoices, completers } from './reports'
 // it), so a later rule never changes earlier earnings. Sold revenue is an
 // accepted quote's accepted total before tax, credited to the technician the
 // desk named as its seller, on the local date the acceptance was recorded.
-// Completed revenue is REPORT-002, REPORT-004's technician revenue: an invoice's latest
-// approved revision before tax, split equally among the technicians who
+// Completed revenue is an invoice's latest approved revision before tax (a
+// later credit lowers the revenue report, never pay already earned), split equally among the technicians who
 // completed the job's visits (cent remainder to the first by name), on the
 // local date of its first approval. A spiff is credited to the technician
 // named as the agreement's seller on the local date it was sold. Each credited

@@ -34,8 +34,8 @@ test('MONEY-004 Reports states approved-invoice tax before and after ordinary pa
     await page.getByLabel('Report', { exact: true }).selectOption('tax')
     const panel = page.getByRole('region', { name: 'Sales tax', exact: true })
     const assertReport = async () => {
-      await expect(panel).toContainText('Basis: tax on approved invoices; Glove records no payments yet.')
-      await expect(panel.locator('tbody tr')).toHaveText(['Main businessCity tax2026-101$10.00', 'Main businessCity taxAll1$10.00'])
+      await expect(panel).toContainText('Basis: tax on approved invoices by issue date, less the tax in credits')
+      await expect(panel.locator('tbody tr')).toHaveText(['Main businessCity tax10%2026-101$10.00$0.00$10.00', 'Main businessCity tax10%All1$10.00$0.00$10.00'])
       await expect(panel).not.toContainText('Stripe test mode')
     }
     await assertReport()
@@ -60,6 +60,9 @@ test('MONEY-004 Reports states approved-invoice tax before and after ordinary pa
     await page.getByLabel('Report', { exact: true }).selectOption('tax')
     await assertReport()
     expect(await panel.locator('button,a').evaluateAll(nodes => nodes.filter(n => !(n as HTMLElement).innerText.trim()).length)).toBe(0)
+    // The credit takes its own tax off in the month it was given.
+    await page.getByLabel('To', { exact: true }).fill('2026-11-30')
+    await expect(panel.locator('tbody tr')).toHaveText(['Main businessCity tax10%2026-101$10.00$0.00$10.00', 'Main businessCity tax10%2026-110$0.00-$0.45-$0.45', 'Main businessCity tax10%All1$10.00-$0.45$9.55'])
     await capture('ordinary-payment')
     await gotoHarness(page, origin + '/app#invoices/' + invoice.id)
     for (const [label, value] of [['QuickBooks customer ID', 'synthetic-glove-customer'], ['QuickBooks sales item ID', 'synthetic-glove-item'], ['QuickBooks tax code ID', 'synthetic-glove-tax']]) await page.getByLabel(label, { exact: true }).fill(value)

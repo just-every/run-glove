@@ -42,7 +42,7 @@
           "slug": "invoices",
           "title": "Invoices and exports",
           "file": "invoices.md",
-          "summary": "Prepare an invoice from the job, approve it, export a CSV for your accounting system and correct it later."
+          "summary": "Prepare an invoice from the job, approve it, export a CSV for your accounting system, correct it later, and what a credit does to your tax."
         },
         {
           "slug": "team",

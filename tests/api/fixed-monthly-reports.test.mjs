@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { installation, fixedMonthlyReports } from './harness.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
+import { taxTable } from './tax-ledger.mjs'
 
 // Read whole RFC 4180 records, including commas in customer and service names.
 function csv(text) {
@@ -96,14 +97,15 @@ test('REPORT-004 fixed-monthly reports freeze three local period ends across app
     assert.deepEqual(rev.total, { invoices: expected.length, revenue: sum(expected) })
     assert.deepEqual(sorted(rev.approvedAfterPeriodEnd ?? []), sorted(late))
     assert.deepEqual(sorted(tax.approvedAfterPeriodEnd ?? []), sorted(late))
-    assert.equal(tax.basis, 'tax on approved invoices; Glove records no payments yet')
+    assert.match(tax.basis, /^tax on approved invoices by issue date, less the tax in credits/)
     const months = [...new Set(expected.map(x => x.issuedOn.slice(0, 7)))].sort()
     const byMonth = months.map(month => { const list = expected.filter(x => x.issuedOn.startsWith(month)); return { month, invoices: list.length, revenue: sum(list) } })
     assert.deepEqual(rev.byMonth, byMonth)
     assert.deepEqual(rev.byJobType, expected.length ? [{ type: 'Uncategorized', invoices: expected.length, revenue: sum(expected) }] : [])
     const branchRows = [['Main business', expected.filter(x => x.kind !== 'pacific')], ['Pacific branch', expected.filter(x => x.kind === 'pacific')]].filter(([, list]) => list.length)
     assert.deepEqual(rev.byBranch, branchRows.map(([branch, list]) => ({ branchId: branch === 'Main business' ? 'main' : b.branch.id, branch, invoices: list.length, revenue: sum(list) })))
-    const expectedTax = branchRows.map(([branch, list]) => ({ branchId: branch === 'Main business' ? null : b.branch.id, branch, jurisdictionId: 'synthetic-glove-monthly-tax', jurisdiction: 'Local sales tax', invoices: list.length, taxable: sum(list), tax: money(list.reduce((n, x) => n + amount(x) / 10, 0)), byMonth: months.filter(m => list.some(x => x.issuedOn.startsWith(m))).map(month => { const part = list.filter(x => x.issuedOn.startsWith(month)); return { month, invoices: part.length, tax: money(part.reduce((n, x) => n + amount(x) / 10, 0)) } }) }))
+    const taxed = list => { const tax = money(list.reduce((n, x) => n + amount(x) / 10, 0)); return { invoices: list.length, taxable: sum(list), taxBeforeReductions: tax, reductions: 0, taxReductions: '0.00', tax } }
+    const expectedTax = branchRows.map(([branch, list]) => ({ branchId: branch === 'Main business' ? null : b.branch.id, branch, jurisdictionId: 'synthetic-glove-monthly-tax', jurisdiction: 'Local sales tax', rate: '10', currency: 'USD', ...taxed(list), byMonth: months.filter(m => list.some(x => x.issuedOn.startsWith(m))).map(month => ({ month, ...taxed(list.filter(x => x.issuedOn.startsWith(month))) })) }))
     assert.deepEqual(sorted(tax.jurisdictions), sorted(expectedTax))
     const lateText = x => `${x.invoice.number}: issued ${x.issuedOn}; approved ${x.approvedOn}; due ${x.dueOn}`
     assert.deepEqual(sorted(await get(reportPath('revenue', 'csv', from, to, filter))), sorted([
@@ -111,10 +113,7 @@ test('REPORT-004 fixed-monthly reports freeze three local period ends across app
       ...(expected.length ? [['job type', 'Uncategorized', String(expected.length), sum(expected)]] : []), ...branchRows.map(([branch, list]) => ['branch', branch, String(list.length), sum(list)]),
       ['total', '', String(expected.length), sum(expected)], ...expected.filter(x => x.period && x.kind !== 'onTime').map(x => ['approved after period end', lateText(x), '', '']),
     ]))
-    assert.deepEqual(sorted(await get(reportPath('tax', 'csv', from, to, filter))), sorted([
-      ['branch', 'jurisdiction', 'month', 'invoices', 'tax'], ...expectedTax.flatMap(j => [...j.byMonth.map(m => [j.branch, j.jurisdiction, m.month, String(m.invoices), m.tax]), [j.branch, j.jurisdiction, 'total', String(j.invoices), j.tax]]),
-      ...expected.filter(x => x.period && x.kind !== 'onTime').map(x => ['approved after period end', x.invoice.number, `issued ${x.issuedOn}; approved ${x.approvedOn}; due ${x.dueOn}`, '', '']),
-    ]))
+    assert.deepEqual(sorted(await get(reportPath('tax', 'csv', from, to, filter))), sorted(taxTable({ basis: tax.basis, jurisdictions: expectedTax, approvedAfterPeriodEnd: late })))
   }
   // Both ends included, even though late approvals happened in the next month.
   for (const p of b.periods) {

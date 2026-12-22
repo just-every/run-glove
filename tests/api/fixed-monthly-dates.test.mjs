@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { installation, fixedMonthlyReports, assertTrail } from './harness.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
+import { taxColumns, taxTable } from './tax-ledger.mjs'
 import * as billing from '../fixtures/recurring-billing-steps.mjs'
 import * as captures from '../fixtures/recurring-billing-captures.mjs'
 
@@ -110,7 +111,7 @@ test('PLAN-013 fixed-monthly dates survive approval boundaries, aging, exports a
       assert.deepEqual(revenue.total, { invoices: 3, revenue: '440.00' })
       assert.deepEqual(revenue.byMonth, [{ month: p.end.slice(0, 7), invoices: 3, revenue: '440.00' }])
       for (const result of [revenue, tax]) assert.deepEqual(ordered(result.approvedAfterPeriodEnd), ordered(lateRows))
-      assert.deepEqual(ordered(tax.jurisdictions.map(j => [j.branch, j.invoices, j.taxable, j.tax, j.byMonth])), ordered([
+      assert.deepEqual(ordered(tax.jurisdictions.map(j => [j.branch, j.invoices, j.taxable, j.tax, j.byMonth.map(({ month, invoices, tax }) => ({ month, invoices, tax }))])), ordered([
         ['Main business', 2, '360.00', '36.00', [{ month: p.end.slice(0, 7), invoices: 2, tax: '36.00' }]],
         ['Pacific branch', 1, '80.00', '8.00', [{ month: p.end.slice(0, 7), invoices: 1, tax: '8.00' }]],
       ]))
@@ -118,11 +119,13 @@ test('PLAN-013 fixed-monthly dates survive approval boundaries, aging, exports a
         ['group', 'key', 'invoices', 'revenue'], ['month', p.end.slice(0, 7), '3', '440.00'], ['job type', 'Uncategorized', '3', '440.00'], ['branch', 'Main business', '2', '360.00'], ['branch', 'Pacific branch', '1', '80.00'], ['total', '', '3', '440.00'],
         ...late.map(x => ['approved after period end', `${x.invoice.number}: issued ${p.end}; approved ${x.approvedOn}; due ${x.dueOn}`, '', '']),
       ]))
-      assert.deepEqual(ordered(await report('tax', 'csv', p.end, p.end)), ordered([
-        ['branch', 'jurisdiction', 'month', 'invoices', 'tax'],
-        ...[['Main business', '2', '36.00'], ['Pacific branch', '1', '8.00']].flatMap(([branch, count, amount]) => [[branch, 'Local sales tax', p.end.slice(0, 7), count, amount], [branch, 'Local sales tax', 'total', count, amount]]),
-        ...late.map(x => ['approved after period end', x.invoice.number, `issued ${p.end}; approved ${x.approvedOn}; due ${x.dueOn}`, '', '']),
-      ]))
+      assert.deepEqual(ordered(await report('tax', 'csv', p.end, p.end)), ordered(taxTable({
+        basis: tax.basis, approvedAfterPeriodEnd: lateRows,
+        jurisdictions: [['Main business', 2, '360.00', '36.00'], ['Pacific branch', 1, '80.00', '8.00']].map(([branch, invoices, taxable, tax]) => {
+          const figures = { invoices, taxable, tax, taxBeforeReductions: tax, reductions: 0, taxReductions: '0.00' }
+          return { branch, jurisdiction: 'Local sales tax', rate: '10', currency: 'USD', ...figures, byMonth: [{ month: p.end.slice(0, 7), ...figures }] }
+        }),
+      })))
     }
     for (const kind of ['revenue', 'tax']) {
       const result = await report(kind, 'json', '2025-04-01', '2025-04-30')
@@ -231,7 +234,7 @@ test('PLAN-013 fixed-monthly dates survive approval boundaries, aging, exports a
       ['group', 'key', 'invoices', 'revenue'], ['month', '2025-02', '1', '60.00'], ['job type', 'Uncategorized', '1', '60.00'], ['branch', 'Pacific branch', '1', '60.00'], ['total', '', '1', '60.00'],
     ]))
     assert.deepEqual(ordered(before[3]), ordered([
-      ['branch', 'jurisdiction', 'month', 'invoices', 'tax'], ['Pacific branch', 'Local sales tax', '2025-02', '1', '6.00'], ['Pacific branch', 'Local sales tax', 'total', '1', '6.00'],
+      taxColumns, ...['2025-02', 'total'].map(period => ['Pacific branch', 'Local sales tax', period, '1', '6.00', '10', 'USD', '60.00', '6.00', '0', '0.00']), ['basis', before[2].basis, ...Array(9).fill('')],
     ]))
     assert.deepEqual(before[2].jurisdictions.map(j => [j.invoices, j.taxable, j.tax]), [[1, '60.00', '6.00']])
     const aging = before[4].customers.flatMap(c => c.invoices).find(i => i.id === inv.id)

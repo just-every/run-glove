@@ -1,12 +1,13 @@
 import type { Row, State } from './model'
+import { approvedRevision, creditsOn } from './credits'
 import { cents, dollars, netCents, quantity, thousandths } from './money'
 import { localParts } from './time'
 import { minutes } from './commands/time'
 import { jobCost } from './commands/expenses'
 
 // Estimate versus actual job costing (COST-004). Revenue is the latest
-// person-approved invoice revision's subtotal before tax, else the accepted
-// quote's subtotal. The estimate is each accepted line's unit cost (kept when it
+// person-approved invoice revision's subtotal before tax less its credits'
+// part before tax, else the accepted quote's subtotal. The estimate is each accepted line's unit cost (kept when it
 // was priced from the price book) × its quantity. Actual labor is every travel
 // and on-job entry's minutes × that technician's loaded cost per hour ÷ 60;
 // materials are the price-book materials recorded on the job at their unit cost
@@ -28,8 +29,8 @@ export function margin(revenue: number, cost: number) {
 }
 
 export function revenueOf(s: State, job: Row) {
-  const approved = s.invoices.filter(i => i.jobId === job.id).flatMap(i => { const rev = [...i.revisions].reverse().find((r: Row) => r.approval); return rev ? [rev] : [] })
-  if (approved.length) return approved.reduce((sum, r) => sum + netCents(r.totals), 0)
+  const approved = s.invoices.filter(i => i.jobId === job.id).flatMap(i => { const rev = approvedRevision(i); return rev ? [netCents(rev.totals) - creditsOn(s, i).reduce((n, c) => n + c.net, 0)] : [] })
+  if (approved.length) return approved.reduce((sum, n) => sum + n, 0)
   return job.series?.billing ? 0 : job.totals ? netCents(job.totals) : 0
 }
 
