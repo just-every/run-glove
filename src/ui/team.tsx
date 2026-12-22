@@ -117,7 +117,7 @@ function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
     <div className="technician-controls"><CostRate s={s} t={t} run={run} /><Payee s={s} t={t} run={run} /><PayrollId key={`payroll-${t.version}`} s={s} t={t} run={run} />{s.actor.role === 'owner' && <><CalendarLink key={t.version} t={t} run={run} /><CalendarSync key={`sync-${t.version}`} t={t} run={run} /></>}</div>
     {can(s.actor, 'invoice.fieldConfigure') && !s.actor.branch && <FieldInvoicePermission t={t} run={run} />}
     {s.actor.role === 'owner' && !s.actor.branch && can(s.actor, 'fieldQuote.configure') && <FieldPricing t={t} run={run} />}
-    <Problem error={error} />{editing && <Availability t={t} run={run} done={() => setEditing(false)} />}
+    <Problem error={error} />{editing && <Availability t={t} currency={s.business[0]?.currency} run={run} done={() => setEditing(false)} />}
   </li>
 }
 

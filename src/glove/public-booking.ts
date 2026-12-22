@@ -8,6 +8,7 @@ import { bookingHash, bookingHeaders, bookingView, generatedWindows, offeredJob,
 import { bookingCalendarBusy } from './calendar-sync'
 import { autoAssign, book, dispatch, slot, type PublicBookingChecks } from './commands/dispatch'
 import { setup, siteFields } from './commands/setup'
+import { gstRate, postcode } from './currency'
 import { publicJsonBody } from './intake'
 import { address as emailAddress } from './mail'
 import { mapsKey, relocate } from './maps'
@@ -98,7 +99,7 @@ async function catalogue(request: Request, env: Bindings, action: string) {
   if (method === 'GET') {
     const state = await load(env.DB), business = state.business[0]
     const services = published(state, await bookingOwners(env.DB, state)).map(({ id, name }) => ({ id, name }))
-    return json({ business: business?.name, timezone: business?.timezone, services, maps: !!await mapsKey(env.DB, state), ...(business ? bookingDates(business, new Date().toISOString()) : {}) })
+    return json({ business: business?.name, timezone: business?.timezone, ...(gstRate(business?.currency) ? { postcodeName: postcode(business?.currency).name } : {}), services, maps: !!await mapsKey(env.DB, state), ...(business ? bookingDates(business, new Date().toISOString()) : {}) })
   }
   if (request.headers.get('origin') !== new URL(env.AUTH_ORIGIN).origin) fail('ORIGIN', 'Book from this installation.', null, 403)
   const body = await publicJsonBody(request, 4096)
@@ -106,10 +107,12 @@ async function catalogue(request: Request, env: Bindings, action: string) {
   const formFields = ['address', 'zip', 'date', 'serviceId', ...(confirming ? ['name', 'email', 'submissionId', 'slotId', 'start'] : [])]
   if (Object.keys(body).some(key => !formFields.includes(key))) fail('INPUT', 'Send only the booking form fields.', null, 400)
   const address = text(body.address, 'Service address', { max: 500 })
-  const addressZip = /(?:^|[\s,])(\d{5})(?:-\d{4})?$/.exec(address)?.[1]
-  const zip = text(body.zip, 'ZIP code', { optional: true, max: 5 }) || addressZip || fail('INPUT', 'Include a five-digit ZIP code for the service address.', null, 400)
-  if (addressZip && addressZip !== zip) fail('INPUT', 'The ZIP code must match the service address.', null, 400)
-  const fields = siteFields({ address, zip })
+  const home = await env.DB.prepare("SELECT json_extract(data,'$.currency') AS currency FROM glove_records WHERE kind='business'").first<{ currency: string | null }>()
+  const currency = home?.currency ?? undefined, code = postcode(currency)
+  const addressZip = code.last.exec(address)?.[1]
+  const zip = text(body.zip, code.name, { optional: true, max: 5 }) || addressZip || fail('INPUT', `Include a ${code.words}-digit ${code.name} for the service address.`, null, 400)
+  if (addressZip && addressZip !== zip) fail('INPUT', `The ${code.name} must match the service address.`, null, 400)
+  const fields = siteFields({ address, zip }, currency)
   const date = text(body.date, 'Booking date', { max: 10 })
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date) fail('INPUT', 'Choose a valid booking date.', null, 400)
   const serviceId = text(body.serviceId, 'Service', { max: 100 })

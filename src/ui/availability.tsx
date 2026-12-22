@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { postcode } from '../glove/currency'
 import type { Rec, Run } from './api'
 import { Field, Problem, useAction } from './controls'
 
@@ -22,7 +23,7 @@ const parseHours = (v: string) => lines(v).map(l => { const [day = '', span = ''
 const parseTimeOff = (v: string) => lines(v).map(l => { const [from = '', to = '', ...reason] = l.split(/\s+/); return { from, to: to || from, reason: reason.join(' ') } })
 
 /** One technician's skills, working hours, time off and service area. */
-export function Availability({ t, run, done }: { t: Rec; run: Run; done: () => void }) {
+export function Availability({ t, currency, run, done }: { t: Rec; currency?: string; run: Run; done: () => void }) {
   const [form, setForm] = useState({ skills: (t.skills ?? []).join(', '), zips: (t.zips ?? []).join(', '), hours: hoursText(t.hours), timeOff: timeOffText(t.timeOff) })
   const { error, act } = useAction()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
@@ -30,7 +31,7 @@ export function Availability({ t, run, done }: { t: Rec; run: Run; done: () => v
     <h3>Availability for {t.name}</h3>
     <div className="form-grid">
       <Field label="Skills and certifications" hint="Comma-separated, such as gas, EPA 608">{p => <input {...p} value={form.skills} onChange={set('skills')} />}</Field>
-      <Field label="Service ZIP codes" hint="Comma-separated; empty serves everywhere">{p => <input {...p} value={form.zips} onChange={set('zips')} />}</Field>
+      <Field label={`Service ${postcode(currency).name}s`} hint="Comma-separated; empty serves everywhere">{p => <input {...p} value={form.zips} onChange={set('zips')} />}</Field>
       <Field label="Working hours" hint="One day per line: mon 08:00-17:00; empty means any time">{p => <textarea {...p} value={form.hours} onChange={set('hours')} />}</Field>
       <Field label="Time off" hint="One per line: 2026-10-21 2026-10-23 reason">{p => <textarea {...p} value={form.timeOff} onChange={set('timeOff')} />}</Field>
     </div>

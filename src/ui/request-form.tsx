@@ -3,7 +3,7 @@ import { Field } from './controls'
 import './style'
 
 type Widget = { render: (element: HTMLElement, options: Record<string, unknown>) => string; remove: (id: string) => void; reset: (id: string) => void }
-type PublicConfig = { businessName: string; siteKey: string; action: string; photoDisclosure?: { id: string; providerName: string; providerHost: string; text: string } }
+type PublicConfig = { businessName: string; postcodeName?: string; siteKey: string; action: string; photoDisclosure?: { id: string; providerName: string; providerHost: string; text: string } }
 type Photo = { mediaType: string; base64: string; caption: string }
 const widget = () => (window as unknown as { turnstile?: Widget }).turnstile
 
@@ -65,7 +65,7 @@ export function RequestForm() {
       <div className="form-grid two"><Field label="Your name">{p => <input {...p} value={form.name} onChange={set('name')} autoComplete="name" maxLength={200} required />}</Field>
         <Field label="Phone">{p => <input {...p} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" maxLength={40} required={!form.email} />}</Field>
         <Field label="Email">{p => <input {...p} type="email" value={form.email} onChange={set('email')} autoComplete="email" maxLength={200} required={!form.phone} />}</Field>
-        <Field label="ZIP code">{p => <input {...p} value={form.zip} onChange={set('zip')} autoComplete="postal-code" maxLength={20} />}</Field></div>
+        <Field label={config.postcodeName === 'post code' ? 'Post code' : 'ZIP code'}>{p => <input {...p} value={form.zip} onChange={set('zip')} autoComplete="postal-code" maxLength={20} />}</Field></div>
       <Field label="Service address">{p => <textarea {...p} value={form.address} onChange={set('address')} autoComplete="street-address" maxLength={500} required />}</Field>
       <Field label="Preferred dates and times">{p => <textarea {...p} value={form.preferredTimes} onChange={set('preferredTimes')} maxLength={500} required />}</Field>
       <Field label="Photos (up to two)">{p => <input {...p} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { setPhotoConsent(false); const chosen = Array.from(e.target.files ?? []); if (chosen.length > 2) { setError('Choose at most two photos.'); e.target.value = ''; setFiles([]) } else { setError(''); setFiles(chosen) } }} />}</Field>

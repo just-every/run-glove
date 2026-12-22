@@ -9,6 +9,12 @@ export function gstRate(currency?: string) {
 
 export const defaultTaxCode = (currency?: string) => gstRate(currency) ? 'GST' : 'TAXABLE'
 
+/** The postal code of a service address where the business works: a US ZIP code, or four digits in Australia
+ * and New Zealand, where the five-digit codes already saved or sent by lead sources stay accepted. */
+export const postcode = (currency?: string) => gstRate(currency)
+  ? { name: 'post code', digits: 4, words: 'four', pattern: /^\d{4,5}$/, last: /(?:^|[\s,])(\d{4,5})(?:[\s,]+(?:Australia|AU|New Zealand|NZ))?\s*$/i }
+  : { name: 'ZIP code', digits: 5, words: 'five', pattern: /^\d{5}$/, last: /(?:^|[\s,])(\d{5})(?:-\d{4})?$/ }
+
 export const dollarSymbol = (currency?: string) => currency === 'NZD' ? 'NZ$' : '$'
 
 const locales = { USD: 'en-US', AUD: 'en-AU', NZD: 'en-NZ' } as const

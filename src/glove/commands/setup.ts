@@ -63,7 +63,7 @@ export const customerFields = (p: any) => ({
 })
 
 /** A site's fields as site.save and the CSV import accept them. */
-export const siteFields = (p: any) => ({ address: text(p.address, 'address', { max: 500 }), zip: siteZip(p.zip, String(p.address ?? '')), accessNotes: text(p.accessNotes, 'accessNotes', { optional: true, max: 1000 }), contact: text(p.contact, 'contact', { optional: true, max: 200 }), contactPhone: text(p.contactPhone, 'contactPhone', { optional: true, max: 50 }), contactEmail: text(p.contactEmail, 'contactEmail', { optional: true, max: 200 }) })
+export const siteFields = (p: any, currency?: string) => ({ address: text(p.address, 'address', { max: 500 }), zip: siteZip(p.zip, String(p.address ?? ''), currency), accessNotes: text(p.accessNotes, 'accessNotes', { optional: true, max: 1000 }), contact: text(p.contact, 'contact', { optional: true, max: 200 }), contactPhone: text(p.contactPhone, 'contactPhone', { optional: true, max: 50 }), contactEmail: text(p.contactEmail, 'contactEmail', { optional: true, max: 200 }) })
 
 export const setup: Handler = async (c, type, p, db) => {
   switch (type) {
@@ -137,7 +137,7 @@ export const setup: Handler = async (c, type, p, db) => {
       const branchId = p.branchId === undefined && existing ? existing.branchId ?? null : chosenBranch(c.s, p.branchId)
       if (existing && branchId !== (existing.branchId ?? null) && c.s.visits.some(v => v.technicianId === existing.id && ['booked', 'arrived'].includes(v.status))) fail('BRANCH', 'Move or finish this technician’s open visits before changing their branch.')
       if (existing && c.s.crews.some(crew => crew.memberIds.includes(existing.id) && crew.memberIds.some((id: string) => id !== existing.id && (find(c.s, 'technicians', id).branchId ?? null) !== branchId))) fail('BRANCH', 'Remove this technician from their crew before moving branches.')
-      const row = save(c, 'technicians', p, { branchId, name: text(p.name, 'name', { max: 200 }), operatorId, phone: text(p.phone, 'phone', { optional: true, max: 50 }), epa608: text(p.epa608, 'epa608', { optional: true, max: 40 }), ...(p.payrollId !== undefined ? { payrollId: text(p.payrollId, 'payrollId', { optional: true, max: 40 }) } : {}), ...(p.costRate !== undefined && p.costRate !== '' ? { costRate: dollars(cents(p.costRate, 'costRate')) } : {}), ...(existing?.fieldPricing && existing.operatorId !== operatorId ? { fieldPricing: null } : {}), active: p.active !== false, ...availability(p, existing), ...payee(p, existing) })
+      const row = save(c, 'technicians', p, { branchId, name: text(p.name, 'name', { max: 200 }), operatorId, phone: text(p.phone, 'phone', { optional: true, max: 50 }), epa608: text(p.epa608, 'epa608', { optional: true, max: 40 }), ...(p.payrollId !== undefined ? { payrollId: text(p.payrollId, 'payrollId', { optional: true, max: 40 }) } : {}), ...(p.costRate !== undefined && p.costRate !== '' ? { costRate: dollars(cents(p.costRate, 'costRate')) } : {}), ...(existing?.fieldPricing && existing.operatorId !== operatorId ? { fieldPricing: null } : {}), active: p.active !== false, ...availability(p, existing, c.s.business[0]?.currency), ...payee(p, existing) })
       event(c, { jobId: null, subjectKind: 'technician', subjectId: row.id, kind: 'technician.saved', summary: `Technician ${row.name}${row.operatorId ? ' (signs in)' : ''}`, data: null })
       return row
     }
@@ -168,7 +168,7 @@ export const setup: Handler = async (c, type, p, db) => {
       if (sites.some(x => (x.branchId ?? null) !== assigned.branchId) || (customer.branchId !== undefined && customer.branchId !== assigned.branchId)) fail('BRANCH', 'A customer and all of their sites belong to one branch.')
       if (customer.branchId === undefined && assigned.branchId !== null) bump(c.s, 'customers', customer, assigned)
       const before = p.id === undefined ? undefined : find(c.s, 'sites', p.id)
-      const row = save(c, 'sites', p, { customerId: customer.id, ...siteFields(p), ...assigned, ...(p.taxJurisdictionId !== undefined ? { taxJurisdictionId: text(p.taxJurisdictionId, 'taxJurisdictionId', { optional: true, max: 80 }) || null } : {}) })
+      const row = save(c, 'sites', p, { customerId: customer.id, ...siteFields(p, c.s.business[0]?.currency), ...assigned, ...(p.taxJurisdictionId !== undefined ? { taxJurisdictionId: text(p.taxJurisdictionId, 'taxJurisdictionId', { optional: true, max: 80 }) || null } : {}) })
       event(c, { jobId: null, subjectKind: 'site', subjectId: row.id, kind: 'site.saved', summary: `Site ${row.address} for ${customer.name}`, data: null })
       // DISP-002, DISP-010: a new or changed address is placed on the map while Google Maps is connected.
       await relocate(c, db, before, row)

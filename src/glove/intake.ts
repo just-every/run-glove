@@ -6,6 +6,7 @@ import { recordBranch } from './branch-access'
 import { image } from './commands/field'
 import { quotes } from './commands/quotes'
 import { setup, siteFields } from './commands/setup'
+import { gstRate, postcode } from './currency'
 import { isAddress } from './mail'
 import { bump, event, fail, newId, Problem, put, text, type Actor, type Context } from './model'
 import { commit, load } from './storage'
@@ -81,7 +82,7 @@ export async function publicIntake(request: Request, env: Bindings): Promise<Res
     const limit = before.branchAccess.find(r => r.id === settings.by.id)
     if (!owner || owner.role !== 'owner' || limit && limit.limited !== false) fail('INTAKE_DISABLED', 'Website requests are unavailable.', null, 404)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...privateHeaders, ...cors } })
-    if (request.method === 'GET') { const photoDisclosure = requestPhotoDisclosure(b); return json({ businessName: b.name, siteKey: settings.siteKey, action, ...(photoDisclosure ? { photoDisclosure } : {}) }) }
+    if (request.method === 'GET') { const photoDisclosure = requestPhotoDisclosure(b); return json({ businessName: b.name, ...(gstRate(b.currency) ? { postcodeName: postcode(b.currency).name } : {}), siteKey: settings.siteKey, action, ...(photoDisclosure ? { photoDisclosure } : {}) }) }
     if (request.method !== 'POST') fail('METHOD', 'Use GET or POST.', null, 405)
     const p = await publicJsonBody(request, maxBody), input = fields(p)
     const token = text(p.turnstileToken, 'turnstileToken', { max: 2048 })
@@ -105,7 +106,7 @@ export async function publicIntake(request: Request, env: Bindings): Promise<Res
       // Reuse the site's actual field normalizer without site.save's automatic
       // Maps lookup: intake sends no customer address to an external provider.
       const branchId = customer.branchId ?? c.s.sites.find(r => r.customerId === customer.id)?.branchId ?? null
-      site = put(c.s, 'sites', { id: newId(), version: 1, createdAt: c.now, createdBy: owner.id, customerId: customer.id, branchId, ...siteFields({ address: input.address, zip: input.zip }) })
+      site = put(c.s, 'sites', { id: newId(), version: 1, createdAt: c.now, createdBy: owner.id, customerId: customer.id, branchId, ...siteFields({ address: input.address, zip: input.zip }, b.currency) })
       event(c, { jobId: null, subjectKind: 'site', subjectId: site.id, kind: 'site.saved', summary: 'Website request recorded its service site', data: null })
     }
     const enquiry = await quotes(c, 'enquiry.create', { customerId: customer.id, siteId: site.id, source: 'website', description: `${input.service}: ${input.description}` }, env.DB) as any

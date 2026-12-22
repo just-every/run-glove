@@ -58,12 +58,12 @@ const reasonOf = (error: unknown, mapping: ColumnMapping) => {
 }
 
 /** A row's customer, other contact and site, or the reason it is refused. */
-function readRow(v: Values) {
+function readRow(v: Values, currency?: string) {
   const any = (keys: readonly string[]) => keys.some(k => v[k as CsvField])
   const continuation = !!v.customerId && !any(customerKeys)
   const customer = continuation ? null : customerFields({ ...Object.fromEntries(customerKeys.map(k => [k, v[k] ?? ''])), kind: v.kind ? v.kind.toLowerCase() : undefined, requirePo: yes(v.requirePo ?? '') })
   const contact = any(Object.keys(contactKeys)) ? customerFields({ name: 'x', contacts: [Object.fromEntries(Object.entries(contactKeys).map(([f, k]) => [k, v[f as CsvField] ?? '']))] }).contacts![0] : null
-  const site = any(Object.keys(siteKeys)) ? siteFields(Object.fromEntries(Object.entries(siteKeys).map(([f, k]) => [k, v[f as CsvField] ?? '']))) : null
+  const site = any(Object.keys(siteKeys)) ? siteFields(Object.fromEntries(Object.entries(siteKeys).map(([f, k]) => [k, v[f as CsvField] ?? ''])), currency) : null
   return { customer, contact, site }
 }
 
@@ -105,7 +105,7 @@ export function readCsv(s: State, batch: Row) {
     let read
     const custom: Fields = {}
     try {
-      read = readRow(v)
+      read = readRow(v, s.business[0]?.currency)
       for (const field of customFields) {
         const key = `custom:${field.id}` as const
         const value = v[key]

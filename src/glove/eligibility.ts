@@ -1,6 +1,7 @@
 import { branchIdOf } from './branches'
 import { fail, oneOf, text, type Context, type Row } from './model'
 import { inZones } from './maps'
+import { postcode } from './currency'
 
 // DISP-004: whether a technician may take a visit. A job needs the skills its
 // price-book services require; a technician works set hours, takes time off
@@ -22,7 +23,8 @@ export const skills = (v: unknown, name: string) => [...new Set(list(v, name, 30
 export const rules = (v: unknown) => Object.fromEntries(ruleKinds.map(k => [k, oneOf((v as any)?.[k] ?? defaultRules[k], ['refuse', 'warn'] as const, `eligibility.${k}`)])) as Record<Rule, 'refuse' | 'warn'>
 
 /** A technician's working hours, time off and service ZIP codes; a field left out keeps its current value. */
-export function availability(p: any, current: Row | null) {
+export function availability(p: any, current: Row | null, currency?: string) {
+  const code = postcode(currency)
   const keep = (key: string, parse: () => unknown) => ({ [key]: p[key] !== undefined ? parse() : current?.[key] ?? [] })
   return {
     ...keep('skills', () => skills(p.skills, 'skills')),
@@ -34,12 +36,16 @@ export function availability(p: any, current: Row | null) {
       const span = { from: date(t?.from, `timeOff[${i}].from`), to: date(t?.to, `timeOff[${i}].to`), reason: text(t?.reason, `timeOff[${i}].reason`, { optional: true, max: 200 }) }
       return span.to >= span.from ? span : fail('INPUT', `timeOff[${i}] ends on or after it starts.`, null, 400)
     })),
-    ...keep('zips', () => [...new Set(list(p.zips, 'zips', 200).map((z: unknown, i: number) => typeof z === 'string' && /^\d{5}$/.test(z.trim()) ? z.trim() : fail('INPUT', `zips[${i}] is a 5-digit ZIP code.`, null, 400)))]),
+    ...keep('zips', () => [...new Set(list(p.zips, 'zips', 200).map((z: unknown, i: number) => typeof z === 'string' && code.pattern.test(z.trim()) ? z.trim() : fail('INPUT', `zips[${i}] is a ${code.digits}-digit ${code.name}.`, null, 400)))]),
   }
 }
 
-/** A site's ZIP code: the one given, else the last 5-digit ZIP (or ZIP+4) in its address. */
-export const siteZip = (zip: unknown, address: string) => typeof zip === 'string' && zip.trim() ? (/^\d{5}$/.test(zip.trim()) ? zip.trim() : fail('INPUT', 'zip is a 5-digit ZIP code.', { field: 'zip' }, 400)) : ([...address.matchAll(/\b(\d{5})(?:-\d{4})?\b/g)].at(-1)?.[1] ?? '')
+/** A site's postal code: the one given, else the one in its address: the last 5-digit ZIP (or ZIP+4), or the post code an Australian or New Zealand address ends with. */
+export function siteZip(zip: unknown, address: string, currency?: string) {
+  const code = postcode(currency), given = typeof zip === 'string' ? zip.trim() : ''
+  if (given) return code.pattern.test(given) ? given : fail('INPUT', `zip is a ${code.digits}-digit ${code.name}.`, { field: 'zip' }, 400)
+  return (code.digits === 5 ? [...address.matchAll(/\b(\d{5})(?:-\d{4})?\b/g)].at(-1) : code.last.exec(address))?.[1] ?? ''
+}
 
 type Slot = { technicianId: string; startAt: string; endAt: string; local: { date: string; start: string; end: string } }
 
@@ -60,7 +66,7 @@ export function eligibility(c: Context, job: Row, next: Slot) {
   const busy = [...(tech.calendar?.busy ?? []), ...(tech.calendarSync?.busy ?? [])].find((b: Row) => b.start < next.endAt && next.startAt < b.end)
   if (busy) found.push({ kind: 'availability', code: `calendar:${busy.start}`, message: `${tech.name}'s calendar shows busy time during ${start}–${end} on ${day} (calendar read ${tech.calendar?.readAt ?? tech.calendarSync?.readAt}).` })
   const branchId = branchIdOf(c.s, job), branch = c.s.branches.find(b => b.id === branchId)
-  const zip = site ? site.zip ?? siteZip('', site.address) : ''
+  const zip = site ? site.zip ?? siteZip('', site.address, c.s.business[0]?.currency) : ''
   // DISP-002, DISP-010: the service area is the technician's ZIP codes and the zones drawn for them on the map together.
   const zones: Row[] = tech.zones ?? []
   if (!zones.length && (tech.zips ?? []).length && zip && !tech.zips.includes(zip)) found.push({ kind: 'area', code: `area:${zip}`, message: `${site!.address} (${zip}) is outside ${tech.name}'s service area.` })

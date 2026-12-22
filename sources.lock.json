@@ -176,7 +176,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "9da1aba86eb6e1bcf73e00ef896163345143e9876d9cebccb9d116592e900964",
+      "sha256": "c825a243fd6cbb969c0628b356bb2ce9f635e653034054cac665460bc5af488c",
       "executable": false
     },
     "base-copies.json": {
@@ -2128,7 +2128,7 @@
       "executable": false
     },
     "src/glove/commands/setup.ts": {
-      "sha256": "418dbc91dfd49f4643e2e88ec5f76833dee35f427b0985dc9e76492ba35d8d2e",
+      "sha256": "39cd14022a682d80cdbd3a91a69d122fecb044f3c21d213ea9516c67c2a40d60",
       "executable": false
     },
     "src/glove/commands/stock.ts": {
@@ -2184,7 +2184,7 @@
       "executable": false
     },
     "src/glove/currency.ts": {
-      "sha256": "751cf557a52865c7e9f6042b846519742d9a99cf41476ff7cfdd295448d908e0",
+      "sha256": "967f3a76410df880aa236cff81caf20a7343e8609f8ffa43ae0643eef3ea2bad",
       "executable": false
     },
     "src/glove/customer-hub-links.ts": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/glove/eligibility.ts": {
-      "sha256": "0476e7ec06930703d2077018b023eb1e866c74da93f2faf168f8786b2606924c",
+      "sha256": "ffc3ce25ca1906e4151786621bc8ff1a0576480d4a49449fcb6621dcfbe512ac",
       "executable": false
     },
     "src/glove/email-preferences.ts": {
@@ -2276,7 +2276,7 @@
       "executable": false
     },
     "src/glove/intake.ts": {
-      "sha256": "d0fa66ad1dc8fc1c179a75a78f49aa37ec2ccbf7b1b52d3e64120ff0f814afca",
+      "sha256": "20af482e27dcaa21bed741c45284c1ba0461ca8064ea7864e0dab627eac817f9",
       "executable": false
     },
     "src/glove/leads.ts": {
@@ -2336,7 +2336,7 @@
       "executable": false
     },
     "src/glove/movein/csv.ts": {
-      "sha256": "6bf3ba35c7b9c6eaaa102fc01e56183a921b159d31f470edbdd013e8bede51ac",
+      "sha256": "7e3ec64f70e22559d46021f915023c61ffbcb7fe2b5b59ab3eaae43d50b0c5fa",
       "executable": false
     },
     "src/glove/movein/export-mapping.ts": {
@@ -2440,7 +2440,7 @@
       "executable": false
     },
     "src/glove/public-booking.ts": {
-      "sha256": "a8e9ac418d9b258eafa4d36676f2475920be3a57d8f47d66f0a2b64ce9f289e8",
+      "sha256": "21981239ed0fd4dc157989fb004bfa004963d30f0b18798deee5ee873def593a",
       "executable": false
     },
     "src/glove/public-customer-hub.ts": {
@@ -5356,7 +5356,7 @@
       "executable": false
     },
     "src/ui/availability.tsx": {
-      "sha256": "12e85b89dd95b32bfc76551fa6d7a0db7a9747d67048eeb090baf33cee6f0fed",
+      "sha256": "33829f2787ef9ed558973a18f7ebe7a6083165fa6fdc336a97a8dd651d5bf184",
       "executable": false
     },
     "src/ui/booking-offers.tsx": {
@@ -5404,7 +5404,7 @@
       "executable": false
     },
     "src/ui/customer-booking.tsx": {
-      "sha256": "f3162a9d95e196c6b5c86fffdd852f5baf9dc381d58ca816d059b49c061d8f3a",
+      "sha256": "83fd63c64d446d40eb4f61386f8dfacfbe420c57bd9253c405c780ceb64722d6",
       "executable": false
     },
     "src/ui/customer-email.tsx": {
@@ -5684,7 +5684,7 @@
       "executable": false
     },
     "src/ui/request-form.tsx": {
-      "sha256": "402720b88208d953afee75df6270fc10863b2d0f7328a8c0e4b16ccecac0d426",
+      "sha256": "e4c6442ea3995b19267b53dd51f570bbc00ca66107b6743bec0b3b5e4254d7f3",
       "executable": false
     },
     "src/ui/review-email.tsx": {
@@ -5788,7 +5788,7 @@
       "executable": false
     },
     "src/ui/team.tsx": {
-      "sha256": "a6ce9ed13fb07b63d13a188ec3c80672a84bb837449702b3ee0caf3aaafb41c7",
+      "sha256": "5b18edd80bcdf56587b5314b21a5945ce0a2f9053155d4e55a32e4603006c055",
       "executable": false
     },
     "src/ui/technician-portrait.tsx": {
@@ -6072,7 +6072,7 @@
       "executable": false
     },
     "tests/api/pipeline.test.mjs": {
-      "sha256": "bec87483b2934b6e9601d085d26481baa289496ad96f0c3e99a61aaab2bbd302",
+      "sha256": "a772c29174f3496f6fe642dff92b1712cf76b001cb62b00145b708d05e6c11dd",
       "executable": false
     },
     "tests/api/portrait-status-flow.mjs": {
@@ -6300,7 +6300,7 @@
       "executable": false
     },
     "tests/browser/customer-quotes.spec.ts": {
-      "sha256": "53f4b3cf0d645a1473a63199edd36e9904d810b3c8ba62c527894e4549ab9dc7",
+      "sha256": "4ec7c3e90d8e40748be6883d1603b4e47f475c61c3c7f123d733ee3617c1bceb",
       "executable": false
     },
     "tests/browser/desk-fixture.ts": {

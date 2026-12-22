@@ -810,6 +810,34 @@ test('BOOK-003 requests from four sources move through the pipeline into the con
   assert.equal((await h.request(endpoint, { as: '' })).status, 404)
   assert.equal((await h.db.prepare("SELECT count(*) AS n FROM glove_provider_keys WHERE provider='turnstile'").first()).n, 0)
 })
+  await scenario(t, 'BOOK-001, BOOK-002 a New Zealand business takes four-digit post codes on its request form and its booking page', async t => {
+  const h = await installation()
+  t.after(h.close)
+  await h.command('business.save', { name: 'synthetic-glove-90', timezone: 'Pacific/Auckland', currency: 'NZD' })
+  await configure(h)
+  assert.equal((await (await h.request(endpoint, { as: '' })).json()).postcodeName, 'post code')
+  const ask = async fields => { h.turnstile.answer = () => challenge(); return send(h, { ...request(), photos: [], ...fields }) }
+  const refused = await ask({ phone: '', email: 'typo@example.test', address: '14 Rata Street, Riccarton', zip: '804' })
+  assert.equal(refused.status, 400)
+  assert.match((await refused.json()).error.message, /4-digit post code/)
+  for (const [email, address, zip, kept] of [
+    ['given@example.test', '14 Rata Street, Riccarton', '8041', '8041'],
+    ['written@example.test', '8 Glandovey Road, Fendalton 8052, New Zealand', '', '8052'],
+    ['number@example.test', '1240 Great South Road, Penrose', '', ''],
+  ]) {
+    const response = await ask({ phone: '', email, address, zip })
+    assert.equal(response.status, 200, await response.clone().text())
+    const s = await h.state(), customer = s.customers.find(c => c.email === email)
+    assert.equal(s.sites.find(x => x.customerId === customer.id).zip, kept)
+  }
+  const service = await h.command('service.save', { code: 'WIN', name: 'Windows', unitPrice: '100.00' })
+  await h.command('service.onlineBooking', { id: service.id, version: service.version, enabled: true, durationMinutes: 60 })
+  await h.command('technician.save', { name: 'Crew', zips: ['8041'] })
+  const { lastDate } = await (await h.request('/api/glove/public/booking/catalogue', { as: '' })).json()
+  const open = await h.request('/api/glove/public/booking/availability', { method: 'POST', as: '', headers: { origin: h.origin }, body: { serviceId: service.id, address: '14 Rata Street, Riccarton 8041', date: lastDate } })
+  assert.equal(open.status, 200, await open.clone().text())
+  assert.ok((await open.json()).slots.length)
+})
   await scenario(t, 'BOOK-001, BOOK-007, BOOK-008, BOOK-009, BOOK-010 only an unscoped owner enables provider-bound photo consent; model copies strip metadata and withdrawal excludes later calls', async t => {
   const h = await installation(); t.after(() => h.close())
   await setup(h)

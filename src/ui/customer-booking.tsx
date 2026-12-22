@@ -5,7 +5,7 @@ import './style'
 
 type OfferedTime = { id: string; date: string; start: string; end: string; timezone: string; window?: { start: string; end: string } }
 type Offer = { business: string; service: string; address: string; expiresAt: string; serviceBooking?: boolean; slots: OfferedTime[] }
-type Catalogue = { business?: string; services: { id: string; name: string }[]; maps: boolean; firstDate: string; lastDate: string }
+type Catalogue = { business?: string; postcodeName?: string; services: { id: string; name: string }[]; maps: boolean; firstDate: string; lastDate: string }
 type BookingTime = Omit<OfferedTime, 'id'>
 
 export function CustomerBooking() {
@@ -91,6 +91,7 @@ function ServiceCatalogue() {
       }
     } finally { setBusy(false) }
   }
+  const addressHint = catalogue?.postcodeName === 'post code' ? 'Include the street, suburb, city and post code.' : 'Include the street, city, state and ZIP code.'
   return <BookingPage label="Book a service visit">
     {catalogue?.business && <p className="muted">{catalogue.business}</p>}
     <h1>{booked ? 'Your visit is booked' : 'Book a service visit'}</h1>
@@ -106,7 +107,7 @@ function ServiceCatalogue() {
             <option value="">Choose a service</option>
             {catalogue.services.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
           </select>}</Field>
-          <Field label="Service address" hint={catalogue.maps ? 'Include the street, city, state and ZIP code. Google Maps checks the address for travel and service area.' : 'Include the street, city, state and ZIP code.'}>{p => <input {...p} autoComplete="street-address" required maxLength={500} value={search.address} onChange={e => editSearch('address', e.target.value)} />}</Field>
+          <Field label="Service address" hint={catalogue.maps ? `${addressHint} Google Maps checks the address for travel and service area.` : addressHint}>{p => <input {...p} autoComplete="street-address" required maxLength={500} value={search.address} onChange={e => editSearch('address', e.target.value)} />}</Field>
           <Field label="Visit date">{p => <input {...p} type="date" required min={catalogue.firstDate} max={catalogue.lastDate} value={search.date} onChange={e => editSearch('date', e.target.value)} />}</Field>
           <button type="submit">Check availability</button>
         </fieldset>
