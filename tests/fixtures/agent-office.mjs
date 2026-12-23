@@ -115,7 +115,12 @@ export async function agentRunsTheOffice(t) {
   assert.ok(clash.conflicts.length && clash.message)
   await h.setTime('2026-11-04T00:30:00Z')
   await b.priyaPerson.run('visit.arrive', { visitId: visit.id, deviceTime: '2026-11-03T22:00:00Z' })
-  await b.priyaPerson.run('visit.complete', { visitId: visit.id, deviceTime: '2026-11-04T00:00:00Z', summary: 'Done', signoff: { absentReason: 'Customer away' } })
+  const label = await h.command('service.save', { code: 'LABEL', name: 'Circuit label', unitPrice: '0.00', tax: 'GST' })
+  await b.priyaPerson.run('visit.capture', { visitId: visit.id, deviceTime: '2026-11-03T23:00:00Z', kind: 'material', description: label.name, serviceId: label.id, quantity: '6' })
+  await b.priyaPerson.run('visit.complete', { visitId: visit.id, deviceTime: '2026-11-04T00:00:00Z', summary: 'Done', findings: 'One old cable left', signoff: { absentReason: 'Customer away' } })
+  // The agent bills from what the technician recorded, so it reads that too.
+  const [{ recorded }] = (await call('glove.visits.read', { id: visit.id })).visits
+  assert.deepEqual([recorded.summary, recorded.findings, recorded.parts.map(part => [part.description, part.quantity])], ['Done', 'One old cable left', [['Circuit label', '6']]])
   assert.deepEqual((await call('glove.work.read')).unbilled.jobs.map(row => row.id), [job.id])
   const { record: invoice } = await call('glove.invoices.prepare', { jobId: job.id })
 

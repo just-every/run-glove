@@ -47,6 +47,12 @@ const movedIn = (row: Row) => {
   const from = row.importSource ?? row.source, notes = (row.importedNotes ?? []).map((note: Row) => ({ text: note.text, ...(note.sourceTime ? { at: note.sourceTime } : {}) }))
   return typeof from?.system === 'string' ? { movedInFrom: { system: from.system, ...(row.importedStatus ? { status: row.importedStatus } : {}), ...(notes.length ? { notes } : {}), ...(row.importedRecurrence && !row.series ? { repeatNotSetUp: row.importedRecurrence.reason } : {}), ...(row.sourcePriceUnavailable ? { price: 'Not moved in: enter the price lines on its invoice.' } : {}) } } : {}
 }
+/** What the technician recorded on the visit: the parts, and once finished what was done, found and advised. */
+const recorded = (s: State, row: Row) => {
+  const parts = s.captures.filter(item => item.visitId === row.id && item.kind === 'material').map(item => pick(item, 'description', 'quantity', 'unit'))
+  const said = pick(row.completion ?? {}, 'summary', 'findings'), advised = (row.completion?.recommendations ?? []).map((item: Row) => item.title)
+  return parts.length || Object.keys(said).length || advised.length ? { recorded: { ...said, ...(advised.length ? { recommendations: advised } : {}), parts } } : {}
+}
 /** Every email about a document: the revision it carried and how it went. */
 const emails = (s: State, row: Row) => s.messages.filter(message => message.subjectId === row.id).map(message => ({ ...pick(message, 'id', 'kind', 'to', 'status', 'text', 'next', 'at'), ...(['quote', 'invoice'].includes(message.kind) ? { revision: revisionOf(row, message) } : {}) }))
 
@@ -63,7 +69,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   visits: (s, row) => {
     const job = s.jobs.find(item => item.id === row.jobId)
     return { ...pick(row, 'id', 'version', 'jobId', 'status', 'technicianId', 'arrivalWindow'), ...pick(row.local ?? {}, 'date', 'start', 'end'), job: job ? `${job.number} ${job.title}` : null, customerId: job?.customerId ?? null, customer: name(s, job?.customerId),
-      ...(row.series ? { occurrence: row.series.occurrence } : {}), ...(row.completion?.receivedAt ? { completedAt: row.completion.receivedAt } : row.completion?.note ? { completion: row.completion.note } : {}), ...(row.cancelled ? { cancelled: pick(row.cancelled, 'at', 'reason') } : {}) } as unknown as Row
+      ...(row.series ? { occurrence: row.series.occurrence } : {}), ...(row.completion?.receivedAt ? { completedAt: row.completion.receivedAt } : row.completion?.note ? { completion: row.completion.note } : {}), ...recorded(s, row), ...(row.cancelled ? { cancelled: pick(row.cancelled, 'at', 'reason') } : {}) } as unknown as Row
   },
   quotes: (s, row, at) => {
     const revision = row.revisions.at(-1), options = revision.options ?? [{ id: 'option-1', name: '', lines: revision.lines, totals: revision.totals }]
@@ -141,7 +147,7 @@ const filters = {
 const about: Record<Kind, { title: string; description: string; clauses: string[] }> = {
   customers: { title: 'Read customers', description: 'Customers with their sites and the permissions they gave for automatic email and texts. Search matches any shown text.', clauses: ['GLOVE-02', 'CUST-001'] },
   jobs: { title: 'Read jobs', description: 'Jobs and rounds: price lines, status, and how a round repeats and is invoiced. Status is open, assessed, completed or invoiced.', clauses: ['GLOVE-05', 'PLAN-001'] },
-  visits: { title: 'Read visits', description: 'Visits in date order with their technician and state. Status is booked, arrived, completed or cancelled; from and to are visit dates.', clauses: ['GLOVE-07', 'DISP-001'] },
+  visits: { title: 'Read visits', description: 'Visits in date order with their technician and state, and what the technician recorded: the work done, findings and parts. Status is booked, arrived, completed or cancelled; from and to are visit dates.', clauses: ['GLOVE-07', 'DISP-001'] },
   quotes: { title: 'Read quotes', description: 'Quotes with every option, approval, how each was sent and the customer’s answer. Status is draft, approved, sent, accepted, declined, or waiting (approved or sent, no answer).', clauses: ['GLOVE-03', 'QUOTE-001'] },
   invoices: { title: 'Read invoices', description: 'Invoices with approval, email delivery, payments, balance, dispute and reminder state. Status is draft, approved, exported, unpaid, overdue or disputed.', clauses: ['GLOVE-09', 'PAY-001'] },
 }
