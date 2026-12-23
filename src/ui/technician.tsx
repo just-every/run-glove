@@ -43,7 +43,7 @@ export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove;
   const visit = byId(s.visits, open)
   const waiting = box.items.filter(i => !i.refused)
   // A finished visit can stay in the list, for its quote or invoice, or until the phone has a signal: say that nobody has to go there.
-  const stage = (v: Rec) => v.status === 'completed' ? ' · finished' : waiting.some(i => i.type === 'visit.complete' && i.payload.visitId === v.id) ? ' · finished, waiting to send' : v.arrival ? ' · arrived' : ''
+  const stage = (v: Rec) => waiting.some(i => i.type === 'visit.complete' && i.payload.visitId === v.id) ? ' · finished, waiting to send' : v.completion?.office ? ' · marked done at the office' : v.status === 'completed' ? ' · finished' : v.arrival ? ' · arrived' : ''
   // FIELD-004, FIELD-009, FIELD-010: a tapped notification opens /app?job=<id> on that job's visit.
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get('job')

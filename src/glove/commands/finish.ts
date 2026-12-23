@@ -21,11 +21,12 @@ function closeVisits(c: Context, job: Row, note: string) {
   const later = open.filter(v => v.status === 'booked' && v.local.date > today)
   if (later.length) fail('VISITS_BOOKED', `${job.number} still has ${later.length === 1 ? 'a visit' : 'visits'} booked for ${later.map(v => v.local.date).join(', ')}. Cancel ${later.length === 1 ? 'it' : 'them'} if the work is done, then mark the job done.`, { visits: later.map(v => ({ visitId: v.id, date: v.local.date, start: v.local.start })) })
   return open.map(visit => {
-    const tech = find(c.s, 'technicians', visit.technicianId)
-    const completion = { technicianId: tech.id, deviceTime: c.now, receivedAt: c.now, summary: note, signoff: { customerPresent: false, absentReason: `Marked done at the office by ${c.actor.name}` }, jobComplete: true, office: who(c) }
+    // A visit from an old system may have nobody on it.
+    const tech = visit.technicianId ? find(c.s, 'technicians', visit.technicianId) : null
+    const completion = { technicianId: tech?.id ?? null, deviceTime: c.now, receivedAt: c.now, summary: note, signoff: { customerPresent: false, absentReason: `Marked done at the office by ${c.actor.name}` }, jobComplete: true, office: who(c) }
     bump(c.s, 'visits', visit, { status: 'completed', completion })
-    stopTimerOn(c, tech, visit.id, c.now)
-    event(c, { jobId: job.id, subjectKind: 'visit', subjectId: visit.id, kind: 'visit.markedDone', summary: `Visit ${visit.local.date} ${visit.local.start} for ${tech.name} marked done at the office by ${c.actor.name}; no sign-off was recorded`, data: null })
+    if (tech) stopTimerOn(c, tech, visit.id, c.now)
+    event(c, { jobId: job.id, subjectKind: 'visit', subjectId: visit.id, kind: 'visit.markedDone', summary: `Visit ${visit.local.date} ${visit.local.start}${tech ? ` for ${tech.name}` : ''} marked done at the office by ${c.actor.name}; no sign-off was recorded`, data: null })
     return visit.id as string
   })
 }
