@@ -15,6 +15,9 @@ import { MoveIn } from './movein'
 import { Activity } from './activity'
 import { Team } from './team'
 import { Today } from './today'
+import { Calls } from './calls/screen'
+import { MissedCallNotice, MissedCallsPage } from './missed-calls'
+import { can } from './roles'
 import { Stock } from './stock'
 import { Reports } from './reports'
 import { forgetDay } from './offline-day'
@@ -30,7 +33,7 @@ import './style'
 // at its foot) beside the work; on a phone the rail folds into a menu.
 
 const primary = [['today', 'Today', 'home'], ['dispatch', 'Dispatch', 'calendar'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'clipboard'], ['invoices', 'Invoices', 'receipt'], ['customers', 'Customers', 'people'], ['inbox', 'Text inbox', 'doc']] as const
-const more = [['reports', 'Reports', 'chart'], ['stock', 'Stock', 'box'], ['rules', 'Rules', 'bolt'], ['move-in', 'Move in', 'download'], ['activity', 'Activity', 'pulse'], ['team', 'Team', 'gear']] as const
+const more = [['reports', 'Reports', 'chart'], ['stock', 'Stock', 'box'], ['rules', 'Rules', 'bolt'], ['move-in', 'Move in', 'download'], ['activity', 'Activity', 'pulse'], ['calls', 'Calls', 'phone'], ['team', 'Team', 'gear']] as const
 // An owner who also does the work, linked to a technician, opens the technician's own screen from the desk.
 const myVisits = ['my-visits', 'My visits', 'clipboard'] as const
 const views = [...primary, ...more, myVisits].map(([id]) => id as string)
@@ -61,7 +64,7 @@ export function GloveApp() {
   const setup = !s.business.length, reports = s.actor.reads.includes('reports')
   // Before the business exists, /app opens on Team, where setup starts; after it, the owner's home is Today (REPORT-001).
   const view = hashView || (s.actor.role === 'owner' ? (setup ? 'team' : 'today') : 'dispatch')
-  const shown = primary.filter(([id]) => id !== 'today' || (reports && !setup))
+  const shown = primary.filter(([id]) => id !== 'today' || ((reports || s.missedCalls) && !setup))
   const link = ([id, label, glyph]: readonly [string, string, GlyphName]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined} onClick={() => setMenu(false)}><Glyph name={glyph} /><span>{label}</span></a>
   const here = [...primary, ...more].find(([id]) => id === view)?.[1] ?? 'Menu'
   return <CurrencyContext.Provider value={s.business[0]?.currency}><PendingCommandContext.Provider value={unconfirmed}><div className={`glove-app${menu ? ' menu-open' : ''}`} aria-busy={busy}>
@@ -72,7 +75,7 @@ export function GloveApp() {
         <div className="nav-group">{[...shown, ...(onSite ? [myVisits] : [])].map(link)}</div>
         <details className="nav-more" key={view} open={more.some(([id]) => id === view)}>
           <summary>Manage</summary>
-          <div className="nav-group">{more.map(link)}</div>
+          <div className="nav-group">{more.filter(([id]) => id !== 'calls' || can(s.actor, 'voice.configure')).map(link)}</div>
         </details>
       </nav>
       <div className="account">
@@ -88,13 +91,14 @@ export function GloveApp() {
       <MarginWarnings s={s} />
       <RuleNotices s={s} />
       <WebsiteRequestNotices s={s} />
+      {view !== 'today' && <MissedCallNotice s={s} />}
       {setup && <section className="first-run" aria-labelledby="first-run-title"><h2 id="first-run-title">Set up {branding.name}</h2><ol>
         <li><span>{s.actor.role === 'owner' ? <a href="#team">Add your business name and booking timezone</a> : 'The owner adds the business name and booking timezone'}</span></li>
         <li><span><a href="#team">Add your price book and technicians, and invite your team</a></span></li>
         <li><span><a href="#customers">Add a customer and site</a>, or <a href="#move-in">move in from ServiceM8</a></span></li>
       </ol></section>}
       {view === 'dispatch' && date && (s.technicians.length || !setup ? <Dispatch s={s} run={run} date={date} setDate={setDate} /> : <div className="page"><section className="titlebar"><div><h1>Dispatch</h1></div></section><Empty title="No technicians yet" glyph="calendar"><a href="#team">Add them in Team</a>, then book their visits here.</Empty></div>)}
-      {view === 'today' && (reports && !setup ? <Today s={s} /> : setup ? <Empty title="Nothing to show yet">Today fills in once the business is set up.</Empty> : <Empty title="Today is the owner's dashboard">Your role does not read the business's figures.</Empty>)}
+      {view === 'today' && (reports && !setup ? <Today s={s} run={run} /> : setup ? <Empty title="Nothing to show yet">Today fills in once the business is set up.</Empty> : s.missedCalls ? <MissedCallsPage s={s} run={run} /> : <Empty title="Today is the owner's dashboard">Your role does not read the business's figures.</Empty>)}
       {view === 'quotes' && <Quotes s={s} run={run} />}
       {view === 'jobs' && <Jobs key={focus} s={s} run={run} focus={focus} />}
       {view === 'invoices' && <Invoices key={focus} s={s} run={run} focus={focus} />}
@@ -105,6 +109,7 @@ export function GloveApp() {
       {view === 'stock' && <Stock s={s} run={run} />}
       {view === 'move-in' && <MoveIn s={s} run={run} />}
       {view === 'activity' && <Activity s={s} />}
+      {view === 'calls' && !setup && <Calls s={s} run={run} />}
       {view === 'team' && <Team s={s} run={run} refresh={refresh} />}
     </main>
   </div></PendingCommandContext.Provider></CurrencyContext.Provider>

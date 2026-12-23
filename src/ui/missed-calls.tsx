@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { when, type Failure, type Glove, type MissedCall, type Outcome, type Run } from './api'
+import { Empty, Problem, useAction } from './controls'
+import { Glyph } from './glyphs'
+import { CallCustomer, CallJob, CallLink, CallNote, CloseCall } from './missed-call-forms'
+import { shownNumber } from './phone-number'
+import { can } from './roles'
+import { TodayRows } from './today-rows'
+
+// COMM-009: the calls nobody took, one line per caller, until a person has
+// called back or found there is no need. Nothing here calls or texts anybody:
+// the number is a link the person's own phone dials.
+
+const callerName = (line: MissedCall) => line.caller ? shownNumber(line.caller) : 'Number withheld'
+/** A caller who rings again gets a newer call; what the person is typing on their line stays. */
+const callerKey = (line: MissedCall) => line.caller ?? line.id
+const settledWords = { calledBack: 'Called back by', job: 'Made a job by', noNeed: 'No call back needed, closed by', unwanted: 'Unwanted, closed by' } as const
+const settledBy = ({ settled }: MissedCall) => settled ? `${settledWords[settled.how]} ${settled.by}` : ''
+
+function CallerNumber({ line }: { line: MissedCall }) {
+  return line.caller ? <a className="caller-number" href={`tel:${line.caller}`}><Glyph name="phone" />{callerName(line)}</a> : <span className="caller-number withheld">Number withheld</span>
+}
+
+export function MissedCalls({ s, run }: { s: Glove; run: Run }) {
+  const [gone, setGone] = useState<{ key: string; message: string } | null>(null)
+  const calls = s.missedCalls, zone = s.business[0]?.timezone ?? 'UTC'
+  if (!calls || !calls.waiting.length && !calls.settled.length && !gone) return null
+  const { waiting, settled } = calls
+  return <section className="panel missed-calls" aria-label="Missed calls">
+    <h2>Missed calls{waiting.length > 0 && <span className="count">{waiting.length}</span>}</h2>
+    {gone && !waiting.some(line => callerKey(line) === gone.key) && <p role="status">{gone.message}</p>}
+    {waiting.length > 0 ? <ul className="calls">{waiting.map(line => <WaitingCall key={callerKey(line)} s={s} run={run} line={line} zone={zone} gone={message => setGone(message ? { key: callerKey(line), message } : null)} />)}</ul> : <p className="muted">Nobody is waiting to be called back.</p>}
+    {settled.length > 0 && <details className="today-settled"><summary>Dealt with this week ({settled.length})</summary>
+      <TodayRows label="calls dealt with">{settled.map(line => <SettledCall key={line.id} run={run} line={line} zone={zone} mayReopen={can(s.actor, 'call.reopen')} />)}</TodayRows>
+    </details>}
+  </section>
+}
+
+type Panel = 'note' | 'link' | 'customer' | 'job' | 'close'
+
+function WaitingCall({ s, run, line, zone, gone }: { s: Glove; run: Run; line: MissedCall; zone: string; gone: (message: string) => void }) {
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const { error, setError, act } = useAction()
+  const may = (type: string) => can(s.actor, type)
+  const show = (next: Panel) => { setError(null); setPanel(panel === next ? null : next) }
+  /** A call somebody else dealt with leaves the list, so the list says what became of it. */
+  const refused = ({ code, message, details }: Failure) => {
+    const now: MissedCall | undefined = details?.record
+    gone(code === 'STALE' && now?.state === 'settled' ? `${callerName(now)} is already dealt with. ${settledBy(now)}.` : message)
+  }
+  const send = async (type: string, payload: object = {}): Promise<Outcome> => {
+    const outcome = await act(run(type, { callId: line.id, version: line.version, ...payload }), () => { gone(''); setPanel(null) })
+    if (!outcome.ok) refused(outcome.error)
+    return outcome
+  }
+  const option = (id: Panel, label: string) => <button type="button" aria-expanded={panel === id} onClick={() => show(id)}>{label}</button>
+  const candidates = line.candidates ?? []
+  return <li aria-label={callerName(line)}>
+    <CallerNumber line={line} />
+    <div className="call-about">
+      {line.customer ? <p><a href={`#customers/${line.customer.id}`}><strong>{line.customer.name}</strong></a>{may('call.link') && <> <button type="button" className="link-button change" aria-expanded={panel === 'link'} onClick={() => show('link')}>Change</button></>}</p>
+        : !candidates.length && <p><strong>Not a customer yet</strong></p>}
+      <p className="muted">{line.why} · {when(line.at, zone)}{line.count > 1 && <> · called {line.count} times, first {when(line.firstAt, zone)}</>}</p>
+      {candidates.length > 0 && <div className="candidates"><p>{candidates.length === 1 ? 'A customer’s number matches. Was it them?' : 'More than one customer’s number matches. Who called?'}</p>{may('call.link') ? <div className="actions">{candidates.map(c => <button type="button" key={c.id} onClick={() => void send('call.link', { customerId: c.id })}>{candidates.length === 1 ? `It was ${c.name}` : c.name}</button>)}</div> : <p>{candidates.map(c => c.name).join(', ')}</p>}</div>}
+      {line.notes.length > 0 && <ul className="call-notes">{line.notes.map(n => <li key={n.at + n.text}>{n.text} <span className="muted">{n.by.name}, {when(n.at, zone)}</span></li>)}</ul>}
+    </div>
+    <div className="actions call-actions">
+      {may('call.close') && <button type="button" onClick={() => void send('call.close', { how: 'calledBack' })}>Called back</button>}
+      {may('call.note') && option('note', 'Note')}
+      {line.customer && !line.job && may('job.create') && option('job', 'New job')}
+      {!line.customer && may('call.link') && option('link', 'Link to customer')}
+      {!line.customer && may('call.customer') && option('customer', 'New customer')}
+      {may('call.close') && option('close', 'Close')}
+    </div>
+    {panel === 'note' && <CallNote send={send} error={error} mayClose={may('call.close')} />}
+    {panel === 'link' && <CallLink s={s} line={line} send={send} />}
+    {panel === 'customer' && <CallCustomer line={line} send={send} error={error} mayLink={may('call.link')} />}
+    {panel === 'job' && line.customer && <CallJob s={s} run={run} callId={line.id} customer={line.customer} done={() => setPanel(null)} />}
+    {panel === 'close' && <CloseCall line={line} send={send} mayBlock={!!line.caller && may('call.block')} />}
+    {!error?.details?.field && panel !== 'customer' && <Problem error={error} />}
+  </li>
+}
+
+function SettledCall({ run, line, zone, mayReopen }: { run: Run; line: MissedCall; zone: string; mayReopen: boolean }) {
+  const { error, act } = useAction()
+  return <li><div>
+    <strong className="nowrap">{line.caller ? <a href={`tel:${line.caller}`}>{callerName(line)}</a> : callerName(line)}</strong>{line.customer && <> · <a href={`#customers/${line.customer.id}`}>{line.customer.name}</a></>}{line.job && <> · <a href={`#jobs/${line.job.id}`}>{line.job.number}</a></>}
+    <p className="muted">{settledBy(line)}, {when(line.settled?.at, zone)}</p>
+    {line.notes.map(n => <p key={n.at + n.text}>{n.text}</p>)}
+    <Problem error={error} />
+  </div>{mayReopen && <button type="button" onClick={() => void act(run('call.reopen', { callId: line.id, version: line.version }))}>Put back</button>}</li>
+}
+
+/** Today for a role that rings people back but does not read the business's figures. */
+export function MissedCallsPage({ s, run }: { s: Glove; run: Run }) {
+  return <div className="page"><section className="titlebar"><div><h1>Today</h1></div></section>
+    <MissedCalls s={s} run={run} />
+    {!s.missedCalls?.waiting.length && !s.missedCalls?.settled.length && <Empty title="No missed calls" glyph="phone">A call nobody takes waits here to be called back.</Empty>}
+  </div>
+}
+
+/** On every other screen: that somebody waits to be called back, and where. */
+export function MissedCallNotice({ s }: { s: Glove }) {
+  const waiting = s.missedCalls?.waiting.length
+  if (!waiting) return null
+  return <section className="notice prepared" aria-label="Missed calls"><a href="#today">{waiting === 1 ? '1 missed call waits' : `${waiting} missed calls wait`} for a call back</a></section>
+}
