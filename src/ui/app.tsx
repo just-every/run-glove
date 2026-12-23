@@ -91,7 +91,7 @@ export function GloveApp() {
       {setup && <section className="first-run" aria-labelledby="first-run-title"><h2 id="first-run-title">Set up {branding.name}</h2><ol>
         <li><span>{s.actor.role === 'owner' ? <a href="#team">Add your business name and booking timezone</a> : 'The owner adds the business name and booking timezone'}</span></li>
         <li><span><a href="#team">Add your price book and technicians, and invite your team</a></span></li>
-        <li><span><a href="#customers">Add a customer and site</a>, or <a href="#move-in">move in from ServiceM8</a></span></li>
+        <li><span><a href="#customers">Add a customer and site</a>, or <a href="#move-in">move in from your old system</a></span></li>
       </ol></section>}
       {view === 'dispatch' && date && (s.technicians.length || !setup ? <Dispatch s={s} run={run} date={date} setDate={setDate} /> : <div className="page"><section className="titlebar"><div><h1>Dispatch</h1></div></section><Empty title="No technicians yet" glyph="calendar"><a href="#team">Add them in Team</a>, then book their visits here.</Empty></div>)}
       {view === 'today' && (reports && !setup ? <Today s={s} /> : setup ? <Empty title="Nothing to show yet">Today fills in once the business is set up.</Empty> : <Empty title="Today is the owner's dashboard">Your role does not read the business's figures.</Empty>)}

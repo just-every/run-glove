@@ -29,7 +29,7 @@ Glove shows **Set up Glove** with three steps until the business exists:
 
 1. **Add your business name and booking timezone** under More → Team. Visits are booked in this timezone.
 2. **Add your price book and technicians, and invite your team.** Each service has a price before tax and a checklist; start a checklist line with `*` to make it required before a job can be completed.
-3. **Add a customer and site**, or [move in from ServiceM8](/docs/move-in).
+3. **Add a customer and site**, or [move in from your old system](/docs/move-in).
 
 ## Invite your team
 
