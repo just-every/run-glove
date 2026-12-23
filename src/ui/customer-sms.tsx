@@ -96,7 +96,7 @@ function SmsPurposeConsent({ customer, purpose, run }: { customer: Rec; purpose:
   const [pending, setPending] = useState(false), [notice, setNotice] = useState('')
   const timeZonesId = useId()
   const action = useAction(), label = purpose === 'visits' ? 'Visit' : 'Quote'
-  const changed = address !== (customer.phone ?? ''), validPhone = /^\+[1-9]\d{7,14}$/.test(address)
+  const changed = address !== (customer.phone ?? ''), validPhone = !enabled || /^\+[1-9]\d{7,14}$/.test(address)
   const blocked = customer.smsOptOut?.blocked && customer.smsOptOut.address === customer.phone
   const active = current?.enabled && current.address === customer.phone && !blocked
   const set = (key: keyof typeof form, value: string) => { setForm({ ...form, [key]: value }); setAffirmed(false); setNotice(''); action.setError(null) }
