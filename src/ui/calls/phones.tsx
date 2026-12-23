@@ -20,7 +20,7 @@ export function WhosePhones({ draft, change, error }: Props) {
         <IconButton type="button" className="icon-button" tooltip={`Remove phone ${i + 1}`} aria-label={`Remove phone ${i + 1}`} onClick={() => change({ phones: phones.filter((_, j) => j !== i) })}><Glyph name="close" /></IconButton>
       </div>}
     </div>)}
-    {fieldError(error, 'phones') && <p className="field-error" role="alert">{fieldError(error, 'phones')}</p>}
+    {fieldError(error, 'phones') && <p className="field-error" role="alert" tabIndex={-1}>{fieldError(error, 'phones')}</p>}
     {phones.length < most && <div className="actions"><button type="button" onClick={() => change({ phones: [...phones, ''] })}><Glyph name="plus" />Add a phone</button></div>}
     <fieldset className="choices"><legend>How they ring</legend>
       <label className="check-line"><input type="radio" name="call-mode" checked={draft.mode === 'order'} onChange={() => change({ mode: 'order' })} /> <span>One after another<small>20 seconds each, from the top</small></span></label>
