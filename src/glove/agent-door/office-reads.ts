@@ -63,7 +63,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   visits: (s, row) => {
     const job = s.jobs.find(item => item.id === row.jobId)
     return { ...pick(row, 'id', 'version', 'jobId', 'status', 'technicianId', 'arrivalWindow'), ...pick(row.local ?? {}, 'date', 'start', 'end'), job: job ? `${job.number} ${job.title}` : null, customerId: job?.customerId ?? null, customer: name(s, job?.customerId),
-      ...(row.series ? { occurrence: row.series.occurrence } : {}), ...(row.completion ? { completedAt: row.completion.receivedAt } : {}), ...(row.cancelled ? { cancelled: pick(row.cancelled, 'at', 'reason') } : {}) } as unknown as Row
+      ...(row.series ? { occurrence: row.series.occurrence } : {}), ...(row.completion?.receivedAt ? { completedAt: row.completion.receivedAt } : row.completion?.note ? { completion: row.completion.note } : {}), ...(row.cancelled ? { cancelled: pick(row.cancelled, 'at', 'reason') } : {}) } as unknown as Row
   },
   quotes: (s, row, at) => {
     const revision = row.revisions.at(-1), options = revision.options ?? [{ id: 'option-1', name: '', lines: revision.lines, totals: revision.totals }]
