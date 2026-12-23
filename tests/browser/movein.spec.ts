@@ -279,7 +279,9 @@ test('MOVE-003, MOVE-009 servicetitan: owner previews, commits, reads the import
         await page.getByLabel('Name this move-in (optional)', { exact: true }).fill(againLabel)
         await send(page, page.getByRole('button', { name: 'Preview', exact: true }))
         const againBatch = page.getByRole('region', { name: againLabel, exact: true })
-        await expect(againBatch.getByRole('columnheader')).toHaveText(['Jobber list', 'Records', 'Already in Glove', 'Become Glove records', 'Merged', 'Unused', 'Rejected'])
+        // A phone shows no table head; there every cell carries its label.
+        if (width === 1440) await expect(againBatch.getByRole('columnheader')).toHaveText(['Jobber list', 'Records', 'Already in Glove', 'Become Glove records', 'Merged', 'Unused', 'Rejected'])
+        else await expect(againBatch.getByRole('row').filter({ hasText: 'clients' }).getByRole('cell').nth(2)).toHaveAttribute('data-label', 'Already in Glove')
         await expect(againBatch.getByRole('row').filter({ hasText: 'clients' }).getByRole('cell')).toHaveText(['clients', '1', '1', '0', '0', '0', '0'])
         const jobberState = await h.state(), jobberJob = jobberState.jobs.find((j: any) => j.source?.system === 'Jobber')
         expect(jobberState.visits.filter((v: any) => v.jobId === jobberJob.id)).toHaveLength(2)
