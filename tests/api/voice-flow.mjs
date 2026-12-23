@@ -15,6 +15,7 @@ export async function voiceFlow(t, inspect = null) {
   const next = response => { const match = /action="([^"]+)"/.exec(response); assert.ok(match, response); return match[1].replaceAll('&amp;', '&') }
   const destinations = ['+13125550201', '+13125550202'], forward = '+13125550203'
   const settings = async values => config({ version: (await h.state()).business[0].version, enabled: true, approved: true, phones: destinations, forward, ...values })
+  const nobody = '<Response><Say>Sorry, nobody at Harbour Air &amp; Electrical can take your call right now, but we have noted that you rang.</Say><Hangup/></Response>'
   let response = await post(voice(1))
   assert.equal(await response.text(), '<Response><Hangup/></Response>', 'voice is off on connection')
   for (const person of [b.office, b.dispatcher, b.agent, b.priyaPerson]) await person.run('voice.configure', {}, { error: 'FORBIDDEN' })
@@ -40,7 +41,7 @@ export async function voiceFlow(t, inspect = null) {
   assert.deepEqual(concurrent.map(r => r.status), [200, 200])
   response = concurrent[0]
   let twiml = await response.text()
-  assert.match(twiml, /<Number>\+13125550201<\/Number>/)
+  assert.match(twiml, /<Number [^>]*>\+13125550201<\/Number>/)
   assert.ok(!twiml.includes('record='), 'recording is never requested')
   assert.equal(await (await post(answered())).text(), twiml)
   const answer = await replayableCallback(h.twilio.dial(next(twiml), answeredSid, 'completed', '83'))
@@ -50,10 +51,10 @@ export async function voiceFlow(t, inspect = null) {
   const missed = voice(3), missedSid = await sid(missed)
   twiml = await (await post(voice(3))).text()
   for (const [index, number] of [...destinations, forward].entries()) {
-    assert.match(twiml, new RegExp(`<Number>\\${number}</Number>`))
+    assert.match(twiml, new RegExp(`<Number [^>]*>\\${number}</Number>`))
     twiml = await (await post(h.twilio.dial(next(twiml), missedSid, ['busy', 'no-answer', 'failed'][index]))).text()
   }
-  assert.equal(twiml, '<Response><Hangup/></Response>')
+  assert.equal(twiml, nobody)
   let calls = (await h.state()).conversations.filter(c => c.provider === 'twilio')
   assert.deepEqual(calls.map(c => [c.providerCallId, c.caller, c.outcome, c.durationSeconds, c.recording, c.recordingNotice]).sort(), [[answeredSid, '+13125550123', 'answered', 83, null, 'Not recorded'], [missedSid, '+13125550123', 'missed', 0, null, 'Not recorded']].sort())
   assert.equal(h.twilio.messages.size, 0, 'missed webhooks never automatically text')
@@ -125,17 +126,19 @@ export async function voiceFlow(t, inspect = null) {
   const stoppedCall = await replayableCallback(voice(5)), stoppedSid = await sid(stoppedCall())
   twiml = await (await post(stoppedCall())).text()
   for (let index = 0; index < 3; index++) twiml = await (await post(h.twilio.dial(next(twiml), stoppedSid))).text()
-  assert.equal(twiml, '<Response><Hangup/></Response>')
+  assert.equal(twiml, nobody)
   assert.equal((await post(h.twilio.inbound(h.origin, customer.phone, 'STOP'))).status, 200)
   const stopped = (await h.state()).conversations.find(c => c.providerCallId === stoppedSid)
   await h.command('voice.textBack', { ...reply, callId: stopped.id, version: stopped.version }, { error: 'SMS_CONSENT' })
   assert.equal(h.twilio.messages.size, 1, 'STOP refuses a later missed-call reply')
-  assert.equal(await (await post(h.twilio.voice(h.origin, 6, { From: '+13125550999' }))).text(), '<Response><Hangup/></Response>', 'unknown callers remain outside this preparatory slice')
+  assert.match(await (await post(h.twilio.voice(h.origin, 6, { From: '+13125550999' }))).text(), /<Number [^>]*>\+13125550201<\/Number>/, 'a caller who is no customer rings the same phones')
+  assert.equal((await h.state()).conversations.find(c => c.caller === '+13125550999').customerId, null)
   await secondOwner.run('voice.configure', { version: (await h.state()).business[0].version, enabled: true, approved: true, phones: destinations, forward })
   await ownerLimit(true)
   await secondOwner.run('voice.configure', {}, { error: 'FORBIDDEN' })
   assert.equal((await secondOwner.state()).conversations.filter(c => c.provider === 'twilio').length, 0)
-  assert.equal(await (await post(voice(7))).text(), '<Response><Hangup/></Response>')
+  assert.equal(await (await post(voice(7))).text(), nobody, 'no phone rings once the approving owner is limited')
+  assert.equal((await h.state()).missedCalls.waiting.find(c => c.customer?.id === customer.id).reason, 'setup')
   await ownerLimit(false)
   await settings()
   // A valid signature cannot restore routing after the caller's current identity changes.
@@ -161,11 +164,11 @@ export async function voiceFlow(t, inspect = null) {
   const preview = await h.command('privacy.preview', { customerId: customer.id, version: customer.version })
   await h.command('privacy.erase', { customerId: customer.id, version: customer.version, confirm: 'ERASE', fingerprint: preview.fingerprint })
   const erased = await (await h.request('/api/glove/export')).json()
-  assert.equal(erased.conversations.length, 0)
+  assert.deepEqual(erased.conversations.map(c => c.caller), ['+13125550999'], 'only the other caller is kept')
   assert.ok(!JSON.stringify(erased).includes(missedSid))
   assert.equal(await (await post(voice(3))).text(), '<Response><Hangup/></Response>')
-  assert.equal((await h.state()).conversations.length, 0)
+  assert.deepEqual((await h.state()).conversations.map(c => c.caller), ['+13125550999'])
   await h.command('customer.save', { name: 'Synthetic replacement customer', phone: '+13125550123' })
   assert.equal(await (await post(voice(3))).text(), '<Response><Hangup/></Response>', 'a reused number cannot revive an erased call under a new customer')
-  assert.equal((await h.state()).conversations.length, 0)
+  assert.deepEqual((await h.state()).conversations.map(c => c.caller), ['+13125550999'])
 }
