@@ -214,13 +214,14 @@ function Completion({ visit, job, queue, close }: { visit: Rec; job: Rec; queue:
     <Field label="Findings">{p => <textarea {...p} value={findings} onChange={e => setFindings(e.target.value)} maxLength={4000} />}</Field>
     <Field label="Recommendations" hint="One recommendation per line; the office can draft a quote from it.">{p => <textarea {...p} value={recommendations} onChange={e => setRecommendations(e.target.value)} />}</Field>
     <label className="check-line"><input type="checkbox" checked={jobComplete} onChange={e => setJobComplete(e.target.checked)} /> This finishes the job (no return visit needed)</label>
-    <label className="check-line"><input type="checkbox" checked={!present} onChange={e => setPresent(!e.target.checked)} /> The customer is not here to sign</label>
+    <label className="check-line"><input type="checkbox" checked={!present} onChange={e => { setPresent(!e.target.checked); setSigned(false) }} /> The customer is not here to sign</label>
     {present ? <>
       <Field label="Customer name">{p => <input {...p} value={name} onChange={e => setName(e.target.value)} required />}</Field>
       <p className="muted">Customer signature</p>
       <canvas ref={pad} className="signature" width={600} height={200} aria-label="Signature pad: the customer signs here with a finger" />
       <button type="button" onClick={() => { const c = pad.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); setSigned(false) }}>Clear signature</button>
     </> : <Field label="Why there is no sign-off">{p => <input {...p} value={reason} onChange={e => setReason(e.target.value)} required />}</Field>}
+    {present && !signed && <p className="muted" role="status">You can save once the customer has signed in the box, or once you tick that they are not here to sign.</p>}
     <div className="actions"><button className="complete" type="submit" disabled={present && !signed}>Save completion</button><button type="button" onClick={close}>Back</button></div>
   </form>
 }
