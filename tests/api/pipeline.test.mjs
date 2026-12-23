@@ -1003,6 +1003,9 @@ test('BOOK-003 requests from four sources move through the pipeline into the con
     await b.priyaPerson.run('visit.arrive', { visitId: visit.id, deviceTime: now })
     await b.priyaPerson.run('visit.complete', { visitId: visit.id, deviceTime: now, summary: 'Cleared the drain', signoff: { absentReason: 'Customer out' } })
     assert.deepEqual(await outcomes(full.eventId), ['won'])
+    // The form's own label says which address it wants.
+    assert.equal((await post(form('synthetic-glove-form-4', 'lee@fern.example', { name: 'Lee', message: 'Street address of the work: 3 Fern St, Balmain NSW 2041\nMessage: A socket sparks.' }))).status, 201)
+    assert.deepEqual((await read('synthetic-glove-form-4')).missing, [])
 
     const kept = JSON.stringify([await durable(h), (await h.db.prepare('SELECT * FROM glove_tool_links').all()).results, (await h.db.prepare('SELECT * FROM glove_commands').all()).results, await (await h.request('/api/glove/export')).text(), await (await h.request('/api/glove/tools', { as: b.agent.cookie })).text()])
     assert.ok(!kept.includes(secret), 'the secret is shown once and kept only sealed')

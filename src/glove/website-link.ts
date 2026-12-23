@@ -30,7 +30,7 @@ const words: Record<Meaning, string> = {
   name: 'name yourname fullname yourfullname contactname',
   phone: 'phone phonenumber yourphone yourphonenumber telephone telephonenumber mobile mobilenumber mobilephone cellphone contactnumber contactphone',
   email: 'email emailaddress youremail youremailaddress',
-  address: 'address streetaddress youraddress siteaddress jobaddress serviceaddress propertyaddress workaddress addressofthejob addressofthework',
+  address: 'address streetaddress youraddress siteaddress jobaddress serviceaddress propertyaddress workaddress addressofthejob addressofthework streetaddressofthejob streetaddressofthework',
   suburb: 'suburb city town suburbortown townorsuburb cityortown',
   state: 'state',
   zip: 'postcode postalcode zip zipcode',
