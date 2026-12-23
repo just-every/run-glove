@@ -135,7 +135,7 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 | Role | Service-work allocation |
 | --- | --- |
-| Owner | Business settings, staff, provider connections and every desk job. |
+| Owner | Business settings, staff, provider connections and every desk job. An owner linked to a technician record also records arrival, capture and completion on the visits assigned to that technician, and no others. |
 | Dispatcher | Customers, requests, quotes, job creation, booking, moves, conflict and late-evidence decisions, customer messages. |
 | Office | Customers, requests and service calls, included-agreement booking, invoice preparation, approval, sending, export and correction, collection and customer messages. Repair booking and visit moves remain dispatch work. |
 | Technician | Assigned field work, time, equipment and capture without desk prices, plus separately granted field quoting and collection capabilities. |
@@ -184,7 +184,7 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 #### GLOVE-06 — Field capture through a connectivity interruption
 
-**Requirement.** On a phone, the assigned technician records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it; resending after a lost signal lands it exactly once. Photos are stored as received and readable only by people allowed to see that job. The [operating rules](docs/service-work-rules.md#glove-06-operating-rules) retain the record formats and calculations.
+**Requirement.** On a phone, the assigned technician, who may be the owner linked to that technician record, records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it; resending after a lost signal lands it exactly once. Photos are stored as received and readable only by people allowed to see that job. The [operating rules](docs/service-work-rules.md#glove-06-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. The assigned technician captures arrival, checklist results, notes, photos and materials with their capture times.

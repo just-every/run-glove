@@ -22,7 +22,7 @@ An accepted quote becomes one job carrying the accepted lines and the checklist 
 
 ## GLOVE-06 operating rules
 
-On a phone, the assigned technician records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it; resending after a lost signal lands it exactly once. Photos are stored as received and readable only by people allowed to see that job.
+On a phone, the assigned technician, who may be the owner linked to that technician record, records arrival, checklist results (done, or not applicable with a reason), notes, photos and materials. Each item is kept on the phone with its capture time until the server confirms it; resending after a lost signal lands it exactly once. Photos are stored as received and readable only by people allowed to see that job.
 
 ## GLOVE-07 operating rules
 

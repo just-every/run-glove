@@ -15,7 +15,7 @@ Every step lands on the job's timeline with who did it and in which role. See [G
 
 | Role | What they do in Glove |
 | --- | --- |
-| Owner | Everything at the desk: business settings, roles, move-in, approvals and invoices |
+| Owner | Everything at the desk: business settings, roles, move-in, approvals and invoices. One who does the work also completes their own visits |
 | Dispatcher | Customers, requests, quotes, jobs, booking and changing visits, deciding agent proposals |
 | Office | Customers, requests, recording a quote as sent, and invoices |
 | Technician | Their own visits on a phone: arrival, checklist, notes, photos, materials and sign-off |
