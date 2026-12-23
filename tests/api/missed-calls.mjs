@@ -97,6 +97,11 @@ export async function phoneSetup(t) {
   await h.command('voice.dismissProposal', { version: await version() })
   assert.equal((await setup()).proposal, null)
 
+  // Pause and Stop hold what agents do, never the firm's phone.
+  await h.command('agents.pause', { paused: true })
+  assert.deepEqual((await call('+13125550781').arrive()).rings.map(r => r.number), [phones[0]], 'phones ring while agents are paused')
+  await h.command('agents.pause', { paused: false })
+
   // A new key for the same number keeps the phones ringing; another number waits for the owner.
   await connect(); assert.equal((await setup()).voice.enabled, true)
   await connect({ number: '+13125550301' }); assert.equal((await setup()).voice.enabled, false)
@@ -233,6 +238,21 @@ export async function deskCallsBack(t) {
   await miss('anonymous'); line = (await desk()).waiting.find(c => c.caller === null)
   await b.office.run('call.block', use(), { error: 'CALL_STATE' })
   await b.office.run('call.link', use({ customerId: rosa.id }))
+
+  // Somebody limited to a branch sees a stranger's call once it is linked to a customer of that branch, and blocks nobody.
+  const north = await h.command('branch.save', { name: 'North', prefix: 'NOR', timezone: 'America/Chicago', zips: [] })
+  const limited = await h.person('Nora North', 'office')
+  await h.command('branch.limit', { operatorId: limited.id, branchId: north.id })
+  const local = await limited.run('customer.save', { name: 'North Bakery', phone: '+13125550795' })
+  await miss('+13125550796')
+  assert.equal((await desk(limited)).waiting.length, 0)
+  line = (await desk()).waiting.find(c => c.caller === '+13125550796')
+  await limited.run('call.close', use({ how: 'noNeed' }), { error: 'NOT_FOUND' })
+  await b.office.run('call.link', use({ customerId: local.id }))
+  ;[line] = (await desk(limited)).waiting
+  assert.equal(line.customer.name, 'North Bakery')
+  await limited.run('call.block', use(), { error: 'FORBIDDEN' })
+  await limited.run('call.close', use({ how: 'calledBack' }))
 
   // Erasing the person takes every call from their number with them, and the firm's phones keep ringing.
   await miss('+13125550791'); line = (await desk()).waiting.find(c => c.caller === '+13125550791')
