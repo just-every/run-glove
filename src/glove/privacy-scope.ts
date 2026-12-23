@@ -23,7 +23,8 @@ export function privacyScope(s: State, customerId: string, references: string[] 
   const add = (value: unknown) => { if (typeof value === 'string' && value.trim()) personal.add(value) }
   for (const c of records.customers) {
     for (const key of ['name', 'contact', 'email', 'apEmail', 'phone', 'billingAddress', 'billingContact', 'abn']) add(c[key])
-    for (const contact of c.contacts ?? []) for (const key of ['name', 'phone', 'email']) add(contact[key])
+    // A Jobber email or phone row carries a label such as Main or Office in its name: words every customer shares.
+    for (const contact of c.contacts ?? []) for (const key of 'sourceContactId' in contact ? ['phone', 'email'] : ['name', 'phone', 'email']) add(contact[key])
     add(c.taxExemption?.certificateNumber)
   }
   for (const site of records.sites) for (const key of ['address', 'contact', 'contactPhone', 'contactEmail']) add(site[key])

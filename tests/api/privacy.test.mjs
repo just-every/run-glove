@@ -229,8 +229,11 @@ test('DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 owner exports and erases 
   assert.ok(jobberExport.records.captures.some(c => c.kind === 'note' && c.text === 'Synthetic Jobber job note'))
   assert.ok(jobberExport.importOriginals.some(f => f.kind === 'attachment') || jobberExport.omissions.some(o => o.sourceSha256 === createHash('sha256').update('synthetic-glove-attachment\n').digest('hex')), 'an attachment is exported or its missing original is explicitly reported')
 
+  assert.deepEqual(jobber.contacts.map(c => c.name), ['Billing', 'Office'], 'a Jobber channel keeps its label where a contact has a name')
+  const sameLabels = await h.command('customer.save', { name: 'Synthetic Label Peer', contacts: [{ name: 'Office', phone: '+15125550188' }, { name: 'Billing', email: 'label-peer@example.test' }] })
   const preview = await h.command('privacy.preview', { customerId: jobber.id, version: jobber.version })
   await h.command('privacy.erase', { customerId: jobber.id, version: jobber.version, confirm: 'ERASE', fingerprint: preview.fingerprint })
+  assert.deepEqual((await h.state()).customers.find(c => c.id === sameLabels.id).contacts, sameLabels.contacts, 'the labels of another customer\'s phone and email stay as they are')
   assert.ok(!JSON.stringify(await h.request('/api/glove/export').then(r => r.json())).includes('jobber@example.test'))
   const erasedExport = JSON.stringify(await h.request('/api/glove/export').then(r => r.json()))
   for (const value of ['Synthetic Jobber job note', 'Synthetic source quote', 'Synthetic source attachment.txt', 'Call before arranging a date', 'Synthetic later wording']) assert.ok(!erasedExport.includes(value), 'erasure removes source quote, note, attachment and pending-visit content, also from a later export')
