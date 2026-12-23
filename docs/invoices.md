@@ -2,7 +2,7 @@
 
 ## Prepare an invoice
 
-Completed jobs wait under **Completed jobs to invoice**. **Prepare invoice** starts a draft from the job's accepted lines plus the materials recorded on site, priced from your price book. If the technician recorded a material that is not in the price book, Glove asks you to price it first (**Prepare invoice with these lines**).
+Completed jobs wait under **Completed jobs to invoice**. **Prepare invoice** starts a draft from the job's accepted lines plus the materials recorded on site, priced from your price book. When a recorded material is also one of the accepted lines, both stand on the draft and Glove says so: take one off with **Revise lines** if it was used once. If the technician recorded a material that is not in the price book, Glove asks you to price it first (**Prepare invoice with these lines**).
 
 You can revise a draft's lines with a reason before it is approved.
 
