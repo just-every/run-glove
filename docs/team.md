@@ -6,7 +6,7 @@ Business name, tax ID (EIN), the time zone visits are booked in, email, phone an
 
 ## Price book
 
-Each service has a code, a name, a unit, a price before tax and whether the 10% tax applies. Its checklist is one item per line; start a line with `*` to make it required before a job can be completed. Quotes and invoices take their lines from here; materials can be services too (for example refrigerant per kg).
+Each service has a code, a name, a unit, a price before tax and whether sales tax or GST applies. Its checklist is one item per line; start a line with `*` to make it required before a job can be completed. Quotes and invoices take their lines from here; materials can be services too (for example refrigerant per kg).
 
 ## Technicians
 
