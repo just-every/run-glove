@@ -20,6 +20,11 @@ export function invoiceBalance(s: State, inv: Row) {
   const gross = inv.openingBalance?.amount ?? rev?.totals.total
   return gross === undefined ? null : cents(gross, 'total') - invoicePaid(s, inv.id)
 }
+/** What a customer already gave on a bill and what is left, for the bill itself; nothing when no money came yet. */
+export function alreadyPaid(s: State, inv: Row, total: string) {
+  const paid = invoicePaid(s, inv.id)
+  return paid > 0 ? { paid: dollars(paid), left: dollars(Math.max(0, cents(total, 'total') - paid)) } : null
+}
 export function balances(s: State) {
   const invoices = s.invoices.filter(i => !i.erasedAt).flatMap(i => {
     const net = invoiceBalance(s, i)

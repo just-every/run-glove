@@ -801,7 +801,7 @@ the owner connects customer email (`mail.connect`): SendGrid or Resend through B
 
 Glove does not check the sending domain itself: the provider refuses mail from a domain it has not verified, and that refusal shows on the message.
 
-The desk emails what each person may already record as sent (`email.send`): an approved quote's current revision to the customer's email (owner, dispatcher, office; the quote is then sent, naming the email), an approved or exported invoice to the customer's accounts-payable address, else their email (owner, office), and a draft purchase order to its supplier's address (owner, office; the order is then sent). A quote's and an invoice's email names the address the work is at. `agreement.offer` with `email: true` emails a `PLAN-004` booking link to the customer's own email address.
+The desk emails what each person may already record as sent (`email.send`): an approved quote's current revision to the customer's email (owner, dispatcher, office; the quote is then sent, naming the email), an approved or exported invoice to the customer's accounts-payable address, else their email (owner, office), and a draft purchase order to its supplier's address (owner, office; the order is then sent). A quote's and an invoice's email names the address the work is at. When money was already paid or credited on an invoice, its email and its printed document say how much, and what is left to pay. `agreement.offer` with `email: true` emails a `PLAN-004` booking link to the customer's own email address.
 
 Every email Glove sends today is transactional; no marketing email is sent.
 

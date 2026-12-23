@@ -185,13 +185,19 @@ test('COMM-016 Postmark outcomes retain exact message states and attributable fa
   await h.command('document.template', { kind: 'invoice', version: (await h.state()).business[0].version, heading: 'Invoice', terms: 'Pay by transfer to BSB 000-000, account 12345678.', footer: '' })
   inv = await b.office.run('invoice.approve', { invoiceId: inv.id, version: inv.version, revision: 2 })
   await b.dispatcher.run('email.send', { kind: 'invoice', id: inv.id, version: inv.version }, { error: 'FORBIDDEN' })
+  const document = async () => (await h.request(`/api/glove/documents/invoice/${inv.id}`)).json()
+  assert.equal((await document()).payment, null, 'a bill nobody paid on says nothing about payments')
+  // The customer paid part of it before the bill goes out.
+  await b.office.run('payment.record', { invoiceId: inv.id, version: inv.version, amount: '40.00', method: 'cash', reference: 'Paid on site' })
+  inv = (await h.state()).invoices.find(i => i.id === inv.id)
   const invoiceMail = await b.office.run('email.send', { kind: 'invoice', id: inv.id, version: inv.version })
   assert.equal(h.email.sent.at(-1).to, 'payables@harbourview.example')
   // The bill itself says who is paid, how the total is reached and how to pay, like the printed document.
   const bill = h.email.sent.at(-1).body.content[0].value
   assert.match(bill, new RegExp(`tax invoice ${inv.number} for ${job.number}[\\s\\S]*ABN: 51 824 753 556\\nBilled to: Harbourview Dental\\nWork at: ${b.site.address}\\n`), 'a customer with several addresses sees which one the bill is for')
-  assert.match(bill, /Subtotal: \$420\.00\nDiscount \(Late visit\): -\$20\.00\nGST: \$40\.00\nTotal: \$440\.00 including GST\n\nPay by transfer to BSB 000-000, account 12345678\./)
-  const printed = await (await h.request(`/api/glove/documents/invoice/${inv.id}`)).json()
+  assert.match(bill, /Subtotal: \$420\.00\nDiscount \(Late visit\): -\$20\.00\nGST: \$40\.00\nTotal: \$440\.00 including GST\nPaid or credited: \$40\.00\nLeft to pay: \$400\.00\n\nPay by transfer to BSB 000-000, account 12345678\./)
+  const printed = await document()
+  assert.deepEqual(printed.payment, { paid: '40.00', left: '400.00' })
   assert.deepEqual([printed.template.heading, printed.business.taxIdLabel, printed.totals.discount], ['Tax invoice', 'ABN', { reason: 'Late visit', amount: '20.00' }])
 
   // The purchase order goes to its supplier's address and is then sent.
