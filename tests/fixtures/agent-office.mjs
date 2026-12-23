@@ -64,6 +64,12 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual([permissions.email.payments.reference, permissions.text.visits.source, site.id], ['Phone call 2 November', 'Phone call 2 November', placed.sites[0].id])
   assert.match((await (await h.request('/api/glove/export')).json()).timeline.findLast(e => e.kind === 'sms.consent').summary, /^Office agent for Olivia Owner recorded visits text consent$/)
 
+  // "No texts" is kept for a number written as people write it; a "yes" still needs one that can be texted.
+  const { record: quiet } = await call('glove.customers.update', { name: 'Hugo Still', phone: '0412 555 010' })
+  const wish = { customerId: quiet.id, channel: 'text', purpose: 'visits', source: 'Phone call 2 November' }
+  assert.equal((await call('glove.customers.permission', { ...wish, allowed: false })).record.permissions.text.visits.enabled, false)
+  await call('glove.customers.permission', { ...wish, allowed: true }, { outcome: 'refused', code: 'input' })
+
   // A request nobody has answered comes first, with how long it has waited; quoting it answers it.
   const asked = await h.command('enquiry.create', { customerId: saved.id, siteId: site.id, source: 'website', description: 'Lights flicker when the oven is on' })
   await h.setTime('2026-11-02T05:30:00Z')

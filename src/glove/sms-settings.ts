@@ -13,8 +13,9 @@ export const smsCommands: Handler = async (c, type, p) => {
     const customer = find(c.s, 'customers', p.customerId); expectVersion(customer, p.version)
     const purpose = oneOf(p.purpose, ['visits', 'quotes', 'missedCalls'] as const, 'purpose')
     if (typeof p.enabled !== 'boolean') fail('INPUT', 'enabled is true or false.', null, 400)
-    const address = phone(customer.phone)
-    if (p.address !== address) fail('CONSENT', 'Consent must name the current customer number.')
+    // A "no" stands for whatever number is on the customer; only a "yes" needs one that can be texted.
+    const address = p.enabled ? phone(customer.phone) : customer.phone ?? ''
+    if ((p.address ?? '') !== address) fail('CONSENT', 'Consent must name the current customer number.')
     if (p.enabled && customer.smsOptOut?.blocked && customer.smsOptOut.address === address) fail('CONSENT', 'The customer must send START before the owner records new purpose consent.')
     const consent = { enabled: p.enabled, address, at: c.now, source: text(p.source, 'consent source', { max: 300 }), wording: text(p.wording, 'consent wording', { max: 2000 }), timezone: zone(p.timezone), by: actorRef(c) }
     event(c, { jobId: null, subjectKind: 'customer', subjectId: customer.id, kind: type, summary: `${c.actor.agentDoor ? c.actor.name : 'Owner'} recorded ${purpose} text ${p.enabled ? 'consent' : 'withdrawal'}`, data: { purpose, enabled: p.enabled } })
