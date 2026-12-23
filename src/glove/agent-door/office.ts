@@ -3,8 +3,10 @@ import { ToolRefusal, type ApprovalSummary, type ClassAndFacts, type ClassId, ty
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { runCommand, type Proposed } from '../api'
 import { authority } from '../access'
-import { shownUnit } from '../currency'
+import { invoiceBalance } from '../balances'
+import { formatMoney, shownUnit, type Currency } from '../currency'
 import { cents } from '../money'
+import { overpayment } from '../overpayment'
 import { Problem, type Collection, type Row, type State } from '../model'
 import { messageStates } from '../mail'
 import { sources } from '../pipeline'
@@ -70,7 +72,7 @@ const customer = (s: State, id: string | undefined) => { const item = s.customer
 const amount = (s: State, value: string) => ({ value: Number(value), currency: currency(s) })
 const items = (rows: Row[] | undefined) => (rows ?? []).map(item => `${item.quantity} × ${item.description} at ${shownUnit(item, value => value)}`)
 const given = (args: Args, ...keys: string[]) => Object.fromEntries(keys.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
-const facts = (...lines: (string | undefined | false)[]) => lines.filter((entry): entry is string => !!entry)
+const facts = (...lines: (string | null | undefined | false)[]) => lines.filter((entry): entry is string => !!entry)
 const priceLines = (revision: Row) => (revision.options ?? [{ name: '', lines: revision.lines, totals: revision.totals }]).flatMap((option: Row) => [...facts(option.name && `${option.name}: ${option.totals.total}`), ...items(option.lines)])
 
 const contactFields = ['name', 'kind', 'abn', 'email', 'phone', 'contact', 'billingAddress', 'billingContact', 'apEmail', 'requirePo']
@@ -220,9 +222,10 @@ export const office: Office[] = [
     standing: (args, s, first) => { const now = !!row(s, 'invoices', args.invoiceId)?.dispute?.active; return recordedBefore(first, now ? 'the bill was disputed again' : 'the dispute was settled', args.disputed, now) },
     effect: (args, { before }) => { const saved = known(before, 'invoices', args.invoiceId); return { classes: [standard()], summary: { target: { ...customer(before, saved.customerId) }, items: [`${args.disputed ? 'Pause' : 'Resume'} reminders on ${saved.number}`, args.reason] } } } },
   { name: 'glove.payments.record', title: 'Record a payment received', clauses: ['PAY-021'], classes: ['money'],
-    description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of; for money on a bank statement use glove.statement.record. The same amount, method and reference is recorded once on an invoice.',
+    description: 'Records money the company already received for an approved invoice by cash, check, bank transfer or a card taken elsewhere, with its reference. Glove charges nothing. Record only a payment you have evidence of; for money on a bank statement use glove.statement.record. The same amount, method and reference is recorded once on an invoice. Money above what is due becomes the customer’s credit, shown as credit in the answer.',
     schema: object({ invoiceId: string(), amount: string(20), method: oneOf('cash', 'check', 'bank transfer', 'card elsewhere'), reference: string() }, ['invoiceId', 'amount', 'method', 'reference']), record: args => ['invoices', args.invoiceId],
     command: (args, s) => ({ type: 'payment.record', payload: { ...args, version: version(s, 'invoices', args.invoiceId) } }), repeated: (args, s) => recorded(s, known(s, 'invoices', args.invoiceId), args),
+    notes: (args, s) => facts(overpayment(invoiceBalance(s, known(s, 'invoices', args.invoiceId)) ?? 0, cents(args.amount, 'amount'), value => formatMoney(value, currency(s) as Currency))),
     effect: (args, { before }) => {
       const saved = known(before, 'invoices', args.invoiceId)
       return { classes: [{ class: 'money', facts: { measure: cents(args.amount, 'amount'), currency: currency(before), counterparty: 'known' } }], summary: { target: { ...customer(before, saved.customerId) }, amount: amount(before, args.amount), items: [`Received for ${saved.number} by ${args.method}`, `Reference: ${args.reference}`] } }

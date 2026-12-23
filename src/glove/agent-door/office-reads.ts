@@ -85,7 +85,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
     const revision = row.revisions.at(-1), balance = invoiceBalance(s, row), dates = invoiceDates(s, row)
     return { ...pick(row, 'id', 'version', 'number', 'status', 'customerId', 'jobId', 'poNumber', 'progress'), customer: name(s, row.customerId), revision: revision?.n ?? null, lines: lines(revision?.lines), totals: totals(revision?.totals),
       ...(row.recurring ? { round: pick(row.recurring, 'mode', 'visitId', 'periodStart', 'periodEnd') } : {}), approvedBy: revision?.approval ? pick(revision.approval, 'name', 'at') : null, ...(dates ? { issuedOn: dates.issuedOn, dueOn: dates.dueOn } : {}),
-      balanceDue: balance === null ? null : dollars(Math.max(0, balance)), overdue: !!balance && balance > 0 && !!dates && dates.dueOn < todayOf(s, at),
+      balanceDue: balance === null ? null : dollars(Math.max(0, balance)), ...(balance !== null && balance < 0 ? { credit: dollars(-balance) } : {}), overdue: !!balance && balance > 0 && !!dates && dates.dueOn < todayOf(s, at),
       emails: emails(s, row), payments: s.payments.filter(payment => payment.invoiceId === row.id).map(payment => pick(payment, 'id', 'kind', 'method', 'amount', 'status', 'reference', 'confirmedAt')),
       dispute: row.dispute ? pick(row.dispute, 'active', 'reason', 'at') : null, reminders: paymentReminderState(s, row), ...(row.status === 'draft' ? { notices: billNotices(s, row) } : {}) } as unknown as Row
   },

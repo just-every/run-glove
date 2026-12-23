@@ -22,6 +22,8 @@ Your own agent, let in with a key, may approve an invoice only where you allow i
 
 An exported invoice is never changed. **Record a correction** makes a new revision that names the revision and export it corrects. Once approved it exports as its own row with a new number, for example `INV-0001-R2`, and the original number is never exported again. The correction trail on the invoice shows every revision.
 
+Money above what is due is taken too: before you record it, Glove says how much becomes the customer's credit.
+
 ## Tax after a credit or refund
 
 The sales tax report counts the tax on approved invoices by issue date, and takes off the tax in each credit on the day the credit was made. A credit in December for a November invoice lowers December. When a refund also comes off the bill, Glove keeps a credit beside it and counts the two once. Giving back an overpayment, a tip or a deposit does not change the tax on this basis.

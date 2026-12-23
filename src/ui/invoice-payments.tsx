@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Glove, Rec, Run } from './api'
 import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
+import { overpayment } from '../glove/overpayment'
 import { SavedCardPayment } from './saved-card-payment'
 
 const amountCents = (value: string) => Math.round(Number(value) * 100)
@@ -19,7 +20,7 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
   const originals = rows.filter(p => p.status === 'paid' && !(p.qboImported || p.xeroImported) && (!p.kind || p.kind === 'payment' || p.kind === 'deposit' || p.kind === 'financing'))
   const movable = rows.filter(p => p.status === 'paid' && p.kind === 'payment' && ['cash', 'check', 'bank transfer', 'card elsewhere'].includes(p.method) && !p.qboImported && !p.xeroImported)
   const moves = s.payments.flatMap(p => (p.moves ?? []).filter((m: Rec) => [m.from.invoiceId, m.to.invoiceId].includes(invoice.id)).map((move: Rec) => ({ p, move })))
-  const source = s.invoices.find(i => i.id === sourceId)
+  const source = s.invoices.find(i => i.id === sourceId), extra = overpayment(net, amountCents(amount), money)
   const sources = s.invoices.filter(i => i.id !== invoice.id && i.customerId === invoice.customerId && (i.branchId ?? null) === (invoice.branchId ?? null) && i.revisions.some((r: Rec) => r.approval) && paid(s, i.id) > amountCents(i.revisions.findLast((r: Rec) => r.approval).totals.total))
   return <section aria-labelledby="invoice-payments-title">
     <h3 id="invoice-payments-title">Payments and balance</h3>
@@ -32,6 +33,7 @@ export function InvoicePayments({ s, invoice, run }: { s: Glove; invoice: Rec; r
       <div className="form-grid"><Field label="Payment amount">{p => <input {...p} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} required />}</Field>
       <Field label="Payment method">{p => <select {...p} value={method} onChange={e => setMethod(e.target.value)}><option value="check">Check</option><option value="cash">Cash</option><option value="bank transfer">Bank transfer</option><option value="card elsewhere">Card taken elsewhere</option></select>}</Field>
       <Field label={method === 'bank transfer' ? 'Transfer reference' : method === 'card elsewhere' ? 'Card slip reference' : 'Receipt or check reference'}>{p => <input {...p} value={reference} onChange={e => setReference(e.target.value)} required maxLength={200} />}</Field></div>
+      {extra && <p role="status">{extra}</p>}
       <button type="submit">Record payment</button>
     </form>}
     {can(s.actor, 'payment.checkout') && s.business[0]?.stripe && net > 0 && <div className="actions">
