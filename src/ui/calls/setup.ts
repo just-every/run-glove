@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { days } from '../../glove/eligibility'
 import { ampm, timeRange, type Failure } from '../api'
-import { plainNumber, shownNumber, unbroken } from '../phone-number'
+import { shownNumber, typedPhone, unbroken } from '../phone-number'
 
 // COMM-009: what the owner's Calls page reads (GET /api/glove/voice/setup),
 // what they are filling in, and both in plain words.
@@ -22,7 +22,7 @@ export type CallSetup = {
 }
 
 /** What only the provider can tell; a reading without the check does not have it. */
-const fromTwilio = ['active', 'trial', 'address']
+const fromTwilio = ['key', 'active', 'trial', 'address']
 
 /** The page's reading, taken again every few seconds so a call being tried shows up by itself. */
 export function useCallSetup(version: number) {
@@ -45,9 +45,20 @@ export function useCallSetup(version: number) {
     return () => window.clearInterval(timer)
   }, [version, read])
   const check = async () => { setChecking(true); try { await read(true) } catch (e) { setError((e as Error).message) } finally { setChecking(false) } }
+  // The first look at a connected number, or at one just connected, asks Twilio by itself.
+  const asked = useRef(false)
+  useEffect(() => { if (setup?.line?.connected && !asked.current) { asked.current = true; void check() } }, [setup])
   const readable = (text: string) => unbroken(text.replace(/\+1\d{10}/g, shownNumber))
   const steps = (setup?.steps ?? []).flatMap(step => step.id === 'address' && found ? found : [step]).map(step => ({ ...step, text: readable(step.text), ...(step.next ? { next: readable(step.next) } : {}) }))
-  return { setup, error, steps, check, checking, forget: () => setFound(null) }
+  return { setup, error, steps, check, checking, forget: () => { setFound(null); asked.current = false } }
+}
+
+/** What keeps every call from the phones; a trial account or a number nobody has tried does not. */
+const needed = ['online', 'account', 'key', 'active', 'address']
+export function standing({ ringsNow }: CallSetup, steps: Step[]): 'off' | 'unready' | 'closed' | 'rings' {
+  if (steps.find(step => step.id === 'phones')?.state !== 'done') return 'off'
+  if (steps.some(step => needed.includes(step.id) && step.state === 'todo')) return 'unready'
+  return ringsNow ? 'rings' : 'closed'
 }
 
 /** The form as it is being filled in: numbers and limits as typed. */
@@ -59,19 +70,20 @@ export function draftOf({ voice, defaults }: CallSetup): Draft {
     : { phones: [''], mode: defaults.mode, screen: true, hours: [], outside: defaults.outside, onCall: '', limits: typed(defaults.limits) }
 }
 export const suggested = (draft: Draft, { mode, screen, hours, outside, limits }: Proposal): Draft => ({ ...draft, mode, screen, hours, outside, limits: typed(limits) })
-export const payloadOf = (d: Draft) => ({ phones: d.phones, mode: d.mode, screen: d.screen, hours: d.hours, outside: d.hours.length ? d.outside : 'message', ...(d.hours.length && d.outside === 'onCall' ? { onCall: d.onCall } : {}), limits: { atOnce: Number(d.limits.atOnce), minutes: Number(d.limits.minutes), perDay: Number(d.limits.perDay) } })
+/** The phones as they are saved, read next to the business number customers call. */
+export const payloadOf = (d: Draft, number: string) => ({ phones: d.phones.map(phone => typedPhone(phone, number)), mode: d.mode, screen: d.screen, hours: d.hours, outside: d.hours.length ? d.outside : 'message', ...(d.hours.length && d.outside === 'onCall' ? { onCall: typedPhone(d.onCall, number) } : {}), limits: { atOnce: Number(d.limits.atOnce), minutes: Number(d.limits.minutes), perDay: Number(d.limits.perDay) } })
 
 const refusal = (field: string, message: string): Failure => ({ code: 'INPUT', message, details: { field } })
 /** What the page can tell before it asks the server, by the field it stands next to. */
 export function mistake(d: Draft, number: string): Failure | null {
-  const phones = d.phones.map(plainNumber), own = 'This is your business number. The call would go round in a circle.'
+  const phones = d.phones.map(phone => typedPhone(phone, number)), own = 'This is your business number. The call would go round in a circle.'
   for (const [i, phone] of phones.entries()) {
     if (phone === number) return refusal(`phone ${i + 1}`, own)
     if (phones.indexOf(phone) < i) return refusal(`phone ${i + 1}`, 'This phone is already on the list.')
   }
-  if (d.hours.length && d.outside === 'onCall' && plainNumber(d.onCall) === number) return refusal('the on-call phone', own)
+  if (d.hours.length && d.outside === 'onCall' && typedPhone(d.onCall, number) === number) return refusal('the on-call phone', own)
   const wrong = d.hours.find(span => span.end <= span.start)
-  return wrong ? refusal(`hours ${wrong.day}`, `${dayNames[wrong.day]} ends before it starts.`) : null
+  return wrong ? refusal(`hours ${wrong.day}`, `${dayNames[wrong.day]} ends before it starts. For hours past midnight, end at 12:00 AM and add the rest to the next day.`) : null
 }
 /** The message for one field, as a sentence. */
 export const fieldError = (error: Failure | null, field: string) => error && error.details?.field === field ? error.message.charAt(0).toUpperCase() + error.message.slice(1) : undefined
@@ -100,9 +112,9 @@ export const limitsWords = (limits: Record<Limit, number | string>) => `${limits
 
 /** What the owner approves, naming every phone that will ring. */
 export function approvalWords(d: Draft, number: string) {
-  const phones = d.phones.map(phone => shownNumber(plainNumber(phone))), last = phones.at(-1)
+  const phones = d.phones.map(phone => shownNumber(typedPhone(phone, number))), last = phones.at(-1)
   const list = phones.length === 1 ? last : d.mode === 'together' ? `${phones.slice(0, -1).join(', ')} and ${last} together` : phones.join(', then ')
-  const outside = !d.hours.length ? '' : { message: ' Outside our hours no phone rings.', ring: ' Outside our hours the same phones ring.', onCall: ` Outside our hours, ring ${shownNumber(plainNumber(d.onCall))}.` }[d.outside]
+  const outside = !d.hours.length ? '' : { message: ' Outside our hours no phone rings.', ring: ' Outside our hours the same phones ring.', onCall: ` Outside our hours, ring ${shownNumber(typedPhone(d.onCall, number))}.` }[d.outside]
   return unbroken(`I approve: when somebody calls ${shownNumber(number)}, ring ${list}.${outside}`)
 }
 
