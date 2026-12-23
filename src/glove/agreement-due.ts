@@ -29,14 +29,9 @@ export function agreementVisits(s: State, a: Row) {
   return rows
 }
 
-type Entitlement = ReturnType<typeof agreementVisits>[number]
-const outstanding = (v: Entitlement) => !v.completed && !v.declined && !('sourceClosed' in v && v.sourceClosed)
-/** How many visits an agreement still owes its customer, due or not. */
-export const visitsLeft = (s: State, a: Row) => agreementVisits(s, a).filter(outstanding).length
-
 /** Outstanding entitlements never disappear at term end or when merely booked; only completion or a recorded decline removes one. */
 export function dueVisits(s: State, through: string, from?: string, area?: string) {
-  return s.agreements.flatMap(a => agreementVisits(s, a).filter(v => outstanding(v) && v.due <= through && (!from || v.due >= from)).map(v => {
+  return s.agreements.flatMap(a => agreementVisits(s, a).filter(v => !v.completed && !v.declined && !('sourceClosed' in v && v.sourceClosed) && v.due <= through && (!from || v.due >= from)).map(v => {
     const siteId = 'siteId' in v ? v.siteId : a.siteId, site = s.sites.find(x => x.id === siteId), customer = s.customers.find(x => x.id === a.customerId)
     return { ...v, customerId: a.customerId, customer: customer?.name ?? '', siteId, address: site?.address ?? '', area: site?.zip ?? '', plan: a.plan.name, service: 'service' in v ? v.service : a.plan.visitServiceName }
   })).filter(v => !area || v.area === area).sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id))

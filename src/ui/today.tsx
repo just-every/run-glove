@@ -73,7 +73,7 @@ export function Today({ s }: { s: Glove }) {
         {d.onClock.list.length > 0 && <TodayRows label="technicians">{d.onClock.list.map(t => <li key={t.technicianId}><span><strong>{t.technician}</strong><br /><span className="muted">since {clockTime(t.since, zone)}</span></span><span className="muted">{t.timer ? `${t.timer.kind === 'travel' ? 'Travel' : 'On the job'} · ${t.timer.job}` : 'No timer'}</span></li>)}</TodayRows>}
       </Tile>
       <Tile id="tile-agreements" title="Agreement visits due" figure={plural(d.agreementsDue.count, 'visit')} href="#dispatch">
-        {d.agreementsDue.list.length > 0 && <TodayRows label="agreement visits">{d.agreementsDue.list.map(a => <li key={a.id}><span>{a.customer} · {a.plan}</span><span className="muted">{a.left} left, due {new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${a.next}T00:00:00Z`))}</span></li>)}</TodayRows>}
+        {d.agreementsDue.list.length > 0 && <TodayRows label="agreement visits">{d.agreementsDue.list.map(a => <li key={a.id}><span>{a.customer} · {a.plan}</span><span className="muted">Due {new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${a.next}T00:00:00Z`))}</span></li>)}</TodayRows>}
       </Tile>
     </div>}
   </div>
