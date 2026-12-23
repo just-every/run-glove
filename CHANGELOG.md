@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.1.15 (23 Dec 2026)
+
+Move in from Jobber with one press, and get from a finished job to its bill in one step.
+
+**First, a fault this release mends**
+
+- When you erased one customer who came from Jobber, Glove could write “[erased]” over the names of the phone numbers and email addresses of all your other customers. The numbers and addresses themselves stayed. Erasing a customer now leaves every other customer as they are.
+- **Labels that were already overwritten do not come back by themselves.** Look at a customer’s contacts, and type the names again where you need them.
+
+**Moving in**
+
+- **One press moves the whole firm in.** A large move-in used to stop after 250 records and look finished. It now goes on to the end and shows how far it is. Keep the page open.
+- **Your old system may run on.** Export again a few days later and preview it as a new move-in: new records come in, and what is already in Glove stays as it is. The preview lists what differs and which booked visits are gone from the new files. This works for Jobber, Housecall Pro, FieldPulse, Workiz and ServiceTitan.
+- **Work that Jobber shows as ready to invoice** arrives finished, so you can bill it.
+- **An erased customer does not come back.** Files that still hold one are refused, with the rows named, and nothing of them is kept.
+- Before you erase a customer, the preview says which of their bills are still open, and how many other customers stand in the same saved files.
+
+**From a finished job to its bill**
+
+- When the work is over but nobody recorded it on a phone, open the job and press **Job done: prepare invoice**. Glove closes the job and its visits and drafts the invoice. Your agent does the same in one call.
+- Glove asks why when a required checklist item is missing, says who marked the job done, and claims no sign-off. The customer gets no message from it. A visit still to come has to be cancelled first.
+- The draft tells you when a part is on it twice, or when it does not say how to pay. You can add your bank account or payment link right there.
+- The approve button says the price, and that approving emails nobody. Approving and sending wait for the same yes as before.
+- Emailed bills show the address of the work, what is already paid and what is left.
+- Before you record a payment, Glove says when it is more than what is due.
+
+**Smaller things**
+
+- The list for a new Glove has a fourth step: say how customers pay you.
+- **Mail me a link**, on the page where you make a key for your own agent, now sends the link.
+- A New Zealand GST number with a wrong digit is pointed out when you enter it. You can keep it.
+- Your agent now reads what the technician recorded, notes from your old system, and visits whose day has passed without being finished.
+- The technician’s phone says which visits are finished, and why one cannot be saved yet.
+- A Glove linked to a Business could stop taking the renewals of your company’s rules after an update, so agents stopped working. It takes them now.
+
+**Limits**
+
+- A later export changes nothing that is already in Glove: you make those changes by hand. A repeated ServiceM8 export must still be unchanged.
+- Prices on Jobber’s jobs do not move in. Enter them on the bill.
+- **Job done** is not for repeating jobs or assessments.
+- Glove looks for how to pay in the invoice’s terms and footer only, so it can miss unusual wording.
+- If you connected a review tool, it hears of a job marked done at the office like of any other finished job, and may ask the customer for a review.
+- A deposit that arrives before there is a bill cannot be recorded yet.
+- Moving in was tested with invented files, not with a real company’s export.
+
+There are no migrations, and the update itself sends nothing to anybody.
+
+**Returning to v0.1.14.** Use the v0.1.14 source on the same stores. No data change is needed and nothing is lost: jobs marked done stay finished, their bills stay, and everything that moved in stays. What was asked on v0.1.15 and answered only after going back may have to be asked again. On v0.1.14 the old faults are back: do not erase a customer who came from Jobber there.
+
 ## 0.1.14 (23 Dec 2026)
 
 The homepage now follows one job through Glove as it works today, from the call you answer to the check you record. Glove itself works as it did in 0.1.13.
