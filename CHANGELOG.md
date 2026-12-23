@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.1.16 (23 Dec 2026)
+
+Every caller now rings your own phones, new customers included, and a call nobody takes waits on Today until somebody deals with it.
+
+**Know this first**
+
+- **If your phones already ring for calls, strangers ring them too from the moment you update.** Until now only a caller Glove knew as one customer got through. Everybody else was cut off.
+- **Calls now have limits**, also in a set-up you already have: 5 calls at once, 60 minutes a call, 100 calls in 24 hours, and a quarter of that from one number. Callers over a limit hear a busy tone and are listed. Look at the limits on the Calls page and change them if your phones are busier than that.
+- **This was tested with a stand-in for Twilio, never with a real provider or a real call.** Try it with a number you can spare before you move your main number.
+
+**Calls**
+
+- **Up to six phones ring**, one after another or all together. Whoever picks up can be asked to press 1, so a mobile’s own voicemail does not swallow a customer.
+- **Your hours.** Outside them, callers hear that you are closed, the same phones ring, or one on-call phone rings.
+- **Missed calls** on Today shows who rang and was not helped, longest waiting first, one line for each caller. Call back, leave a note, link the caller to a customer, add them as a new one, or make the job from the call. If they get through later, the line goes away.
+- **Everything is set up on one page**, Manage → Calls: number, phones, hours and limits. A check names what is still missing, also at Twilio, and changes nothing there.
+- Calls can use the number for your texts or a number of their own.
+- You can block an unwanted number and let it ring again later.
+
+**Your own agent**
+
+- It can read missed calls, note what was agreed, link or add the caller, and close or reopen a call.
+- It can suggest hours, order and limits. Nothing changes until the owner saves. It can never choose the phones, the number or the key.
+
+**Erasing a customer**
+
+- Their calls go with them, also calls from their number that nobody had linked to them. Numbers that belong to somebody else as well stay.
+
+**Limits**
+
+- A person answers every call. Glove has no assistant that talks to callers, no voicemail and no recording.
+- Calls need Glove online and your own Twilio account. Twilio bills you for the number and the minutes.
+- Calls missed before this update are not on Today. They are in the customer’s conversation, for the owner.
+- If you forward your main number to Twilio, save it as Phone under Manage → Team and settings → Business. Some phone companies pass on that number instead of the caller’s, and Glove then keeps those calls apart, without knowing who rang.
+- Somebody limited to a branch does not see a stranger’s call until it is linked to a customer or job of their branch.
+
+**After you update**
+
+Open Manage → Calls. Check the phones, set your hours and switch the press-1 question on: a set-up from before has neither. Tick your approval, save, and press **Check the setup**.
+
+There is one migration, `0076_phone_line_keys.sql`. It only adds an empty table. The update itself calls, texts and mails nobody.
+
+**Returning to v0.1.15.** Point the number somewhere else first: end the forwarding at your phone company, or change where Twilio sends the calls. Then turn ringing off in Glove, because v0.1.15 hangs up on strangers and lists nobody. Let blocked numbers ring again, set aside a waiting suggestion and disconnect a separate number for calls, because v0.1.15 shows these to the office and the technicians. Make a backup. Then use the v0.1.15 source on the same stores, and keep two files of v0.1.16 in it: `migrations/core/0076_phone_line_keys.sql` and `scripts/installer/local.mjs`. Without the first, a Glove online refuses the older version. Without the second, a backup made there can hold the key of the number for calls. No record is lost. On v0.1.15 no phone rings until the signed-in owner turns ringing on again with the `voice.configure` command: that version has no page for it and refuses it from an agent. Hours, on-call phone, press-1 and limits do not work there, saving the phones there removes them, and calls missed there never come onto Today.
+
 ## 0.1.15 (23 Dec 2026)
 
 Move in from Jobber with one press, and get from a finished job to its bill in one step.
