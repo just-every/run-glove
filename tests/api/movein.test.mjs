@@ -370,6 +370,8 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   assert.deepEqual((await call('glove.quotes.read', { customerId: sourceCustomer.id })).quotes.map(q => [q.status, q.movedInFrom.status]), [['imported', 'approved']])
   const [round] = (await call('glove.jobs.read', { id: imported('jobs').find(j => j.source.id === 'synthetic-glove-job').id })).jobs
   assert.deepEqual([round.movedInFrom.status, round.movedInFrom.price, /recurrence definition is not mapped/.test(round.movedInFrom.repeatNotSetUp)], ['ACTIVE', 'Not moved in: enter the price lines on its invoice.', true])
+  const { enquiries: stillOpen } = await call('glove.work.read')
+  assert.deepEqual([stillOpen.total, stillOpen.movedIn.total, stillOpen.movedIn.requests.map(r => [r.id, r.description, r.customer])], [0, 1, [[sourceRequest.id, sourceRequest.description, sourceCustomer.name]]], 'a request still open in the old tool is named for the agent')
   const pastVisits = (await call('glove.visits.read', { from: '2026-10-01', to: '2026-12-31' })).visits
   assert.ok(pastVisits.some(v => v.status === 'completed' && v.completedAt === undefined && /^Completed in Jobber/.test(v.completion)), 'a visit finished in the old tool reads without an invented time')
   assert.equal(sourceCustomer.importedAttachments[0].bytes.status, 'retained')

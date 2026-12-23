@@ -70,7 +70,7 @@ that allows everything. A payment waits under the shared default money rule.
 
 `glove.work.read` starts with `enquiries` (`enquiries.ts`): requests with status `new`
 in the branches the sponsor may see, longest waiting first. Requests moved in from
-another tool are only counted.
+another tool are listed apart under `movedIn`: only a person knows who answered them.
 
 `repeats.ts` refuses a second email of the same approved revision and a second payment
 with the same amount, method and reference, whichever key or person made the first. An
