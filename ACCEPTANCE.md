@@ -13,7 +13,7 @@ The primary journey: Capture the customer request, quote and book the work, disp
 | Later | 0 | 0 | 0 | 0 |
 | Full target | 49 | 191 | 25 | 265 |
 
-Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 22 rows; 0 passed, 0 failed, 22 not run.
+Judged from the code and tests at commit `d27cf7ec5607eb334d6f3c2cf4f8721b21cde9d1` (5 November 2026). Field proof register: 23 rows; 0 passed, 0 failed, 23 not run.
 
 ## Core
 
@@ -1695,40 +1695,47 @@ Core · target · **partial** · From COMM-008 · Cites BASE-AUDIT-001
 
 #### COMM-009 — Calls on the business number
 
-Core · target · **partial** · From COMM-009 · Cites BASE-AUDIT-001, BASE-ROLE-001
+Core · target · **partial** · From COMM-009 · Cites BASE-AUDIT-001, BASE-ROLE-001 · Register R-23
 
-**Requirement.** Calls on the business number supports the service business with the outcomes below. The [operating rules](docs/service-work-rules.md#comm-009-operating-rules) retain the record formats and calculations. Owning-capability boundaries: COMM-007 inheritance: its sent and received messages (or agent conversations) appear in the COMM-007 stream in order, with direction, channel and author.
+**Requirement.** Every call to the firm's number rings the firm's own phones, whoever is calling, and a call nobody takes waits on the desk until somebody has dealt with it. The owner connects one Twilio number for the company, chooses the phones and the hours on one setup screen, and has that screen check what is still missing. A person takes each call: no assistant answers, nothing is recorded, there is no voicemail and no text goes out by itself. Pause and Stop hold agents; they never silence the firm's phone. The [operating rules](docs/service-work-rules.md#comm-009-operating-rules) retain the record formats and calculations. Owning-capability boundaries: COMM-007 inheritance: its sent and received messages (or agent conversations) appear in the COMM-007 stream in order, with direction, channel and author.
 
 **Acceptance.**
-1. A fixture replays Twilio voice webhooks (fake) for an answered call and a missed call, checks the call log, the recording notice and the missed-call text.
-2. The journey records each new DATA-002, DATA-009, DATA-010 event in Activity and the business export, including provider outcomes and references without secrets.
-3. Call routing starts off and only a signed-in Owner without branch limits explicitly configures the connected existing Twilio number, its ordered office and on-call destinations and optional final forwarding destination.
-4. The present slice accepts only an unambiguous current customer number; unknown and shared-number callers remain a Gap, without creating customer identities.
-5. Signed callbacks retain exact provider call references, durations and outcomes.
-6. Only that Owner authority reads native call metadata and routing configuration.
-7. Recording is refused and no recording notice or recording access is claimed.
+1. A saved customer, a stranger, a caller who withheld their number and a number several customers share all ring the owner's chosen phones, in order or together. The firm's phones show the business number, not the caller's.
+2. With the press-1 question on, a phone has the call only once somebody presses 1; a mobile's voicemail that picks up does not take it, and the next phone rings.
+3. Phones ring within the hours the owner sets in the business's time zone, or at every hour when none are set. Outside them the owner chooses: one sentence that the firm is closed, the same phones, or one other phone.
+4. When nobody answers, the caller hears one sentence in the firm's name and the call ends. It waits on the desk with its time and number, one line for each caller, until somebody records that they called back, makes a job of it, closes it or blocks the number, or until the caller gets through.
+5. The owner, dispatcher and office note a missed call, link it to a customer, add the caller as a customer, make a job, close it and put a closed call back. A person limited to a branch, the main one included, sees a stranger's call only once it is linked to a customer or job of that branch. A closed call whose caller has got through since stays closed.
+6. A stranger does not become a customer by calling. A call is linked by itself only when exactly one current customer has that same number in full, however it was typed. When several have it, or a customer's number only ends alike, the desk is shown them and chooses.
+7. The owner's limits on calls at once, minutes a call and calls in 24 hours hold. Calls that only heard that the firm is closed count apart from calls that rang, and one number has at most a quarter of the day's calls. A caller over a limit hears a busy tone and still stands on the desk. A blocked number hears a busy tone and is not listed.
+8. Only a call signed with the connected account's key for the connected number is believed. A forged, altered or foreign callback changes nothing, a repeated one counts once, and nothing sent with a call chooses which phones ring.
+9. Emergency, short and service numbers and the premium-rate ranges Glove knows are refused as phones to ring.
+10. Ringing starts off. Only the signed-in owner without branch limits connects the number, chooses the phones and turns ringing on. The setup names each missing step, and its check reads the number's settings at Twilio and changes nothing there.
+11. The provider key is stored like the other provider keys: never shown again, and absent from state, Activity, the business export and the installation archive.
+12. An agent whose sponsor deals with missed calls reads them with `glove.work.read` and `glove.calls.read`, within the sponsor's branch limit, and notes, links, closes or puts back a call with `glove.calls.note`, `glove.calls.link`, `glove.calls.customer`, `glove.calls.close` and `glove.calls.reopen`. None of these calls or texts anybody.
+13. Only the owner's agent reads the call setup (`glove.phone.read`), with the number of phones but never which phones ring, the provider account or its key, and suggests how and when they ring (`glove.phone.propose`). Nothing changes until the owner saves. No agent or integration token chooses a phone, connects a number, turns ringing on or off, or blocks a caller.
+14. Recording is refused, and no recording notice or recording access is claimed.
+15. Signed callbacks retain exact provider call references, durations and outcomes, and each new DATA-002, DATA-009, DATA-010 event is in Activity and the business export without secrets. Only the owner without branch limits reads those provider references and the call settings.
 
-**Evidence.** `tests/api/reminders.test.mjs`, `tests/api/voice-flow.mjs`, `tests/browser/reminders.spec.ts`, `tests/browser/voice-journey.ts`
-**Gap.** CT approval of the adopted routing, Owner-only call custody and explicit missed-call booking-text defaults remains pending. Recording consent, recording notice, provider recording custody and access, automatic missed-call texts, unknown and shared-number callers, inbound caller-disconnect outcomes, browser configuration and reply controls, complete archive restoration proof and COMM-002 number hosting and port activation remain unbuilt or unproved. The existing-number connection is an Owner affirmation; no live provider receipt is claimed.
+**Evidence.** `tests/api/reminders.test.mjs` (COMM-009, COMM-028 every caller rings the firm’s phones and a missed call waits at the desk; Owner explicitly texts one consented booking reply), with its flows in `tests/api/missed-calls.mjs` and `tests/api/voice-flow.mjs`
+**Gap.** Proven against a fake of Twilio’s network edge only: Glove was never tried with a real provider or a real call (R-23). A company has one number for calls. Recording, voicemail, automatic texts and ordering or moving a number are not offered; COMM-002 keeps number hosting and porting.
 
 #### COMM-028 — Missed-call reply and call custody
 
-Core · target · **partial** · From COMM-009 · Cites BASE-AUDIT-001, BASE-DATA-001, BASE-DATA-003, BASE-SECRET-001
+Core · target · **partial** · From COMM-009 · Cites BASE-AUDIT-001, BASE-DATA-001, BASE-DATA-003, BASE-SECRET-001 · Register R-23
 
-**Requirement.** Missed-call reply and call custody supports the service business with the outcomes below. The [operating rules](docs/service-work-rules.md#comm-009-operating-rules) retain the record formats and calculations.
+**Requirement.** The owner can answer a missed call from a customer with one booking text, and call records follow the same erasure and archive rules as the firm's other customer records. The [operating rules](docs/service-work-rules.md#comm-009-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
-1. Missed-call webhooks never send automatically.
-2. The Owner may explicitly request one booking-link text for an unreplied missed call, using their still-valid offer for that customer, separate source and wording consent for the current number, STOP protection and customer-zone quiet hours.
+1. A missed call never sends a text by itself.
+2. The Owner may explicitly request one booking-link text for an unreplied missed call linked to a customer, using their still-valid offer for that customer, separate source and wording consent for the current number, STOP protection and customer-zone quiet hours.
 3. The body and booking bearer remain transient; a durable attempt permits one provider request, never an automatic retry.
 4. Provider acceptance and authenticated delivery remain distinct.
 5. Activity and business export retain actual effects and provider references without credentials or bearers.
-6. DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 erasure removes call records, replies, saved outcomes and personal timeline copies; a saved opaque callback identity prevents replay from reconstructing erased calls even when the number is reused.
-7. Restore retains permitted history but imports no provider key or booking credential, and reconnection changes the callback connection identity.
-8. This preparatory boundary does not replace the complete original target.
+6. DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 erasure removes call records, replies, saved outcomes and personal timeline copies, including calls from the person's number that were never linked to them and its place on the blocked list. A saved opaque callback identity prevents replay from reconstructing erased calls even when the number is reused, and the firm's own phones keep ringing. A caller who is no customer is erased by making them a customer first and erasing that customer.
+7. Restore retains call history, missed calls and call settings but imports no provider key or booking credential. No call is taken until the owner enters the key again, and reconnection changes the callback connection identity.
 
-**Evidence.** `tests/api/reminders.test.mjs`, `tests/api/voice-flow.mjs`, `tests/browser/reminders.spec.ts`, `tests/browser/voice-journey.ts`
-**Gap.** CT approval of the adopted routing, Owner-only call custody and explicit missed-call booking-text defaults remains pending. Recording consent, recording notice, provider recording custody and access, automatic missed-call texts, unknown and shared-number callers, inbound caller-disconnect outcomes, browser configuration and reply controls, complete archive restoration proof and COMM-002 number hosting and port activation remain unbuilt or unproved. The existing-number connection is an Owner affirmation; no live provider receipt is claimed.
+**Evidence.** `tests/api/reminders.test.mjs` (COMM-009, COMM-028 every caller rings the firm’s phones and a missed call waits at the desk; Owner explicitly texts one consented booking reply), with its flows in `tests/api/voice-flow.mjs` and `tests/api/missed-calls.mjs`; `tests/browser/reminders.spec.ts` and `tests/browser/voice-journey.ts` (the owner’s conversation shows native calls, the office’s does not)
+**Gap.** Proven against a fake of Twilio’s network edge only: Glove was never tried with a real provider or a real call (R-23). The booking text has no screen; the owner sends it with the documented command.
 
 #### COMM-029 — Finished jobs reach the review tool
 
@@ -4241,3 +4248,4 @@ None.
 | R-20 | Reconciled real-owner ServiceTitan export move-in | MOVE-003, MOVE-009 | not run | | |
 | R-21 | Reconciled real-owner FieldPulse export move-in | MOVE-004 | not run | | |
 | R-22 | Reconciled real-owner Workiz export move-in | MOVE-010 | not run | | |
+| R-23 | Real calls through an owner's Twilio number: answered, missed and called back | COMM-009, COMM-028 | not run | | |
