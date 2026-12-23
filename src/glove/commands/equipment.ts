@@ -1,5 +1,5 @@
 import { fail, text, find, expectVersion, put, bump, event, newId, type Context, type Row } from '../model'
-import { image, assigned } from './field'
+import { image, assigned, fromVisit } from './field'
 import type { Handler } from './types'
 
 // Installed equipment at a site (CUST-002): type, make, model, serial, install
@@ -14,9 +14,9 @@ export function calendarDate(value: unknown, name: string): string {
   return value
 }
 
-/** The site a person may record equipment at: any for the desk, the visit's site for its technician. */
+/** The site a person may record equipment at: any for the desk, the visit's site from the visit. */
 function siteFor(c: Context, p: any): Row {
-  if (c.actor.role !== 'technician') return find(c.s, 'sites', p.siteId)
+  if (!fromVisit(c, p)) return find(c.s, 'sites', p.siteId)
   const { visit } = assigned(c, p.visitId)
   return find(c.s, 'sites', find(c.s, 'jobs', visit.jobId).siteId)
 }

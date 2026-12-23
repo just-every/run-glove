@@ -2,7 +2,7 @@ import { defaultTaxCode, dollarSymbol } from '../currency'
 import { visibleCostRecord } from '../view'
 import { fail, text, oneOf, find, expectVersion, put, bump, event, newId, type Context, type Row } from '../model'
 import { cents, dollars, taxCodes } from '../money'
-import { image, assigned } from './field'
+import { image, assigned, fromVisit } from './field'
 import type { Handler } from './types'
 
 // Job expenses (COST-003): supply-house purchases, permits, equipment rental
@@ -34,16 +34,16 @@ export function expenseLines(c: Context, job: Row) {
 export const expenses: Handler = async (c, type, p) => {
   switch (type) {
     case 'expense.record': {
-      const technician = c.actor.role === 'technician'
+      const technician = c.actor.role === 'technician', visiting = fromVisit(c, p)
       if (technician && p.markupPercent !== undefined) fail('PRICE', 'The office sets the markup on a billable expense.')
-      const job = technician ? find(c.s, 'jobs', assigned(c, p.visitId).visit.jobId) : find(c.s, 'jobs', p.jobId)
+      const job = visiting ? find(c.s, 'jobs', assigned(c, p.visitId).visit.jobId) : find(c.s, 'jobs', p.jobId)
       const id = newId()
       const row = put(c.s, 'expenses', {
-        id, version: 1, createdAt: c.now, jobId: job.id, visitId: technician ? p.visitId : null,
+        id, version: 1, createdAt: c.now, jobId: job.id, visitId: visiting ? p.visitId : null,
         category: oneOf(p.category, categories, 'category'), vendor: text(p.vendor, 'vendor', { max: 200 }), description: text(p.description, 'description', { optional: true, max: 500 }),
         amount: dollars(cents(p.amount, 'amount')), billable: p.billable === true, markupBasisPoints: markup(p.markupPercent), tax: oneOf(p.tax ?? defaultTaxCode(c.s.business[0]?.currency), taxCodes, 'tax'),
         receipt: p.receipt ? await image(c, p.receipt, id, 'receipt') : null, invoiceId: null,
-        recordedBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, ...(technician ? { deviceTime: typeof p.deviceTime === 'string' ? p.deviceTime : null } : {}),
+        recordedBy: { id: c.actor.id, name: c.actor.name, role: c.actor.role }, ...(visiting ? { deviceTime: typeof p.deviceTime === 'string' ? p.deviceTime : null } : {}),
       })
       event(c, { jobId: job.id, subjectKind: 'expense', subjectId: row.id, kind: 'expense.recorded', summary: `${c.actor.name} recorded a ${row.category} from ${row.vendor}${technician ? '' : `: ${dollarSymbol(c.s.business[0]?.currency)}${row.amount}`} (${row.billable ? 'billable' : 'not billable'})${row.receipt ? ' with its receipt' : ''}`, data: null })
       return row

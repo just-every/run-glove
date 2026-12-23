@@ -29,6 +29,11 @@ async function ownerDoesTheWork(t) {
   const mine = await booked(me.id, '09:00', '10:00')
   await b.office.run('visit.arrive', { visitId: mine.id, deviceTime: at }, { error: 'FORBIDDEN' })
   await h.command('visit.arrive', { visitId: mine.id, deviceTime: at })
+  // Their phone names only the visit, as a technician's does; it is still their own visit or nothing.
+  const bought = { category: 'supply-house purchase', vendor: 'Balmain Hardware', amount: '24.00', billable: true, deviceTime: at }, unit = { type: 'Switchboard', deviceTime: at }
+  for (const [type, payload] of [['expense.record', bought], ['equipment.save', unit]]) await h.command(type, { ...payload, visitId: others.id }, { error: 'FORBIDDEN' })
+  const expense = await h.command('expense.record', { ...bought, visitId: mine.id }), switchboard = await h.command('equipment.save', { ...unit, visitId: mine.id })
+  assert.deepEqual([expense.jobId, expense.visitId, expense.deviceTime, switchboard.siteId], [mine.jobId, mine.id, at, b.site.id])
   await h.command('visit.complete', { visitId: mine.id, deviceTime: at, summary: 'Outlet replaced and tested', signoff: { absentReason: 'Customer out' } })
   const state = await h.state()
   assert.equal(state.visits.find(visit => visit.id === mine.id).status, 'completed')

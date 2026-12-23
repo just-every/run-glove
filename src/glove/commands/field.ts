@@ -45,6 +45,9 @@ export function assigned(c: Context, visitId: unknown) {
   return { visit, tech, current }
 }
 
+/** Sent from a visit: by its technician, or by the owner who does the work and names the visit alone, as their phone does. */
+export const fromVisit = (c: Context, p: any) => c.actor.role === 'technician' || (c.actor.role === 'owner' && p.visitId !== undefined && p.jobId === undefined && p.siteId === undefined)
+
 const deviceTime = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : fail('INPUT', 'deviceTime is the phone\'s clock time when this was recorded.', null, 400)
 
 function record(c: Context, visit: Row, tech: Row, current: boolean, kind: string, at: string, fields: Record<string, unknown>, summary: string) {
