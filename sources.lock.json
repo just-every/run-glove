@@ -220,7 +220,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "0c46ae7d387d6f7d6256a1c5b1a1bafb91cefc8c57eea082198bcb198403b826",
+      "sha256": "5d3c8450208e59e73ce4c3493a251e7c7d0784cb3f635d8181e34a4631953b87",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -976,7 +976,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "093b54395d84a15d574660bd1d7ced0f9ee7ad4d7a657783817814dff7dab198",
+      "sha256": "ba40ca8dce1f3bdb0c64c9c9388db125b3af295c1a796b887626faaa2608ca4f",
       "executable": false
     },
     "rer-project.json": {
@@ -1700,7 +1700,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "a21875ceec92ae9fec0c9e09af958c5c47eb7106c273f6b8e0f45b3a089b649d",
+      "sha256": "2517ed20e5bdd44d5b12864d22ab57d077ac479f7f096b3d99087d29ccdc20f8",
+      "executable": false
+    },
+    "scripts/installer/restore.mjs": {
+      "sha256": "86530eada341516f66f8ada303eca71044b9c70b1a41a5eb78c25bd9c42915e5",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
