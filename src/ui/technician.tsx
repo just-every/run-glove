@@ -167,7 +167,7 @@ function Visit({ s, visit, online, queue, queued, all, keptAt, back, refresh }: 
         {!materials.length && !pendingMaterials.length && <div className="material-row muted">None recorded</div>}
       </div>
       <form className="material-form" onSubmit={e => { e.preventDefault(); const service = byId(s.services, material.serviceId); capture({ kind: 'material', serviceId: material.serviceId || undefined, description: material.description || service?.name, quantity: material.quantity, unit: material.unit || service?.unit }, `${material.description || service?.name} × ${material.quantity}`); setMaterial({ serviceId: '', description: '', quantity: '1', unit: '' }) }}>
-        <Field label="Item">{p => <select {...p} value={material.serviceId} onChange={e => setMaterial({ ...material, serviceId: e.target.value })}><option value="">Something else</option>{s.services.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
+        <Field label="Item">{p => <select {...p} value={material.serviceId} onChange={e => setMaterial({ ...material, serviceId: e.target.value })}><option value="">Something else</option>{s.services.filter(x => !x.archived).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
         {!material.serviceId && <Field label="Describe it">{p => <input {...p} value={material.description} onChange={e => setMaterial({ ...material, description: e.target.value })} required />}</Field>}
         <Field label="Quantity">{p => <input {...p} inputMode="decimal" value={material.quantity} onChange={e => setMaterial({ ...material, quantity: e.target.value })} required />}</Field>
         <button type="submit">Add material</button>
