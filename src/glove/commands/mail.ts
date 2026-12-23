@@ -17,20 +17,24 @@ import type { Handler } from './types'
 const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
 const lines = (rows: Row[], currency?: Currency) => rows.map(l => `- ${l.description} × ${l.quantity}${l.unitPrice ? ` at ${shownUnit(l, value => formatMoney(value, currency))}` : ''}`).join('\n')
 
-function quoteText(b: Row, quote: Row, rev: Row) {
+/** The address the work is at: a landlord or a firm with several addresses must see which one a quote or bill is for. */
+const workAt = (s: State, siteId: string) => { const site = s.sites.find(row => row.id === siteId); return site?.address ? [`Work at: ${site.address}`] : [] }
+
+function quoteText(s: State, b: Row, quote: Row, rev: Row) {
   const options = optionsOf(rev)
   const total = (t: Row) => { const currency = t.currency ?? b.currency; return `${formatMoney(t.total, currency)}${taxNote(t.gst, currency)}` }
   const body = options.length > 1 ? options.map(o => `${o.name}: ${total(o.totals)}\n${lines(o.lines, o.totals.currency ?? b.currency)}`).join('\n\n') : `${lines(rev.lines, rev.totals.currency ?? b.currency)}\n\nTotal: ${total(rev.totals)}`
   const written = `${rev.notes ? `\n\nNotes:\n${rev.notes}` : ''}${rev.terms ? `\n\nTerms:\n${rev.terms}` : ''}`
-  return `${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}\n\n${body}${written}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
+  const head = [`${b.name} quote ${quote.number} (revision ${rev.n}): ${quote.title}`, ...workAt(s, quote.siteId)]
+  return `${head.join('\n')}\n\n${body}${written}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
 }
 
-/** The emailed bill carries what the printed one does: tax identity, who is billed, the sum down to the total, and the owner's invoice terms (how to pay). A bill that charges no tax never says its total includes any. */
+/** The emailed bill carries what the printed one does: tax identity, who is billed, where the work was, the sum down to the total, and the owner's invoice terms (how to pay). A bill that charges no tax never says its total includes any. */
 function invoiceText(s: State, inv: Row, rev: Row, job: Row, customer: Row) {
   const b = documentIdentity(s), template = invoiceTemplate(s, rev.totals), t = rev.totals, currency = t.currency ?? business(s).currency
   const money = (value: string) => formatMoney(value, currency), tax = gstRate(currency) ? 'GST' : 'tax'
   const head = [`${b.name} ${/^tax invoice$/i.test(template.heading.trim()) ? 'tax invoice' : 'invoice'} ${inv.number} for ${job.number} ${job.title}`,
-    ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), `Billed to: ${customer.name}`, ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
+    ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), `Billed to: ${customer.name}`, ...workAt(s, job.siteId), ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
   const sum = [`${subtotalLabel(rev.lines)}: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): ${shownDiscount(t.discount, money)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)}${taxNote(t.gst, currency)}`]
   return [head.join('\n'), lines(rev.lines, currency), sum.join('\n'), template.terms, `Reply to this email or call ${b.phone || 'us'} with any question.`, `${b.name}${b.address ? `\n${b.address}` : ''}`, template.footer].filter(Boolean).join('\n\n')
 }
@@ -111,7 +115,7 @@ export const mail: Handler = async (c, type, p, db) => {
     if (!['approved', 'sent'].includes(quote.status)) fail('QUOTE_STATE', `This quote is ${quote.status}.`)
     const customer = find(c.s, 'customers', quote.customerId)
     const to = customer.email ? address(customer.email, 'the customer\'s email') : fail('EMAIL', `${customer.name} has no email address; add it on the customer first.`)
-    const message = queueEmail(c, { kind, subjectKind: 'quote', subjectId: quote.id, customerId: customer.id, jobId: null, to, subject: `Quote ${quote.number} from ${b.name}`, text: quoteText(b, quote, rev), label: `${quote.number} revision ${rev.n}` })
+    const message = queueEmail(c, { kind, subjectKind: 'quote', subjectId: quote.id, customerId: customer.id, jobId: null, to, subject: `Quote ${quote.number} from ${b.name}`, text: quoteText(c.s, b, quote, rev), label: `${quote.number} revision ${rev.n}` })
     bump(c.s, 'quotes', quote, { status: 'sent', sent: [...quote.sent, { revision: rev.n, channel: 'email', note: '', recordedBy: who(c), at: c.now, messageId: message.id }] })
     return message
   }

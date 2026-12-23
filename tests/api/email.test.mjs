@@ -173,7 +173,7 @@ test('COMM-016 Postmark outcomes retain exact message states and attributable fa
   const quoteSent = h.email.sent.at(-1)
   assert.equal(quoteSent.authorization, `Bearer ${apiKey}`)
   assert.deepEqual([quoteSent.to, quoteSent.body.from.email, quoteSent.body.custom_args.rer_delivery_id], ['mei@harbourview.example', 'office@harbourair.example', quoteMail.id])
-  assert.match(quoteSent.body.content[0].value, new RegExp(`${quote.number} \\(revision 1\\)[\\s\\S]*Condenser fan motor[\\s\\S]*Total: \\$[\\s\\S]*Clear the plant room first\\.[\\s\\S]*Half on booking\\.`))
+  assert.match(quoteSent.body.content[0].value, new RegExp(`${quote.number} \\(revision 1\\)[^\\n]*\\nWork at: ${b.site.address}\\n[\\s\\S]*Condenser fan motor[\\s\\S]*Total: \\$[\\s\\S]*Clear the plant room first\\.[\\s\\S]*Half on booking\\.`))
   quote = (await h.state()).quotes.find(q => q.id === quote.id)
   assert.deepEqual([quote.status, quote.sent.at(-1).channel, quote.sent.at(-1).messageId], ['sent', 'email', quoteMail.id])
 
@@ -189,7 +189,7 @@ test('COMM-016 Postmark outcomes retain exact message states and attributable fa
   assert.equal(h.email.sent.at(-1).to, 'payables@harbourview.example')
   // The bill itself says who is paid, how the total is reached and how to pay, like the printed document.
   const bill = h.email.sent.at(-1).body.content[0].value
-  assert.match(bill, new RegExp(`tax invoice ${inv.number} for ${job.number}[\\s\\S]*ABN: 51 824 753 556\\nBilled to: Harbourview Dental`))
+  assert.match(bill, new RegExp(`tax invoice ${inv.number} for ${job.number}[\\s\\S]*ABN: 51 824 753 556\\nBilled to: Harbourview Dental\\nWork at: ${b.site.address}\\n`), 'a customer with several addresses sees which one the bill is for')
   assert.match(bill, /Subtotal: \$420\.00\nDiscount \(Late visit\): -\$20\.00\nGST: \$40\.00\nTotal: \$440\.00 including GST\n\nPay by transfer to BSB 000-000, account 12345678\./)
   const printed = await (await h.request(`/api/glove/documents/invoice/${inv.id}`)).json()
   assert.deepEqual([printed.template.heading, printed.business.taxIdLabel, printed.totals.discount], ['Tax invoice', 'ABN', { reason: 'Late visit', amount: '20.00' }])
