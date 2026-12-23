@@ -19,40 +19,48 @@ export function callCustomer(s: State, call: Row): Row | null {
   if (!call.customerId || !s.customers.some(c => c.id === call.customerId && !c.erasedAt)) return null
   return loggedCallCustomer(s, call)
 }
-/** Current customers with this caller's number, for a person to choose from. */
-const withNumber = (s: State, caller: string | null) => s.customers.filter(c => !c.erasedAt && !c.mergedInto && sameNumber(caller, c.phone))
+/** Finds the current customers with a caller's number, for a person to choose from. Read once, then asked for every caller. */
+function phoneBook(s: State) {
+  const ending = new Map<string, Row[]>(), last = (value: unknown) => String(value ?? '').replace(/\D/g, '').slice(-8)
+  for (const c of s.customers) if (!c.erasedAt && !c.mergedInto && last(c.phone).length === 8) ending.set(last(c.phone), [...ending.get(last(c.phone)) ?? [], c])
+  return (caller: string | null) => (ending.get(last(caller)) ?? []).filter(c => sameNumber(caller, c.phone))
+}
+type PhoneBook = ReturnType<typeof phoneBook>
 
-/** Nobody has taken, answered or settled this call, and the caller has not got through since. */
-function waits(s: State, call: Row, now: string) {
-  return call.desk.state === 'waiting' && !call.textBack && standing(call, now) === 'missed'
-    && !s.conversations.some(later => isCall(later) && !!call.caller && later.caller === call.caller && later.createdAt > call.createdAt && ['answered', 'talking'].includes(standing(later, now)))
+/** Calls nobody has taken, answered or settled, whose caller has not got through since; newest first. */
+function waitingCalls(calls: Row[], now: string) {
+  const through = new Set<string>()
+  return calls.filter(isCall).sort(newest).filter(call => {
+    const stands = standing(call, now)
+    if (call.caller && (stands === 'answered' || stands === 'talking')) through.add(call.caller)
+    return stands === 'missed' && call.desk.state === 'waiting' && !call.textBack && !through.has(call.caller)
+  })
 }
 /** Every call this one stands for on the desk, newest first. */
-export const waitingWith = (s: State, call: Row, now: string) => s.conversations.filter(other => isCall(other) && sameCaller(call, other) && waits(s, other, now)).sort(newest)
+export const waitingWith = (s: State, call: Row, now: string) => waitingCalls(s.conversations.filter(other => sameCaller(call, other)), now)
 
 const reasons: Record<string, string> = { unanswered: 'Nobody answered', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
 
 /** One line on the desk. `calls` are one caller's, newest first. */
-function shown(s: State, calls: Row[]): Row {
+function shown(s: State, calls: Row[], book: PhoneBook): Row {
   const [call] = calls, customer = callCustomer(s, call), job = s.jobs.find(j => j.id === call.jobId)
   return {
     id: call.id, version: call.version, at: call.createdAt, firstAt: calls.at(-1)!.createdAt, count: calls.length, caller: call.caller, reason: call.reason ?? 'unanswered', why: reasons[call.reason ?? 'unanswered'],
     customer: customer ? { id: customer.id, name: customer.name } : null,
-    ...(customer ? {} : { candidates: withNumber(s, call.caller).map(c => ({ id: c.id, name: c.name })) }),
+    ...(customer ? {} : { candidates: book(call.caller).map(c => ({ id: c.id, name: c.name })) }),
     job: job ? { id: job.id, number: job.number } : null, notes: calls.flatMap(c => c.desk.notes ?? []).sort((a, b) => a.at.localeCompare(b.at)),
     state: call.desk.state, ...(call.desk.state === 'settled' ? { settled: { how: call.desk.how, at: call.desk.at, by: call.desk.by.name } } : {}),
   }
 }
-export const shownCall = (s: State, call: Row, now: string) => { const calls = waitingWith(s, call, now); return shown(s, calls.some(c => c.id === call.id) ? calls : [call]) }
+export const shownCall = (s: State, call: Row, now: string) => { const calls = waitingWith(s, call, now); return shown(s, calls.some(c => c.id === call.id) ? calls : [call], phoneBook(s)) }
 
 export type MissedCalls = { waiting: Row[]; settled: Row[] }
 /** The calls to be called back, longest waiting first, and those dealt with this week. */
 export function missedCalls(s: State, now: string): MissedCalls {
-  const missed = s.conversations.filter(call => isCall(call)).sort(newest)
-  const groups = new Map<string, Row[]>()
-  for (const call of missed) if (waits(s, call, now)) { const key = call.caller ?? call.id; groups.set(key, [...groups.get(key) ?? [], call]) }
+  const book = phoneBook(s), groups = new Map<string, Row[]>()
+  for (const call of waitingCalls(s.conversations, now)) { const key = call.caller ?? call.id; groups.set(key, [...groups.get(key) ?? [], call]) }
   const since = new Date(Date.parse(now) - shownFor).toISOString(), seen = new Set<string>()
-  const settled = missed.filter(call => call.desk.state === 'settled' && call.desk.at > since).sort((a, b) => b.desk.at.localeCompare(a.desk.at))
+  const settled = s.conversations.filter(call => isCall(call) && call.desk.state === 'settled' && call.desk.at > since).sort((a, b) => b.desk.at.localeCompare(a.desk.at) || newest(a, b))
     .filter(call => { const key = `${call.desk.at}:${call.caller ?? call.id}`; return !seen.has(key) && !!seen.add(key) }).slice(0, mostSettled)
-  return { waiting: [...groups.values()].map(calls => shown(s, calls)).sort((a, b) => a.firstAt.localeCompare(b.firstAt)), settled: settled.map(call => shown(s, [call])) }
+  return { waiting: [...groups.values()].map(calls => shown(s, calls, book)).sort((a, b) => a.firstAt.localeCompare(b.firstAt)), settled: settled.map(call => shown(s, [call], book)) }
 }

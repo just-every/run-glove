@@ -41,7 +41,8 @@ export function settleCall(c: Context, call: Row, how: string) {
 export const callDesk: Handler = async (c, type, p, db) => {
   if (!types.includes(type)) return undefined
   if (type === 'call.unblock' || type === 'call.block') {
-    if (c.actor.agentDoor) fail('FORBIDDEN', 'A person decides which callers are turned away.', null, 403)
+    // A signed-in person only: the agent door, integration tokens and scheduled passes hold no session of their own.
+    if (!c.actor.sessionId || c.actor.token) fail('FORBIDDEN', 'A person decides which callers are turned away.', null, 403)
     const b = business(c.s), blocked: Row[] = b.blockedCallers ?? []
     if (type === 'call.unblock') {
       if (!blocked.some(entry => entry.number === p.number)) fail('NOT_FOUND', 'That number is not blocked.', null, 404)
@@ -67,6 +68,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
   }
   if (type === 'call.link') {
     const customer = find(c.s, 'customers', p.customerId)
+    if (customer.erasedAt) fail('NOT_FOUND', 'That customer was erased.', null, 404)
     if (customer.mergedInto) fail('MERGED', `${customer.name} was merged into another customer; choose that customer.`)
     change(c, call, { customerId: customer.id })
     record(c, call, 'call.linked', `${c.actor.name} linked the missed call from ${who(call)} to ${customer.name}`, { customerId: customer.id })
@@ -84,8 +86,12 @@ export const callDesk: Handler = async (c, type, p, db) => {
   }
   if (type === 'call.reopen') {
     if (call.desk.state !== 'settled') fail('CALL_STATE', 'This call is still waiting.')
-    const { how: _how, at: _at, by: _by, ...desk } = call.desk
-    bump(c.s, 'conversations', call, { desk: { ...desk, state: 'waiting' } })
+    // The caller's calls that were settled together come back together.
+    const together = c.s.conversations.filter(row => row.id === call.id || !!call.caller && row.caller === call.caller && row.desk?.state === 'settled' && row.desk.at === call.desk.at)
+    for (const row of together) {
+      const { how: _how, at: _at, by: _by, ...desk } = row.desk
+      bump(c.s, 'conversations', row, { desk: { ...desk, state: 'waiting' } })
+    }
     record(c, call, 'call.reopened', `${c.actor.name} put the missed call from ${who(call)} back on the desk`)
     return answer(c, call)
   }
