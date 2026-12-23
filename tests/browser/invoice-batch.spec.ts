@@ -23,6 +23,7 @@ test('PAY-001, PAY-010, PAY-011, PAY-012, PAY-013, PAY-014, PAY-015, PAY-016 the
       for (const date of ['2026-10-17', '2026-10-18', '2026-10-19']) jobs.push(await completedJob(h, b, date))
       const unpriced = await completedJob(h, b, '2026-10-20')
       await b.priyaPerson.run('visit.capture', { visitId: unpriced.visit.id, kind: 'material', description: 'Uncatalogued valve', quantity: '1', deviceTime: '2026-10-20T23:01:00Z' })
+      await b.office.run('expense.record', { jobId: unpriced.job.id, category: 'supply-house purchase', vendor: 'Hardware shop', description: 'Fittings', amount: '20.00', billable: true, markupPercent: '20', tax: 'GST' })
       if (!process.env.GLOVE_OPEN) throw new Error('Private rer dev owner entry required.')
       try { await gotoHarness(page, process.env.GLOVE_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname) && !u.hash.includes('rer-dev')) } catch { throw new Error('Private owner entry failed.') }
       if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await finishHarnessSetup(page) }
@@ -87,7 +88,12 @@ test('PAY-001, PAY-010, PAY-011, PAY-012, PAY-013, PAY-014, PAY-015, PAY-016 the
       const notice = page.getByText(/Office reminder: .* is completed and awaits invoice preparation or approval/).first()
       await expect(notice).toBeVisible()
       await screen(page, width, 'office-reminder', notice)
-
+      // The lines a person prices become the whole bill: the job's billable receipt must stand among them.
+      await gotoHarness(page, `${origin}/app#invoices`)
+      await action(page, page.getByRole('button', { name: 'Prepare invoice', exact: true }), false)
+      await page.getByLabel('Unit price', { exact: true }).last().fill('12.00')
+      const priced = await action(page, page.getByRole('button', { name: 'Prepare invoice with these lines', exact: true }))
+      expect(priced.revisions[0].lines.map((l: any) => [l.description, l.total])).toEqual([[expect.any(String), '189.00'], ['Hardware shop: Fittings', '24.00'], ['Uncatalogued valve (used on site)', '12.00']])
     } finally { await unrouteHarness(page); await closeHarnessContext(context); await h.close() }
   }
 })

@@ -12,8 +12,8 @@ import { TaxTotalRows } from './tax-totals'
 import { useEffect, useState } from 'react'
 import { byId, roleName, when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
-import { shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
-import { LinesEditor, enteredPrice, lineDraft, payloadLines, type LineDraft } from './lines'
+import { defaultTaxCode, shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
+import { LinesEditor, blankLine, enteredPrice, lineDraft, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload } from './discount'
 import { can } from './roles'
 
@@ -85,9 +85,14 @@ function ReadyJob({ s, job, visit, run }: { s: Glove; job: Rec; visit?: Rec; run
   const money = useMoney()
   const { error, act } = useAction()
   const [lines, setLines] = useState<LineDraft[] | null>(null)
-  // Materials recorded without a price-book entry need a price from the office.
+  // Materials recorded without a price-book entry need a price from the office. These lines become the whole
+  // bill, so work added on site and billable expenses stand here at the price the server would have given them.
+  const billable = s.expenses.filter(e => e.jobId === job.id && e.billable && !e.invoiceId && (!visit || e.visitId === visit.visitId))
+  const marked = (e: Rec) => (Math.floor((Math.round(Number(e.amount) * 100) * (10000 + e.markupBasisPoints) + 5000) / 10000) / 100).toFixed(2)
   const draft = (): LineDraft[] => [
     ...(job.lines ?? []).map(lineDraft),
+    ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'line').map(a => { const service = s.services.find(x => x.id === a.serviceId); return { description: `${a.description} (added on site, approved by ${a.approval.customerName})`, quantity: a.quantity, ...enteredPrice(service), tax: service?.tax ?? defaultTaxCode(s.business[0]?.currency), serviceId: service?.id ?? '' } }),
+    ...billable.map(e => ({ ...blankLine(s.business[0]?.currency), description: [e.vendor, e.description].filter(Boolean).join(': '), unitPrice: marked(e), tax: e.tax ?? defaultTaxCode(s.business[0]?.currency) })),
     ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, ...enteredPrice(service), tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
   ]
   const prepare = async () => { if (visit?.unpriced) return setLines(draft()); const outcome = await act(run('invoice.prepare', target)); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
