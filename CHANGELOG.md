@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.1.13 (23 Dec 2026)
+
+Let your own agent, such as Claude Code or Codex, work in Glove with a key you make yourself. You need no Business account for it.
+
+**Your own agent**
+
+- Open **More → Team → Your own agent → Let your own agent in**. Name the agent, choose what it may do, and copy the key or the ready line for Claude Code or Codex. The key is shown once.
+- **Look only** reads your customers, jobs, visits, quotes, invoices, price book and books. It cannot change anything.
+- **Look and work** also does the office work: requests, quotes, jobs, visits, rounds, invoices, payments and the price book. Your rules decide what waits for your yes. A key never gives that yes. Approving a price, and recording or moving a payment, still wait for you unless you chose otherwise.
+- **Pause** holds every agent, also this one. **Stop** beside the key ends it at once. A key also ends on its end date, and when your account or role changes.
+- Glove asks for a fresh sign-in by mail before it makes a key. In a Glove linked to a Business, open Glove from the Business instead.
+
+**Your first yes, without a mail**
+
+- In a Glove linked to a Business, open Glove from the Business and answer your agent’s request at once. The Business shows that it is you, so no mail is needed.
+- **Anyone who only set Glove up, or signed in with `rer signin`, can read and pause, but can no longer say yes or no.** Glove tells them to open it from the Business.
+
+**Records coming in**
+
+- In a Glove linked to a Business, your agent can record a bank statement straight away, under your company’s rules. You can turn that off at **Agents → Records coming in**, and on again. All other work goes on.
+- The move-in kit does not change. Only you use it, on its own screen.
+
+**Better answers**
+
+- A request that waits for you stays open while other work goes on. Without a Business it now waits 30 days for a payment, no longer one.
+- When Glove refuses something, your agent is told in a sentence what happened and what it can do next.
+
+**Limits**
+
+- **Is your Glove linked to a Business? Answer what waits for you before you update.** The update closes requests from a Business agent that still wait. Nothing runs, and your agent can ask again.
+- If you were signed in before this update and your Glove is linked to a Business, you may have to open Glove from the Business, or sign in by mail, before your next yes.
+- The Business must send its signed Open for the first yes without a mail. Where it does not yet, sign in by mail to decide.
+- Without a Business, the key page lists approving a price among the work your rules allow without asking. Glove still asks you until you add a rule for prices yourself.
+- Every key names its connection `glove`. On one computer, remove the first before you add another.
+- A key works for whoever holds it. Keep it out of chats and shared files, and press Stop if it got out.
+- This was tested with invented companies, not with a live Business, real mail or a real agent program.
+
+There are four migrations. They only add to your data: two empty tables, one column, and rules that close a waiting request when the access behind it ends.
+
+**Returning to v0.1.12.** Use the v0.1.12 source on the same stores. The four migrations stay, no data is lost and nothing is sent to a customer because of it. Stop your own keys first if you do not want them to work after a later update: on v0.1.12 they are refused, and they work again when you return to v0.1.13 before their end date. On v0.1.12 there is no switch for records coming in. If you turned them off, pause agents instead.
+
 ## 0.1.12 (23 Dec 2026)
 
 If you do the work yourself, you can now run your whole day from your phone, also where there is no signal, while your agent answers for the office.
