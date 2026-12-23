@@ -201,7 +201,7 @@ export async function sendReview(env: Bindings, eventId: string) {
   return row ? deliveryView(row, tool?.connection ?? null) : null
 }
 
-const where = 'under More → Team → Connected tools'
+const where = 'under Manage → Team → Connected tools'
 function explain(row: Delivery): { reason: string; next: string } {
   const { cause, http_status: status } = row, again = 'Send it again once that is done (tool.send). The same event never counts twice.'
   const over = row.state === 'failed' && row.attempts > waits.length ? ` Glove stopped after ${row.attempts} attempts.` : ''

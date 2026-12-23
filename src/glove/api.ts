@@ -260,10 +260,10 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
       reviews: reviews ? {
         receiver: new URL(reviews.address!).hostname, ...(wide ? { address: reviews.address } : {}), connectedAt: reviews.connected_at, connectedBy: reviews.set_by, sendsJobsFinishedSince: reviews.since,
         counts: { waiting: count('waiting'), retrying: count('retrying'), failed: count('failed'), delivered: count('delivered') },
-        ...(await secretOf(env, reviews) ? {} : { problem: 'Glove can no longer open the stored signing secret, so nothing is sent to the review tool.', next: 'The owner enters the address and secret again under More → Team → Connected tools.' }),
+        ...(await secretOf(env, reviews) ? {} : { problem: 'Glove can no longer open the stored signing secret, so nothing is sent to the review tool.', next: 'The owner enters the address and secret again under Manage → Team → Connected tools.' }),
       } : null,
       deliveries: events.filter(e => e.state !== 'delivered' || settled++ < 50),
-      website: website ? { address: `${new URL(env.AUTH_ORIGIN).origin}${websitePath}`, connectedAt: website.connected_at, connectedBy: website.set_by, requests: received.length, lastRequestAt: received.map(e => e.website.receivedAt).sort().at(-1) ?? null, ...(await secretOf(env, website) ? {} : { problem: 'Glove can no longer open the stored signing secret, so it refuses every request from the website.', next: 'The owner makes a new secret under More → Team → Connected tools and saves it in the website.' }) } : null,
+      website: website ? { address: `${new URL(env.AUTH_ORIGIN).origin}${websitePath}`, connectedAt: website.connected_at, connectedBy: website.set_by, requests: received.length, lastRequestAt: received.map(e => e.website.receivedAt).sort().at(-1) ?? null, ...(await secretOf(env, website) ? {} : { problem: 'Glove can no longer open the stored signing secret, so it refuses every request from the website.', next: 'The owner makes a new secret under Manage → Team → Connected tools and saves it in the website.' }) } : null,
     })
   }
   const paymentTimeline = /^\/api\/glove\/payments\/([A-Za-z0-9-]{1,100})\/timeline$/.exec(url.pathname)

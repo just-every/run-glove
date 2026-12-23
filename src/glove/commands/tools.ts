@@ -52,7 +52,7 @@ export const tools: Handler = async (c, type, p, db) => {
 
 /** The owner asks for jobs finished before the connection. */
 async function sendEarlier(c: Context, p: any, db: D1Database) {
-  const b = business(c.s), tool = await link(db, 'reviews') ?? fail('NOT_CONNECTED', 'Connect the review tool first, under More → Team → Connected tools.')
+  const b = business(c.s), tool = await link(db, 'reviews') ?? fail('NOT_CONNECTED', 'Connect the review tool first, under Manage → Team → Connected tools.')
   const since = instant(p.since, '00:00', b.timezone, 'since')
   if (since >= tool.since) fail('INPUT', 'Choose an earlier day. Glove already sends every job finished since then.', { field: 'since' }, 400)
   const jobs = finished(c.s).filter(f => f.at >= since && f.at < tool.since).length
@@ -63,7 +63,7 @@ async function sendEarlier(c: Context, p: any, db: D1Database) {
 
 /** One event again, now. The attempt follows this command's commit, and the answer carries what came back. */
 async function send(c: Context, p: any, db: D1Database) {
-  const tool = await link(db, 'reviews') ?? fail('NOT_CONNECTED', 'No review tool is connected. Ask the owner to connect one under More → Team → Connected tools.')
+  const tool = await link(db, 'reviews') ?? fail('NOT_CONNECTED', 'No review tool is connected. Ask the owner to connect one under Manage → Team → Connected tools.')
   const row = typeof p.eventId === 'string' ? await db.prepare('SELECT * FROM glove_tool_deliveries WHERE event_id=?').bind(p.eventId).first<Delivery>() : null
   // Branch limits: only an event about a customer this person can see.
   if (!row || !c.s.customers.some(x => x.id === row.customer_id)) return fail('NOT_FOUND', 'No such event for you. GET /api/glove/tools lists them.', null, 404)

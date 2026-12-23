@@ -1,7 +1,7 @@
 import { business, groupBy, type Row, type State } from './model'
 import { cents, dollars } from './money'
 import { localParts } from './time'
-import { dueVisits } from './agreement-due'
+import { dueVisits, visitsLeft } from './agreement-due'
 import { receivables } from './receivables'
 import { recurringBillingDue, unbilledVisitList } from './recurring-billing'
 
@@ -35,7 +35,7 @@ export function dashboard(s: State, now: string) {
   const visitsToBill = groupBy(unbilledVisitList(s, now), v => v.jobId)
   const unbilled = s.jobs.filter(j => j.status === 'completed' || visitsToBill.has(j.id) || s.invoices.some(i => i.jobId === j.id && i.status === 'draft' && (j.series?.billing || i.recurring)))
   const missedBilling = recurringBillingDue(s, now)
-  const due = dueVisits(s, date)
+  const due = dueVisits(s, date), left = new Map([...new Set(due.map(v => v.agreementId))].map(id => [id, visitsLeft(s, s.agreements.find(a => a.id === id)!)]))
   const shifts = s.times.filter(x => x.kind === 'shift' && !x.endAt)
   const timer = (techId: string) => { const t = s.times.find(x => x.technicianId === techId && x.kind !== 'shift' && !x.endAt); return t ? { kind: t.kind, job: s.jobs.find(j => j.id === t.jobId)?.number ?? '' } : null }
   return {
@@ -46,7 +46,7 @@ export function dashboard(s: State, now: string) {
     booked: { count: accepted.length, total: dollars(accepted.reduce((n, q) => n + acceptedTotal(q), 0)), quotes: accepted.map(q => ({ id: q.id, number: q.number, customer: customer(q.customerId) })) },
     openQuotes: { count: open.length, total: dollars(open.reduce((n, q) => n + cents(q.revisions[q.revisions.length - 1].totals.total, 'total'), 0)) },
     onClock: { count: shifts.length, list: shifts.map(x => ({ technicianId: x.technicianId, technician: technician(x.technicianId), since: x.startAt, timer: timer(x.technicianId) })) },
-    agreementsDue: { count: due.length, list: due.map(v => ({ id: v.id, customer: v.customer, plan: v.plan, next: v.due, left: 1 })) },
+    agreementsDue: { count: due.length, list: due.map(v => ({ id: v.id, customer: v.customer, plan: v.plan, next: v.due, left: left.get(v.agreementId)! })) },
     ...(s.jobs.some(j => j.series?.billing) ? { recurringBilling: { count: missedBilling.length, list: missedBilling } } : {}),
     unbilled: { count: unbilled.length, list: unbilled.map(j => ({ id: j.id, number: j.number, customer: customer(j.customerId), invoiceId: s.invoices.find(i => i.jobId === j.id && i.status === 'draft')?.id ?? s.invoices.find(i => i.jobId === j.id)?.id ?? null, ...(visitsToBill.has(j.id) ? { visits: visitsToBill.get(j.id)!.length } : {}) })) },
   }

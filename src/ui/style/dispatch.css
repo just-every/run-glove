@@ -114,7 +114,7 @@
 .tech-load .load { display: block; width: 77px; max-width: 100%; height: 6px; border-radius: 5px; background: var(--cap-track); overflow: hidden; }
 .tech-load .load i { display: block; height: 100%; border-radius: 5px; background: var(--cap); }
 .schedule .timeline { position: relative; min-width: 0; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / var(--hours))); }
-.schedule .free { position: absolute; left: 14px; top: 14px; margin: 0; color: var(--body); font-size: 14px; }
+.schedule .free { position: sticky; left: calc(var(--tech-col) + 14px); width: max-content; margin: 14px 0 0 14px; color: var(--body); font-size: 14px; }
 
 .glove-app .visit { position: absolute; z-index: 1; left: calc(var(--x) + 2px); width: calc(var(--w) - 4px); top: calc(7px + var(--lane) * var(--lane-h)); height: calc(var(--lane-h) - 8px); min-height: 0; display: grid; align-content: start; justify-content: stretch; gap: 0; padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--rail-line) 40%, var(--tint)); border-radius: 9px; background: var(--tint); color: var(--ink); font-size: 12px; font-weight: 400; line-height: 17px; text-align: left; overflow: hidden; box-shadow: none; --tint: var(--green-wash); --rail-line: var(--green-line); --rail-ink: var(--green-ink); }
 .glove-app .visit:hover { background: var(--tint); border-color: color-mix(in srgb, var(--rail-ink) 45%, transparent); }
@@ -264,7 +264,7 @@
   .schedule .tech-name, .schedule .tech-info { grid-column: 1; }
   .schedule .tech-load { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
   .schedule .timeline { display: grid; gap: 8px; background: none; }
-  .schedule .free { position: static; }
+  .schedule .free { position: static; margin: 0; }
   .glove-app .visit, .glove-app .visit.proposed { position: relative; left: auto; top: auto; width: auto; height: auto; padding: 9px 12px; }
   .visit > span, .visit .visit-head > span { overflow: visible; overflow-wrap: anywhere; }
   .visit .visit-why { display: block; }
