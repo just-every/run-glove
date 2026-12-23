@@ -6,6 +6,7 @@ import { loadPlans } from '../modules/import-kit/src/d1/plans'
 import { retirementScope } from '../modules/import-kit/src/d1/retirement-scope'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import type { privacyScope } from './privacy-scope'
+import { balances } from './balances'
 import { collections, groupBy, type State } from './model'
 import { readServiceFusion, serviceFusion } from './movein/service-fusion'
 
@@ -75,6 +76,8 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
     counts[table] = data.filter(r => table === 'glove_quote_signed_chunks' ? signedQuoteIds.has(r.quote_id) : scope.matches(r) || table === 'glove_tax_certificate_chunks' && certificateIds.has(r.file_id)).length
   }
   counts.importBatches = stagedWorkbooks.length + rows.filter(row => retiring.jobs.includes(row.id) || scope.matches(plans.get(row.id))).length
-  const visible = { customerIds: [...scope.customers].sort(), counts, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, peersAffected: peers.size, otherTools: await otherTools(db, scope) }
+  // Erasure keeps these bills without a name; they leave what customers owe and take no payment any more.
+  const openInvoices = balances(s).invoices.filter(i => scope.customers.has(i.customerId) && Number(i.due) > 0).map(({ id, number, due, currency }) => ({ id, number, due, currency }))
+  const visible = { customerIds: [...scope.customers].sort(), counts, openInvoices, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, peersAffected: peers.size, otherTools: await otherTools(db, scope) }
   return { ...visible, sourceIds, sourceOriginalHashes, fields: [...fields.values()], fingerprint: sha256(canonicalJson({ version, customerIds: visible.customerIds, retiredBatches, sharedOriginals, sharedSignedCopies, stagedWorkbooks, otherTools: visible.otherTools, imports: rows.map(r => [r.id, r.fingerprint]) })) }
 }
