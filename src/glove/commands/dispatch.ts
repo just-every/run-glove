@@ -19,6 +19,7 @@ import { allow } from '../access'
 import { driveTimes, mapsKey, placed } from '../maps'
 import type { LatLng } from '../mercator'
 import { loggedCallCustomer, loggedCallTitle } from '../conversation'
+import { settleCall } from '../voice/desk-commands'
 import { backorderParts, openJobOrders, partsNeeded, stockAtSlot, stockSource, stockSources } from '../stock'
 
 // An accepted quote becomes a job; a dispatcher books visits on it for a
@@ -212,7 +213,9 @@ function callbackEvent(c: Context, job: Row) {
 function serviceCall(c: Context, p: any) {
   const enquiry = p.enquiryId ? find(c.s, 'enquiries', p.enquiryId) : null
   const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId)
-  if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider)) fail('CALL', 'Choose an inbound call logged in Conversation.')
+  if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider && !call.desk)) fail('CALL', 'Choose an inbound call logged in Conversation.')
+  // COMM-009: a missed call from a stranger names nobody yet, and Glove never guesses who it was.
+  if (call?.provider && !call.customerId) fail('CALL', 'Link the missed call to a customer first.')
   const callCustomer = call ? loggedCallCustomer(c.s, call) : null
   const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? callCustomer?.id), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')
   if (site.customerId !== customer.id) fail('SITE', 'That site belongs to another customer.')
@@ -234,12 +237,13 @@ function serviceCall(c: Context, p: any) {
   // AGENT-006: a service call can name the site's equipment the customer is calling about.
   const equipmentIds = Array.isArray(p.equipmentIds) ? [...new Set(p.equipmentIds.map((id: unknown) => equipmentAt(c, { ...site, siteId: site.id }, id).id))] as string[] : []
   const serviceForms = formsFor(c.s, priced.map(l => l.serviceId).filter((id): id is string => !!id), equipmentIds), forms = agreement ? [...serviceForms, ...planForms(c.s, agreement, serviceForms)] : serviceForms
-  const title = text(p.title ?? (call ? loggedCallTitle(call.text) : enquiry?.description?.slice(0, 120)), 'title', { max: 200 })
+  const title = text(p.title ?? (call && !call.provider ? loggedCallTitle(call.text) : enquiry?.description?.slice(0, 120)), 'title', { max: 200 })
   const callSource = call ? { callId: call.id } : {}
   const job = put(c.s, 'jobs', withCallback(c, { id: newId(), version: 1, createdAt: c.now, number: nextNumber(c, 'job', branchIdOf(c.s, site)), branchId: branchIdOf(c.s, site), quoteId: null, quoteRevision: null, customerId: customer.id, siteId: site.id, title, lines: priced, totals, checklist, forms, equipmentIds, status: 'open', source: null, serviceCall: { enquiryId: enquiry?.id ?? null, ...callSource, by: who(c), at: c.now }, discount, agreementId: agreement?.id ?? null, ...(agreement ? { agreementVisitIndex: agreementIndex } : {}) }))
   if (enquiry) bump(c.s, 'enquiries', enquiry, { status: 'won', stageAt: c.now, wonAt: c.now, wonJobId: job.id })
   if (call) bump(c.s, 'conversations', call, { jobId: job.id })
-  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.created', summary: `${job.number} created as a service call without a quote${call ? ' from a logged inbound call' : ''} by ${c.actor.name}${priced.length ? ` with ${priced.map(l => l.description).join(', ')}` : ''}; no price is approved until its invoice is`, data: { serviceCall: true, enquiryId: enquiry?.id ?? null, ...callSource } })
+  if (call?.provider) settleCall(c, find(c.s, 'conversations', call.id), 'job')
+  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'job.created', summary: `${job.number} created as a service call without a quote${call ? ` from ${call.provider ? 'a missed' : 'a logged inbound'} call` : ''} by ${c.actor.name}${priced.length ? ` with ${priced.map(l => l.description).join(', ')}` : ''}; no price is approved until its invoice is`, data: { serviceCall: true, enquiryId: enquiry?.id ?? null, ...callSource } })
   callbackEvent(c, job)
   return job
 }
