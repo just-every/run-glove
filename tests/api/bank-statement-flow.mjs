@@ -5,6 +5,7 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import surface from '../../agent-surface.json' with { type: 'json' }
 import { autonomousPolicy, heldPolicy, seconds, signJws } from '../../src/modules/agent-door/conformance/crypto.mjs'
 import { createProtocol, errorCode } from '../../src/modules/agent-door/conformance/protocol.mjs'
+import { openFromBusiness } from '../fixtures/agent-company.mjs'
 import { business, installation } from './harness.mjs'
 
 // Customer and price before 15% GST. Numbers run in this order.
@@ -45,7 +46,7 @@ async function pairedInstallation() {
     assert.equal(bound.status, 200, await bound.text())
     const agent = createProtocol({ fetch: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, surface, signer: { issuer, installationId, kid, privateKey }, person, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, now: () => Date.parse(clock) })
     await agent.adopt(autonomousPolicy())
-    return agent
+    return Object.assign(agent, { open: options => openFromBusiness(h, { ...options, signer: { issuer, installationId, kid, privateKey }, ownerId: person.sub, now: Date.parse(clock) }) })
   }
   return { h, travel, pair }
 }
@@ -105,12 +106,25 @@ export async function bankStatementFlow(t) {
   const held = await call('statement.record', { ...second, answers })
   assert.equal(held.result.resultType, 'input_required')
   assert.equal((await owed())[6], '184.00', 'nothing is recorded before the approval')
+  // Coming in is not yet showing who you are. The first yes needs the Business's own word that its owner pressed Open.
+  const waiting = `/agents/api/approvals/${held.result._meta['com.runeditrun/approval'].id}`, { revision, summary_sha256 } = (await read(waiting)).approval
+  const unproven = await h.request(`${waiting}/approve`, { method: 'POST', as: await agent.open({ proof: false }), body: { revision, summary_sha256 } })
+  assert.deepEqual([unproven.status, (await unproven.json()).code], [403, 'person_proof_required'])
+  agent.person.cookie = await agent.open()
   const approval = await agent.decideApproval(held)
   assert.equal(approval.body.approval.state, 'executed', JSON.stringify(approval.body))
   await agent.adopt(autonomousPolicy())
   assert.deepEqual((await owed()).slice(6, 8), ['0.00', '184.00'])
   const settled = await done('statement.match', second)
   assert.deepEqual([settled.counts.clear, settled.counts.question, settled.counts.recorded], [0, 0, 6])
+
+  // The owner turns off records coming in by an agent, and on again. The rest of the agent's work goes on.
+  const imports = async choice => { const response = await h.request(`/agents/api/imports/${choice}`, { method: 'POST', as: agent.person.cookie, body: {} }); assert.equal(response.status, 200, await response.text()) }
+  await imports('off')
+  assert.equal(errorCode(await call('statement.record', second)), 'imports_closed')
+  assert.equal((await done('statement.match', second)).counts.recorded, 6)
+  await imports('on')
+  assert.equal((await done('statement.record', second)).recorded.length, 0)
 
   // It was the bookshop. The move leaves its old place in view and Pause stops it.
   const wrong = said(settled.lines, 'RIMU').payment, move = { payment: wrong, to: number(7), reason: 'The bookshop paid this' }

@@ -44,6 +44,8 @@ try {
     await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core', file), 'utf8')).map(query => db.prepare(query)))
   assert.equal((await post('/auth/bootstrap', { token: setupToken, displayName: 'Owner' })).status, 303, 'owner claimed')
   assert.equal((await post('/auth/magic-link', { email: owner })).status, 202, 'sign-in link mailed')
+  // The mail leaves after the answer, so how long the answer takes says nothing about the address.
+  for (let waited = 0; !mails.length && waited < 10_000; waited += 50) await new Promise(resolve => setTimeout(resolve, 50))
   assert.equal(mails.length, 1, 'the provider received one message')
   assert.deepEqual(mails[0].to, [owner])
   const link = new URL(String(mails[0].text).match(/https:\/\/\S+\/auth\/confirm\?token=\S+/)[0])

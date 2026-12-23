@@ -19,8 +19,12 @@ export async function officeAgent(h, { privateKey }, now, scope = 'office:read o
   const issued = await h.request('/api/rer/agent-grants', { method: 'POST', as: '', body: { request: jws } })
   assert.equal(issued.status, 201, await issued.clone().text())
   const { grant } = await issued.json()
+  return { grant, ...officeCalls(h, grant.token) }
+}
+/** Tool calls over /mcp with one bearer token. */
+export function officeCalls(h, token) {
   const rpc = async (method, params) => {
-    const response = await h.request('/mcp', { method: 'POST', as: '', headers: { authorization: `Bearer ${grant.token}`, accept: 'application/json, text/event-stream' }, body: { jsonrpc: '2.0', id: 1, method, params } })
+    const response = await h.request('/mcp', { method: 'POST', as: '', headers: { authorization: `Bearer ${token}`, accept: 'application/json, text/event-stream' }, body: { jsonrpc: '2.0', id: 1, method, params } })
     return { status: response.status, body: await response.json() }
   }
   const call = async (tool, args = {}, { key = tool.endsWith('.read') ? undefined : randomUUID(), outcome = 'done', code } = {}) => {
@@ -28,9 +32,10 @@ export async function officeAgent(h, { privateKey }, now, scope = 'office:read o
     const meta = body.result?._meta ?? {}, failure = meta['com.runeditrun/error'], approval = meta['com.runeditrun/approval'] ?? failure?.approval
     assert.equal(approval ? 'pending' : body.result && !failure ? 'done' : 'refused', outcome, `${tool}: ${JSON.stringify(body)}`)
     if (code) assert.equal(failure.code, code, JSON.stringify(body))
-    return { ...(failure ?? body.result.structuredContent), approval, decision: meta['com.runeditrun/decision'] }
+    // A refusal's sentence is in the answer's text; its metadata holds the code and details.
+    return { ...(failure ? { ...JSON.parse(body.result.content[0].text), ...failure } : body.result.structuredContent), approval, decision: meta['com.runeditrun/decision'] }
   }
-  return { grant, rpc, call }
+  return { rpc, call }
 }
 /** The owner answers one waiting request on /agents. */
 export async function decide(h, id, action = 'approve') {
@@ -153,6 +158,23 @@ export async function agentRunsTheOffice(t) {
   const reader = await officeAgent(h, key, '2026-11-04T01:00:00Z','office:read', 'Reader')
   await reader.call('glove.work.read')
   assert.equal((await reader.rpc('tools/call', { name: 'glove.customers.update', arguments: { name: 'No', idempotency_key: 'reader-write' } })).status, 403)
+
+  // The owner lets their own agent in with a key made at /agents/keys. It is shown once and works under the same policy.
+  await h.signIn()
+  const makeKey = async (access, as) => { const response = await h.request('/agents/api/keys', { method: 'POST', ...(as ? { as } : {}), body: { name: `Own ${access}`, access, days: 30 } }); return { status: response.status, ...(await response.json()) } }
+  assert.equal((await makeKey('look', b.office.cookie)).status, 403, 'only the owner makes a key')
+  const [looking, working] = [await makeKey('look'), await makeKey('work')], own = token => officeCalls(h, token), looks = own(looking.key.token), works = own(working.key.token)
+  for (const path of ['/agents/keys', '/agents/api/keys']) assert.ok(!(await (await h.request(path)).text()).includes(working.key.token), 'a key is shown once')
+  assert.ok((await looks.rpc('tools/list')).body.result.tools.every(tool => tool.annotations.readOnlyHint), 'a key that only looks opens no tool that writes')
+  await looks.call('glove.work.read')
+  assert.equal((await looks.rpc('tools/call', { name: 'glove.customers.update', arguments: { name: 'No', idempotency_key: 'look-write' } })).status, 403)
+  const { record: drafted } = await works.call('glove.quotes.prepare', { customerId: b.customer.id, siteId: b.site.id, title: 'Duct clean', lines: [{ description: 'Duct clean', quantity: '1', unitPrice: '2900.00' }] })
+  await works.call('glove.quotes.approve', { quoteId: drafted.id, revision: 1 }, { outcome: 'pending' })
+  await h.command('agents.pause', { paused: true })
+  await works.call('glove.customers.update', { id: b.customer.id, contact: 'Mei' }, { outcome: 'refused', code: 'agents_paused' })
+  await h.command('agents.pause', { paused: false })
+  assert.equal((await h.request(`/agents/api/agents/${encodeURIComponent(working.key.agent)}/revoke`, { method: 'POST', body: {} })).status, 200)
+  assert.deepEqual([(await works.rpc('tools/list')).status, (await own(`rerk_${'a'.repeat(64)}`).rpc('tools/list')).status, (await looks.rpc('tools/list')).status], [401, 401, 200], 'a stopped and a made-up key open nothing')
 
   // Erasing the customer also removes them from every call, approval and receipt the door kept.
   await call('glove.payments.record', { invoiceId: invoice.id, amount: '590.00', method: 'cash', reference: 'Receipt 7' }, { outcome: 'pending' })

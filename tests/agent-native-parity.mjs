@@ -38,7 +38,8 @@ export async function pricebookParity({ request, origin, cookie, tool }) {
     return (await response.json()).events
   }
   const write = (name, args, revision) => tool(name, { ...args, expected_revision: revision, idempotency_key: crypto.randomUUID() })
-  const succeeded = answer => { assert.equal(answer.result.isError, false, `${answer.result?.content?.[0]?.text ?? errorCode(answer)}`); return answer.result.structuredContent }
+  // The door's note that a record can hold outside words is no part of the record.
+  const succeeded = answer => { assert.equal(answer.result.isError, false, `${answer.result?.content?.[0]?.text ?? errorCode(answer)}`); const { _notice, ...record } = answer.result.structuredContent; return record }
 
   // Twin catalogues: identical records, a different category name and code prefix.
   const world = {}

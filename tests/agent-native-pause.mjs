@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 const errorCode = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.body?.error?.data?.code
 const succeeded = answer => {
   assert.equal(answer.result?.isError, false, `Price-book call refused: ${errorCode(answer)}`)
-  return answer.result.structuredContent
+  // The door's note that a record can hold outside words is no part of the record.
+  const { _notice, ...record } = answer.result.structuredContent
+  return record
 }
 
 /** Person doors control Pause; every agent call uses the conformance audit tracker. */

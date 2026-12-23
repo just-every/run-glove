@@ -11,11 +11,11 @@ const day = (date, time = '00:00') => `${date}T${time}:00Z` // early afternoon i
 const line = (unitPrice, tax = 'GST') => ({ description: tax === 'FREE' ? 'Council permit' : 'Window cleaning', quantity: '1', unitPrice, tax })
 
 test('LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to Pantry once, and both sides agree', { timeout: 180_000 }, async t => {
-  const signed = await agentCompany(), pantry = pantryEdge({ token })
-  const h = await installation({ at: day('2026-11-02'), edge: pantry, bindings: { ...signed.bindings, PANTRY_ORIGIN: 'https://pantry.example.test', PANTRY_INTEGRATION_TOKEN: token } })
+  const signed = await agentCompany(), pantry = pantryEdge({ token, booksStart: '2036-11-01' })
+  const h = await installation({ at: day('2036-11-02'), edge: pantry, bindings: { ...signed.bindings, PANTRY_ORIGIN: 'https://pantry.example.test', PANTRY_INTEGRATION_TOKEN: token } })
   t.after(() => h.close())
   const b = await business(h, { name: 'Clear View Windows', currency: 'NZD', timezone: 'Pacific/Auckland', abn: '' })
-  const { tool, at, adopt, settings } = await signed.connect(h, day('2026-11-02'))
+  const { tool, at, adopt, settings } = await signed.connect(h, day('2036-11-02'))
   const row = async (kind, id) => (await h.state())[kind].find(r => r.id === id)
   const approve = async inv => h.command('invoice.approve', { invoiceId: inv.id, version: inv.version, revision: inv.revisions.length })
   const bill = async (date, lines) => approve(await h.command('invoice.prepare', { jobId: (await completedJob(h, b, date)).job.id, lines }))
@@ -24,25 +24,25 @@ test('LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to P
   const refund = async (id, payment, amount, balance) => h.command('payment.refund', { invoiceId: id, version: (await row('invoices', id)).version, paymentId: payment.id, paymentVersion: (await row('payments', payment.id)).version, amount, balance, reason: 'Paid twice' })
   const send = (args = {}, who) => tool('glove.books.send', { idempotency_key: randomUUID(), ...args }, who)
   const posted = () => pantry.calls.filter(c => c.path === 'sales-ledger' && c.method === 'POST')
-  const month = { from: '2026-11-01', to: '2026-11-30' }
+  const month = { from: '2036-11-01', to: '2036-11-30' }
 
   // A bill with a GST-free line, corrected down, paid, paid again by mistake, and the second payment given back.
-  const first = await bill('2026-10-20', [line('200.00'), line('20.00', 'FREE')])
-  await at(day('2026-11-03')); await correct(first.id, [line('180.00'), line('20.00', 'FREE')])
-  await at(day('2026-11-04')); const paid = await pay(first.id, '227.00')
-  await at(day('2026-11-05')); const twice = await pay(first.id, '227.00')
-  await at(day('2026-11-06')); const back = await refund(first.id, twice, '227.00', 'owed')
+  const first = await bill('2036-10-20', [line('200.00'), line('20.00', 'FREE')])
+  await at(day('2036-11-03')); await correct(first.id, [line('180.00'), line('20.00', 'FREE')])
+  await at(day('2036-11-04')); const paid = await pay(first.id, '227.00')
+  await at(day('2036-11-05')); const twice = await pay(first.id, '227.00')
+  await at(day('2036-11-06')); const back = await refund(first.id, twice, '227.00', 'owed')
   // A paid bill that is partly given back and credited.
-  await at(day('2026-11-06', '01:00')); const second = await bill('2026-10-21', [line('100.00')]), whole = await pay(second.id, '115.00')
-  await at(day('2026-11-07')); const credited = await refund(second.id, whole, '46.00', 'credited')
+  await at(day('2036-11-06', '01:00')); const second = await bill('2036-10-21', [line('100.00')]), whole = await pay(second.id, '115.00')
+  await at(day('2036-11-07')); const credited = await refund(second.id, whole, '46.00', 'credited')
   const given = (await h.state()).payments.find(p => p.creditedRefundId === credited.id)
   // A payment that is given back and owed again, and a bill corrected upwards.
-  await at(day('2026-11-07', '01:00')); const third = await bill('2026-10-22', [line('100.00')]), returned = await pay(third.id, '115.00')
-  await at(day('2026-11-08')); const again = await refund(third.id, returned, '15.00', 'owed')
-  await at(day('2026-11-08', '01:00')); await correct(third.id, [line('120.00')])
+  await at(day('2036-11-07', '01:00')); const third = await bill('2036-10-22', [line('100.00')]), returned = await pay(third.id, '115.00')
+  await at(day('2036-11-08')); const again = await refund(third.id, returned, '15.00', 'owed')
+  await at(day('2036-11-08', '01:00')); await correct(third.id, [line('120.00')])
   // A part-paid bill with some money given back and credited: 60.00 of 115.00 paid, 20.00 back.
-  await at(day('2026-11-08', '01:30')); const fourth = await bill('2026-10-23', [line('100.00')]), part = await pay(fourth.id, '60.00')
-  await at(day('2026-11-08', '01:40')); const partBack = await refund(fourth.id, part, '20.00', 'credited')
+  await at(day('2036-11-08', '01:30')); const fourth = await bill('2036-10-23', [line('100.00')]), part = await pay(fourth.id, '60.00')
+  await at(day('2036-11-08', '01:40')); const partBack = await refund(fourth.id, part, '20.00', 'credited')
   const partGiven = (await h.state()).payments.find(p => p.creditedRefundId === partBack.id)
 
   const read = await tool('glove.books.entries', month)
@@ -117,7 +117,7 @@ test('LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to P
   assert.deepEqual([checked.result.agrees, checked.result.figures.customersOwe, checked.result.figures.taxOnSales.tool], [true, { tool: 9300, pantry: 9300, elsewhere: 0, difference: 0 }, 6639])
 
   // Pause between two batches stops the rest and says so; the next call sends only what is left.
-  await at(day('2026-11-08', '02:00'))
+  await at(day('2036-11-08', '02:00'))
   for (let i = 0; i < 21; i++) await pay(third.id, '1.00')
   await adopt()
   pantry.beforeRecord = async () => { pantry.beforeRecord = null; await h.command('agents.pause', { paused: true }) }
@@ -125,11 +125,11 @@ test('LEDGER-003 an agent sends NZ bills, corrections, payments and refunds to P
   assert.deepEqual([partial.result.stopped.code, partial.result.counts.byStatus, partial.result.more, pantry.books.size], ['agents_paused', { recorded: 20 }, 1, 37])
   await h.command('agents.pause', { paused: false })
   // November is closed now, so the last one needs the accountant's date and is named as recorded late.
-  pantry.closedMonths = ['2026-11']
+  pantry.closedMonths = ['2036-11']
   const closed = await send()
   assert.deepEqual([closed.result.refused.map(r => [r.code, r.number]), closed.result.counts.byStatus], [[['month_closed', third.number]], { refused: 1 }])
-  const late = await send({ recordLateOn: '2026-12-01' })
-  assert.deepEqual([late.result.recordedLate.map(r => r.recordedOn), late.result.more], [['2026-12-01'], 0])
+  const late = await send({ recordLateOn: '2036-12-01' })
+  assert.deepEqual([late.result.recordedLate.map(r => r.recordedOn), late.result.more], [['2036-12-01'], 0])
   assert.equal((await tool('glove.books.check', month)).result.differences.first[0].problem, 'late')
   assert.ok(pantry.calls.every(c => c.authorization === `Bearer ${token}`))
   assert.ok(!JSON.stringify([lost, partial, late, checked]).includes(token), 'no answer holds the credential')
