@@ -74,7 +74,7 @@ use a Business access token instead. Without valid credentials the door returns
 
 | Tools | Scope | Work |
 | --- | --- | --- |
-| `glove.work.read` | `office:read` | Start here: new customer requests nobody has answered, then what to approve, send, book, bill or chase today. |
+| `glove.work.read` | `office:read` | Start here: new customer requests nobody has answered, visits whose day passed without being finished, then what to approve, send, book, bill or chase today. |
 | `glove.customers.read`, `glove.jobs.read`, `glove.visits.read`, `glove.quotes.read`, `glove.invoices.read` | `office:read` | Find records, balances, email delivery and what is overdue. A visit's `recorded` holds the technician's work done, findings and parts. `movedInFrom` shows what an old system said: its notes, its status, and a price or repeat that did not move in. |
 | `glove.customers.update`, `glove.sites.update`, `glove.customers.permission` | `office:write` | Customers, addresses, and a permission with where the customer gave it. |
 | `glove.requests.record`, `glove.requests.contacted`, `glove.requests.close` | `office:write` | A customer's request: asked for by phone, answered by somebody, or come to nothing. |

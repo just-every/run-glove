@@ -119,6 +119,10 @@ export async function agentRunsTheOffice(t) {
   const { record: other } = await call('glove.jobs.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Filter change', lines: [{ description: 'Filter change', quantity: '1', unitPrice: '80.00' }] })
   const clash = await call('glove.visits.book', { jobId: other.id, technicianId: b.priya.id, date: '2026-11-04', start: '10:00', end: '11:00' }, { outcome: 'refused', code: 'conflict_review' })
   assert.ok(clash.conflicts.length && clash.message)
+  // The day after, nobody has said that the visit was done: the work list names it instead of losing it.
+  await h.setTime('2026-11-05T01:00:00Z')
+  const late = await call('glove.work.read')
+  assert.deepEqual([late.pastVisitsNotFinished.total, late.pastVisitsNotFinished.first.map(row => row.id), late.nextVisitsTotal], [1, [visit.id], 0])
   await h.setTime('2026-11-04T00:30:00Z')
   await b.priyaPerson.run('visit.arrive', { visitId: visit.id, deviceTime: '2026-11-03T22:00:00Z' })
   const label = await h.command('service.save', { code: 'LABEL', name: 'Circuit label', unitPrice: '0.00', tax: 'GST' })
