@@ -3,6 +3,7 @@ import { allow } from '../access'
 import { callbackAuth, hash, password, snsSettings } from '../mail-callbacks'
 import { sesKey } from '../mail-send'
 import { address, connection, mailProviders, outboundMailConnection, providerName, queueEmail } from '../mail'
+import { alreadyPaid } from '../balances'
 import { documentIdentity, invoiceTemplate } from '../documents'
 import { optionsOf } from './quotes'
 import { bump, business, event, expectRevision, expectVersion, fail, find, newId, oneOf, text, type Context, type Row, type State } from '../model'
@@ -29,13 +30,13 @@ function quoteText(s: State, b: Row, quote: Row, rev: Row) {
   return `${head.join('\n')}\n\n${body}${written}\n\nReply to this email or call ${b.phone || 'us'} to accept or ask a question.\n\n${b.name}${b.address ? `\n${b.address}` : ''}`
 }
 
-/** The emailed bill carries what the printed one does: tax identity, who is billed, where the work was, the sum down to the total, and the owner's invoice terms (how to pay). A bill that charges no tax never says its total includes any. */
+/** The emailed bill carries what the printed one does: tax identity, who is billed, where the work was, the sum down to the total, what is already paid, and the owner's invoice terms (how to pay). A bill that charges no tax never says its total includes any. */
 function invoiceText(s: State, inv: Row, rev: Row, job: Row, customer: Row) {
   const b = documentIdentity(s), template = invoiceTemplate(s, rev.totals), t = rev.totals, currency = t.currency ?? business(s).currency
-  const money = (value: string) => formatMoney(value, currency), tax = gstRate(currency) ? 'GST' : 'tax'
+  const money = (value: string) => formatMoney(value, currency), tax = gstRate(currency) ? 'GST' : 'tax', payment = alreadyPaid(s, inv, t.total)
   const head = [`${b.name} ${/^tax invoice$/i.test(template.heading.trim()) ? 'tax invoice' : 'invoice'} ${inv.number} for ${job.number} ${job.title}`,
     ...(b.taxIdLabel && b.ein ? [`${b.taxIdLabel}: ${b.ein}`] : []), `Billed to: ${customer.name}`, ...workAt(s, job.siteId), ...(inv.poNumber ? [`Your PO: ${inv.poNumber}`] : []), ...(inv.dates ? [`Issued ${inv.dates.issuedOn}, due ${inv.dates.dueOn}.`] : [])]
-  const sum = [`${subtotalLabel(rev.lines)}: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): ${shownDiscount(t.discount, money)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)}${taxNote(t.gst, currency)}`]
+  const sum = [`${subtotalLabel(rev.lines)}: ${money(t.subtotal)}`, ...(t.discount ? [`Discount (${t.discount.reason}): ${shownDiscount(t.discount, money)}`] : []), `${tax === 'GST' ? 'GST' : 'Tax'}: ${money(t.gst)}`, `Total: ${money(t.total)}${taxNote(t.gst, currency)}`, ...(payment ? [`Paid or credited: ${money(payment.paid)}`, `Left to pay: ${money(payment.left)}`] : [])]
   return [head.join('\n'), lines(rev.lines, currency), sum.join('\n'), template.terms, `Reply to this email or call ${b.phone || 'us'} with any question.`, `${b.name}${b.address ? `\n${b.address}` : ''}`, template.footer].filter(Boolean).join('\n\n')
 }
 

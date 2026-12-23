@@ -1,4 +1,5 @@
 import branding from '../branding.json'
+import { alreadyPaid } from './balances'
 import { documentDate } from './document-format'
 import { business, bump, event, expectVersion, fail, find, oneOf, text, type Context, type Row, type State } from './model'
 import { pricedOf } from './money'
@@ -44,7 +45,7 @@ export const documents: Handler = async (c, type, p) => {
 export function deskDocument(s: State, kind: string, id: string) {
   if (kind === 'invoice') {
     const r = find(s, 'invoices', id), v = r.revisions.at(-1), customer = find(s, 'customers', r.customerId), job = find(s, 'jobs', r.jobId)
-    return { kind, business: documentIdentity(s), template: invoiceTemplate(s, v.totals), number: r.number, revision: v.n, title: job.title, date: r.dates?.issuedOn ?? v.preparedAt.slice(0,10), due: r.dates?.dueOn ?? '', customer: { name: customer.name, billingAddress: customer.billingAddress ?? '' }, site: { address: s.sites.find(x => x.id === job.siteId)?.address ?? '' }, status: r.status, lines: v.lines.map((l: Row) => ({ description: l.description, customerDescription: l.customerDescription ?? s.services.find(item => item.id === l.serviceId)?.description ?? '', images: l.images ?? [], quantity: l.quantity, ...pricedOf(l) })), totals: { currency: v.totals.currency ?? business(s).currency, subtotal: v.totals.subtotal, ...(v.totals.discount ? { discount: { reason: v.totals.discount.reason, amount: v.totals.discount.amount, ...(v.totals.discount.amountWithTax ? { amountWithTax: v.totals.discount.amountWithTax } : {}) } } : {}), tax: v.totals.gst, total: v.totals.total }, photos: r.documentPhotos ?? [] }
+    return { kind, business: documentIdentity(s), template: invoiceTemplate(s, v.totals), number: r.number, revision: v.n, title: job.title, date: r.dates?.issuedOn ?? v.preparedAt.slice(0,10), due: r.dates?.dueOn ?? '', customer: { name: customer.name, billingAddress: customer.billingAddress ?? '' }, site: { address: s.sites.find(x => x.id === job.siteId)?.address ?? '' }, status: r.status, lines: v.lines.map((l: Row) => ({ description: l.description, customerDescription: l.customerDescription ?? s.services.find(item => item.id === l.serviceId)?.description ?? '', images: l.images ?? [], quantity: l.quantity, ...pricedOf(l) })), totals: { currency: v.totals.currency ?? business(s).currency, subtotal: v.totals.subtotal, ...(v.totals.discount ? { discount: { reason: v.totals.discount.reason, amount: v.totals.discount.amount, ...(v.totals.discount.amountWithTax ? { amountWithTax: v.totals.discount.amountWithTax } : {}) } } : {}), tax: v.totals.gst, total: v.totals.total }, payment: alreadyPaid(s, r, v.totals.total), photos: r.documentPhotos ?? [] }
   }
   if (kind === 'agreement') {
     const r = find(s, 'agreements', id), customer = find(s, 'customers', r.customerId), site = find(s, 'sites', r.siteId)
