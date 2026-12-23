@@ -153,7 +153,9 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
   }
   const records = p.entries.map(e => {
     const destinations = e.effects.map(x => ({ kind: kindOf(x.targetKind), id: x.targetId }))
-    const mergeTargets = e.rejection || destinations.length ? [] : mergedInto.get(e.source.sourceId) ?? []
+    // A row of the balance report gives its invoice the open amount; it names the invoice by id or by number.
+    const billed = e.source.kind === 'invoice-balances' ? p.entries.find(x => x.source.kind === 'invoices' && [x.source.sourceId, String((x.source.payload as any).invoiceNumber)].includes(e.source.sourceId)) : undefined
+    const mergeTargets = e.rejection || destinations.length ? [] : billed?.effects.filter(x => x.targetKind === 'invoices').map(x => ({ kind: kindOf(x.targetKind), id: x.targetId })) ?? mergedInto.get(e.source.sourceId) ?? []
     const reasons = e.unmapped.filter(u => !u.field).map(u => u.reason)
     const missingAttachments: { name: string; reason: string }[] = []
     for (const effect of e.effects) {
