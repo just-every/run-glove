@@ -83,6 +83,9 @@ use a Business access token instead. Without valid credentials the door returns
 | `glove.customers.read`, `glove.jobs.read`, `glove.visits.read`, `glove.quotes.read`, `glove.invoices.read` | `office:read` | Find records, balances, email delivery and what is overdue. A visit's `recorded` holds the technician's work done, findings and parts. `movedInFrom` shows what an old system said: its notes, its status, and a price or repeat that did not move in. |
 | `glove.customers.update`, `glove.sites.update`, `glove.customers.permission` | `office:write` | Customers, addresses, and a permission with where the customer gave it. |
 | `glove.requests.record`, `glove.requests.contacted`, `glove.requests.close` | `office:write` | A customer's request: asked for by phone, answered by somebody, or come to nothing. |
+| `glove.calls.read` | `office:read` | Calls to your business number that nobody took: who rang, how often, and how long they have waited. |
+| `glove.calls.note`, `glove.calls.link`, `glove.calls.customer`, `glove.calls.close`, `glove.calls.reopen` | `office:write` | Write down what was said, say who rang, and close a call or put it back. |
+| `glove.phone.read`, `glove.phone.propose` | `office:read`, `office:write` | Only for the owner's agent: read how your phones ring, and suggest another way. |
 | `glove.jobs.create`, `glove.visits.book`, `glove.visits.change`, `glove.visits.cancel` | `office:write` | Jobs and visits. |
 | `glove.jobs.finish` | `office:write` | Mark a job done and draft its invoice, in one call. |
 | `glove.rounds.create`, `glove.rounds.change`, `glove.rounds.end`, `glove.rounds.billing` | `office:write` | Repeating jobs, how they end and how they are invoiced. |
@@ -138,6 +141,22 @@ A request that came by itself from the company's
 out and what to ask. Never guess it. Record an answer with `glove.sites.update` or
 `glove.customers.update`. In `GET /api/glove/state` each also names the command that
 records it, and `enquiry.site` puts one of the customer's properties on the request.
+
+**Missed calls.** `missedCalls` in `glove.work.read` lists callers nobody reached, longest
+waiting first; `glove.calls.read` also shows those closed in the last seven days. One caller
+is one line. You cannot call or text anybody: ask an office person to call back, then write
+down what they learned with `glove.calls.note`. Say who rang with `glove.calls.link`, or
+`glove.calls.customer` for somebody new, and never guess from the number: `candidates` are
+customers who have it, and several people can share one. Close the call with
+`glove.calls.close`: `calledBack` only after a person spoke with the caller. The sponsor must
+be somebody who deals with missed calls. An agent never blocks a caller.
+
+**How the phones ring.** The owner's agent reads the call setup with `glove.phone.read`: the
+business number, how many phones ring, the hours, the limits and what is still to do. It never
+sees which phones ring, the provider account or its key. `glove.phone.propose` suggests the
+order, the hours, what happens outside them and the limits. Nothing changes until the owner
+saves it. Only the owner chooses the phones and turns calls on. **Pause** stops these tools too; it does
+not stop your phones from ringing.
 
 **When an answer is lost,** repeat the call with the same `idempotency_key`. With a new
 key, an email already sent for that revision is refused as `already_sent`, and the same
