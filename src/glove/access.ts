@@ -10,6 +10,8 @@ import { bearer, tokenAuthority, tokenNever } from './tokens'
 const all: Role[] = ['owner', 'dispatcher', 'technician', 'subcontractor', 'office', 'agent', 'viewer']
 /** DISP-007, DISP-013, DISP-014: a Subcontractor records arrival, captures and completion on their own visits like a Technician. */
 const field: Role[] = ['technician', 'subcontractor']
+// The owner who does the work: field.ts still asks for their own linked technician and their own visit.
+const onSite: Role[] = ['owner', ...field]
 export const fieldRole = (actor: { role: string }) => (field as string[]).includes(actor.role)
 const desk: Role[] = ['owner', 'dispatcher', 'office']
 
@@ -244,10 +246,10 @@ export const permissions: Record<string, Role[]> = {
   'proposal.prepare': ['agent', 'owner', 'dispatcher'],
   'proposal.approve': ['owner', 'dispatcher'],
   'proposal.decline': ['owner', 'dispatcher'],
-  // Field capture is the assigned technician's (checked against the visit).
-  'visit.arrive': field,
-  'visit.capture': field,
-  'visit.complete': field,
+  // Field capture is the assigned technician's, who may be the owner (checked against the visit).
+  'visit.arrive': onSite,
+  'visit.capture': onSite,
+  'visit.complete': onSite,
   // DISP-007, DISP-013, DISP-014: the owner sets a subcontractor's agreed amount on their visit (for 1099 totals).
   'visit.agree': ['owner'],
   // DISP-007, DISP-013, DISP-014: the owner names crews; a crew is booked, moved and canceled as one by whoever books visits.

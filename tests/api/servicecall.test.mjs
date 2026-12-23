@@ -9,8 +9,31 @@ import { installation, business, acceptedQuote, id } from './harness.mjs'
 
 test('BOOK-005 office creates only one job from an in-scope inbound call under concurrent commands', async t => {
   await scenario(t, 'BOOK-005 office creates only one job from an in-scope inbound call under concurrent commands', convertInboundCallOnce)
+  await scenario(t, 'BOOK-005 an owner who does the work completes their own visit and nobody else’s', ownerDoesTheWork)
   await scenario(t, 'BOOK-005 desk creation retains request linkage, exact lines and frozen service checklists and forms under current authority', preserveServiceCallDetails)
 })
+
+async function ownerDoesTheWork(t) {
+  const h = await installation({ at: '2026-11-02T12:00:00.000Z' })
+  t.after(() => h.close())
+  const b = await business(h), at = '2026-11-02T22:00:00Z'
+  const booked = async (technicianId, start, end) => {
+    const job = await h.command('job.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Replace an outlet', lines: [{ description: 'Replace an outlet', quantity: '1', unitPrice: '140.00' }] })
+    return h.command('visit.book', { jobId: job.id, technicianId, date: '2026-11-03', start, end })
+  }
+  const others = await booked(b.priya.id, '09:00', '10:00')
+  await h.command('visit.arrive', { visitId: others.id, deviceTime: at }, { error: 'TECHNICIAN' })
+  const { actor: owner } = await h.state()
+  const me = await h.command('technician.save', { name: 'Ellen, owner', operatorId: owner.id })
+  await h.command('visit.arrive', { visitId: others.id, deviceTime: at }, { error: 'FORBIDDEN' })
+  const mine = await booked(me.id, '09:00', '10:00')
+  await b.office.run('visit.arrive', { visitId: mine.id, deviceTime: at }, { error: 'FORBIDDEN' })
+  await h.command('visit.arrive', { visitId: mine.id, deviceTime: at })
+  await h.command('visit.complete', { visitId: mine.id, deviceTime: at, summary: 'Outlet replaced and tested', signoff: { absentReason: 'Customer out' } })
+  const state = await h.state()
+  assert.equal(state.visits.find(visit => visit.id === mine.id).status, 'completed')
+  assert.equal(state.jobs.find(job => job.id === mine.jobId).status, 'completed')
+}
 
 async function convertInboundCallOnce(t) {
   const h = await installation({ at: '2026-11-02T12:00:00.000Z' })

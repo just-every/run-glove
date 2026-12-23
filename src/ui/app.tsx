@@ -31,7 +31,9 @@ import './style'
 
 const primary = [['today', 'Today', 'home'], ['dispatch', 'Dispatch', 'calendar'], ['quotes', 'Quotes', 'doc'], ['jobs', 'Jobs', 'clipboard'], ['invoices', 'Invoices', 'receipt'], ['customers', 'Customers', 'people'], ['inbox', 'Text inbox', 'doc']] as const
 const more = [['reports', 'Reports', 'chart'], ['stock', 'Stock', 'box'], ['rules', 'Rules', 'bolt'], ['move-in', 'Move in', 'download'], ['activity', 'Activity', 'pulse'], ['team', 'Team', 'gear']] as const
-const views = [...primary, ...more].map(([id]) => id as string)
+// An owner who also does the work, linked to a technician, opens the technician's own screen from the desk.
+const myVisits = ['my-visits', 'My visits', 'clipboard'] as const
+const views = [...primary, ...more, myVisits].map(([id]) => id as string)
 const initials = (name: string) => name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
 async function signOut() {
@@ -54,6 +56,8 @@ export function GloveApp() {
   useEffect(() => { if (s && !date) setDate(today(s.business[0]?.timezone ?? 'America/Chicago')) }, [s, date])
   if (!s) return <main className="glove-app loading" aria-busy="true"><p role="status">{loadError || 'Loading your work…'}</p>{loadError && <button onClick={() => void refresh()}>Try again</button>}</main>
   if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} /></CurrencyContext.Provider>
+  const onSite = s.actor.role === 'owner' && s.technicians.some(t => t.active && t.operatorId === s.actor.id)
+  if (onSite && hashView === 'my-visits') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} desk /></CurrencyContext.Provider>
   const setup = !s.business.length, reports = s.actor.reads.includes('reports')
   // Before the business exists, /app opens on Team, where setup starts; after it, the owner's home is Today (REPORT-001).
   const view = hashView || (s.actor.role === 'owner' ? (setup ? 'team' : 'today') : 'dispatch')
@@ -65,7 +69,7 @@ export function GloveApp() {
       <a className="brand" href="#dispatch"><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>{branding.name}</span></a>
       <button className="menu-toggle" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}><Glyph name={menu ? 'close' : 'menu'} /><span>{here}</span></button>
       <nav className="nav" id="main-nav" aria-label="Main">
-        <div className="nav-group">{shown.map(link)}</div>
+        <div className="nav-group">{[...shown, ...(onSite ? [myVisits] : [])].map(link)}</div>
         <details className="nav-more" key={view} open={more.some(([id]) => id === view)}>
           <summary>Manage</summary>
           <div className="nav-group">{more.map(link)}</div>

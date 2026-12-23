@@ -26,7 +26,7 @@ import { PhoneOnMyWay } from './visit-status-notices'
 // Visit evidence goes into the phone's outbox first (outbox.ts) and shows
 // "Waiting to send" until the server has it, so a lost signal loses nothing.
 
-export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refresh: () => Promise<void>; signOut: () => void; keptAt: string | null }) {
+export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove; refresh: () => Promise<void>; signOut: () => void; keptAt: string | null; desk?: boolean }) {
   const box = useOutbox(refresh, s.actor.id)
   const [open, setOpen] = useState<string | null>(null)
   const me = s.technicians.find(t => t.operatorId === s.actor.id)
@@ -49,9 +49,10 @@ export function TechnicianApp({ s, refresh, signOut, keptAt }: { s: Glove; refre
     window.history.replaceState(null, '', '/app')
   }, [])
   // FIELD-001: keep the app shell and this technician's photos for a reload with no signal.
-  useEffect(() => { if (!keptAt) void keepShell(s.captures.filter(x => x.kind === 'photo' && x.file?.fileId).map(x => `/api/glove/files/${x.file.fileId}`)) }, [s.version, keptAt])
+  // A desk role keeps nothing on the phone, also when the owner does the work.
+  useEffect(() => { if (!keptAt && !desk) void keepShell(s.captures.filter(x => x.kind === 'photo' && x.file?.fileId).map(x => `/api/glove/files/${x.file.fileId}`)) }, [s.version, keptAt])
   return <div className="tech-app">
-    <header className="tech-header"><a className="brand" href="#" onClick={e => { e.preventDefault(); setOpen(null) }}><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>{branding.name}</span></a><div className="profile"><span className="avatar" aria-hidden="true">{s.actor.name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()}</span><span>{s.actor.name}</span><button onClick={signOut}>Sign out</button></div></header>
+    <header className="tech-header"><a className="brand" href="#" onClick={e => { e.preventDefault(); setOpen(null) }}><img className="brand-mark" src="/brand/mark.svg" alt="" width="30" height="30" /><span data-rer-name>{branding.name}</span></a><div className="profile"><span className="avatar" aria-hidden="true">{s.actor.name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()}</span><span>{s.actor.name}</span>{desk && <a className="button" href="#today">Office</a>}<button onClick={signOut}>Sign out</button></div></header>
     <main className="tech-main">
       {keptAt && <p className="banner kept" role="status">No signal: showing your day as of {new Date(keptAt).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })}. Everything you record waits on this phone and sends once you reconnect.</p>}
       {(waiting.length > 0 || !box.online) && <aside className="banner" role="status"><span className="bubble"><Glyph name={box.online ? 'refresh' : 'signalOff'} /></span><div>

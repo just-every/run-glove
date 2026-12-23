@@ -37,6 +37,8 @@ Under More → Team → **People and roles**, enter a name and email, choose a r
 
 For a technician, add them under **Technicians** with the name shown on the board and link the person they sign in as. Their phone then shows their visits.
 
+If you do the work yourself, link your own technician to your own sign-in there. **My visits** then opens your visits, where you record your arrival, photos and materials and complete the job. You need a signal to open it: only a Technician's phone keeps the day.
+
 ## Next
 
 - [Requests and quotes](/docs/quotes)

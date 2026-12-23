@@ -87,10 +87,13 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   </form>
 }
 
+/** Who a technician can sign in as. An owner who also does the work picks themselves. */
+const signsInOnSite = (s: Glove) => s.operators.filter(o => ['owner', 'technician', 'subcontractor'].includes(o.role ?? o.nativeRole))
+
 function Technicians({ s, run }: { s: Glove; run: Run }) {
   const [form, setForm] = useState({ name: '', operatorId: '', branchId: '' })
   const { error, act } = useAction()
-  const people = s.operators.filter(o => o.role === 'technician' || o.role === 'subcontractor')
+  const people = signsInOnSite(s)
   return <section className="panel"><h2>Technicians</h2>
     {!s.technicians.length ? <Empty title="No technicians yet" /> : <ul className="rows">{s.technicians.map(t => <TechnicianRow key={t.id + t.version} s={s} t={t} run={run} />)}</ul>}
     {can(s.actor, 'technician.save') && <form onSubmit={e => { e.preventDefault(); void act(run('technician.save', { name: form.name, operatorId: form.operatorId || undefined, branchId: form.branchId }), () => setForm({ name: '', operatorId: '', branchId: '' })) }}>
@@ -108,7 +111,7 @@ function Technicians({ s, run }: { s: Glove; run: Run }) {
 function TechnicianRow({ s, t, run }: { s: Glove; t: Rec; run: Run }) {
   const { error, act } = useAction()
   const [editing, setEditing] = useState(false)
-  const people = s.operators.filter(o => o.role === 'technician' || o.role === 'subcontractor')
+  const people = signsInOnSite(s)
   // One technician per row: name, tags and actions on one line, who they sign in as, then their controls at full width.
   return <li className="technician-row">
     <div className="technician-head"><strong>{t.name}</strong>{s.branches.length > 0 && <span className="muted">{branchName(s, t.branchId)}</span>}{t.active ? <Badge tone="green">Active</Badge> : <Badge tone="grey">Inactive</Badge>}{t.source && <Badge tone="grey">ServiceM8</Badge>}
