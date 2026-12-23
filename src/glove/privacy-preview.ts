@@ -8,6 +8,7 @@ import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import type { privacyScope } from './privacy-scope'
 import { balances } from './balances'
 import { collections, groupBy, type State } from './model'
+import { keptId } from './movein/repeat'
 import { readServiceFusion, serviceFusion } from './movein/service-fusion'
 
 /** BOOK-018, COMM-029: connected tools that keep their own copy, with the ids that find it there. Glove cannot erase it. */
@@ -44,6 +45,9 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
   // A peer owns a source record by its mapped customer effect or by the typed provider relationship that already scopes the export.
   const serviceM8Customers = new Map(s.customers.filter(c => c.source?.system === 'ServiceM8').map(c => [c.source.id, c.id]))
   const jobberClients = new Map(s.customers.filter(c => c.source?.system === JOBBER_CLIENTS_SYSTEM).map(c => [c.source.id, c.id]))
+  // A later export leaves a customer it already moved in as it is, so that record has no effect of its own; it is still that customer's.
+  const movedIn = new Map(s.customers.filter(c => c.source).map(c => [`${c.source.system} ${c.source.kind} ${c.source.id}`, c.id]))
+  const kept = (system: string | undefined, { kind, sourceId }: { kind: string; sourceId: string }) => { const id = keptId(sourceId); return id === undefined ? undefined : movedIn.get(`${system} ${kind} ${id}`) }
   const sharedOriginals: { jobId: string; operationKey: string; name: string; peers: number; peerIds: string[]; sha256: string }[] = []
   const peers = new Set<string>()
   for (const row of rows) {
@@ -60,6 +64,7 @@ export async function erasurePreview(db: D1Database, s: State, scope: ReturnType
         ...e.effects.filter(f => f.targetKind === 'customers').map(f => f.targetId),
         ...owners(e).map(company => serviceM8Customers.get(company)),
         jobberClients.get(jobberClientOwner(e)),
+        kept(s.imports.find(b => b.jobId === row.id)?.system, e.source),
       ].filter((id): id is string => !!id && !scope.customers.has(id))))
       for (const id of affectedPeers) peers.add(id)
       sharedOriginals.push({ jobId: row.id, operationKey: row.operation_key, name: artifact.name, sha256: artifact.sha256, peers: affectedPeers.size, peerIds: [...affectedPeers].sort() })

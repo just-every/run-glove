@@ -1,5 +1,11 @@
 import { groupBy, type Row, type State } from './model'
 
+/** Marked done at the office: who said so, then what they wrote about it, if anything. */
+const officeWords = ({ office, summary }: Row) => {
+  const said = office && `Marked done at the office by ${office.name}`
+  return !office || summary === said ? summary : `${said}: ${summary}`
+}
+
 /** What the crew wrote on the finished visits each invoice bills, by invoice, for whoever checks and
  * sends it, until the customer has been emailed that invoice. It is read from the visits for the
  * desk's and the agent's state only and never stored on the invoice, so it cannot reach the
@@ -12,7 +18,7 @@ export function crewNotes(s: State) {
     const mine = captures.get(visit.id) ?? []
     return [
       ...mine.filter(x => x.kind === 'checklist' && x.result === 'not applicable').map(x => `Not done: ${x.label}${x.note ? ` (${x.note})` : ''}`),
-      visit.completion.office ? `Marked done at the office by ${visit.completion.office.name}: ${visit.completion.summary}` : visit.completion.summary, visit.completion.findings, ...mine.filter(x => x.kind === 'note').map(x => x.text),
+      officeWords(visit.completion), visit.completion.findings, ...mine.filter(x => x.kind === 'note').map(x => x.text),
     ].filter(Boolean)
   }
   return Object.fromEntries(s.invoices.filter(i => !i.erasedAt && !i.openingBalance && !emailed.has(i.id)).flatMap(invoice => {
