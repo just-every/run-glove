@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Failure, Glove, MissedCall, Outcome, Run } from './api'
+import { fieldError } from './calls/setup'
 import { Confirm } from './confirm'
 import { Field, Problem, useAction } from './controls'
 import { can } from './roles'
@@ -9,10 +10,8 @@ import { ServiceCallForm } from './service-call'
 // job that came of it, or why nobody needs to call back.
 
 type Send = (type: string, payload?: object) => Promise<Outcome>
-const fieldError = (error: Failure | null, field: string) => error?.details?.field === field ? error.message : undefined
 
-export function CallNote({ send, error, mayClose }: { send: Send; error: Failure | null; mayClose: boolean }) {
-  const [note, setNote] = useState('')
+export function CallNote({ note, setNote, send, error, mayClose }: { note: string; setNote: (note: string) => void; send: Send; error: Failure | null; mayClose: boolean }) {
   return <form className="call-panel" aria-label="Note on this call" onSubmit={e => { e.preventDefault(); void send('call.note', { note }) }}>
     <Field label="Note" error={fieldError(error, 'note')}>{p => <textarea {...p} value={note} onChange={e => setNote(e.target.value)} maxLength={2000} required />}</Field>
     <div className="actions"><button type="submit">Save note</button>{mayClose && <button type="button" disabled={!note.trim()} onClick={() => void send('call.close', { how: 'calledBack', note })}>Save note and mark called back</button>}</div>
@@ -52,11 +51,11 @@ export function CallCustomer({ line, send, error, mayLink }: { line: MissedCall;
   </form>
 }
 
-/** The desk's own service-call form. A customer without an address needs one first. */
-export function CallJob({ s, run, callId, customer, done }: { s: Glove; run: Run; callId: string; customer: { id: string; name: string }; done: () => void }) {
+/** The desk's own service-call form, named after the latest note. A customer without an address needs one first. */
+export function CallJob({ s, run, callId, about, customer, done }: { s: Glove; run: Run; callId: string; about: string; customer: { id: string; name: string }; done: () => void }) {
   const [address, setAddress] = useState('')
   const { error, act } = useAction()
-  if (s.sites.some(x => x.customerId === customer.id)) return <ServiceCallForm s={s} run={run} customerId={customer.id} call={{ id: callId, text: '' }} done={done} />
+  if (s.sites.some(x => x.customerId === customer.id)) return <ServiceCallForm s={s} run={run} customerId={customer.id} call={{ id: callId, text: about }} done={done} />
   if (!can(s.actor, 'site.save')) return <p className="call-panel">{customer.name} has no address yet. Add one under <a href={`#customers/${customer.id}`}>Customers</a> first.</p>
   return <form className="call-panel" aria-label="Address for the new job" onSubmit={e => { e.preventDefault(); void act(run('site.save', { customerId: customer.id, address })) }}>
     <Field label="Address of the work" hint={`${customer.name} has no address yet. The job needs one.`} error={fieldError(error, 'address')}>{p => <input {...p} value={address} onChange={e => setAddress(e.target.value)} autoComplete="off" required maxLength={500} />}</Field>

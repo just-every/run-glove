@@ -55,7 +55,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
     if (blocked.some(entry => entry.number === call.caller)) fail('DUPLICATE', 'That number is already blocked.')
     if (blocked.length >= 1000) fail('INPUT', 'At most 1,000 numbers are blocked. Let one ring through again first.', null, 400)
     bump(c.s, 'business', b, { blockedCallers: [...blocked, { number: call.caller, at: c.now, by: actorRef(c) }] })
-    settleCall(c, call, 'unwanted')
+    settleCall(c, call, 'blocked')
     record(c, call, type, `${c.actor.name} blocked ${call.caller}; its calls no longer ring your phones`)
     return answer(c, call)
   }

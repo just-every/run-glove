@@ -7,7 +7,7 @@ export type Rec = { id: string; version: number; [key: string]: any }
 export type MissedCall = {
   id: string; version: number; at: string; firstAt: string; count: number; caller: string | null; reason: string; why: string
   customer: { id: string; name: string } | null; candidates?: { id: string; name: string }[]; job: { id: string; number: string } | null
-  notes: { at: string; by: { name: string }; text: string }[]; state: 'waiting' | 'settled'; settled?: { how: 'calledBack' | 'noNeed' | 'unwanted' | 'job'; at: string; by: string }
+  notes: { at: string; by: { name: string }; text: string }[]; state: 'waiting' | 'settled'; settled?: { how: 'calledBack' | 'noNeed' | 'unwanted' | 'blocked' | 'job'; at: string; by: string }
 }
 export type Glove = {
   missedCalls?: { waiting: MissedCall[]; settled: MissedCall[] }

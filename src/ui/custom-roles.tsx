@@ -12,8 +12,9 @@ export const roleOptions = (s: Glove) => [...builtIn.map(r => <option key={r} va
 
 const labels: Record<string, string> = {
   'reports.read': 'See job costs, margins and reports', 'export.read': 'Download the business export and invoice CSVs',
-  'call.note': 'See missed calls and add notes to them', 'call.link': 'Link a missed call to a customer', 'call.customer': 'Add a customer from a missed call', 'call.close': 'See missed calls and close them once dealt with', 'call.reopen': 'Put a closed missed call back',
-  'call.block': 'Block a caller for the whole company', 'call.unblock': 'Let a blocked caller ring again',
+  'call.note': 'See missed calls and add notes to them', 'call.close': 'See missed calls and close them once dealt with',
+  'call.link': 'Link a missed call to a customer (needs “See missed calls”)', 'call.customer': 'Add a customer from a missed call (needs “See missed calls”)',
+  'call.reopen': 'Put a closed missed call back (needs “See missed calls”)', 'call.block': 'Block a caller for the whole company (needs “See missed calls”)',
 }
 const label = (permission: string) => labels[permission] ?? permission
 

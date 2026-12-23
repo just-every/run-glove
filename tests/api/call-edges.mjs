@@ -77,6 +77,8 @@ export async function awkwardCalls(t) {
   for (let i = 0; i < 10; i++) { const c = call(insistent); assert.equal((await c.arrive()).rings.length, 1); await c.stepEnds('canceled', { parent: 'completed' }) }
   assert.ok((await call(insistent).arrive()).rejected, 'one number cannot use up the day')
   assert.equal((await desk()).waiting.filter(line => line.caller === insistent).length, 1)
+  for (let i = 0; i < 12; i++) assert.ok((await call(insistent).arrive()).rejected)
+  assert.equal((await h.state()).conversations.filter(c => c.caller === insistent && c.reason === 'limit').length, 10, 'one caller who keeps ringing leaves room for the others who hear a busy tone')
 
   // The caller hangs up in the second somebody presses 1: they never spoke, so the call still waits.
   const nearly = call('+13125550621'); await nearly.arrive(); await nearly.pickUp()
