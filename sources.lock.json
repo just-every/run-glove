@@ -184,7 +184,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1285dd7e506a72be05189cfd83361ec4d328be1cb05f506d18011fce82401c53",
+      "sha256": "26809c3713b5603ab4c4793b330d37d25d779c3f5de8975c0d7f49fc530c54af",
       "executable": false
     },
     "composition.lock.json": {
@@ -212,11 +212,11 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "817402ccf898b4bc7d28021a50720b7a2d6e3e874abe4104bce0a177ed764ce3",
+      "sha256": "5bfb2eaabe831503bb60d04f826541c092fb857611d0b353dfa0a7974eed6ca1",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "9ea41c86b057ece6fddca73fa89020c86742d96430adef15c14de94bf38ecaab",
+      "sha256": "2a6f78ffafd807fc494be6516a6d078abd6a28a24ab97cdec2ed4e34ec786a6a",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -1968,7 +1968,7 @@
       "executable": false
     },
     "src/glove/agent-door/repeat-answers.ts": {
-      "sha256": "aeeb410d7460ca97d61e7096cff8cd7710bdedb145644aea69b7e652472479f8",
+      "sha256": "57052b3a883e528ec3ac0acc94d01b6fcbf61c159ebf19ff9712ff6abc5f72a2",
       "executable": false
     },
     "src/glove/agent-door/repeats.ts": {
@@ -6892,7 +6892,7 @@
       "executable": false
     },
     "tests/fixtures/quote-month.mjs": {
-      "sha256": "e5c75742f62392a6c168acf43b6810bfb67ffa394dc55529cf24e438b4189766",
+      "sha256": "46084f291e38f01784f872cbfb1c78c29a2dc314383c0af42256131765e709fe",
       "executable": false
     },
     "tests/fixtures/receivables.mjs": {

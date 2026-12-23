@@ -56,7 +56,8 @@ call was carried out, that nothing was done now and what to do instead. For a se
 `sentBefore` in `repeats.ts` adds the revision that went out. When a newer one has not
 gone out, a repeat that names no revision is refused as `newer_revision_not_sent`, and a
 permission or dispute somebody has turned round since is refused as `changed_since`.
-Nothing runs in either case. The price-book tools take `expected_revision` and answer a
+Nothing runs in either case. It also puts words to two bare refusals of the shared door,
+`idempotency_conflict` and `approval_evidence_changed`: that nothing was done, and what next. The price-book tools take `expected_revision` and answer a
 repeat unmarked.
 
 Refusals carry the screen's own message and details: a visit clash returns its

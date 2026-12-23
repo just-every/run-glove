@@ -30,6 +30,7 @@ Your agent can now bill every finished visit once, take your bank statement and 
 **Sending quotes and invoices**
 
 - An answer to a repeated call now says so, and that nothing was sent or recorded this time. If the quote or invoice was revised since and the new revision has not gone out, your agent is told that and how to send it.
+- An agent that reuses a key for a revised document, or whose send the owner approved after the document changed, is told in words that nothing was sent and what to do.
 - Your agent can name the revision it read, so another one never goes out. Approving a send after the document was revised no longer sends the newer revision. A send still waiting for approval while you update must be asked for again.
 - A quote that charges no tax no longer says its total includes tax. One in Australia or New Zealand that does charge it says GST.
 - Your agent also sees corrected invoices that have not been sent, how each quote email went, and which invoice a refund must name.
