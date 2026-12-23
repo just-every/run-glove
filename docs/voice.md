@@ -17,9 +17,9 @@ A company has one number for calls, and it serves every branch.
 Only the owner, signed in and without a branch limit, can do this. Open Manage → **Calls** and work down the page. **Is everything ready?** on that page says what is still missing.
 
 1. **Connect the number.** Enter the Account SID, the Auth Token (both are on the first page of the Twilio console) and the number. If Glove already sends your texts through Twilio, calls use that number and you can skip this. Calls need no text registration. The token is never shown again.
-2. **Choose the phones.** A number without a country code is taken to be in the same country as your business number; one abroad needs its plus sign and code. They ring in your order, 20 seconds each, or all together for 30 seconds. Glove refuses emergency, short and service numbers, and the premium-rate ranges it knows. It does not know them all, so check a foreign number yourself.
+2. **Choose the phones.** A number without a country code is taken to be in the same country as your business number; one abroad needs its plus sign and code. So does a local number with fewer than nine digits, as in Denmark or Norway: write +45 or +47 in front of it. They ring in your order, 20 seconds each, or all together for 30 seconds. Glove refuses emergency, short and service numbers, and the premium-rate ranges it knows. It does not know them all, so check a foreign number yourself.
 3. **Leave the press-1 question on.** Whoever picks up hears "A call for" and your business name, and presses 1 to take the call. Without it, a mobile's own voicemail can take a call that nobody hears.
-4. **Set your hours**, in your business's time zone. With no hours, the phones ring at any time. Outside your hours you choose: callers hear that you are closed, the same phones ring, or one other phone rings.
+4. **Set your hours**, in your business's time zone. With no hours, the phones ring at any time. Outside your hours you choose: callers hear that you are closed, the same phones ring, or one other phone rings. That on-call phone stays saved when you choose something else for a while.
 5. **Tick your approval of the phones named there**, and choose **Save and start ringing**.
 6. **Tell Twilio where to send calls.** Copy the address Glove shows. In Twilio, open Phone Numbers → Manage → Active numbers → your number. Under Voice, "A call comes in", choose Webhook, paste the address, choose HTTP POST and save.
 7. **Press "Check the setup".** Glove reads the number's settings at Twilio, changes nothing there, and names anything that is still wrong. It does the same whenever you open the page.
@@ -48,6 +48,7 @@ Two things to check if you forward:
 | --- | --- | --- |
 | Somebody takes the call | The person | Nothing to do |
 | Nobody takes it | "Sorry, nobody at (your business) can take your call right now, but we have noted that you rang." | Waits |
+| A phone picks up, but nobody presses 1 | The same "Sorry" sentence, after the other phones have had their turn | Waits, as "Picked up, but nobody pressed 1" |
 | They hang up first | | Waits |
 | Outside your hours, if you chose the closed message | "(Your business) is closed right now, but we have noted that you rang." | Waits |
 | Too many calls at once, or in 24 hours | A busy tone | Waits |

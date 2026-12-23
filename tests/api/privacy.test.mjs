@@ -8,6 +8,7 @@ import { installation, business, completedJob, id } from './harness.mjs'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import * as peers from '../fixtures/peer-redaction.mjs'
+import { caller } from '../fixtures/twilio-calls.mjs'
 
 const pdf = Buffer.from('%PDF-1.4 synthetic-glove-1 certificate').toString('base64')
 const jpeg = Buffer.from('ffd8ffe000104a4649460001010000010000010000ffd9', 'hex').toString('base64')
@@ -231,9 +232,22 @@ test('DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 owner exports and erases 
 
   assert.deepEqual(jobber.contacts.map(c => c.name), ['Billing', 'Office'], 'a Jobber channel keeps its label where a contact has a name')
   const sameLabels = await h.command('customer.save', { name: 'Synthetic Label Peer', contacts: [{ name: 'Office', phone: '+15125550188' }, { name: 'Billing', email: 'label-peer@example.test' }] })
+  // COMM-028: the calls of both customers, one of them linked, with the same labels in the notes.
+  const line = { accountSid: 'AC' + '8'.repeat(32), authToken: '9'.repeat(32), number: '+15125550140' }, firmVersion = async () => (await h.state()).business[0].version
+  await h.command('voice.connect', { version: await firmVersion(), provider: 'twilio', ...line })
+  await h.command('voice.configure', { version: await firmVersion(), enabled: true, approved: true, phones: ['+15125550141'], mode: 'order', screen: true })
+  const send = async request => h.mf.dispatchFetch(request.url, { method: request.method, headers: Object.fromEntries(request.headers), body: await request.text() }), theirs = '+1' + jobber.contacts.find(c => c.phone).phone.replace(/\D/g, '').slice(-10)
+  for (const from of [theirs, '+15125550188']) { const call = caller(send, h.origin, line, { from, id: `label-${from}` }); await call.arrive(); await call.nobodyAnswers() }
+  const missed = async () => (await h.state()).missedCalls.waiting, peerCall = (await missed()).find(c => c.caller === '+15125550188')
+  await h.command('call.link', { callId: peerCall.id, version: peerCall.version, customerId: sameLabels.id })
+  for (const row of await missed()) await h.command('call.note', { callId: row.id, version: row.version, note: 'Ask for the Office, not Billing.' })
+  const peerLine = (await missed()).find(c => c.id === peerCall.id), firm = (await h.state()).business[0]
+  assert.equal((await missed()).length, 2)
   const preview = await h.command('privacy.preview', { customerId: jobber.id, version: jobber.version })
   await h.command('privacy.erase', { customerId: jobber.id, version: jobber.version, confirm: 'ERASE', fingerprint: preview.fingerprint })
   assert.deepEqual((await h.state()).customers.find(c => c.id === sameLabels.id).contacts, sameLabels.contacts, 'the labels of another customer\'s phone and email stay as they are')
+  assert.deepEqual([await missed(), (await h.state()).business[0]], [[peerLine], firm], 'the other customer\'s missed call keeps its note and link, and the phones ring as before')
+  assert.ok(!JSON.stringify(await h.request('/api/glove/export').then(r => r.json())).includes(theirs))
   assert.ok(!JSON.stringify(await h.request('/api/glove/export').then(r => r.json())).includes('jobber@example.test'))
   const erasedExport = JSON.stringify(await h.request('/api/glove/export').then(r => r.json()))
   for (const value of ['Synthetic Jobber job note', 'Synthetic source quote', 'Synthetic source attachment.txt', 'Call before arranging a date', 'Synthetic later wording']) assert.ok(!erasedExport.includes(value), 'erasure removes source quote, note, attachment and pending-visit content, also from a later export')

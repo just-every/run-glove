@@ -42,6 +42,9 @@ function callbackOrigin(c: Context) {
   return origin.origin
 }
 
+/** A saved on-call phone that is not in use, unless it has become the business number. */
+const besideNumber = (onCall: string | null | undefined, number: string) => onCall && onCall !== number ? onCall : null
+
 function connect(c: Context, b: Row, p: any) {
   expectVersion(b, p.version)
   if (p.provider === null) {
@@ -54,7 +57,7 @@ function connect(c: Context, b: Row, p: any) {
   const accountSid = text(p.accountSid, 'accountSid', { max: 34 }), authToken = text(p.authToken, 'authToken', { max: 32 }), number = ringable(p.number, 'number')
   if (!accountPattern.test(accountSid)) fail('INPUT', 'The Account SID starts with AC, followed by 32 letters and digits. It is on the first page of the Twilio console.', { field: 'accountSid' }, 400)
   if (!/^[0-9a-f]{32}$/i.test(authToken)) fail('INPUT', 'The Auth Token is 32 letters and digits. It is on the first page of the Twilio console, under the Account SID.', { field: 'authToken' }, 400)
-  if ([...(b.voice?.phones ?? []), b.voice?.forward, b.voice?.onCall].includes(number)) fail('INPUT', 'That is one of the phones that ring. Enter the Twilio number customers will call.', { field: 'number' }, 400)
+  if ([...(b.voice?.phones ?? []), b.voice?.forward, b.voice?.outside === 'onCall' ? b.voice.onCall : null].includes(number)) fail('INPUT', 'That is one of the phones that ring. Enter the Twilio number customers will call.', { field: 'number' }, 400)
   const phoneLine = { provider: 'twilio', accountSid, number, origin: callbackOrigin(c), connectionId: newId(), connectedAt: c.now, by: actorRef(c) }
   c.sql.push({ sql: 'INSERT INTO glove_phone_line_keys(id,value,set_by,set_at) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value,set_by=excluded.set_by,set_at=excluded.set_at', params: [authToken, c.actor.id, c.now] })
   // A new key for the number that already rings through must not silence it.
@@ -75,7 +78,9 @@ function configure(c: Context, b: Row, p: any) {
   if (p.recording === true) fail('RECORDING_POLICY', 'Call recording is unavailable pending recording consent and custody approval.')
   if (!Array.isArray(p.phones) || !p.phones.length || p.phones.length > 6) fail('INPUT', 'Choose one to six office and on-call phones in ring order.', { field: 'phones' }, 400)
   const phones: string[] = p.phones.map((value: unknown, i: number) => ringable(value, `phone ${i + 1}`)), forward = p.forward ? ringable(p.forward, 'forward') : null
-  const settings = ringing(p), onCall = settings.outside === 'onCall' ? ringable(p.onCall, 'the on-call phone') : null
+  // The on-call phone rings only while it is chosen, and stays saved for when it is chosen again; null forgets it.
+  const settings = ringing(p), kept = p.onCall === undefined && settings.outside !== 'onCall'
+  const onCall = kept ? besideNumber(b.voice?.onCall, line.number) : settings.outside !== 'onCall' && !p.onCall ? null : ringable(p.onCall, 'the on-call phone')
   const rung = [...phones, ...(forward ? [forward] : [])]
   if (new Set(rung).size !== rung.length || [...rung, onCall].includes(line.number)) fail('INPUT', 'Use distinct destinations other than the business number.', { field: 'phones' }, 400)
   const voice = { enabled: true, configId: newId(), connectionId: line.connectionId, phones, forward, ...settings, onCall, recording: false, by: actorRef(c), operatorVersion: c.actor.operatorVersion, branchRevision: c.actor.branchRevision ?? 0, approvedAt: c.now }

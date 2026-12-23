@@ -87,6 +87,15 @@ export async function phoneSetup(t) {
   assert.equal((await setup()).ringsNow, false)
   await save({ hours: weekdays, outside: 'onCall', onCall: '+13125550209' })
   assert.deepEqual((await call().arrive()).rings.map(r => r.number), ['+13125550209'])
+  // The on-call phone stays saved while something else is chosen, and rings only when it is chosen again.
+  await save({ hours: weekdays, outside: 'message' })
+  assert.equal((await setup()).voice.onCall, '+13125550209')
+  assert.equal((await call('+13125550782').arrive()).rings.length, 0)
+  await connect({ number: '+13125550209' }); assert.equal((await setup()).line.number, '+13125550209', 'a saved phone that does not ring may become the business number')
+  await save({ hours: weekdays, outside: 'message' }); assert.equal((await setup()).voice.onCall, null)
+  await connect(); await save({ hours: weekdays, outside: 'onCall', onCall: '+13125550209' })
+  await connect({ number: '+13125550209' }, { error: 'INPUT' })
+  await save({ hours: weekdays, outside: 'message', onCall: null }); assert.equal((await setup()).voice.onCall, null)
   await save({ hours: weekdays, outside: 'ring' })
   assert.deepEqual((await call().arrive()).rings.map(r => r.number), [phones[0]])
 
@@ -134,12 +143,12 @@ export async function strangersRing(t) {
   assert.equal(heard.said, 'Sorry, nobody at Lakeside Plumbing & Heat can take your call right now, but we have noted that you rang.')
   assert.ok(heard.hungUp)
   let [line] = (await desk()).waiting
-  assert.deepEqual([line.caller, line.at, line.customer, line.count, line.reason], [stranger, '2030-03-11T15:00:00.000Z', null, 1, 'unanswered'])
+  assert.deepEqual([line.caller, line.at, line.customer, line.count, line.why], [stranger, '2030-03-11T15:00:00.000Z', null, 1, 'Picked up, but nobody pressed 1'])
   assert.equal((await h.state()).customers.length, customers, 'nobody becomes a customer by calling')
 
   await clock('2030-03-11T15:05:00.000Z')
   const withheld = call('anonymous'); assert.equal((await withheld.arrive()).rings.length, 1); await withheld.nobodyAnswers()
-  assert.equal((await desk()).waiting.find(c => c.caller === null)?.count, 1, 'a withheld number is listed without one')
+  assert.deepEqual((await desk()).waiting.filter(c => c.caller === null).map(c => [c.count, c.why]), [[1, 'Nobody answered']], 'a withheld number is listed without one')
   // The caller gives up first: the provider may report that, or nothing at all.
   const gaveUp = call('+13125550779'); await gaveUp.arrive(); await gaveUp.stepEnds('canceled', { parent: 'completed' })
   const silent = call('+13125550780'); await silent.arrive()

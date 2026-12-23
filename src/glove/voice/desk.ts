@@ -44,7 +44,7 @@ export const readCall = ({ initialResponse: _response, initialFingerprint: _fing
 /** Every call this one stands for on the desk, newest first. */
 export const waitingWith = (s: State, call: Row, now: string) => waitingCalls(s.conversations.filter(other => sameCaller(call, other)), now)
 
-export const reasons: Record<string, string> = { unanswered: 'Nobody answered', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
+export const reasons: Record<string, string> = { unanswered: 'Nobody answered', notTaken: 'Picked up, but nobody pressed 1', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
 
 /** One line on the desk. `calls` are one caller's, newest first. */
 function shown(s: State, calls: Row[], book: PhoneBook): Row {
