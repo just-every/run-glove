@@ -6,11 +6,11 @@ Business name, tax ID (EIN), the time zone visits are booked in, email, phone an
 
 ## Price book
 
-Each service has a code, a name, a unit, a price before tax and whether the 10% tax applies. Its checklist is one item per line; start a line with `*` to make it required before a job can be completed. Quotes and invoices take their lines from here; materials can be services too (for example refrigerant per kg).
+Each service has a code, a name, a unit, a price and whether tax applies. The tax rate comes from your own settings: a US business enters its sales tax rates under **Business** and starts with none, while Australian GST is 10% and New Zealand GST is 15%. Its checklist is one item per line; start a line with `*` to make it required before a job can be completed. Quotes and invoices take their lines from here; materials can be services too (for example refrigerant per kg).
 
 ## Technicians
 
-A technician is the name shown on the dispatch board. Link each one to the person they sign in as, so their phone shows their visits. A technician moved in from ServiceM8 starts unlinked.
+A technician is the name shown on the dispatch board. Link each one to the person they sign in as, so their phone shows their visits once Glove is [hosted online](https://run-glove.com/docs/hosting). A technician who came with a move-in starts unlinked.
 
 Under **Field pricing**, the owner can allow the technician's linked sign-in to draft quotes and change orders online. Set the minimum and maximum unit prices as whole percentages of the price-book price. Uncheck **Allow online field pricing** and save to withdraw access.
 

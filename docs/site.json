@@ -36,7 +36,7 @@
           "slug": "on-site",
           "title": "On site, on the phone",
           "file": "on-site.md",
-          "summary": "What a technician records on a visit, how a lost signal is handled, and the customer's sign-off."
+          "summary": "What a technician records on a visit once Glove is hosted online, how a lost signal is handled, and the customer's sign-off."
         },
         {
           "slug": "invoices",
@@ -54,7 +54,7 @@
           "slug": "agents",
           "title": "Agents and company policy",
           "file": "agents.md",
-          "summary": "Connect to the price-book tools and see how company policy, sponsor authority and Pause apply."
+          "summary": "Let your own agent read the office or do office work, and choose what waits for your yes."
         }
       ]
     },
@@ -71,7 +71,7 @@
           "slug": "lead-sources",
           "title": "Lead source formats",
           "file": "lead-sources.md",
-          "summary": "Reserve with Google booking-record intake, queued acknowledgment tasks, and the live integration limits."
+          "summary": "How requests from Google, Yelp and your own website reach a hosted Glove, and what is not connected yet."
         },
         {
           "slug": "data-flows",
@@ -100,13 +100,13 @@
           "slug": "service-work-rules",
           "title": "Service-work operating rules",
           "file": "service-work-rules.md",
-          "summary": "Service-work operating rules behind the target contract."
+          "summary": "Detailed rules for what Glove is meant to become; much of it is not built yet."
         },
         {
           "slug": "contract-audit",
           "title": "Carried acceptance audit",
           "file": "contract/DONE-AUDIT.md",
-          "summary": "Carried acceptance audit behind the target contract."
+          "summary": "A record of which parts of the target were checked as built, partly built or missing."
         }
       ]
     }

@@ -32,7 +32,7 @@
 .hc { position: absolute; left: calc((var(--x) - var(--w) / 2) / 1536 * 100%); top: calc((var(--y) - var(--h) / 2) / 1024 * 100%); width: calc(var(--w) / 1536 * 100%); height: calc(var(--h) / 1024 * 100%);
   display: flex; align-items: center; gap: 1.05cqw; padding: 0 1.1cqw 0 1.4cqw; border-radius: 1.15cqw; background: #fdfcfa; transform: rotate(var(--a));
   box-shadow: 0 0 0 .06cqw rgba(40, 24, 8, .06), 0 .1cqw .3cqw rgba(40, 24, 8, .16), 0 1.2cqw 2.4cqw -.6cqw rgba(30, 18, 6, .42); }
-/* Where the sub-lines hold at 11 px (canvas under 1000 px), the map and the chevron's margin give the room back. */
+/* Where the sub-lines hold at 11 px (canvas under 1000 px), the chevron's margin gives the room back. */
 .hc-blush { gap: .7cqw; padding-right: calc(.6cqw - max(0px, 11px - 1.1cqw) * 3); background: #fbebe5; }
 .hc-text { display: grid; gap: .25cqw; justify-items: start; min-width: 0; flex: 1; }
 .hc-title { color: var(--ink); font: 700 1.4cqw/1.15 var(--font-body); letter-spacing: -.01em; white-space: nowrap; }
@@ -43,9 +43,7 @@
 .hc .chip-lg .icon { width: 1.75cqw; height: 1.75cqw; }
 .hc .avatar { width: 3.5cqw; height: 3.5cqw; font-size: 1.25cqw; }
 .hc .chevron { flex: none; margin-left: auto; width: 1.4cqw; height: 1.4cqw; }
-.hc-map { flex: none; margin-left: auto; width: calc(6.4cqw - max(0px, 11px - 1.1cqw) * 8); height: 5.4cqw; border-radius: .7cqw; }
-.hc-pin { position: absolute; right: 2.6cqw; top: 1.6cqw; width: 1.9cqw; height: 1.9cqw; fill: #1f6bff; stroke: #fff; stroke-width: 1.4; }
-.hc-pin circle { fill: #fff; stroke: none; }
+.hc-day { flex: none; margin-left: auto; width: 6.4cqw; height: 5.4cqw; border-radius: .7cqw; }
 .hc-ok { display: grid; place-items: center; margin-left: auto; width: 3cqw; height: 3cqw; border-radius: 50%; background: #1f9d48; color: #fff; }
 .hc-ok .icon { width: 1.75cqw; height: 1.75cqw; stroke-width: 2.6; }
 .sparks-a { left: 54cqw; top: 8.1cqw; width: 3.6cqw; height: 3.6cqw; transform: rotate(-100deg); }
@@ -82,8 +80,7 @@
   .hc .chip-lg .icon { width: 22px; height: 22px; }
   .hc .avatar { width: 44px; height: 44px; font-size: 15px; }
   .hc .chevron { width: 18px; height: 18px; }
-  .hc-map { width: 76px; height: 58px; border-radius: 10px; }
-  .hc-pin { right: 44px; top: 20px; width: 22px; height: 22px; }
+  .hc-day { width: 69px; height: 58px; border-radius: 10px; }
   .hc-ok { width: 38px; height: 38px; }
   .hc-ok .icon { width: 22px; height: 22px; }
 }

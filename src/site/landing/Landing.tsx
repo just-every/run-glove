@@ -5,8 +5,9 @@ import { Closing } from './sections/Closing'
 import { Dispatch } from './sections/Dispatch'
 import { FrontOffice } from './sections/FrontOffice'
 import { Interlude } from './sections/Interlude'
-import { JobAgent } from './sections/JobAgent'
 import { MoveIn } from './sections/MoveIn'
+import { Needs } from './sections/Needs'
+import { PartDelay } from './sections/PartDelay'
 import { Payments } from './sections/Payments'
 import { Plans } from './sections/Plans'
 import { TechApp } from './sections/TechApp'
@@ -16,11 +17,13 @@ import '../styles/landing.css'
 import '../styles/cards.css'
 
 /**
- * run-glove.com's homepage on the owner-approved structure (design desk page-s1, 17 Oct 2026): one real job, Ellen
- * Brooks's water heater, from the call to a year of Comfort Club (job.ts). The hero; the front office at 7:42 am;
- * dispatch at 8:05; the tech app at 10:52; the job agent at 12:40 pm; the Van 3 interlude; payments on Thursday;
- * the maintenance plan's year; moving in from Jobber; the closing with the footer. Painted art appears only in the
- * hero, the interlude, the closing and the tech app's photos; every other drawing is HTML, CSS and inline SVG.
+ * run-glove.com's homepage: one invented job, Ellen Brooks's water heater, from the call to a year of Comfort Club
+ * (job.ts), told only with what the tool does. The hero; the call at 7:42 am; dispatch at 8:05; the technician's phone
+ * at 10:52; the late part at 12:40 pm; the Van 3 interlude; the invoice on Thursday; the maintenance plan's year;
+ * moving in; what each part needs, what is next and the limits; the closing with the footer. A drawing may be tidier
+ * than the real screen, but shows no function, field or result the tool does not have; CONTRACT.md's "Homepage claims"
+ * names the clauses behind each one. Painted art appears only in the hero, the interlude, the closing and the
+ * technician's photos; every other drawing is HTML, CSS and inline SVG.
  */
 export function Landing() {
   return <>
@@ -30,11 +33,12 @@ export function Landing() {
       <FrontOffice />
       <Dispatch />
       <TechApp />
-      <JobAgent />
+      <PartDelay />
       <Interlude />
       <Payments />
       <Plans />
       <MoveIn />
+      <Needs />
       <Closing />
     </main>
     <SiteFooter />

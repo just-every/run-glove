@@ -1,5 +1,7 @@
 The contract owns acceptance text and status. This guide records field formats, calculations, provider shapes and custody details; historical test receipts belong in the changelog.
 
+These rules describe what Glove is meant to become, and much of it is not built, even where a rule is written as if it were. Today no assistant answers calls or texts, there are no live card payments and no tap to pay, there is no app in the app stores, and Xero is only read. What works now is in the [overview](/docs/overview), and what does not is in [What Glove does not do](/docs/limits).
+
 ## GLOVE-01 operating rules
 
 The owner records the business (name, tax identifier, booking time zone, payment terms), a price book of services with prices before tax and their job checklists (items marked required or not), and the technicians; invites people and gives each one role; links a technician to the person who signs in.  US identifiers and US sales tax are `MONEY-001` and `MONEY-002`.
@@ -1083,7 +1085,7 @@ The technician app installs to the home screen on iPhone and Android, uses the c
 
 Field photos open the rear camera directly.
 
-The owner turns phone notifications on under More → Team: Glove makes a VAPID key pair whose private key is an owner-only installation secret (never in records, state, exports, logs or the archive); turning them on again replaces the key, and turning them off deletes the key and every subscription.
+The owner turns phone notifications on under Manage → Team: Glove makes a VAPID key pair whose private key is an owner-only installation secret (never in records, state, exports, logs or the archive); turning them on again replaces the key, and turning them off deletes the key and every subscription.
 
 A Technician turns notifications on for each phone.
 

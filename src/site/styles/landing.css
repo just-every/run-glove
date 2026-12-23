@@ -12,11 +12,15 @@
 .copy .eyebrow { text-wrap: balance; }
 .drawing { text-wrap: pretty; }
 /* Sections whose heading runs across the page above their drawing: the subhead runs wide too. */
-.dispatch .lede, .job-agent .lede { max-width: 900px; }
+.dispatch .lede, .part-delay .lede { max-width: 900px; }
 /* One heading size everywhere (BUILD-NOTES): Figtree 900, 64 px at 1440. Tight tracking narrows the space too;
    word-spacing gives the words back the desk's gap. */
 .copy h2 { margin-top: 18px; padding-bottom: .1em; margin-bottom: -.1em; font: 900 64px/1 var(--font-head); letter-spacing: -.05em; word-spacing: .05em; color: var(--ink); text-wrap: balance; }
 .lede { max-width: 620px; margin-top: 20px; color: var(--body); font-size: 22px; line-height: 1.5; text-wrap: pretty; }
+.note { display: flex; align-items: flex-start; gap: 12px; max-width: 620px; margin-top: 22px; color: #3c455b; font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+.note .icon { margin-top: 1px; color: var(--orange); }
+.note a { color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.note a:hover { text-decoration-color: var(--orange); }
 
 /* Interlude: Van 3 at Ellen's house with its doors open, edges fading into the paper. */
 .interlude { position: relative; background: #fff; }
@@ -26,7 +30,7 @@
 .interlude-badge .grp { min-width: 0; }
 .interlude-badge .grp-in { flex-wrap: nowrap; }
 
-/* Closing: the promise on white, then the shop at dusk with the day's two numbers. */
+/* Closing: the promise on white, then the shop at dusk with two figures from Today. */
 .closing { background: #fff; }
 .closing-copy { padding: 110px 0 24px; text-align: center; }
 .closing h2 { padding-bottom: .12em; margin-bottom: -.12em; font: 900 98px/1 var(--font-head); letter-spacing: -.05em; word-spacing: .05em; color: var(--ink); }
@@ -41,9 +45,8 @@
   font-size: 1.24cqw; font-weight: 600; white-space: nowrap; box-shadow: 0 1.2cqw 2.4cqw -1cqw rgba(12, 22, 49, .55); }
 .cc .chip { width: 2.4cqw; height: 2.4cqw; }
 .cc .chip .icon { width: 1.35cqw; height: 1.35cqw; }
-.cc-tick { width: 1.3cqw; height: 1.3cqw; stroke: var(--ink); stroke-width: 2.2; }
-.cc-jobs { left: 57.1cqw; top: 15.4cqw; transform: rotate(-2deg); }
-.cc-paid { left: 74.2cqw; top: 15.4cqw; transform: rotate(-.4deg); font-weight: 700; }
+.cc-jobs { left: 58.6cqw; top: 15.4cqw; transform: rotate(-2deg); }
+.cc-owed { left: 73.2cqw; top: 15.4cqw; transform: rotate(-.4deg); font-weight: 700; }
 
 @media (max-width: 1180px) {
   .band { padding: 88px 0; }
@@ -56,11 +59,13 @@
   .copy h2 { margin-top: 12px; font-size: clamp(38px, 10.4vw, 52px); line-height: 1; letter-spacing: -.045em; }
   .copy h2 br { display: none; }
   .lede { margin-top: 14px; font-size: 18px; line-height: 1.5; }
+  .note { gap: 10px; margin-top: 16px; font-size: 16px; }
+  .note .icon { width: 21px; height: 21px; }
   .interlude-art img { aspect-ratio: 3 / 2; object-position: 92% 50%; mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); }
   .interlude-badge .grp-in { flex-wrap: wrap; }
   .interlude-badge { top: 7%; width: calc(100% - 32px); max-width: 420px; justify-content: center; padding: 12px 16px; gap: 10px; font-size: 15px; white-space: normal; text-align: left; border-radius: 14px; }
   .closing-copy { padding: 64px 0 20px; }
-  .closing h2 { font-size: clamp(40px, 11vw, 64px); }
+  .closing h2 { font-size: clamp(30px, 10vw, 64px); }
   .closing-sub { margin-top: 16px; font-size: 18px; }
   .closing .site-actions { margin-top: 26px; }
   .closing .site-pill { padding: 0 30px; }
@@ -72,5 +77,4 @@
   .cc { position: static; height: 48px; gap: 10px; padding: 0 16px 0 10px; border-radius: 12px; font-size: 15px; transform: none; }
   .cc .chip { width: 30px; height: 30px; }
   .cc .chip .icon { width: 17px; height: 17px; }
-  .cc-tick { width: 16px; height: 16px; }
 }

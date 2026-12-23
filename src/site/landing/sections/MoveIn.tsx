@@ -1,6 +1,6 @@
-import { ALTERNATIVE, IMPORTED, START } from '../job'
+import { ALTERNATIVE, IMPORTED, KEPT_IN_FILE, START } from '../job'
 import { links } from '../../shell/links'
-import { Copy, Done, Drawing, Groups, Icon, keep, Section } from '../parts'
+import { Chip, Copy, Done, Drawing, Groups, keep, Note, Section } from '../parts'
 import '../../styles/sections/move-in.css'
 
 /** A command that wraps only between words, keeping the installer's `install.sh | sh` together. */
@@ -12,26 +12,24 @@ function words(line: string) {
   })
 }
 
-// Page 09 of page-s1: the move from Jobber (MOVE-001): customers, jobs, quotes, recurring jobs and open balances in
-// one import, shared phone numbers sent to merge review (CUST-005); then the five lines a stranger can run, and the
-// limits, worded as the contract's Honest boundaries.
-
-// "$38,210.55 · matched": the figure in ink, its note soft; on small phones the note sits under the figure.
-const Count = ({ value }: { value: string }) => { const [figure, note] = value.split(' · ')
-  return <span className="mv-count"><span>{figure}</span>{note && <span className="mv-note"><span className="dot">·</span>{note}</span>}</span> }
+// Moving in from the client export any Jobber owner can make (MOVE-001): a preview that writes nothing, one button that
+// keeps it, an undo, and the possible duplicates to look at (CUST-005); then the one command that starts Glove. That
+// export holds customers and properties only; jobs need files saved with the old system's developer access.
 
 export function MoveIn() {
   return <Section id="move-in" className="move-in">
     <div className="mv-grid">
-      <Copy id="move-in" eyebrow="Moving in" title={<>Bring your shop<br /> from Jobber.</>}>
-        Customers, jobs, quotes, recurring jobs and open balances come across in one import, onto your office computer or your own server.
+      <Copy id="move-in" eyebrow="Moving in" title={<>Bring your<br /> shop with you.</>}
+        note={<Note icon="doc">Past jobs can come too, from Jobber, Housecall Pro or ServiceTitan, but only with files saved through their developer access. Tested so far with made-up files only. <a href={`${links.docs}/move-in`}>What moves and what does not</a></Note>}>
+        Bring your customers from a Jobber export or your own spreadsheet. See what will come across before anything is kept, and undo it if it looks wrong.
       </Copy>
-      <Drawing className="mv-import-wrap" label={`Import from Jobber, 100%: ${IMPORTED.map(([what, count]) => `${what} ${count.replace(' · ', ', ')}`).join('; ')}. 9 customers share a phone number: review merge.`}>
+      <Drawing className="mv-import-wrap" label={`Preview of a Jobber client export: ${IMPORTED.map(([what, count]) => `${what} ${count}`).join('; ')}. ${KEPT_IN_FILE}: only in your file. 9 possible duplicates, to merge afterwards. Then: Commit exactly this preview. You can undo it later.`}>
         <div className="card mv-import">
-          <p className="mv-title">Import from Jobber</p>
-          <div className="mv-progress"><span /><b>100%</b></div>
-          <ul className="mv-rows">{IMPORTED.map(([what, count]) => <li key={what}><Done /><span>{keep(what)}</span><Count value={count} /></li>)}</ul>
-          <p className="mv-warn"><span className="mv-warn-dot">!</span><Groups parts={['9 customers share a phone number', 'review merge']} /></p>
+          <p className="mv-title">Jobber clients, preview</p>
+          <ul className="mv-rows">{IMPORTED.map(([what, count]) => <li key={what}><Done /><span>{keep(what)}</span><span className="mv-count">{count}</span></li>)}
+            <li><Chip name="doc" tone="blue" /><span>{KEPT_IN_FILE}</span><span className="mv-count mv-note">only in your file</span></li></ul>
+          <p className="mv-warn"><span className="mv-warn-dot">!</span><Groups parts={['9 possible duplicates', 'you merge them afterwards']} /></p>
+          <p className="mv-actions"><span className="drawn-button drawn-main">Commit exactly this preview</span><span>You can undo it later.</span></p>
         </div>
       </Drawing>
       <div className="terminal mv-terminal" role="img" aria-label={`One command: ${START}. Already have Node 22 or later? ${ALTERNATIVE} does the same.`}>
@@ -39,7 +37,6 @@ export function MoveIn() {
           <p className="terminal-line"><span className="prompt">$</span><span>{words(START)}</span></p>
           <p className="terminal-line terminal-comment"><span className="prompt">#</span><span>{words(`Already have Node 22 or later? ${ALTERNATIVE}`)}</span></p></div>
       </div>
-      <p className="mv-limits"><span className="mv-limits-icon"><Icon name="wrench" /></span><span><b>What it doesn’t do:</b> payroll, GPS hardware or marketing campaigns. <a href={`${links.docs}/limits`}>Read the limits</a></span></p>
     </div>
   </Section>
 }

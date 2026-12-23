@@ -10,12 +10,17 @@ sign-in. There are three ways in:
   [command API](https://github.com/just-every/run-glove/blob/main/API.md).
   With the Agent role it prepares requests, quotes, dispatch proposals and
   invoice drafts, and cannot approve, send or record money. The owner's booking
-  and move grants under **More → Team** apply to this role. Whatever its role, a
+  and move grants under **Manage → Team** apply to this role. Whatever its role, a
   token never approves a quote or invoice it prepared itself.
+
+While Glove runs on your own computer, only an agent on that same computer can reach
+it, and no email leaves. An agent elsewhere, and sending quotes or invoices by email,
+need Glove [hosted online](https://run-glove.com/docs/hosting). No agent here answers
+your phone or your customers' texts.
 
 ## Let your own agent in
 
-1. Sign in as the owner and open **More → Team → Your own agent → Let your own
+1. Sign in as the owner and open **Manage → Team → Your own agent → Let your own
    agent in**. The page is `/agents/keys`.
 2. Give the agent a name, choose what it may do and how long the key works.
    - **Look only** reads the office, the price book and the books, and matches a

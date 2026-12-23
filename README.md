@@ -2,13 +2,17 @@
 
 # Glove
 
-Every call becomes a paid job. Glove is the open source field-service system for trade businesses: requests and quotes, dispatch, the technician's phone through a lost signal, and invoices. 100% free, open source alternative to **Jobber**, **Housecall Pro** and **ServiceTitan**. The homepage shows the product Glove is building toward; [CONTRACT.md](CONTRACT.md) says what the first release does today. Website: [run-glove.com](https://run-glove.com).
+Glove runs a small trade company's day: requests and quotes, the day board, the technician's phone, sign-offs, invoices and who still owes you. It is a 100% free, open source alternative to **Jobber**, **Housecall Pro** and **ServiceTitan**. Website: [run-glove.com](https://run-glove.com).
+
+The steps below run Glove on one computer, and only that computer can open it. Technicians' phones and the links you give customers need Glove hosted online: `rer deploy` puts it on your own Cloudflare account, and [the hosting page](https://run-glove.com/docs/hosting) has the steps and the other choices. No hosted installation has been accepted yet.
+
+What Glove does not do: no assistant answers your phone, it takes no live card payments, and it has no payroll, GPS hardware or marketing campaigns. [What Glove does not do](docs/limits.md) has the details.
 
 # Run it locally
 
-Glove is an MIT-licensed, owner-run field-service seed for a 2–10 technician trade business (HVAC, plumbing, electrical, recurring commercial service). A dispatcher turns a customer-approved quote into a booked and assigned visit; the technician records arrival, checklist, notes, photos, materials and the customer's sign-off on a phone, even through a lost signal; the office prepares, approves and exports the invoice for the business's own accounting system, with a correction trail. An agent can prepare quotes, dispatch proposals and invoices for a person to approve. The owner can let their own agent, such as Claude Code or Codex, in with a key made under **Team → Your own agent**: see [Glove for agents](docs/agents.md). The first move-in kit brings customers, staff and job history from ServiceM8. [CONTRACT.md](CONTRACT.md) has the twelve first-release clauses; [ACCEPTANCE.md](ACCEPTANCE.md) records how each is proven.
+Glove is an MIT-licensed, owner-run field-service seed for a 2–10 technician trade business (HVAC, plumbing, electrical, recurring commercial service). A dispatcher turns a customer-approved quote into a booked and assigned visit; the technician records arrival, checklist, notes, photos, materials and the customer's sign-off on a phone (once Glove is hosted), and what they record waits on the phone when the signal drops; the office prepares, approves and exports the invoice for the business's own accounting system, with a correction trail. An agent can prepare quotes, dispatch proposals and invoices for a person to approve. The owner can let their own agent, such as Claude Code or Codex, in with a key made under **Team → Your own agent**: see [Glove for agents](docs/agents.md). **Move in** reads files you saved from ServiceM8, Housecall Pro, Jobber, FieldPulse, Workiz, ServiceTitan or Service Fusion, or a customer spreadsheet; how much comes across depends on the system, and [the move-in page](docs/move-in.md) says what. [CONTRACT.md](CONTRACT.md) has the twelve first-release clauses; [ACCEPTANCE.md](ACCEPTANCE.md) records how each is proven.
 
-Glove starts with no business records. Local operation uses the real Worker and a persistent local D1 with Base's development sign-in. No maps, SMS, payment, accounting or model account is needed. The checkout pins its published `@runeditrun/rer` version in `package.json`, alongside Node 22.20.0 and pnpm 10.12.4.
+Glove starts with no business records. Local operation uses the real Worker and a persistent local D1 with Base's development sign-in. No maps, SMS, payment, accounting or model account is needed, and Glove sends no email or text from your own computer. The checkout pins its published `@runeditrun/rer` version in `package.json`, alongside Node 22.20.0 and pnpm 10.12.4.
 
 One line installs the shared command, clones Glove and starts it:
 
@@ -26,7 +30,7 @@ rer dev
 ```
 
 To open Glove already filled for a company, pass a `company` object (`name`, `timeZone`, `address`, `offers`, `people`, `hours`) in `rer setup --answers FILE --non-interactive` (see `src/first-run.json`).
-On its first start Glove saves those business details, publishes the service catalogue for online booking at `/book`, and adds the technicians and weekly hours without overwriting anything the owner sets.
+On its first start Glove saves those business details, publishes the service catalogue for online booking at `/book`, and adds the technicians and weekly hours without overwriting anything the owner sets. Customers can open `/book` only once Glove is hosted.
 
 If you already cloned the checkout, run `rer dev` from its root. If the CLI is
 missing, run `npx -y @runeditrun/rer cli install` and add `$HOME/.local/bin`
@@ -51,7 +55,7 @@ rer dev --stop
 rer export --output exports/glove.rer
 ```
 
-In a separate empty checkout of the same revision, run `rer import --input /absolute/private/path/glove.rer --yes`, then set up with the original owner and branding answers and sign in again. The archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from ServiceM8 is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first. No hosted deployment is accepted for this seed yet.
+In a separate empty checkout of the same revision, run `rer import --input /absolute/private/path/glove.rer --yes`, then set up with the original owner and branding answers and sign in again. The archive keeps people, roles, records, timeline, photos and the move-in journal, never sessions. Moving in from another system is a different path, described in [IMPORT.md](IMPORT.md). `rer reset --yes` removes the local installation and is destructive; export first.
 
 Read [the contract](CONTRACT.md), [the API](API.md), [the move-in kit](IMPORT.md) and [operations](OPERATIONS.md) before changing behavior.
 

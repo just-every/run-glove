@@ -8,7 +8,7 @@
     "id": "job",
     "record": "A trade job from an accepted quote through booked visits, technician evidence and invoice preparation"
   },
-  "description": "Owner-run field service for a 2\u201310 technician trade business: quotes, dispatch, offline technician capture, completion evidence, invoice export and a reviewed move-in with dry run and undo.",
+  "description": "Glove runs a small trade company's day: requests and quotes, the day board, the technician's phone, sign-offs, invoices and who still owes you. It runs on your own computer; technicians' phones and customer links need it hosted online.",
   "capabilities": [
     {
       "id": "http-dispatch",
@@ -198,8 +198,9 @@
     }
   ],
   "nonGoals": [
-    "SMS or email delivery",
-    "Card payments",
+    "Supplying an SMS or email account",
+    "Live card payments",
+    "Answering phone calls with an assistant",
     "Full accounting or a tax engine",
     "A labour marketplace"
   ],
@@ -210,6 +211,46 @@
       "why": "Worker hosting",
       "data": [
         "HTTP requests"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "email-provider",
+      "name": "SendGrid, Resend, Postmark or Amazon SES",
+      "required": false,
+      "why": "Email to customers through the owner's own account, on a hosted Glove",
+      "data": [
+        "Recipient address, subject and message text"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "twilio",
+      "name": "Twilio",
+      "required": false,
+      "why": "Texts to customers who agreed, and ringing staff phones, through the owner's own account and registered US number, on a hosted Glove",
+      "data": [
+        "Phone numbers and message text"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe (test mode only)",
+      "required": false,
+      "why": "Trying out card and bank payments; no real money moves",
+      "data": [
+        "Invoice number, amount and payment references"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "google-maps",
+      "name": "Google Maps",
+      "required": false,
+      "why": "The route map and drive times, with the owner's own key",
+      "data": [
+        "Site addresses and coordinates"
       ],
       "adapters": []
     }

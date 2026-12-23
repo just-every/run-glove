@@ -21,23 +21,23 @@ rer dev
 
 The first time you open Glove it asks you to confirm the owner of this installation. Check the name and email, tick **I confirm this owner account is ready to use** and choose **Finish setup**. Glove then opens at `/app`.
 
-The installation's own front page (`/`) is its Lobby: one **Sign in** button for everyone you invite.
+The installation's own front page (`/`) is its Lobby: one **Sign in** button for everyone you invite. While Glove runs on your own computer, only that computer can open it.
 
 ## Set up your business
 
 Glove shows **Set up Glove** with three steps until the business exists:
 
-1. **Add your business name and booking timezone** under More → Team. Visits are booked in this timezone.
+1. **Add your business name and booking timezone** under Manage → Team. Visits are booked in this timezone. A US business also enters its sales tax rates there; until then no sales tax is added.
 2. **Add your price book and technicians, and invite your team.** Each service has a price before tax and a checklist; start a checklist line with `*` to make it required before a job can be completed.
-3. **Add a customer and site**, or [move in from ServiceM8](/docs/move-in).
+3. **Add a customer and site**, or [move your records in](/docs/move-in) from ServiceM8, Housecall Pro, Jobber, FieldPulse, Workiz, ServiceTitan, Service Fusion or a customer spreadsheet.
 
 ## Invite your team
 
-Under More → Team → **People and roles**, enter a name and email, choose a role and **Send invitation**. Each person gets a sign-in link by email. On your own computer no email leaves it.
+Under Manage → Team → **People and roles**, enter a name and email, choose a role and **Send invitation**. On your own computer no email is sent, and nobody can sign in from another computer or phone. Once Glove is [hosted online](https://run-glove.com/docs/hosting) with an email provider set up, each person gets a sign-in link by email.
 
-For a technician, add them under **Technicians** with the name shown on the board and link the person they sign in as. Their phone then shows their visits.
+For a technician, add them under **Technicians** with the name shown on the board and link the person they sign in as. On a hosted Glove their phone then shows their visits.
 
-If you do the work yourself, link your own technician to your own sign-in there. **My visits** then opens your visits, where you record your arrival, photos and materials and complete the job. You need a signal to open it: only a Technician's phone keeps the day.
+If you do the work yourself, link your own technician to your own sign-in there. **My visits** then opens your visits, where you record your arrival, photos and materials and complete the job. You need a signal to open it on your phone, and Glove hosted online: only a Technician's phone keeps the day.
 
 ## Next
 

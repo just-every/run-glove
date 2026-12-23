@@ -7,9 +7,13 @@ import type { ReactNode } from 'react'
 export const Section = ({ id, className, children }: { id: string; className: string; children: ReactNode }) =>
   <section id={id} className={`band ${className}`} aria-labelledby={`${id}-title`}><div className="site-wrap">{children}</div></section>
 
-/** A section's words: the eyebrow (clock time, then the product area), the one-size heading and the subhead. */
-export const Copy = ({ id, eyebrow, title, children, className = '' }: { id: string; eyebrow: string; title: ReactNode; children: ReactNode; className?: string }) =>
-  <div className={`copy ${className}`.trim()}><p className="eyebrow">{d(eyebrow)}</p><h2 id={`${id}-title`}>{title}</h2><p className="lede">{children}</p></div>
+/** A section's words: the eyebrow (clock time, then the product area), the one-size heading, the subhead and, where the
+ * section needs something first, a Note saying what. */
+export const Copy = ({ id, eyebrow, title, children, note }: { id: string; eyebrow: string; title: ReactNode; children: ReactNode; note?: ReactNode }) =>
+  <div className="copy"><p className="eyebrow">{d(eyebrow)}</p><h2 id={`${id}-title`}>{title}</h2><p className="lede">{children}</p>{note}</div>
+
+/** What a section needs before it works, or what has not been tried yet, under its subhead. */
+export const Note = ({ icon, children }: { icon: IconName; children: ReactNode }) => <p className="note"><Icon name={icon} /><span>{children}</span></p>
 
 /** A drawing of the product: its text is real, and a screen reader hears it once, through the label. */
 export const Drawing = ({ label, className, children }: { label: string; className: string; children: ReactNode }) =>
@@ -60,17 +64,17 @@ export const Done = ({ className = '' }: { className?: string }) => <span classN
 export const Avatar = ({ initials, tone }: { initials: string; tone: 'peach' | 'mint' | 'sky' | 'lilac' | 'cream' | 'grey' }) => <span className={`avatar avatar-${tone}`}>{initials}</span>
 
 /** Keeps what reads as one thing on one line: a hyphenated or ranged word ("tune-up", "555-0186", "8–10"), a number
- * and its unit ("10:05 am", "12 yrs", "50-gal gas"), a weekday, month or van and what follows it ("Thu Oct 22",
- * "Oct 22", "Van 3"), an arrow with the word before it, and the two-word names in TOGETHER. */
-const TOGETHER = /\b(water heater|Open balances|Tap to pay|Parts on board|On board)\b/g
+ * and its unit ("10:05 am", "12 months", "50-gal gas"), a weekday, month or van and what follows it ("Thu, Oct 22",
+ * "Oct 22", "Van 3"), an arrow with the word before it, a part and its count ("× 1"), and the names in TOGETHER. */
+const TOGETHER = /\b(water heater|on board|visit left|visits left)\b/g
 export const keep = (text: string) => text
   .replace(/(\w)([-–])(\w)/g, '$1$2\u2060$3')
-  .replace(/(\d) (am|pm|yrs|jobs|techs|min|minutes)\b/g, '$1\u00a0$2')
+  .replace(/(\d) (am|pm|h|visits|months|technicians|minutes)\b/g, '$1\u00a0$2')
+  .replace(/ × (\d)/g, '\u00a0×\u00a0$1')
   .replace(/\bgal (gas)\b/g, 'gal\u00a0$1')
   .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(,?) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, '$1$2\u00a0$3')
-  .replace(/\b(Van|Job|Install|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Tue|Wed|Thu|ETA) ([#\d])/g, '$1\u00a0$2')
+  .replace(/\b(Van|check|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep) (\d)/g, '$1\u00a0$2')
   .replace(/ →/g, '\u00a0→')
-  .replace(/\((\d{3})\) (\d)/g, '($1)\u00a0$2')
   .replace(TOGETHER, phrase => phrase.replace(/ /g, '\u00a0'))
 
 /** A phrase that never breaks inside, such as a card's subject ("New 50-gal gas heater"). */
@@ -97,17 +101,12 @@ export const Sparks = ({ className }: { className: string }) => <svg className={
 /** The brush underline under a word. */
 export const Brush = () => <svg className="brush" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9.5C46 6.8 118 5 197 6.5" /></svg>
 
-/** The hero's small street map tile: blocks, a river, parks, roads, and a van's route with its stops. */
-export function StreetMap({ routes, className = '' }: { routes: { color: string; d: string; stops: [number, number][] }[]; className?: string }) {
-  return <svg className={`street-map ${className}`.trim()} viewBox="0 0 640 120" preserveAspectRatio="xMidYMid slice">
-    <rect width="640" height="120" className="map-ground" />
-    <path className="map-park" d="M30 70q30-20 60 0t40 40H20zM300 0h70l-10 40h-60zM520 80q40-10 80 10v30h-90z" />
-    <path className="map-river" d="M-10 52C60 40 120 74 190 66s110-40 180-30 120 60 200 50 80-20 90-30" />
-    <path className="map-road" d="M0 20h640M0 96h640M110 0v120M240 0v120M410 0v120M560 0v120M0 0l170 120M300 120 470 0M480 120l160-80" />
-    <path className="map-street" d="M0 40h640M0 74h640M60 0v120M170 0v120M320 0v120M480 0v120M610 0v120" />
-    {routes.map(route => <g key={route.d} style={{ color: route.color }}>
-      <path className="map-route" d={route.d} />
-      {route.stops.map(([x, y]) => <circle key={`${x}-${y}`} className="map-stop" cx={x} cy={y} r="5.5" />)}
-    </g>)}
-  </svg>
-}
+/** The hero's small tile of the day board: three technicians' rows, Ellen's visit in orange and the now line. */
+export const DayTile = ({ className }: { className: string }) => <svg className={`day-tile ${className}`} viewBox="0 0 96 81">
+  <rect width="96" height="81" className="day-ground" />
+  <path className="day-hour" d="M24 0v81M48 0v81M72 0v81" />
+  <rect className="day-visit" x="6" y="11" width="22" height="15" rx="3.5" /><rect className="day-ours" x="40" y="11" width="34" height="15" rx="3.5" />
+  <rect className="day-visit" x="14" y="33" width="28" height="15" rx="3.5" /><rect className="day-visit" x="54" y="33" width="30" height="15" rx="3.5" />
+  <rect className="day-visit" x="6" y="55" width="38" height="15" rx="3.5" /><rect className="day-visit" x="62" y="55" width="26" height="15" rx="3.5" />
+  <path className="day-now" d="M35 4v73" />
+</svg>

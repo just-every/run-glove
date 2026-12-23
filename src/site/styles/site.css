@@ -64,4 +64,7 @@ img, svg, picture { display: block; max-width: 100%; }
 @media (max-width: 400px) {
   .site-header nav { gap: 14px; font-size: 15px; }
 }
+@media (max-width: 345px) {
+  .site-header nav { gap: 11px; font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) { .site-pill { transition: none; } .site-pill:hover { transform: none; } }

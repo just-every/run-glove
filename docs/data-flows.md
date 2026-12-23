@@ -1,5 +1,7 @@
 Glove keeps your records in your own installation. Data leaves it only through the providers below, each one you (the owner) connect with your own account and key. Keys are kept as installation secrets: never in your records, the business export, logs or a backup archive.
 
+A Glove on your own computer sends no email or text, and nothing outside that computer can reach it. Sending messages, and anything a provider sends back to Glove, needs it [hosted online](https://run-glove.com/docs/hosting).
+
 ## Sign-in email
 
 The mail provider you set up sends sign-in and invitation links to the person's email address. Customer email is separate, below.
@@ -14,11 +16,11 @@ When the owner or office pushes a segment, each member's name, email and tag nam
 
 ## Phone notifications
 
-When the owner turns on phone notifications (More → Team → **Phone notifications**) and a technician turns them on for a phone, the phone's browser gives Glove the address of its push service (Apple, Google or Mozilla, chosen by the phone) and the phone's encryption keys. Glove keeps them only while that person stays signed in on that phone as a Technician, and never in your records, the business export or a backup archive. Each push that goes to that service is encrypted for the phone and holds only a generic line such as "Visit moved" and the job's opaque id: never the customer, address, time or notes. The key Glove signs pushes with is kept as an installation secret.
+When the owner turns on phone notifications (Manage → Team → **Phone notifications**) and a technician turns them on for a phone, the phone's browser gives Glove the address of its push service (Apple, Google or Mozilla, chosen by the phone) and the phone's encryption keys. Glove keeps them only while that person stays signed in on that phone as a Technician, and never in your records, the business export or a backup archive. Each push that goes to that service is encrypted for the phone and holds only a generic line such as "Visit moved" and the job's opaque id: never the customer, address, time or notes. The key Glove signs pushes with is kept as an installation secret.
 
 ## Your model provider
 
-Nameplate reading, the callback checklist and quote drafting use the model provider the owner connects under More → Team → **Model provider** (any OpenAI-compatible address, a model and your key). Each request asks the provider not to store it.
+Nameplate reading, the callback checklist and quote drafting use the model provider the owner connects under Manage → Team → **Model provider** (any OpenAI-compatible address, a model and your key). Each request asks the provider not to store it.
 
 - **Nameplate reading.** Only the nameplate photo the technician takes is sent. No customer, site or job details go with it. What comes back is shown to the technician as read by the model, and nothing is saved until they confirm it.
 - **Callback checklist.** The unit's details (type, make, model, serial, install and manufacture dates, refrigerant, where it is) and what was recorded at its earlier visits (dates, technician names, work summaries, form readings with their ranges, refrigerant, notes, materials and photo captions) are sent. No photos, and never the customer's name, contacts or address. The checklist that comes back is advisory: the technician diagnoses and decides the work.
@@ -153,8 +155,10 @@ The access token stays in the existing installation secret store, outside browse
 
 The owner can explicitly read paginated company customers (including sub-customers and inactive records), items and invoices to review link proposals. Provider names are returned for that review only, outside saved command results and business settings; Activity and business export retain read counts, the review fingerprint, matching rules and local and provider IDs. Creating an unmatched customer requires affirmative approval bound to that current review and record version. Existing matches, name clashes and unresolved earlier sends refuse creation; nothing is created automatically. The original imported invoice number and total are retained for linking, distinct from its remaining opening balance.
 
-## Xero read-only inspection
+## Xero: reading only
+
+Glove has no Xero screen. Connecting and reading Xero is done with the [command API](https://github.com/just-every/run-glove/blob/main/XERO.md), and as installed Glove changes nothing in Xero. Sending an approved invoice, a contact or an item, one at a time, stays blocked unless whoever runs the installation adds a policy row that allows it, and it has never been tried with a live Xero organization. If it is allowed, that record's details go to Xero. The rest of this section is about reading.
 
 Only a signed-in Owner without branch limits explicitly connects or inspects Xero. Fixed HTTPS Accounting API reads send the OAuth access token and tenant identifier in headers to Xero, with no customer, invoice or payment content in a request body. Redirects are refused. Contact names and email addresses, item codes and names, and sales-invoice references, contact references, currency, totals, balances and status are returned only in the immediate Owner inspection response. Bank details, purchase data and invoice line bodies are excluded. The provider summaries are never saved as command outcomes, Activity content or domain records. Audit and business export retain the actual inspecting Owner, time, selected local customer, read counts and inspection effect.
 
-The tenant identifier and access token remain in the existing installation secret store, outside domain state, browser recovery storage, Activity, business export and archives. Disconnect deletes the credentials. Restored domain history without credentials permits no provider request. Failed reads and potentially incomplete discovery refuse the inspection. This preparatory door confirms no mappings, creates no accounting record, authorizes no payment and enables no automatic execution. LEDGER-002, LEDGER-008, LEDGER-009, LEDGER-010, LEDGER-011, LEDGER-012, LEDGER-013, LEDGER-014 remains PARTIAL.
+The tenant identifier and access token remain in the existing installation secret store, outside domain state, browser recovery storage, Activity, business export and archives. Disconnect deletes the credentials. Restored domain history without credentials permits no provider request. Failed reads and potentially incomplete discovery refuse the inspection. Reading creates no accounting record, authorizes no payment and enables no automatic execution. LEDGER-002, LEDGER-008, LEDGER-009, LEDGER-010, LEDGER-011, LEDGER-012, LEDGER-013, LEDGER-014 remains PARTIAL.

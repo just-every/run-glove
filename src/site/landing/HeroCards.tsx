@@ -1,26 +1,25 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Avatar, Chevron, Chip, Groups, Icon, Pill, Sparks, StreetMap } from './parts'
+import { Avatar, Chevron, Chip, DayTile, Icon, Pill, Sparks } from './parts'
 
-// The day's jobs held up in the glove, at the desk's positions on its 1536 x 1024 canvas (centre, size, tilt).
-// Tue, Oct 20: Ellen Brooks's leaking water heater is booked for 11:00 with Luis in Van 3 and paid on site ($412.00);
-// she accepts the $1,850 quote; the heater is backordered and the install rebooked for Thursday; her Comfort Club
-// plan has one visit left. The sections below follow the same job (job.ts).
+// The day's jobs held up in the glove, each at its place on the 1536 x 1024 canvas (centre, size, tilt). Tue, Oct 20:
+// Ellen Brooks's leaking water heater is booked for 11:00 with Luis in Van 3, who arrives at 10:52; Ellen accepts the
+// $1,850 quote; the heater is on order and the visit is moved to Thursday; the repair's $412.00 check is recorded; the
+// Comfort Club plan has one visit left. The sections below follow the same job (job.ts).
 const Card = ({ x, y, w, h, a, tone = '', children }: { x: number; y: number; w: number; h: number; a: number; tone?: string; children: ReactNode }) =>
   <div className={`hc ${tone}`.trim()} style={{ '--x': x, '--y': y, '--w': w, '--h': h, '--a': `${a}deg` } as CSSProperties}>{children}</div>
 
 export function HeroCards() {
-  return <div className="hero-cards" role="img" aria-label="Today in Glove: a new call at 7:42 am about a leaking water heater, booked for 11:00 am; Luis in Van 3 dispatched with an ETA of 10:52 am; a $1,850 quote accepted; a part on backorder rebooked for Thursday, Oct 22 with the customer texted; $412.00 paid on site by card; and a maintenance plan with one visit left, next on Apr 3">
+  return <div className="hero-cards" role="img" aria-label="One day in Glove: a service call about a leaking water heater, booked for 11:00 am; Luis in Van 3 arrived at 10:52 am; a $1,850 quote accepted; a part on order and the visit moved to Thursday, Oct 22, with the reason kept; a $412.00 check recorded, nothing due; and a maintenance plan with one visit left, next on Apr 3">
     <div aria-hidden="true">
       <Sparks className="sparks-a" /><Sparks className="sparks-b" /><Sparks className="sparks-c" />
       <Card x={1018.5} y={217.4} w={301} h={131} a={-10.2}>
         <Chip name="phone" tone="solid" size="lg" />
-        <div className="hc-text"><p className="hc-title">New call 7:42 am</p><p className="hc-sub">Leaking water heater</p><Pill>Booked 11:00 am</Pill></div>
+        <div className="hc-text"><p className="hc-title">New service call</p><p className="hc-sub">Leaking water heater</p><Pill>Booked 11:00 am</Pill></div>
       </Card>
       <Card x={1212} y={355} w={382} h={111} a={4.4}>
         <Avatar initials="LR" tone="peach" />
-        <div className="hc-text"><p className="hc-title">Dispatch <span className="dot">·</span> Luis</p><p className="hc-sub"><Groups parts={['Van 3', 'ETA 10:52 am']} /></p></div>
-        <StreetMap className="hc-map" routes={[{ color: '#1f6bff', d: 'M70 104C150 30 250 110 330 70S500 20 560 40', stops: [[70, 104]] }]} />
-        <svg className="hc-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.3 7-12.4A7 7 0 1 0 5 9.6C5 15.7 12 22 12 22z" /><circle cx="12" cy="9.6" r="2.7" /></svg>
+        <div className="hc-text"><p className="hc-title">Luis <span className="dot">·</span> Van 3</p><p className="hc-sub">Arrived 10:52 am</p></div>
+        <DayTile className="hc-day" />
       </Card>
       <Card x={968.6} y={470.8} w={308} h={115} a={-6.1}>
         <Chip name="doc" tone="blue" size="lg" />
@@ -28,12 +27,12 @@ export function HeroCards() {
       </Card>
       <Card x={1350} y={543} w={306} h={114} a={5.4} tone="hc-blush">
         <Chip name="box" tone="orange" size="lg" />
-        <div className="hc-text"><p className="hc-title">Part on backorder</p><p className="hc-sub">Rebooked Thu, Oct 22</p><p className="hc-sub">Customer texted</p></div>
+        <div className="hc-text"><p className="hc-title">Part on order</p><p className="hc-sub">Moved to Thu, Oct 22</p><p className="hc-sub">Reason kept</p></div>
         <Chevron />
       </Card>
       <Card x={1053} y={612} w={344} h={95} a={4.7}>
-        <Chip name="card" tone="green" size="lg" />
-        <div className="hc-text"><p className="hc-title">Paid on site</p><p className="hc-sub">$412.00 <span className="dot">·</span> card</p></div>
+        <Chip name="file" tone="green" size="lg" />
+        <div className="hc-text"><p className="hc-title">Check recorded</p><p className="hc-sub">$412.00 <span className="dot">·</span> nothing due</p></div>
         <span className="hc-ok"><Icon name="check" /></span>
       </Card>
       <Card x={1154.7} y={743.2} w={348} h={103} a={6.1}>

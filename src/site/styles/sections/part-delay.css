@@ -1,0 +1,56 @@
+/* The late part: job J-1042's record, what went wrong in red and what Maya did about it in green, and the call note. */
+.pd-art { position: relative; margin-top: 40px; }
+.pd-art .drawing { padding-bottom: 72px; }
+.pd-card { padding: 26px 26px 40px; }
+.pd-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pd-title { color: var(--ink); font: 800 28px/1.15 var(--font-head); letter-spacing: -.025em; text-wrap: balance; }
+.pd-log { position: relative; display: grid; gap: 6px; margin-top: 18px; }
+.pd-log li { border-radius: 12px; }
+.pd-problem, .pd-moved li { display: grid; grid-template-columns: 150px 40px minmax(0, 1fr) auto; align-items: center; column-gap: 0; min-height: 62px; padding: 6px 18px; color: var(--ink); font-size: 18px; line-height: 1.35; }
+.pd-problem { background: #fdecec; }
+.pd-moved { padding: 2px 0; background: #ecf8ef; }
+.pd-text { padding: 0 18px 0 14px; }
+.pd-time { color: #3c455b; font-size: 17.5px; white-space: nowrap; }
+.pd-mark { position: relative; z-index: 0; align-self: stretch; display: grid; place-items: center; }
+/* The connector: each mark draws up to the row above and down to the row below, so one line runs through all four. */
+.pd-mark::before, .pd-mark::after { content: ''; position: absolute; z-index: -1; left: calc(50% - 1px); width: 2px; background: #d5dae3; }
+.pd-mark::before { top: -6px; bottom: 50%; }
+.pd-mark::after { top: 50%; bottom: -6px; }
+.pd-problem .pd-mark::before, .pd-moved li:last-child .pd-mark::after { display: none; }
+.pd-moved li:first-child .pd-mark::before { top: -14px; }
+.pd-mark .pd-phone-dot { display: none; }
+.pd-dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, .8); }
+.pd-red { background: #df3b3b; } .pd-green { background: #21a046; }
+.pd-log .avatar { width: 38px; height: 38px; font-size: 14px; box-shadow: 0 0 0 3px #ecf8ef; }
+.pd-done { justify-self: end; width: 30px; height: 30px; }
+.pd-note { position: absolute; right: 26px; bottom: 0; display: flex; align-items: center; gap: 18px; width: min(495px, calc(100% - 52px)); padding: 16px 24px 16px 20px; border: 1px solid #cddcf7; border-radius: 20px; background: #e9f1fe; box-shadow: var(--shadow-card); }
+.pd-note .chip { background: var(--blue); color: #fff; }
+.pd-note p { color: var(--ink); font-size: 17px; line-height: 1.45; }
+
+@media (max-width: 1180px) {
+  .pd-problem, .pd-moved li { grid-template-columns: 120px 36px minmax(0, 1fr) auto; font-size: 16.5px; }
+  .pd-time { font-size: 16px; }
+  .pd-log .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .pd-title { font-size: 25px; }
+}
+@media (max-width: 760px) {
+  .pd-art { margin-top: 26px; }
+  .pd-art .drawing { padding-bottom: 0; }
+  .pd-card { padding: 18px 12px 14px; }
+  .pd-head { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 6px; }
+  .pd-title { font-size: 21px; }
+  .pd-log { margin-top: 14px; }
+  .pd-problem, .pd-moved li { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; padding: 12px; font-size: 15.5px; }
+  .pd-time { grid-column: 2; grid-row: 1; font-size: 14px; color: var(--soft); }
+  .pd-mark { grid-column: 1; grid-row: 1 / 3; place-items: start center; padding-top: 2px; }
+  .pd-mark::before { top: -12px; bottom: calc(100% - 10px); }
+  .pd-mark::after { top: 10px; bottom: -12px; }
+  .pd-moved li:first-child .pd-mark::before { top: -20px; }
+  .pd-mark .avatar { display: none; }
+  .pd-mark .pd-phone-dot { display: block; }
+  .pd-text { grid-column: 2 / 4; grid-row: 2; padding: 0; }
+  .pd-done { grid-column: 3; grid-row: 1; width: 24px; height: 24px; } .pd-done .icon { width: 14px; height: 14px; }
+  .pd-note { position: static; width: auto; margin: 12px 0 0 28px; gap: 12px; padding: 12px 14px; }
+  .pd-note .chip { width: 36px; height: 36px; } .pd-note .chip .icon { width: 18px; height: 18px; }
+  .pd-note p { font-size: 15px; }
+}

@@ -1,3 +1,7 @@
+Google, Yelp and your own website can send requests to Glove only when it is
+[hosted online](https://run-glove.com/docs/hosting). No request that arrives this way
+books a visit or is answered by itself.
+
 Reserve with Google has a bounded **request intake** adapter at
 `POST /api/glove/leads/reserve-google`. The owner connects it with
 `lead.connect {provider: "reserve-google"}`. An integration the owner controls
@@ -71,7 +75,7 @@ BOOK-004, BOOK-014, BOOK-015, BOOK-016, BOOK-017 remains PARTIAL with the other 
 ## Your company's website
 
 A form sent on your own website can arrive as a request with its customer (BOOK-018).
-The owner chooses **Connect the website** under More → Team → **Connected tools**,
+The owner chooses **Connect the website** under Manage → Team → **Connected tools**,
 or calls `tool.connect {tool: "website"}`, and enters the address and the secret
 in the website tool. In Pane that is Inquiries → **Sales tool**. The secret is
 shown once and stored encrypted; making a new one stops the earlier one at once.
@@ -111,7 +115,7 @@ the same body is one request however often it arrives.
 ## Your review tool
 
 A finished job can reach your review tool by itself (COMM-029). The owner enters
-the address and signing secret the review tool gives under More → Team →
+the address and signing secret the review tool gives under Manage → Team →
 **Connected tools**, or calls `tool.connect {tool: "reviews", address, secret}`.
 Glove posts JSON to exactly that public HTTPS address, follows no redirects and
 signs with the same two headers as above:

@@ -1,4 +1,4 @@
-**Invoices** is where the office prepares invoices and exports them to the business's own accounting system. Once an email provider is connected, a person can also email an approved invoice from Glove. Glove records what was paid, credited and refunded; it takes no real card or bank payments, only Stripe test ones.
+**Invoices** is where the office prepares invoices and exports them to the business's own accounting system. When Glove is [hosted online](https://run-glove.com/docs/hosting) and an email provider is connected, a person can also email an approved invoice from Glove. Glove records what was paid, credited and refunded; it takes no real card or bank payments, only Stripe test ones.
 
 ## Prepare an invoice
 
@@ -8,7 +8,7 @@ You can revise a draft's lines with a reason before it is approved.
 
 ## Approve and export
 
-A person approves one exact revision. An agent can prepare or revise a draft but never approve it, even if its sign-in is later given another role.
+A person approves one exact revision. A sign-in with the Agent role can prepare or revise a draft but never approve it, even if it is later given another role. Your own agent, let in with a key, asks the owner before it approves one, unless you have written a rule that allows it; see [Agents and company policy](/docs/agents).
 
 **Export N approved** writes each approved revision once. AUD and NZD exports use Xero sales-invoice columns and account 200. NZD rows carry “15% GST on Income” or “No GST”, and AUD rows carry “GST on Income” or “GST Free Income”. USD exports include the approved sales-tax breakdown. Invoice numbers run `INV-0001`, `INV-0002`…, and payment is due after your payment terms (14 days unless you change it). **Download CSV** keeps every export available. Check the file against your own accounting settings before importing it.
 

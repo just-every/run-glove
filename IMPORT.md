@@ -66,7 +66,7 @@ Choose the source under **Move-in source**. These adapters read files saved by t
 
 Set **Balances as of** to the source balance snapshot date (default: today's business-local date). Imported invoices are labelled **Imported** with their opening balance; they are not new sales, approved Glove invoices, charge permissions or accounting postings. Aging includes the remaining amount from that date onward and never substitutes the original invoice total for a partially paid balance. Approval, revision and export cannot turn this history into a new posting. When re-importing unchanged files, keep the same snapshot date. Payment allocation and processor migration remain the PAY and MOVE-006 clauses' work.
 
-The import keeps existing exported visits and recurring-job references. ServiceTitan recurrence definitions are retained for review on the job; the import does not silently start a new rolling schedule or charge. Use the existing **Make this job repeat** action after reviewing the source schedule and current dispatch conflicts. Workiz's public v2 response does not provide a recurrence definition; only its already generated jobs/visits are available in those saved responses. Do not assume future occurrences have been migrated.
+The import keeps existing exported visits and recurring-job references. ServiceTitan recurrence definitions are retained for review on the job; the import does not silently start a new rolling schedule or charge. Use **Make it repeat** under **Repeat this job** after reviewing the source schedule and current dispatch conflicts. Workiz's public v2 response does not provide a recurrence definition; only its already generated jobs/visits are available in those saved responses. Do not assume future occurrences have been migrated.
 
 The same reviewed-fingerprint commit, source identity reuse, resumable journal and guarded undo apply to every source. An unchanged repeat writes no duplicate. Later native work prevents a destructive undo; an edited record is preserved. The installation archive retains all mapped records, source custody and original bytes, and undo still works after restore. The customer privacy door scopes source identities by provider and kind, so two providers' numeric customer ID `1` never becomes the same person.
 
@@ -106,7 +106,7 @@ invented export shape is claimed by this implementation.
 
 ## Jobber client CSV
 
-In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **More → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. The API equivalent is `import.stage {format: "jobber-clients", files: [{name, text}]}`, followed by the reviewed commit. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
+In Jobber, open **Clients → More Actions → Export Clients**, select **CSV** and save the files Jobber emails you. In Glove, open **Manage → Move in**, choose **Jobber client CSV**, select the files with their original headers, and click **Preview**. Commit after checking the customer and property counts and any rejected rows. The API equivalent is `import.stage {format: "jobber-clients", files: [{name, text}]}`, followed by the reviewed commit. [Jobber's export instructions](https://help.getjobber.com/en/articles/export-client-information/)
 
 Glove groups rows with the same `J_ID` and imports names, contact details, billing addresses, properties and archive status. Add up to 200 UTF-8 CSV files totaling 1.4 MB per move-in. If the files or the resulting preview exceed the storage limit, preview and commit smaller groups. When splitting an individual file, keep the headers and split between complete CSV records.
 
@@ -158,7 +158,7 @@ receipt. Compare the preview with the source before committing real records.
 ## Housecall Pro saved responses
 
 Choose **Housecall Pro** under **Move-in source**. Save the public API customer,
-employee and job responses as `customers.json`, `employees.json` and `jobs.json`.
+employee, job and lead responses as `customers.json`, `employees.json`, `jobs.json` and `leads.json`.
 Include all pages as separately numbered files. Arrays and matching named list
 envelopes are accepted. Include every job address in its customer's `addresses`
 list and every assigned employee in `employees.json`; missing parents are rejected.
@@ -174,13 +174,15 @@ For each job, save its invoices response as `job-invoices-JOBID.json` using the
 exact source job ID. The route supplies the parent relationship absent from the
 invoice model. `amount`, `subtotal`, `due_amount`, item `unit_price` and tax `amount`
 are integer cents; `qty_in_hundredths` is an integer quantity in hundredths.
-Lines and taxes must reconcile exactly. Discounts requiring an additional mapping,
-invalid money, missing dates and missing parents are named rejections. Remaining
+Discount `amount` values become negative lines, and lines, discounts and taxes must
+reconcile exactly. Discounts above the subtotal, invalid money, missing dates and
+missing parents are named rejections. Remaining
 balances are dated history, never a new sale, approval or payment authorization.
 
 Source recurring occurrences arrive exactly as exported. The original
 `recurrence_rule` stays visible but inactive; future-rule activation is not mapped.
-Service plans, estimates, requests and separate contacts remain unbuilt mappings.
+Leads become requests with their source status, and send nothing. Service plans,
+estimates and separate contacts are not moved in.
 Nothing infers a service plan from repeated jobs. The public schema reference is
 https://docs.housecallpro.com/ ; fixture field provenance is recorded in
 `tests/fixtures/housecallpro-movein/README.md`. No live account is claimed.
@@ -192,7 +194,7 @@ The same reviewed fingerprint, retry journal and guarded Undo apply.
 In Service Fusion, open **Reports → Reports Dashboard → Customer List → Custom**.
 Clear the creation-date range for all customers, check **Include Inactive Customers**
 if you need them, select all columns, choose
-**Excel**, and click **Generate Report**. In Glove, open **More → Move in**,
+**Excel**, and click **Generate Report**. In Glove, open **Manage → Move in**,
 choose **Service Fusion Customer List**, and upload the downloaded `.xlsx`
 (up to 1.4 MB). Use smaller creation-date ranges if the workbook or its
 preview exceeds the limit. Review the destinations and rejected rows, then commit. The

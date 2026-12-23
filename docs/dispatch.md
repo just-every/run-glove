@@ -1,4 +1,4 @@
-**Dispatch** is the home screen: every technician's visits across the day, the work waiting to book, and anything that needs a decision.
+**Dispatch** is the day board, and the first screen for everyone at the desk except the owner, who starts on **Today**. It shows every technician's visits across the day, the work waiting to book, and anything that needs a decision.
 
 ## Create the job
 
@@ -16,18 +16,18 @@ If a booking overlaps another visit for that technician, Glove does not book it 
 
 ## Change or cancel a visit
 
-Select a visit on the board to open it. Change the technician, date or time with a reason and **Save change**, or **Cancel visit**. A change is refused if the visit changed since you opened it, and must be reviewed if the technician has already recorded evidence on it. Every change keeps its before and after.
+Select a visit on the board to open it. Change the technician, date or time with a reason and **Apply change**, or **Cancel visit**. A change is refused if the visit changed since you opened it, and must be reviewed if the technician has already recorded evidence on it. Every change keeps its before and after.
 
 If a technician's phone sends evidence after the visit moved on, it is kept, flagged as late evidence on the visit, and waits for you to **Mark reviewed**.
 
 ## Agent proposals
 
-An agent can propose a booking: the job, technician and time with its reasons. It appears as **Agent prepared** with **Approve** and **Decline** (with a reason). See [Agents prepare, people decide](/docs/agents).
+An agent can propose a booking: the job, technician and time with its reasons. It appears as **Agent prepared** with **Approve** and **Decline** (with a reason). An agent books by itself only when the owner has allowed it. See [Agents and company policy](/docs/agents).
 
 ## The day on a map
 
-With Google Maps connected (Team → **Google Maps**), the day board opens under a **Route map**: each technician's stops as numbered pins in their color, the route between consecutive stops, and beside it each route with the drive time and distance between stops. A site Glove could not place is listed under the map with **Place on the map**. On a phone, each visit offers directions to the site's address in **Apple Maps**, **Google Maps** or **Waze**.
+With Google Maps connected (Team → **Google Maps**), the day board opens under a **Route map**, using the owner's own Google Maps key: each technician's stops as numbered pins in their color, the route between consecutive stops, and beside it each route with the drive time and distance between stops. A site Glove could not place is listed under the map with **Place on the map**. On a phone, each visit offers directions to the site's address in **Apple Maps**, **Google Maps** or **Waze**.
 
 ## Service-area zones
 
-Beside a technician's ZIP codes (Team → **Availability**), the owner draws zones on the map: **Draw a service-area zone**, choose the technician and a name, click each corner on the map (or type one "latitude, longitude" per line), then **Save zone**. A technician's service area is their ZIP codes and zones together; booking a site outside both gets the owner's area rule, a warning to review or a refusal. With Google Maps connected, **Auto** booking adds each technician's drive from their previous visit that day to their booked minutes before choosing.
+Beside a technician's ZIP codes (Team → **Availability**), the owner draws zones on the map: **Draw a service-area zone**, choose the technician and a name, click each corner on the map (or type one "latitude, longitude" per line), then **Save zone**. A technician's service area is their ZIP codes and zones together; booking a site outside both gets the owner's area rule, a warning to review or a refusal. When you choose **Assign automatically** as the technician, Glove picks the free technician with the fewest booked minutes that day. With Google Maps connected, it adds each technician's drive from their previous visit that day to their booked minutes before choosing.

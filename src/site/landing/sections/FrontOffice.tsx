@@ -1,35 +1,30 @@
-import { Avatar, Chip, Copy, d, Drawing, Groups, Pill, Section } from '../parts'
+import { CALL } from '../job'
+import { Chip, Copy, d, Drawing, Groups, Note, Pill, Section } from '../parts'
 import '../../styles/sections/front-office.css'
 
-// Page 02 of page-s1: 7:42 am, the front office answers Ellen's call, says it is an automated assistant (AGENT-001),
-// and books job #4417 into Luis's open slot with the confirmation text (BOOK-002, COMM-003).
-const CALL: ['agent' | 'caller', string][] = [
-  ['agent', 'Oak Street Plumbing & Air, automated assistant. What’s going on?'],
-  ['caller', 'Water heater’s leaking all over the garage.'],
-  ['agent', 'Gas or electric? Can you reach the shutoff valve?'],
-  ['caller', 'Gas. I turned the valve off.'],
-  ['agent', 'Luis can be there at 11. I’ll text you the details.'],
-]
+// 7:42 am: a person in the office takes Ellen's call and types it in on Ellen's record (COMM-007), makes job J-1041
+// from the call (BOOK-005) and books Luis (GLOVE-05). The booking page for customers is BOOK-002.
+const LABEL = `The office logs Ellen Brooks’s call at 7:42 am. ${CALL.map(([field, value]) => `${field}: ${value.replace(' · ', ', ')}`).join('. ')} Then “Create job from call”. The job it makes, J-1041, is booked: Ellen Brooks, 418 Cedar Hollow Dr; leaking water heater; Tue, Oct 20, 11:00 am to 12:30 pm with Luis in Van 3; the original call is kept with the job.`
 
 export function FrontOffice() {
   return <Section id="front-office" className="front-office">
-    <Copy id="front-office" eyebrow="7:42 am · Front office" title={<>Answered on<br /> the first ring.</>}>
-      Glove’s front office picks up day or night, asks what a good dispatcher would ask, and books a real open slot.
+    <Copy id="front-office" eyebrow="7:42 am · Front office" title={<>Take the call.<br /> Book the visit.</>}
+      note={<Note icon="calendar">Put Glove online and customers can also book a free time themselves, on your own booking page.</Note>}>
+      You answer the phone and type what the customer says. Glove turns the call into a job, and you book the technician.
     </Copy>
-    <Drawing className="fo-art" label="An incoming call from (512) 555-0186, 1 minute 48 seconds. The assistant: “Oak Street Plumbing & Air, automated assistant. What’s going on?” Ellen Brooks: “Water heater’s leaking all over the garage.” The assistant: “Gas or electric? Can you reach the shutoff valve?” Ellen: “Gas. I turned the valve off.” The assistant: “Luis can be there at 11. I’ll text you the details.” New job #4417, booked: Ellen Brooks, 418 Cedar Hollow Dr; leaking water heater, 50-gal gas, 12 years old; Tue, Oct 20, 11:00 am to 12:30 pm with Luis in Van 3. Text sent: “You’re booked for 11:00. Luis will text when he’s on his way.”">
+    <Drawing className="fo-art" label={LABEL}>
       <div className="card fo-call">
-        <div className="fo-call-head"><Chip name="phone" tone="solid" size="lg" /><p className="fo-call-title"><Groups stack parts={['Incoming call', '(512) 555-0186']} /></p><p className="fo-call-time">1:48</p></div>
-        <ol className="fo-thread">{CALL.map(([who, text]) => <li key={text} className={`fo-say fo-say-${who}`}>
-          {who === 'caller' && <Avatar initials="EB" tone="grey" />}<p>{d(text)}</p>{who === 'agent' && <span className="fo-glove"><img src="/brand/mark.svg" alt="" width="24" height="24" /></span>}
-        </li>)}</ol>
+        <div className="fo-call-head"><Chip name="phone" tone="solid" size="lg" /><p className="fo-call-title"><Groups stack parts={['Log a call', 'Ellen Brooks']} /></p><p className="fo-call-time">7:42 am</p></div>
+        <dl className="fo-form">{CALL.map(([field, value]) => <div key={field}><dt>{field}</dt><dd>{d(value)}</dd></div>)}</dl>
+        <p className="fo-actions"><span className="drawn-button">Log call</span><span className="drawn-button drawn-main">Create job from call</span></p>
       </div>
       <div className="card fo-job">
-        <div className="fo-job-head"><Chip name="doc" tone="solid" size="lg" /><p className="card-title">New job #4417</p><Pill>Booked</Pill></div>
+        <div className="fo-job-head"><Chip name="doc" tone="solid" size="lg" /><p className="card-title">Job J-1041</p><Pill>Booked</Pill></div>
         <ul className="fo-rows">
           <li><Chip name="user" tone="blue" /><p><Groups parts={['Ellen Brooks', '418 Cedar Hollow Dr']} /></p></li>
-          <li><Chip name="wrench" tone="orange" /><p><Groups parts={['Leaking water heater', '50-gal gas · 12 yrs']} /></p></li>
+          <li><Chip name="wrench" tone="orange" /><p>Leaking water heater</p></li>
           <li><Chip name="calendar" tone="purple" /><p><Groups parts={['Tue, Oct 20 · 11:00 am–12:30 pm', 'Luis · Van 3']} /></p></li>
-          <li><Chip name="message" tone="green" /><p className="fo-text">{d('You’re booked for 11:00. Luis will text when he’s on his way.')}</p></li>
+          <li><Chip name="phone" tone="green" /><p>The original call, kept with the job</p></li>
         </ul>
       </div>
     </Drawing>

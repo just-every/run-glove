@@ -1,4 +1,4 @@
-Technicians use the same Glove on their phone. Signed in with the Technician role, they see **Your visits**: only the visits assigned to them, with no prices.
+Technicians use the same Glove on their phone. A phone can reach it only when Glove is [hosted online](https://run-glove.com/docs/hosting), not when it runs on your own computer. Signed in with the Technician role, they see **Your visits**: only the visits assigned to them, with no prices unless the owner allows it.
 
 ## On a visit
 
@@ -16,9 +16,9 @@ When the owner has enabled online field pricing for your sign-in, open **Field q
 
 ## When the signal drops
 
-Visit records go into the phone's outbox first and show **Waiting to send** until Glove has them. With no signal the screen says, for example, **Offline — 5 items waiting to send.** They are kept on this phone and send when you reconnect; **Send now** sends them straight away once you are back online. An item that was already received is never recorded twice.
+Open the job on the phone once while you have a signal; it then opens without one for someone with the Technician role. Visit records go into the phone's outbox first and show **Waiting to send** until Glove has them. With no signal the screen says, for example, **Offline — 5 items waiting to send.** They are kept on this phone and send when you reconnect; **Send now** sends them straight away once you are back online. An item that was already received is never recorded twice.
 
-Keep using the same phone and browser until everything has sent: the items are stored in that browser.
+Keep using the same phone and browser until everything has sent: the items are stored in that browser, and clearing its data loses what has not been sent. If the phone runs out of space, Glove says so and cannot keep more until you reconnect. An item Glove turns down stays on the screen with the reason.
 
 ## Complete the visit
 

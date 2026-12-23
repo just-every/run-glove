@@ -35,8 +35,9 @@ attempts refuse before business writes. Receipts and effects commit atomically;
 replays have no additional effect. Provider acceptance never claims delivery.
 STOP blocks every live customer at that number and withdraws both purposes.
 START only removes that block; it does not restore purpose consent. HELP is
-recorded and Twilio supplies its configured standard response. Raw incoming
-text is not retained. CONFIRM and RESCHEDULE bind only to a unique current
+recorded and Glove sends no reply; the customer gets one only if the owner's
+Twilio account is set up to answer HELP. Raw incoming
+text is not retained unless the owner turns on the text inbox. CONFIRM and RESCHEDULE bind only to a unique current
 future visit whose exact schedule was texted. A reschedule reply opens an
 ordinary request and office notice; it never changes a booking. Ambiguous
 replies never pick a visit. Messages and actual provider outcomes join the

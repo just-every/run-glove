@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
+import { honestHomepage } from './site-claims.mjs'
 
 execFileSync('pnpm', ['exec', 'rer', 'build', '--site'], { stdio: 'inherit' })
 const root = 'dist/site'
@@ -40,6 +41,7 @@ try {
     }
   }
   assert.match(pages.get('/'), /<a class="site-pill" href="\/run">Run Glove/, 'the main action, Run Glove, opens /run')
+  honestHomepage(pages.get('/'))
   for (const [path, html] of pages) assert.doesNotMatch(html, /href="\/(signin|setup|app)\b/, `${path} links no instance-only route`)
   assert.ok(pages.has('/run') && pages.has('/docs'), 'the Run page and the docs are reachable from the homepage')
   const manifest = JSON.parse(await readFile('docs/site.json', 'utf8'))

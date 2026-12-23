@@ -36,7 +36,7 @@ Glove is one product. Where the market sells a neighboring product separately, G
 | Bookkeeping, the general ledger and sales-tax filing | [Pantry](https://github.com/just-every/run-pantry) (or QuickBooks Online, Xero) | Two-way sync of customers, items, invoices, payments, refunds and fees (`LEDGER-001` to `LEDGER-003`); Glove keeps no general ledger |
 | Payroll, tax withholding and W-2/1099 filing | [Envelope](https://github.com/just-every/run-envelope) (or Gusto, ADP RUN, QuickBooks Payroll) | Approved timesheets and subcontractor totals exported in the payroll provider's import shape (`COST-002`) |
 | Shift scheduling for an hourly workforce | [Lanyard](https://github.com/just-every/run-lanyard) (or Deputy, Homebase) | Glove schedules jobs and job time; availability and time off can be read from Lanyard (`DISP-004`) |
-| Business phone system (extensions, IVR, call center) | No sibling (RingCentral, Dialpad) | Glove answers and logs calls on its own Twilio numbers and forwards to the owner's phone system (`COMM-009`, `AGENT-001`) |
+| Business phone system (extensions, IVR, call center) | No sibling (RingCentral, Dialpad) | Glove rings staff phones and logs calls on the owner's Twilio number, or forwards to the owner's phone system (`COMM-009`); an assistant that answers is a target, not in the tool (`AGENT-001`) |
 | Generic appointment booking pages | [Dial](https://github.com/just-every/run-dial) (or Calendly) | Glove's own booking into technician capacity (`BOOK-002`); Dial is not needed for jobs |
 | Email marketing campaigns | [Mango](https://github.com/just-every/run-mango) (or Mailchimp) | Segments and reactivation lists pushed to Mango (`CUST-004`); Glove sends transactional messages and review requests only |
 | Business website | [Pane](https://github.com/just-every/run-pane) (or Squarespace, WordPress) | An embeddable request and booking widget (`BOOK-001`, `BOOK-002`) |
@@ -3609,7 +3609,7 @@ Glove does not do these, and this is how a US buyer gets them.
 
 | Glove does not | How buyers get it |
 | --- | --- |
-| Act as a telecom carrier, register numbers itself or run a full business phone system | Twilio (or another provider) holds the numbers, A2P 10DLC registration and delivery; RingCentral, Dialpad or the owner's system keeps extensions and IVR; Glove records consent and opt-outs and answers on its own numbers (`COMM-002`, `COMM-009`) |
+| Act as a telecom carrier, register numbers itself or run a full business phone system | Twilio (or another provider) holds the numbers, A2P 10DLC registration and delivery; RingCentral, Dialpad or the owner's system keeps extensions and IVR; Glove records consent and opt-outs and rings staff phones on the owner's number (`COMM-002`, `COMM-009`) |
 | Process raw card numbers, underwrite credit or lend | Stripe holds card and bank data under its PCI scope, and saved cards move from the old processor to Stripe directly (`MOVE-006`); Wisetack decides and funds financing; Glove records provider-confirmed outcomes (`PAY-*`) |
 | Keep the general ledger, file sales tax or run payroll | QuickBooks Online, Xero or Pantry keep the books; Avalara or the owner's accountant files sales tax; [Envelope](https://github.com/just-every/run-envelope), Gusto, ADP RUN or QuickBooks Payroll pay people and file W-2 and 1099 forms (`LEDGER-*`, `MONEY-001`, `COST-002`) |
 | Operate maps, GPS hardware or lead marketplaces | Google Maps and routing providers, Linxup, Samsara or Verizon Connect for fleet GPS, Google, Angi, Thumbtack and Yelp for leads (`DISP-002`, `DISP-005`, `BOOK-004`) |
@@ -3624,38 +3624,36 @@ Physical receipt, completed repair, safe equipment and accepted work require hum
 
 | # | Claim | Clauses |
 | --- | --- | --- |
-| 1 | Every call becomes a paid job. | `GLOVE-03`, `GLOVE-05`, `GLOVE-09`, `BOOK-005`, `AGENT-001`, `PAY-002, PAY-017, PAY-018, PAY-019, PAY-020` |
-| 2 | Glove answers your calls and texts | `AGENT-001`, `COMM-002`, `COMM-009, COMM-028` |
-| 3 | books the job | `GLOVE-05`, `BOOK-002, BOOK-011, BOOK-012, BOOK-013`, `BOOK-005` |
-| 4 | sends the tech | `GLOVE-05` |
-| 5 | takes payment on site | `PAY-003` |
-| 6 | keeps every maintenance plan on schedule | `PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011`, `AGENT-007, AGENT-015` |
-| 7 | 100% free, open source alternative to Jobber, Housecall Pro and ServiceTitan | `DATA-004` |
-| 8 | Hero cards: New call 7:42 am · Booked 11:00 am; Dispatch · Luis · Van 3 · ETA 10:52 am; Quote $1,850 · Accepted; Part on backorder · Rebooked Thu, Oct 22 · Customer texted; Paid on site · $412.00 · card; Maintenance plan · 1 visit left · next Apr 3 | `AGENT-001`, `GLOVE-05`, `DISP-005, DISP-012`, `GLOVE-04`, `AGENT-003, AGENT-010`, `STOCK-002`, `COMM-003, COMM-019, COMM-020`, `PAY-003`, `PLAN-002` |
-| 9 | 7:42 am · Front office: answers the first ring, says it is an automated assistant, asks what a good dispatcher would ask and books a real open slot | `AGENT-001`, `BOOK-002, BOOK-011, BOOK-012, BOOK-013` |
-| 10 | Booked job #4417 with the confirmation text ("You're booked for 11:00") | `GLOVE-05`, `COMM-003, COMM-019, COMM-020` |
-| 11 | 8:05 am · Dispatch: the day board, 6 techs and 31 jobs on an 8 am-2 pm grid | `DISP-001` |
-| 12 | The route-map strip over the board | `DISP-002, DISP-010` |
-| 13 | 8:05 am · Parts check · Van 3: every part job #4417 needs is on board (drain valve and anode), the shutoff from the 7:42 call is on the job, and the on-my-way text goes when Luis leaves Ortiz | `STOCK-001`, `AGENT-001`, `COMM-004, COMM-021` |
-| 14 | 10:52 am · Tech app: photos, checklist, options and signature on the tech's phone, with or without signal | `FIELD-001`, `FIELD-002`, `GLOVE-06`, `GLOVE-08` |
-| 15 | The data plate read as MFG 2014 · 50 GAL · NAT GAS | `FIELD-006, FIELD-011` |
-| 16 | Good, better and best for the replacement; Better accepted | `QUOTE-001`, `GLOVE-04` |
-| 17 | Paid on site · $412.00; $500 deposit paid | `PAY-003`, `QUOTE-003, QUOTE-014` |
-| 18 | 12:40 pm · Job agent: rebooked before anyone called; finds stock at a branch and a new slot, Maya in dispatch taps Send, Ellen confirms by reply | `AGENT-003, AGENT-010`, `STOCK-002`, `GLOVE-07`, `COMM-003, COMM-019, COMM-020` |
-| 19 | Interlude: Van 3 · Ellen's heater delivered · parts for all 5 jobs | `STOCK-001`, `STOCK-002` |
-| 20 | Thursday 10:05 am · Payments: card, tap to pay, ACH or financing on site | `PAY-002, PAY-017, PAY-018, PAY-019, PAY-020`, `PAY-003`, `PAY-006, PAY-024` |
-| 21 | Each payment lands in QuickBooks Online | `LEDGER-001, LEDGER-005, LEDGER-006, LEDGER-007` |
-| 22 | The job shows its real margin: job costing for #4417 + #4418, estimate against actual | `COST-004` |
-| 23 | Review request · goes out 5:00 pm | `COMM-008, COMM-026, COMM-027` |
-| 24 | Next 12 months · Maintenance plans: Comfort Club at $19/mo, 2 visits a year, 1 visit left, billed monthly, renews | `PLAN-002`, `PLAN-003` |
-| 25 | A declined card fixed by an update link | `PAY-008, PAY-027, PAY-028, PAY-029, PAY-030` |
-| 26 | Moving in: customers, jobs, quotes, recurring jobs and open balances from a source system in one import | `MOVE-001, MOVE-007` |
-| 27 | Onto your office computer or your own server | `DATA-004`, `DATA-003` |
-| 28 | 9 customers share a phone number · review merge | `CUST-005` |
-| 29 | git clone, then `rer install`, `rer setup`, `rer dev` | `DATA-004` |
-| 30 | What it doesn't do: payroll, GPS hardware or marketing campaigns | `COST-002, COST-006, COST-007`, `DISP-005, DISP-012`, `CUST-004, CUST-006` |
-| 31 | Every job, done and paid. / Open source field service software for plumbing, HVAC, electrical and home service pros / Free and open source, MIT licensed | `GLOVE-08`, `GLOVE-09`, `PAY-002, PAY-017, PAY-018, PAY-019, PAY-020`, `DATA-004` |
-| 32 | Closing cards: 31 jobs done, Paid today · $14,820 | `REPORT-001`, `PAY-002, PAY-017, PAY-018, PAY-019, PAY-020` |
+| 1 | First call to final invoice. | `GLOVE-03`, `GLOVE-05`, `GLOVE-09` |
+| 2 | Glove runs a small trade company's day: requests and quotes, the day board, the technician's phone, sign-offs, invoices and who still owes you | `GLOVE-03`, `GLOVE-05`, `DISP-001`, `FIELD-001`, `GLOVE-08`, `GLOVE-09`, `REPORT-003` |
+| 3 | 100% free, open source alternative to Jobber, Housecall Pro and ServiceTitan | `DATA-004` |
+| 4 | Hero cards: New service call · Booked 11:00 am; Luis · Van 3 · Arrived 10:52 am; Quote $1,850 · Accepted; Part on order · Moved to Thu, Oct 22 · Reason kept; Check recorded · $412.00 · nothing due; Maintenance plan · 1 visit left · next Apr 3 | `BOOK-005`, `GLOVE-05`, `GLOVE-06`, `GLOVE-04`, `STOCK-002`, `GLOVE-07`, `PAY-004`, `PLAN-002` |
+| 5 | 7:42 am · Front office: you answer the phone and type what the customer says; the call becomes job J-1041 and you book the technician | `COMM-007`, `BOOK-005`, `GLOVE-05` |
+| 6 | Put Glove online and customers can also book a free time themselves, on your own booking page | `BOOK-002, BOOK-011, BOOK-012, BOOK-013` |
+| 7 | 8:05 am · Dispatch: the day board with 6 technicians, their booked hours and the jobs waiting to book | `DISP-001` |
+| 8 | Keep your van stock in Glove, and it shows whether the parts for each job are on board | `STOCK-001` |
+| 9 | Ready for Tomorrow: 27 of 29 visits ready · 2 need attention | `AGENT-002` |
+| 10 | 10:52 am · On site: with no signal, the arrival, photos, checklist, parts and customer signature stay on the phone and send when it reconnects | `FIELD-001`, `FIELD-002`, `GLOVE-06`, `GLOVE-08` |
+| 11 | The customer picks good, better or best on a quote link and signs it | `QUOTE-001`, `QUOTE-002`, `GLOVE-04` |
+| 12 | 12:40 pm · A late part: the order is recorded as sent, the dispatcher moves the visit with a reason, and who moved it, when and why stay on the job | `STOCK-002`, `GLOVE-07`, `COMM-007` |
+| 13 | Interlude: Van 3 · All remaining parts on board | `STOCK-001` |
+| 14 | Thursday 10:05 am · Invoices: starts from the accepted quote and the work done; approve it, print it or save it as a PDF | `GLOVE-09`, `QUOTE-005` |
+| 15 | Record the check, cash or transfer, and see who still owes you | `PAY-004`, `REPORT-003` |
+| 16 | Estimate and actual for J-1042, down to the actual margin | `COST-004` |
+| 17 | For your books · Download CSV | `GLOVE-09` |
+| 18 | Next 12 months · Maintenance plans: each visit goes on a list when it is due and stays until it is done; book it yourself or give the customer times to choose from | `PLAN-002`, `PLAN-004, PLAN-008, PLAN-010` |
+| 19 | Moving in: customers and properties from a Jobber client export or your own spreadsheet, previewed before anything is kept, with an undo | `CUST-003`, `MOVE-001` |
+| 20 | Past jobs from Jobber, Housecall Pro or ServiceTitan, with files saved through their developer access; tested with made-up files only | `MOVE-001`, `MOVE-002`, `MOVE-003` |
+| 21 | 9 possible duplicates · you merge them afterwards | `CUST-005` |
+| 22 | One command starts Glove on your own computer; your records stay there | `DATA-004` |
+| 23 | Glove online, in your own Cloudflare account: new and still being proven | `DATA-003` |
+| 24 | Email through your email service; texts with your own Twilio number, a US number and each customer's yes; maps with a Google Maps key | `COMM-001`, `COMM-002`, `DISP-002` |
+| 25 | A morning list of what needs you | `AGENT-008` |
+| 26 | Your own AI agent can help; prices and payments wait for you | `AGENT-009` |
+| 27 | Next: taking card payments through your own Stripe account; today in Stripe's test mode only | `PAY-002, PAY-017, PAY-018, PAY-019, PAY-020` |
+| 28 | What it doesn't do: answer your phone or your texts, payroll, GPS hardware or marketing campaigns | `AGENT-001`, `COST-002, COST-006, COST-007`, `DISP-005, DISP-012`, `CUST-004, CUST-006` |
+| 29 | Know what's done and what's owed. / Open source field service software for plumbing, HVAC, electrical and home service pros / Free and open source, MIT licensed | `REPORT-001`, `REPORT-003`, `DATA-004` |
+| 30 | Closing cards: 31 completed; Receivables · $14,820 | `REPORT-001`, `REPORT-003` |
 
 ## Retired clauses
 

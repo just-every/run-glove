@@ -50,7 +50,7 @@ export function sitePages({ styles, contract, hosting }: SiteContext): SiteBuild
   const head = (slug?: string) => { const { title, description } = docsHead(slug); return [title, description] as const }
   return {
     pages: [
-      { path: '/', html: document('Glove — Every call becomes a paid job', identity.tagline, <Landing />) },
+      { path: '/', html: document('Glove — First call to final invoice', identity.tagline, <Landing />) },
       { path: '/run', html: runPageHtml(identity, run, contract) },
       ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),
       { path: '/docs/hosting', html: hostingPageHtml(identity, run, hosting ?? null, contract) },
