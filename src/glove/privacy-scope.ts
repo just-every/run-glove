@@ -21,10 +21,12 @@ export function privacyScope(s: State, customerId: string, references: string[] 
   const records = Object.fromEntries(collections.map(kind => [kind, s[kind].filter(r => selected.has(`${kind}:${r.id}`))])) as Record<string, Row[]>
   const personal = new Set<string>()
   const add = (value: unknown) => { if (typeof value === 'string' && value.trim()) personal.add(value) }
+  // A Jobber email or phone row carries a label such as Main or Office in its name: words every customer shares, also
+  // on a customer whose contacts were edited in Glove since.
+  const labels = new Set(s.customers.flatMap(c => (c.contacts ?? []).filter((contact: Row) => 'sourceContactId' in contact).map((contact: Row) => contact.name)))
   for (const c of records.customers) {
     for (const key of ['name', 'contact', 'email', 'apEmail', 'phone', 'billingAddress', 'billingContact', 'abn']) add(c[key])
-    // A Jobber email or phone row carries a label such as Main or Office in its name: words every customer shares.
-    for (const contact of c.contacts ?? []) for (const key of 'sourceContactId' in contact ? ['phone', 'email'] : ['name', 'phone', 'email']) add(contact[key])
+    for (const contact of c.contacts ?? []) for (const key of 'sourceContactId' in contact || labels.has(contact.name) ? ['phone', 'email'] : ['name', 'phone', 'email']) add(contact[key])
     add(c.taxExemption?.certificateNumber)
   }
   for (const site of records.sites) for (const key of ['address', 'contact', 'contactPhone', 'contactEmail']) add(site[key])
