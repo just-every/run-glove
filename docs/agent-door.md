@@ -2,13 +2,39 @@
 
 Glove serves the copied Base door at `/mcp`, `/agents`, the named approval pages,
 `/api/rer/agent-policy` and canonical protected-resource metadata. MCP supports
-2026-07-28, 2025-11-25 and 2025-06-18. The checkout pins rer 0.2.190.
-The copied Worker runtime provenance is in `base-copies.json`.
+2026-07-28, 2025-11-25 and 2025-06-18. The copied
+Worker runtime provenance is in `base-copies.json`, the rer version in `package.json`.
 A signed company policy decides whether an admitted
 operation proceeds, waits for review or approval, or refuses. A missing policy
 never grants authority. Native sessions retain their Origin and CSRF checks.
 
 An installation without Business uses the owner's own policy at `/agents`.
+
+## The owner's own keys
+
+`/agents/keys` makes a key for an agent the owner runs (`ownKeys` in
+`src/glove/agent-door/installer.ts`). `look` holds the reading scopes: `office:read`,
+`payments:match`, `pricebook:read`, `books:check`, `books:entries`, `events:read`. `work`
+adds `office:write`, `payments:record`, `pricebook:write` and `books:send`. A `look` scope
+opens no tool that writes. Glove keeps only a digest of the key. `accessVersion` in
+`people.ts` ends a key when the account, the Glove role or the branch limit of the person
+who made it changes. `provenNow` asks for a fresh proof before a key is made, wherever
+mail or the Business can give one.
+
+## Who may decide
+
+With a linked Business (`src/business-trust.ts`), a decision needs a session that shows who
+the person is: a mailed link, or an Open the Business signed for its owner
+(`/auth/business-open`, valid for 60 seconds and used once). A session from the installation
+claim or `rer signin` reads and pauses. It cannot answer a request, make a key, turn
+records coming in on or let agents work again: 403 `person_proof_required`.
+Without a Business every owner session decides, as before.
+
+## Records coming in
+
+`glove.statement.record` is marked `imports: true`. The owner's switch at `/agents` and the
+optional Worker setting `RER_IMPORT_DOOR=off` refuse it as `imports_closed`, before anybody
+is asked and again when an approved call runs. Without a Business there is no switch.
 
 ## An agent's own grant
 
@@ -60,8 +86,8 @@ Nothing runs in either case. It also puts words to two bare refusals of the shar
 `idempotency_conflict` and `approval_evidence_changed`: that nothing was done, and what next. The price-book tools take `expected_revision` and answer a
 repeat unmarked.
 
-Refusals carry the screen's own message and details: a visit clash returns its
-conflicts, and the agent can pick another time or repeat with those codes.
+Refusals carry the screen's own message and details in the answer's text, and the code and
+details in `_meta` under `com.runeditrun/error`: a visit clash returns its conflicts, and the agent can pick another time or repeat with those codes.
 Permission may be recorded from an agent only with where the customer gave it.
 
 Erasing a customer also redacts the agent door's kept arguments, results,

@@ -1,14 +1,56 @@
 An agent works in Glove through its own access, never through a person's
-sign-in. There are two ways in:
+sign-in. There are three ways in:
 
-- **The agent door, `/mcp`.** The agent runs the office here with its own grant.
-  The company's policy decides what it does alone and what waits for a person.
+- **Your own agent, with a key you make.** For an agent you run yourself, such as
+  Claude Code or Codex. You need no Business account.
+- **A grant from your installer.** Whoever installs Glove for you issues it.
+  Both work at the agent door, `/mcp`, and the company's policy decides what the
+  agent does alone and what waits for a person.
 - **An integration token.** The owner issues one for a program that only needs the
   [command API](https://github.com/just-every/run-glove/blob/main/API.md).
   With the Agent role it prepares requests, quotes, dispatch proposals and
   invoice drafts, and cannot approve, send or record money. The owner's booking
   and move grants under **More → Team** apply to this role. Whatever its role, a
   token never approves a quote or invoice it prepared itself.
+
+## Let your own agent in
+
+1. Sign in as the owner and open **More → Team → Your own agent → Let your own
+   agent in**. The page is `/agents/keys`.
+2. Give the agent a name, choose what it may do and how long the key works.
+   - **Look only** reads the office, the price book and the books, and matches a
+     bank statement without recording it. It opens no tool that changes anything.
+   - **Look and work** also does the office work in the table below. Your policy
+     decides which of it waits for your yes. A key never gives that yes.
+3. Copy the key, or the ready line for Claude Code or Codex. **It is shown once.**
+
+Making a key needs a fresh sign-in by mail. In a Glove linked to a Business, open
+Glove from the Business instead. A Glove that sends no mail and has no Business asks
+for nothing more than the owner's session. The key works until its end date, until
+you press **Stop** beside it, or until your account or role changes. A stopped or
+unknown key gets **401**. **Pause** holds every agent, also this one. Both keys call
+their connection `glove`, so on one computer remove the first before adding another.
+
+Without a Business, the page lists approving a price among the work your policy
+allows without asking. Glove still asks you, until you add a rule for prices yourself:
+see [What waits for the owner](#what-waits-for-the-owner).
+
+## The first yes, in a Glove linked to a Business
+
+Whoever set Glove up, or signed in with `rer signin`, can read what an agent asks and
+pause agents. To say yes or no, make a key or let agents work again, the owner opens
+Glove from the Business. That shows who they are, and no mail is needed. Until then the
+page says so and links to the Business; the API answers 403 `person_proof_required`.
+A person who signed in through a mailed link can decide as before.
+
+## Records coming in
+
+In a Glove linked to a Business, an agent may record a bank statement straight away.
+That is the only agent tool that brings records in from a file. The owner can turn it
+off at `/agents` under **Records coming in**, and on again. While it is off the call is
+refused as `imports_closed`, `glove.statement.match` still reads a statement, and all
+other work goes on. The move-in kit is not affected: only the owner uses it, on
+its own screen.
 
 ## Give an agent its grant
 

@@ -29,6 +29,12 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 
 A role change applies to that person's very next action.
 
+## Your own agent
+
+Under **Your own agent**, the owner makes a key for an agent they run, such as Claude
+Code or Codex, and finds the agent rules, waiting requests and Pause. The key is shown
+once. See [Glove for agents](/docs/agents).
+
 For an intake clerk who creates classified customers and logs requests, build a
 custom role with `customer.save`, `record.custom` and `enquiry.create`. Custom
 roles can read desk records. The export and report permissions are separate.
