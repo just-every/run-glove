@@ -37,7 +37,8 @@ export function useOutbox(onSent: () => Promise<void>, actorId: string) {
       while ((item = read().find(x => !x.refused))) {
         let reply
         try { reply = await send(item.commandId, item.type, item.payload) } catch { setOnline(false); break }
-        if (!read().some(x => x.commandId === item!.commandId)) continue
+        // The screen left behind was still sending this one: show it as sent here too.
+        if (!read().some(x => x.commandId === item!.commandId)) { changed = true; setItems(read()); continue }
         if (reply.status >= 500) break
         const rest = read().filter(x => x.commandId !== item!.commandId)
         // A refusal is the server's decision; keep the item visible until the technician dismisses it.

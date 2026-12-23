@@ -74,6 +74,17 @@ export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove;
   </div>
 }
 
+/** The office of an owner who does the work: what they recorded on site still sends from here, and shows until it has. */
+export function VisitsWaiting({ actorId, refresh }: { actorId: string; refresh: () => Promise<void> }) {
+  const box = useOutbox(refresh, actorId), refused = box.items.filter(i => i.refused).length, waiting = box.items.length - refused
+  if (!box.items.length) return null
+  return <div className={refused ? 'problem' : 'problem late'} role="status">
+    {waiting > 0 && <p>{waiting} item{waiting === 1 ? '' : 's'} from your visits {box.online ? 'sending' : 'waiting to send. They are kept on this phone and send when you reconnect'}.</p>}
+    {refused > 0 && <p>{refused} item{refused === 1 ? '' : 's'} from your visits not accepted.</p>}
+    <a href="#my-visits">Open My visits</a>
+  </div>
+}
+
 type QueueFn = (type: string, payload: Record<string, any>, label: string) => void
 
 function Visit({ s, visit, online, queue, queued, all, keptAt, back, refresh }: { s: Glove; visit: Rec; online: boolean; queue: QueueFn; queued: Queued[]; all: Queued[]; keptAt: string | null; back: () => void; refresh: () => Promise<void> }) {

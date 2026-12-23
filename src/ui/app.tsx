@@ -21,7 +21,7 @@ import { forgetDay } from './offline-day'
 import { forgetPush, OwnerPush } from './push'
 import { Rules, RuleNotices } from './rules'
 import { MarginWarnings } from './costing'
-import { TechnicianApp } from './technician'
+import { TechnicianApp, VisitsWaiting } from './technician'
 import './style'
 
 // The desk (owner, dispatcher, office, agent, viewer) and the technician's
@@ -84,6 +84,7 @@ export function GloveApp() {
     <main className="workspace">
       {unconfirmed && <div className="problem" role="alert"><strong>The last action's result did not come back.</strong><p>Retry sends exactly the same action; if it already happened, you get its recorded result instead of a second one.</p><button onClick={() => void retry()}>Retry</button></div>}
       {notice && <p className="notice-line" role="status">{notice}</p>}
+      {onSite && <VisitsWaiting actorId={s.actor.id} refresh={refresh} />}
       <MarginWarnings s={s} />
       <RuleNotices s={s} />
       <WebsiteRequestNotices s={s} />
