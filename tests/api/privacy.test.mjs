@@ -62,6 +62,7 @@ test('DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 owner exports and erases 
   assert.ok(data.files.some(f => f.id === capture.file.fileId && f.bytes === jpeg))
   assert.ok(data.files.some(f => f.id === certificate.taxExemption.certificate.fileId && f.bytes === pdf))
   const stale = await h.command('privacy.preview', { customerId: customer.id, version: customer.version })
+  assert.deepEqual(stale.openInvoices, [{ id: inv.id, number: inv.number, due: inv.revisions[0].totals.total, currency: 'AUD' }], 'the preview names the bill that still waits for its money')
   await h.command('conversation.log', { customerId: other.id, kind: 'note', text: 'Tenant keeps this note' })
   await h.command('privacy.erase', { customerId: customer.id, version: customer.version, confirm: 'ERASE', fingerprint: stale.fingerprint }, { error: 'STALE_PREVIEW' })
   const result = await h.command('privacy.erase', { customerId: customer.id, version: customer.version, confirm: 'ERASE', fingerprint: (await h.command('privacy.preview', { customerId: customer.id, version: customer.version })).fingerprint })
