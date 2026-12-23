@@ -218,7 +218,7 @@
       "id": "email-provider",
       "name": "SendGrid, Resend, Postmark or Amazon SES",
       "required": false,
-      "why": "Email to customers through the owner's own account, on a hosted Glove",
+      "why": "Emailing quotes and approved invoices to customers through the owner's own account, on a hosted Glove",
       "data": [
         "Recipient address, subject and message text"
       ],
@@ -228,7 +228,7 @@
       "id": "twilio",
       "name": "Twilio",
       "required": false,
-      "why": "Texts to customers who agreed, and ringing staff phones, through the owner's own account and registered US number, on a hosted Glove",
+      "why": "Texts to customers who agreed, and ringing staff phones when a known customer calls, through the owner's own account and registered US number, on a hosted Glove",
       "data": [
         "Phone numbers and message text"
       ],

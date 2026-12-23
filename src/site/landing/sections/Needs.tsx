@@ -19,11 +19,11 @@ export function Needs() {
         <p>The whole office side: customers, quotes, the day board, stock, jobs, invoices, plans and a morning list of what needs you. Your records stay on that one computer, and only it can open them. A second desk needs Glove online.</p>
       </Need>
       <Need icon="phone" tone="blue" title="Glove online">
-        <p>Technicians’ phones, quote links and the booking page need Glove on the internet, in your own Cloudflare account. People sign in by email, so you also need an email service and your own web domain. It starts empty. This part is new: no company’s online setup has been signed off yet.</p>
+        <p>Technicians’ phones, quote links and the booking page need Glove on the internet, in your own Cloudflare account. People sign in by email, so you also need an email service and your own web domain. It starts empty: what you typed in on your computer does not move over by itself. This part is new, and no company’s online Glove has passed our full check yet.</p>
         <a href={`${links.docs}/hosting`}>How to put it online</a>
       </Need>
       <Need icon="message" tone="purple" title="Your own accounts">
-        <p>Email and texts work only once Glove is online. Email goes out through your email service. Texts need your own Twilio number, a US number, and each customer’s yes. Maps need a Google Maps key. Your own AI agent can help too; prices and payments wait for you.</p>
+        <p>Email and texts work only once Glove is online. You can email quotes and approved invoices through your own email service. Texts need your own Twilio number, a US number, and each customer’s yes. Maps need a Google Maps key. Your own AI agent can help too; prices and payments wait for you.</p>
         <a href={`${links.docs}/agents`}>Use your own agent</a>
       </Need>
     </ul>

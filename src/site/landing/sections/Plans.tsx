@@ -12,7 +12,7 @@ export function Plans() {
   return <Section id="plans" className="plans">
     <div className="pl-top">
       <Copy id="plans" eyebrow="Next 12 months · Maintenance plans" title="No plan visit forgotten.">
-        Each visit in a customer’s plan goes on a list when it is due, and stays there until it is done. Book it yourself, or give the customer times to choose from.
+        Each visit in a customer’s plan goes on a list when it is due, and stays there until it is done. Book it yourself or, once Glove is online, give the customer times to choose from.
       </Copy>
       <Drawing className="pl-plan-wrap" label={`${PLAN.name}, ${PLAN.price}: ${PLAN.visits.replace(/ · /g, ', ')}. ${PLAN.member}: ${PLAN.left.replace(' · ', ', ')}.`}>
         <div className="card pl-plan">

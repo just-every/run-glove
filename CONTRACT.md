@@ -3629,25 +3629,25 @@ Physical receipt, completed repair, safe equipment and accepted work require hum
 | 3 | 100% free, open source alternative to Jobber, Housecall Pro and ServiceTitan | `DATA-004` |
 | 4 | Hero cards: New service call · Booked 11:00 am; Luis · Van 3 · Arrived 10:52 am; Quote $1,850 · Accepted; Part on order · Moved to Thu, Oct 22 · Why: part is late; Check recorded · Repair $412.00 · $0 due; Maintenance plan · 1 visit left · next Apr 22 | `BOOK-005`, `GLOVE-05`, `GLOVE-06`, `GLOVE-04`, `STOCK-002`, `GLOVE-07`, `PAY-004`, `PLAN-002` |
 | 5 | 7:42 am · Front office: you answer the phone and type what the customer says; the call becomes job J-1041 and you book the technician | `COMM-007`, `BOOK-005`, `GLOVE-05` |
-| 6 | Once Glove is online, customers can also book a free time themselves, for the services you publish; Glove sends them no message, so you confirm it | `BOOK-002, BOOK-011, BOOK-012, BOOK-013` |
+| 6 | Once Glove is online, customers can also book a free time themselves, for the services you publish; Glove sends them no message, so you confirm it. Glove can ring your phones too, but not for your main number: it hangs up on new customers. Online, with your own US Twilio number, it rings your phones in turn when a customer you already have calls, and lists the call as missed if nobody picks up. There is no screen to set it up yet | `BOOK-002, BOOK-011, BOOK-012, BOOK-013`, `COMM-009` |
 | 7 | 8:05 am · Dispatch: the day board with 6 technicians, their booked hours and the jobs waiting to book | `DISP-001` |
 | 8 | Keep your van stock in Glove: technicians see on their phone whether today's parts are on board, and the day before, you see which visits are short on parts or not confirmed | `STOCK-001`, `AGENT-002` |
-| 9 | Ready for Tomorrow: 27 of 29 visits ready · 1 short on parts · 1 waits for access | `AGENT-002` |
+| 9 | Ready for Tomorrow: 27 of 29 visits ready · 1 short on parts · 1 not confirmed | `AGENT-002` |
 | 10 | 10:52 am · On site: with no signal, the arrival, photos, checklist, parts and customer signature stay on the phone and send when it reconnects | `FIELD-001`, `FIELD-002`, `GLOVE-06`, `GLOVE-08` |
 | 11 | The customer picks good, better or best on a quote link and signs it; it needs a signal, and you write what customers agree to when they sign | `QUOTE-001`, `QUOTE-002`, `GLOVE-04` |
 | 12 | 12:40 pm · A late part: the dispatcher orders it and moves the visit with a reason, and who moved it, when and why stay on the job | `STOCK-002`, `GLOVE-07`, `COMM-007` |
 | 13 | Interlude: Van 3 · All remaining parts on board | `STOCK-001` |
-| 14 | Thursday 10:05 am · Invoices: starts from the accepted quote and the work done; approve it, print it or save it as a PDF; a US invoice shows no tax until you enter your sales tax rates | `GLOVE-09`, `QUOTE-005` |
+| 14 | Thursday 10:05 am · Invoices: starts from the accepted quote and the work done; approve it, print it or save it as a PDF, and email it once Glove is online and your email service is connected; a US invoice shows no tax until you enter your sales tax rates | `GLOVE-09`, `QUOTE-005`, `COMM-001` |
 | 15 | Record the check, cash or transfer, and see who still owes you | `PAY-004`, `REPORT-003` |
 | 16 | Estimate and actual for J-1042, down to the actual margin | `COST-004` |
 | 17 | For your books · Download CSV | `GLOVE-09` |
-| 18 | Next 12 months · Maintenance plans: each visit goes on a list when it is due and stays until it is done; book it yourself or give the customer times to choose from | `PLAN-002`, `PLAN-004, PLAN-008, PLAN-010` |
+| 18 | Next 12 months · Maintenance plans: each visit goes on a list when it is due and stays until it is done; book it yourself or, once Glove is online, give the customer times to choose from | `PLAN-002`, `PLAN-004, PLAN-008, PLAN-010` |
 | 19 | Moving in: customers and properties from a Jobber client export or your own spreadsheet, previewed before anything is kept, with an undo | `CUST-003`, `MOVE-001` |
-| 20 | Past jobs from Jobber, Housecall Pro or ServiceTitan, with files saved through their developer access; tested with made-up files only | `MOVE-001`, `MOVE-002`, `MOVE-003` |
+| 20 | Past jobs from Jobber, Housecall Pro or ServiceTitan, with files someone technical saves through that system's developer access; tested with made-up files only | `MOVE-001`, `MOVE-002`, `MOVE-003` |
 | 21 | 9 possible duplicates · you merge them afterwards | `CUST-005` |
 | 22 | One command starts Glove on your own computer; your records stay there, only that computer can open them, and a second desk needs Glove online | `DATA-004` |
-| 23 | Glove online, in your own Cloudflare account, with an email service and your own web domain: it starts empty, and no company's online setup has been signed off yet | `DATA-003` |
-| 24 | Email and texts work only once Glove is online: email through your email service, texts with your own Twilio number, a US number and each customer's yes. Maps need a Google Maps key | `COMM-001`, `COMM-002`, `DISP-002` |
+| 23 | Glove online, in your own Cloudflare account, with an email service and your own web domain: it starts empty, what you typed in on your computer does not move over by itself, and no company's online Glove has passed our full check yet | `DATA-003` |
+| 24 | Email and texts work only once Glove is online: quotes and approved invoices through your email service, texts with your own Twilio number, a US number and each customer's yes. Maps need a Google Maps key | `COMM-001`, `COMM-002`, `DISP-002` |
 | 25 | A morning list of what needs you | `AGENT-008` |
 | 26 | Your own AI agent can help; prices and payments wait for you | `AGENT-009` |
 | 27 | Next: card payments through your own Stripe account; today only Stripe's test mode works, so you cannot charge a real card | `PAY-002, PAY-017, PAY-018, PAY-019, PAY-020` |

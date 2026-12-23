@@ -20,7 +20,7 @@ export function MoveIn() {
   return <Section id="move-in" className="move-in">
     <div className="mv-grid">
       <Copy id="move-in" eyebrow="Moving in" title={<>Bring your<br /> shop with you.</>}
-        note={<Note icon="doc">Past jobs can come too, from Jobber, Housecall Pro or ServiceTitan, but only with files saved through their developer access. Tested so far with made-up files only. <a href={`${links.docs}/move-in`}>What moves and what does not</a></Note>}>
+        note={<Note icon="doc">Past jobs can come too, from Jobber, Housecall Pro or ServiceTitan, but someone technical has to save the files through that system’s developer access. Tested so far with made-up files only. <a href={`${links.docs}/move-in`}>What moves and what does not</a></Note>}>
         Bring your customers from a Jobber export or your own spreadsheet. See what will come across before anything is kept, and undo it if it looks wrong.
       </Copy>
       <Drawing className="mv-import-wrap" label={`Preview of a Jobber client export: ${IMPORTED.map(([what, count]) => `${what} ${count}`).join('; ')}. ${KEPT_IN_FILE}: only in your file. 9 possible duplicates, to merge afterwards. Then: Commit exactly this preview. You can undo it later.`}>

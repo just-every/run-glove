@@ -50,7 +50,7 @@ export const CALL: [string, string][] = [
 
 /** Van 3's stock against J-1041's materials, as Luis's phone lists it, and the office's check of tomorrow's visits. */
 export const PARTS_CHECK = ['Drain valve × 1 · on board', 'Anode rod × 1 · on board']
-export const TOMORROW = ['27 of 29 visits ready', '1 short on parts', '1 waits for access']
+export const TOMORROW = ['27 of 29 visits ready', '1 short on parts', '1 not confirmed']
 
 /** The options on Ellen's quote link; Ellen signs Better, the hero's "Quote $1,850 · Accepted". */
 export const OPTIONS = [
@@ -95,6 +95,6 @@ export const IMPORTED: [string, string][] = [['Customers', '412'], ['Properties'
 /** Columns Glove has no field for: the preview names them, and they stay in the original file. */
 export const KEPT_IN_FILE = 'Tags, last service date'
 /** Where the start line goes, the one start line every Run Edit Run page shows, and the alternative with Node. */
-export const WHERE = 'Start Glove: paste this into Terminal on a Mac or Linux computer. Windows needs WSL2.'
+export const WHERE = 'Start Glove: paste this into Terminal on a Mac or Linux computer. On Windows, use WSL2, Microsoft’s free Linux add-on.'
 export const START = 'curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-glove'
 export const ALTERNATIVE = 'npx -y @runeditrun/rer dev just-every/run-glove'
