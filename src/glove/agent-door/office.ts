@@ -7,6 +7,7 @@ import { shownUnit } from '../currency'
 import { cents } from '../money'
 import { Problem, type Collection, type Row, type State } from '../model'
 import { messageStates } from '../mail'
+import { sources } from '../pipeline'
 import { load } from '../storage'
 import { nativeActor } from './native'
 import { deskRecords, deskView, shown } from './office-reads'
@@ -97,6 +98,21 @@ export const office: Office[] = [
       return recordedBefore(first, `permission for ${args.purpose} by ${args.channel} was ${now ? 'given' : 'withdrawn'}`, args.allowed, now)
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, args.customerId), items: [`${args.allowed ? 'Allows' : 'Withdraws'} ${args.purpose} by ${args.channel}`, `Said: ${args.source}`] } }) },
+  { name: 'glove.requests.record', title: 'Record a customer’s request', clauses: ['BOOK-003'], classes: ['standard'],
+    description: 'Puts work a customer asked for by phone, text or in person, or after hearing of the company from somebody, into the same queue as website requests, so that it is counted by where it came from. Requests from the connected website or a lead provider arrive by themselves: read glove.work.read first and do not record them again. source is how they came.',
+    schema: object({ customerId: string(), siteId: string(), description: string(4000), source: oneOf(...sources) }, ['customerId', 'description', 'source']),
+    record: args => ['customers', args.customerId], command: args => ({ type: 'enquiry.create', payload: args }),
+    effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, args.customerId), items: [`Request by ${args.source}`, args.description] } }), answer: (_args, result) => ['enquiries', result.id] },
+  { name: 'glove.requests.contacted', title: 'Record that a request was answered', clauses: ['BOOK-003'], classes: ['standard'],
+    description: 'Records that the company spoke with or wrote to the customer about an open request, however it did so, with who did it and what was said. It takes the request off the list of unanswered ones and tells a connected website it was answered. It sends nothing. Record only contact that really happened.',
+    schema: object({ enquiryId: string(), note: string(1000) }, ['enquiryId', 'note']), record: args => ['enquiries', args.enquiryId],
+    command: (args, s) => ({ type: 'enquiry.contact', payload: { ...args, version: version(s, 'enquiries', args.enquiryId) } }),
+    effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Request answered', args.note] } }) },
+  { name: 'glove.requests.close', title: 'Close a request that comes to nothing', clauses: ['BOOK-003'], classes: ['standard'],
+    description: 'Closes an open request without work, with the reason: the customer chose somebody else, never answered, wants something the company does not do, or it was no real request. It is counted as lost and cannot be opened again.',
+    schema: object({ enquiryId: string(), reason: string(500) }, ['enquiryId', 'reason']), record: args => ['enquiries', args.enquiryId],
+    command: (args, s) => ({ type: 'enquiry.close', payload: { ...args, version: version(s, 'enquiries', args.enquiryId) } }),
+    effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Close the request', args.reason] } }) },
   { name: 'glove.jobs.create', title: 'Create a job', clauses: ['GLOVE-05', 'BOOK-002'], classes: ['standard'],
     description: 'From an accepted quote (quoteId alone, with the accepted price), or a service call for a customer and site with its own title and price lines. enquiryId names the request it answers. Book its visit next, or make it a round.',
     schema: object({ quoteId: string(), customerId: string(), siteId: string(), title: string(), lines: many(line), discount, enquiryId: string(), agreementId: string() }),
@@ -262,7 +278,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
       ?? { message: `This was already done at ${first.at} by an earlier call with this idempotency_key. Nothing was recorded or sent now.`, next: 'For new work, call with a new idempotency_key.' } as Standing
     if (code) throw new ToolRefusal(code, code, { message, next, ...details })
     repeats.note(ctx, answer => {
-      const now = (['customers', 'jobs', 'visits', 'quotes', 'invoices'] as const).map(kind => row(s, kind, answer.record?.id)).find(Boolean), state = answer.email && delivery.get(answer.email.id)
+      const now = (['customers', 'enquiries', 'jobs', 'visits', 'quotes', 'invoices'] as const).map(kind => row(s, kind, answer.record?.id)).find(Boolean), state = answer.email && delivery.get(answer.email.id)
       const changed = now && answer.record.version !== undefined && now.version !== answer.record.version
       return { repeat: { at: first.at, ...(revision ? { revision } : {}), message: `${message}${changed ? ' The record has changed since; record shows it as it was then.' : ''}`, next }, ...answer,
         ...(state ? { email: { ...answer.email, status: state.status, text: state.text, next: state.next ?? undefined } } : {}) }
@@ -281,7 +297,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
       const record = tool.record(args), { s } = await desk(ctx)
       if (!record) return null
       known(s, ...record)
-      return { kind: record[0].slice(0, -1), id: record[1] }
+      return { kind: record[0] === 'enquiries' ? 'enquiry' : record[0].slice(0, -1), id: record[1] }
     },
     async revision(args, ctx) { const record = tool.record(args); return record ? row((await desk(ctx)).s, ...record)?.version ?? null : null },
     async run(args, ctx) {

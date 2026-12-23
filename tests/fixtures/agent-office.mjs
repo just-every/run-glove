@@ -66,6 +66,13 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual([enquiries.total, enquiries.new.map(row => [row.id, row.customerId, row.siteId, row.source, row.waitingHours])], [1, [[asked.id, saved.id, site.id, 'website', 5]]])
   assert.match(enquiries.next, /glove\.quotes\.prepare.*office person/s)
   await h.setTime(at)
+  // Work asked for by phone joins the same queue. Somebody rang back; another came to nothing. Neither is waiting any more.
+  const { record: rang } = await call('glove.requests.record', { customerId: saved.id, siteId: site.id, source: 'phone', description: 'Two more sockets in the garage' })
+  assert.deepEqual([rang.status, rang.source, (await call('glove.work.read')).enquiries.total], ['new', 'phone', 2])
+  assert.deepEqual((({ status, contacts }) => [status, contacts.map(row => row.note)])((await call('glove.requests.contacted', { enquiryId: rang.id, note: 'Priya rang back on 2 November; Rosa will think about it' })).record), ['contacted', ['Priya rang back on 2 November; Rosa will think about it']])
+  assert.deepEqual((await call('glove.work.read')).enquiries.new.map(row => row.id), [asked.id])
+  assert.equal((await call('glove.requests.close', { enquiryId: rang.id, reason: 'Chose somebody else' })).record.status, 'lost')
+  await call('glove.requests.contacted', { enquiryId: rang.id, note: 'Rang again' }, { outcome: 'refused', code: 'enquiry_state' })
 
   // Quote: prepared alone, its price held for the owner, then sent and answered.
   const { record: quote } = await call('glove.quotes.prepare', { customerId: saved.id, siteId: site.id, enquiryId: asked.id, title: 'Switchboard upgrade', lines: [{ description: 'New switchboard', quantity: '1', unitPrice: '900.00' }] })

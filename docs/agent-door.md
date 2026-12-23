@@ -31,7 +31,7 @@ match that summary or the call is refused as `revision_conflict`.
 
 | Class | Work |
 | --- | --- |
-| standard | Reads; customers, sites, permissions, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
+| standard | Reads; customers, sites, permissions, requests recorded, answered or closed, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
 | external | An approved quote or invoice emailed to the customer |
 | commitment | Approving a quote or invoice price; the customer's answer to a quote; a round that approves its own invoices |
 | money | A payment received, recorded from a bank statement, or moved |

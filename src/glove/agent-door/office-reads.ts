@@ -14,7 +14,7 @@ import { load } from '../storage'
 import { localParts } from '../time'
 import { financialReadState, visible } from '../view'
 import type { Actor, Row, State } from '../model'
-import { unanswered } from './enquiries'
+import { shownRequest, unanswered } from './enquiries'
 import { nativeActor } from './native'
 import { emailed, revisionOf } from './repeats'
 
@@ -78,6 +78,7 @@ const name = (s: State, id: string | undefined) => s.customers.find(row => row.i
 
 /** One record as the read tools show it, for a write's answer. */
 export const shown = (kind: string, s: State, id: string, at: string) => {
+  if (kind === 'enquiries') { const request = s.enquiries.find(item => item.id === id); return request && { ...shownRequest(request), customer: name(s, request.customerId) } as unknown as Row }
   const row = kind in shapes ? s[kind as Kind].find(item => item.id === id) : undefined
   return row ? shapes[kind as Kind](s, row, at) : undefined
 }

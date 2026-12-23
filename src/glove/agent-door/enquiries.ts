@@ -11,6 +11,9 @@ const lacks = (s: State, row: Row) => {
   return missing.length ? { missing } : {}
 }
 
+/** One request as a write's answer shows it. */
+export const shownRequest = (row: Row) => ({ ...pick(row, 'id', 'version', 'customerId', 'siteId', 'source', 'status', 'description', 'lostReason'), contacts: (row.contacts ?? []).map((contact: Row) => pick(contact, 'note', 'at')) })
+
 /** New requests nobody has answered yet, longest waiting first: from the website, a lead provider, a
  * call or a visit link. Contacting, quoting, booking or closing one answers it. A lead moved in from
  * an earlier tool carries that tool's status, so those are only counted. */
@@ -27,6 +30,6 @@ export function unanswered(s: State, at: string) {
         ...pick(row.intake ?? row.website ?? {}, 'service', 'preferredTimes'), ...lacks(s, row), ...(row.photos?.length ? { photos: row.photos.length } : {}), receivedAt: since(row), waitingHours: Math.max(0, Math.floor((Date.parse(at) - Date.parse(since(row))) / 3_600_000)) }
     }),
     ...(movedIn ? { movedIn } : {}),
-    ...(received.length ? { next: 'To offer a price, call glove.quotes.prepare with the request’s customerId and siteId, and its id as enquiryId. To book work without a quote, call glove.jobs.create the same way, then glove.visits.book. Either one answers the request. Without a siteId, add the address first with glove.sites.update. missing lists what the website form left out and what to ask; never guess it. Record an answer with glove.sites.update or glove.customers.update. For a request to move a visit (visitId), use glove.visits.change; the request stays listed until an office person closes it. You cannot call the customer, record that someone did, or close a request here: ask an office person to do that under Quotes.' } : {}),
+    ...(received.length ? { next: 'To offer a price, call glove.quotes.prepare with the request’s customerId and siteId, and its id as enquiryId. To book work without a quote, call glove.jobs.create the same way, then glove.visits.book. Either one answers the request. Without a siteId, add the address first with glove.sites.update. missing lists what the website form left out and what to ask; never guess it. Record an answer with glove.sites.update or glove.customers.update. For a request to move a visit (visitId), use glove.visits.change, then glove.requests.contacted. You cannot call the customer: ask an office person to, then record what was said with glove.requests.contacted. If it comes to nothing, close it with glove.requests.close and the reason.' } : {}),
   }
 }
