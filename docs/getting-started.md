@@ -25,11 +25,12 @@ The installation's own front page (`/`) is its Lobby: one **Sign in** button for
 
 ## Set up your business
 
-Glove shows **Set up Glove** with three steps until the business exists:
+Glove shows **Set up Glove** with four steps until the business exists:
 
 1. **Add your business name and booking timezone** under Manage → Team. Visits are booked in this timezone. A US business also enters its sales tax rates there; until then no sales tax is added.
 2. **Add your price book and technicians, and invite your team.** Each service has a price before tax and a checklist; start a checklist line with `*` to make it required before a job can be completed.
 3. **Add a customer and site**, or [move your records in](/docs/move-in) from ServiceM8, Housecall Pro, Jobber, FieldPulse, Workiz, ServiceTitan, Service Fusion or a customer spreadsheet.
+4. **Say how customers pay you** under Manage → Team. Set your payment terms in days under **Business**, and put a bank account or payment link in the terms under **Document templates** → Invoice; every invoice then shows it.
 
 ## Invite your team
 
