@@ -43,6 +43,8 @@ Compare the counts with ServiceM8 before you commit.
 
 **Commit exactly this preview** applies the plan you reviewed and nothing else. If Glove's records changed so the plan would now differ, it refuses and asks you to preview again. Every record keeps its ServiceM8 ID, and moved-in records are marked as such. Moving in the same unchanged records again writes nothing.
 
+A large move-in is written in passes. Keep the page open: it shows how many records are done and carries on until all of them are in. If the page closes part-way, open **Move in** and choose **Commit exactly this preview** again; it goes on from where it stopped.
+
 Moved-in visits carry no arrival or sign-off unless ServiceM8 had them.
 
 ## Undo

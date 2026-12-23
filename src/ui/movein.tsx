@@ -127,8 +127,19 @@ export function MoveIn({ s, run }: { s: Glove; run: Run }) {
 }
 
 function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
-  const [reason, setReason] = useState('')
-  const { error, act } = useAction()
+  const [reason, setReason] = useState(''), [progress, setProgress] = useState('')
+  const { error, setError, act } = useAction()
+  /** A large move-in is written in passes: keep going while each one gets further, and show how far it is. */
+  async function commit() {
+    setError(null); setProgress('Moving your records in. Keep this page open.')
+    for (let reached = -1; ;) {
+      const outcome = await run('import.commit', { batchId: batch.id, version: batch.version, fingerprint: batch.preview.fingerprint })
+      const at = !outcome.ok && outcome.error.code === 'IMPORT_INCOMPLETE' ? outcome.error.details?.checkpoint : undefined
+      if (typeof at !== 'number' || at <= reached) { if (!outcome.ok) setError(outcome.error); break }
+      reached = at; setProgress(`Moving your records in: ${at} of ${batch.preview.counts.input} done. Keep this page open.`)
+    }
+    setProgress('')
+  }
   const p = batch.preview, zone = s.business[0]?.timezone ?? 'America/Chicago'
   const owner = can(s.actor, 'import.commit')
   const position = batch.system === 'Service Fusion' ? 'row' : 'item'
@@ -167,7 +178,8 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
     {batch.balanceAsOf && <p>Opening balances as of {batch.balanceAsOf}; imported balances are history, never new sales.</p>}
     {batch.fileSummary?.length > 0 && <details className="details"><summary>Original files and checksums</summary><ul>{batch.fileSummary.map((f: Rec) => <li key={f.name}>{owner && batch.jobId && !batch.privacyOmissions ? <a href={`/api/glove/imports/${batch.id}/files/${f.sha256}`}>{f.name}</a> : f.name} · {f.size} bytes · <span style={{ overflowWrap: 'anywhere' }}>{f.sha256}</span></li>)}</ul></details>}
     <Problem error={error} />
-    {owner && batch.status === 'previewed' && <div className="actions"><button className="primary" onClick={() => act(run('import.commit', { batchId: batch.id, version: batch.version, fingerprint: p.fingerprint }))}>Commit exactly this preview</button></div>}
+    {progress && <p role="status">{progress}</p>}
+    {owner && batch.status === 'previewed' && <div className="actions"><button className="primary" disabled={!!progress} onClick={() => void commit()}>Commit exactly this preview</button></div>}
     {owner && batch.status === 'undoing' && <><p>The undo stopped part-way ({batch.undoReason}). Until it finishes, its records cannot be changed or used in new work.</p>
       <div className="actions"><button className="primary" onClick={() => act(run('import.undo', { batchId: batch.id, version: batch.version, reason: batch.undoReason }))}>Finish the undo</button></div></>}
     {owner && batch.status === 'committed' && <form className="inline-form" onSubmit={e => { e.preventDefault(); void act(run('import.undo', { batchId: batch.id, version: batch.version, reason })) }}>
