@@ -508,6 +508,14 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   assert.deepEqual((await stage(files)).preview.gone.map(v => [v.visit.startsWith('JB-'), v.technician]), [[true, person.name]], 'a visit still ahead that left the old tool is named')
   await h.command('import.undo', { batchId: laterBatch.id, version: laterBatch.version, reason: 'Wrong later snapshot' })
   assert.equal((await h.state()).visits.filter(v => v.source?.system === 'Jobber').length, 2, 'undoing the later move-in leaves the first one')
+
+  // Finished in Jobber and never billed there: it arrives completed, so the bill can be made in Glove.
+  const unbilled = await h.command('import.stage', { format: 'jobber', files: files.filter(f => ['clients.json','properties.json','jobs.json','requests.json','quotes.json'].includes(f.name)).map(f => ({ ...f, text: f.text.replace('"archived"', '"REQUIRES_INVOICING"').replaceAll('synthetic-glove-', 'synthetic-glove-finished-') })) })
+  await h.command('import.commit', { batchId: unbilled.id, version: unbilled.version, fingerprint: unbilled.preview.fingerprint })
+  const finished = (await h.state()).jobs.find(j => j.source?.id === 'synthetic-glove-finished-job-2')
+  assert.deepEqual([finished.status, finished.importedStatus], ['completed', 'REQUIRES_INVOICING'])
+  const bill = await h.command('invoice.prepare', { jobId: finished.id, lines: [{ description: 'Work finished in Jobber', quantity: '1', unitPrice: '185.00', tax: 'FREE' }] })
+  assert.equal(bill.revisions[0].totals.total, '185.00')
 })
   await scenario(t, 'an undo that takes several passes holds its records until it finishes', async (t) => {
   const h = await installation()

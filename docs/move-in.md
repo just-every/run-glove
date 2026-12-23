@@ -154,7 +154,7 @@ are dated opening history, never new sales or charge authority. Include the comp
 Clients, properties, requests, staff without sign-ins, products, jobs and already
 exported visits retain their source relationships. Recurring jobs remain inert:
 only exported visits arrive, and the preview names the missing future rule.
-Client `emails` and `phones` retain each channel's source ID, description, value and contact reference; separate contact-person records remain unmapped. Archived jobs retain their source status without becoming completed Glove work to invoice.
+Client `emails` and `phones` retain each channel's source ID, description, value and contact reference; separate contact-person records remain unmapped. Archived jobs retain their source status without becoming completed Glove work to invoice. A one-off job that Jobber shows as requiring invoicing, with no visit still open, arrives completed, so its bill can be made in Glove. Job price lines stay in the original file: enter them on that bill.
 
 Save `quotes.json` with the source number and status, client and property, title, message, contract disclaimer, complete priced `lineItems` and `amounts` (subtotal, discountAmount, taxAmount and total). These quotes are read-only source history: a source approval never creates a Glove approval, customer signature, send or job. Start a new quote for new decisions. Optional or text-only source quote lines are explicitly rejected for review rather than guessed.
 
