@@ -644,6 +644,11 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
       await phone.getByLabel('Why there is no sign-off', { exact: true }).fill('Tenant at work; gate code from the office')
       await phone.getByRole('button', { name: 'Save completion' }).click()
       await expect(phone.getByText('Offline — 8 items waiting to send.')).toBeVisible()
+      // The list of visits says which one is finished, before the office has it.
+      await phone.getByRole('button', { name: '‹ Your visits' }).click()
+      const finished = phone.getByRole('button', { name: / 4:00 PM – 4:45 PM · finished, waiting to send$/ })
+      await expect(finished).toBeVisible()
+      await finished.click()
       await shot(phone, width, 'technician-offline-day')
       await phoneContext.setOffline(false)
       await sent()

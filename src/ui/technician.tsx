@@ -40,6 +40,8 @@ export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove;
   }).sort((a, b) => a.startAt.localeCompare(b.startAt))
   const visit = byId(s.visits, open)
   const waiting = box.items.filter(i => !i.refused)
+  // A finished visit can stay in the list, for its quote or invoice, or until the phone has a signal: say that nobody has to go there.
+  const stage = (v: Rec) => v.status === 'completed' ? ' · finished' : waiting.some(i => i.type === 'visit.complete' && i.payload.visitId === v.id) ? ' · finished, waiting to send' : v.arrival ? ' · arrived' : ''
   // FIELD-004, FIELD-009, FIELD-010: a tapped notification opens /app?job=<id> on that job's visit.
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get('job')
@@ -67,7 +69,7 @@ export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove;
       {visit ? <Visit key={visit.id} s={s} visit={visit} online={box.online && !keptAt} queue={box.queue} queued={box.items.filter(i => i.payload.visitId === visit.id)} all={box.items} keptAt={keptAt} back={() => setOpen(null)} refresh={refresh} /> : me && <>{can(s.actor, 'clock.in') && <ClockCard s={s} techId={me.id} queue={box.queue} queued={box.items} />}{s.actor.role === 'technician' && <><PhoneVan s={s} online={box.online && !keptAt} /><PhonePush s={s} /></>}<section className="card">
         <h1 className="tech-title">Your visits</h1>
         {!mine.length ? <Empty title="No visits booked for you">New bookings appear here.</Empty> : <ul className="visit-list">{mine.map(v => { const job = byId(s.jobs, v.jobId), site = byId(s.sites, job?.siteId); return <li key={v.id}><button onClick={() => setOpen(v.id)}>
-          <strong>{job?.number} · {job?.title}</strong><span>{site?.address}</span><span>{v.local.date === today(recordZone(s, v)) ? 'Today' : dateLabel(v.local.date, 'short')} {timeRange(v.local.start, v.local.end)}{v.arrival ? ' · arrived' : ''}</span>
+          <strong>{job?.number} · {job?.title}</strong><span>{site?.address}</span><span>{v.local.date === today(recordZone(s, v)) ? 'Today' : dateLabel(v.local.date, 'short')} {timeRange(v.local.start, v.local.end)}{stage(v)}</span>
         </button></li> })}</ul>}
       </section></>}
     </main>
