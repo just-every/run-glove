@@ -254,7 +254,8 @@ test('MOVE-003, MOVE-009 servicetitan: owner previews, commits, reads the import
         await gotoHarness(page, `${origin}/app#move-in`)
         await page.getByLabel('Move-in source', { exact: true }).selectOption('jobber')
         const jobberFiles = await exportedFixture('jobber')
-        await page.getByLabel('Export files', { exact: true }).setInputFiles(jobberFiles.map((f: any) => ({ name: f.text === undefined ? `attachment-${f.name.slice(12)}.txt` : f.name, mimeType: f.name.endsWith('.csv') ? ['text', 'csv'].join('/') : f.text === undefined ? ['text', 'plain'].join('/') : ['application', 'json'].join('/'), buffer: Buffer.from(f.text ?? f.base64, f.text === undefined ? 'base64' : 'utf8') })))
+        const chooseJobberFiles = () => page.getByLabel('Export files', { exact: true }).setInputFiles(jobberFiles.map((f: any) => ({ name: f.text === undefined ? `attachment-${f.name.slice(12)}.txt` : f.name, mimeType: f.name.endsWith('.csv') ? ['text', 'csv'].join('/') : f.text === undefined ? ['text', 'plain'].join('/') : ['application', 'json'].join('/'), buffer: Buffer.from(f.text ?? f.base64, f.text === undefined ? 'base64' : 'utf8') })))
+        await chooseJobberFiles()
         await page.getByLabel('Balances as of', { exact: true }).fill('2026-10-22')
         const jobberLabel = `Synthetic Jobber ${width}`
         await page.getByLabel('Name this move-in (optional)', { exact: true }).fill(jobberLabel)
@@ -263,6 +264,8 @@ test('MOVE-003, MOVE-009 servicetitan: owner previews, commits, reads the import
         expect(jobberPreview.preview.missingAttachments.map((a: any) => a.name).sort()).toEqual(['Balance confirmation.pdf', 'Warranty conditions.pdf'])
         const jobberBatch = page.getByRole('region', { name: jobberLabel, exact: true })
         await expect(jobberBatch).toContainText('products-services')
+        const balanceRow = (batch: any) => batch.getByRole('row').filter({ hasText: 'invoice-balances' }).getByRole('cell')
+        await expect(balanceRow(jobberBatch)).toHaveText(['invoice-balances', '1', '0', '1', '0', '0'])
         await jobberBatch.getByText('Jobber fields Glove does not use', { exact: true }).click()
         await expect(jobberBatch).toContainText('Future Jobber recurrence definition is not mapped')
         await jobberBatch.getByText('Original files and checksums', { exact: true }).click()
@@ -270,6 +273,14 @@ test('MOVE-003, MOVE-009 servicetitan: owner previews, commits, reads the import
         await jobberBatch.scrollIntoViewIfNeeded(); await shot(page, 'jobber', width, 'preview')
         await send(page, jobberBatch.getByRole('button', { name: 'Commit exactly this preview', exact: true }))
         await expect(jobberBatch).toContainText('Committed')
+        // The same export again: every list says that its records are in Glove already.
+        const againLabel = `${jobberLabel} again`
+        await chooseJobberFiles()
+        await page.getByLabel('Name this move-in (optional)', { exact: true }).fill(againLabel)
+        await send(page, page.getByRole('button', { name: 'Preview', exact: true }))
+        const againBatch = page.getByRole('region', { name: againLabel, exact: true })
+        await expect(againBatch.getByRole('columnheader')).toHaveText(['Jobber list', 'Records', 'Already in Glove', 'Become Glove records', 'Merged', 'Unused', 'Rejected'])
+        await expect(againBatch.getByRole('row').filter({ hasText: 'clients' }).getByRole('cell')).toHaveText(['clients', '1', '1', '0', '0', '0', '0'])
         const jobberState = await h.state(), jobberJob = jobberState.jobs.find((j: any) => j.source?.system === 'Jobber')
         expect(jobberState.visits.filter((v: any) => v.jobId === jobberJob.id)).toHaveLength(2)
         const jobberInvoice = jobberState.invoices.find((i: any) => i.source?.system === 'Jobber')

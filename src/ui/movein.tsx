@@ -143,6 +143,8 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
   const p = batch.preview, zone = s.business[0]?.timezone ?? 'America/Chicago'
   const owner = can(s.actor, 'import.commit')
   const position = batch.system === 'Service Fusion' ? 'row' : 'item'
+  // A later export of the same system: most of its records are in Glove already.
+  const repeat = p.alreadyMovedIn > 0
   if (batch.status === 'privacy-withdrawn') return <section className="panel" aria-label={batch.label}>
     <h2>{batch.label}</h2>
     <p>{batch.system} · {when(batch.createdAt, zone)}</p>
@@ -151,8 +153,11 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
     <h2>{batch.label} <Badge tone={batch.status === 'committed' ? 'green' : batch.status === 'undone' ? 'grey' : 'gold'}>{{ previewed: 'Preview', committed: 'Committed', undoing: 'Undo part-way', undone: 'Undone' }[batch.status as string]}</Badge></h2>
     <p className="muted">Previewed {when(batch.stagedAt, zone)} by {batch.stagedBy.name}{batch.committedBy ? ` · committed by ${batch.committedBy.name}` : ''}{batch.undoneBy ? ` · undone by ${batch.undoneBy.name}: ${batch.undoReason}` : ''}</p>
     {batch.system === 'CSV' ? <CsvPreview p={p} /> : <>
-    <div className="table-wrap"><table className="table"><thead><tr><th>{batch.system} list</th><th>Records</th><th>Become Glove records</th><th>Merged</th><th>Unused</th><th>Rejected</th></tr></thead><tbody>
-      {Object.entries(p.byKind as Record<string, Rec>).map(([kind, n]) => <tr key={kind}><td>{kind}</td><td data-label="Records">{n.input}</td><td data-label="Become Glove records">{n.mapped}</td><td data-label="Merged">{n.merged}</td><td data-label="Unused">{n.unused ?? 0}</td><td data-label="Rejected">{n.rejected}</td></tr>)}
+    <div className="table-wrap"><table className="table"><thead><tr><th>{batch.system} list</th><th>Records</th>{repeat && <th>Already in Glove</th>}<th>Become Glove records</th><th>Merged</th><th>Unused</th><th>Rejected</th></tr></thead><tbody>
+      {Object.entries(p.byKind as Record<string, Rec>).map(([kind, n]) => {
+        const count = (...status: string[]) => p.records.filter((r: Rec) => r.sourceKind === kind && status.includes(r.status)).length
+        return <tr key={kind}><td>{kind}</td><td data-label="Records">{n.input}</td>{repeat && <td data-label="Already in Glove">{count('already-moved-in', 'changed')}</td>}<td data-label="Become Glove records">{repeat ? count('mapped') : n.mapped}</td><td data-label="Merged">{n.merged}</td><td data-label="Unused">{repeat ? count('unused') : n.unused ?? 0}</td><td data-label="Rejected">{n.rejected}</td></tr>
+      })}
     </tbody></table></div>
     {p.records?.length > 0 && <details className="details" open={batch.status === 'previewed'}><summary>Every source record ({p.records.length})</summary>
       <p>Review where each record goes. Unused records stay in the original files.</p>
@@ -162,7 +167,7 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
         <div>{r.alreadyMovedIn ? 'Already moved in; left unchanged' : r.status === 'mapped' ? 'Becomes Glove records' : r.status === 'merged' ? 'Merged' : r.status === 'rejected' ? 'Rejected' : r.status === 'changed' ? 'Changed since it moved in; left as Glove has it' : 'Unused'}</div>
         {r.destinations.map((d: Rec) => <div key={d.kind + d.id}>Destination: {d.kind} {d.id}</div>)}
         {r.mergeTargets.map((d: Rec) => <div key={d.kind + d.id}>Merge target: {d.kind} {d.id}</div>)}
-        {r.rejection && <div>Rejection: {r.rejection}</div>}
+        {r.rejection && <div>{r.status === 'changed' ? '' : 'Rejection: '}{r.rejection}</div>}
         {r.unusedReason && <div>Unused reason: {r.unusedReason}</div>}
         {r.reasons.filter((reason: string) => reason !== r.unusedReason).map((reason: string) => <div key={reason}>{reason}</div>)}
         {r.missingAttachments.map((a: Rec) => <div key={a.name}>Missing attachment: {a.name} · {a.reason}</div>)}
