@@ -16,6 +16,7 @@ import { defaultTaxCode, shownTotal, shownUnit, subtotalLabel, unitLabel } from 
 import { LinesEditor, blankLine, enteredPrice, lineDraft, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload } from './discount'
 import { can } from './roles'
+import { onBillTwice } from '../glove/on-bill-twice'
 
 // Invoice preparation for the business's own accounting system: draft from a
 // completed job, approve one exact revision, export each approved revision
@@ -127,7 +128,8 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
       <ul className="plain">{s.crewNotes[invoice.id].map(v => <li key={v.visitId}><strong>{v.date}</strong>{v.notes.map((note, i) => <p key={i}>{note}</p>)}</li>)}</ul></section>}
     <table className="table"><thead><tr><th>Item</th><th>Qty</th><th>{unitLabel(rev.lines)}</th><th>Line</th></tr></thead><tbody>{rev.lines.map((l: Rec, i: number) => <tr key={i}><td>{l.description}</td><td data-label="Qty">{l.quantity}</td><td data-label={unitLabel(rev.lines)}>{shownUnit(l, money)}</td><td>{shownTotal(l, money)}</td></tr>)}</tbody>
       <tfoot><tr><td colSpan={3}>{subtotalLabel(rev.lines)}</td><td>{money(rev.totals.subtotal)}</td></tr><DiscountRows totals={rev.totals} lines={rev.lines} /><TaxTotalRows totals={rev.totals} /><tr><td colSpan={3}><strong>Total incl. tax</strong></td><td><strong>{money(rev.totals.total)}</strong></td></tr></tfoot></table>
-    {invoice.openingBalance && <p>Opening balance {money(invoice.openingBalance.amount)} as of {invoice.openingBalance.asOf}. Imported from {invoice.source.system}; this is source history, not a new Glove sale or accounting posting.</p>}
+    {invoice.status === 'draft' && onBillTwice(rev.lines).map(twice => <p key={twice} role="status">{twice}</p>)}
+    {invoice.openingBalance && <p>Opening balance{money(invoice.openingBalance.amount)} as of {invoice.openingBalance.asOf}. Imported from {invoice.source.system}; this is source history, not a new Glove sale or accounting posting.</p>}
     {!invoice.openingBalance && <><p><a href={`/document?kind=invoice&id=${invoice.id}`}>Open customer document</a></p><DocumentPhotos s={s} run={run} kind="invoice" record={invoice} /><DocumentEmail s={s} run={run} record={invoice} kind="invoice" to={customer?.apEmail || customer?.email} ready={['approved', 'exported'].includes(invoice.status)} />
     <QuickBooksPayload s={s} invoice={invoice} /></>}
     <InvoiceReminderDispute s={s} invoice={invoice} run={run} />

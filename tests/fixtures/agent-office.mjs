@@ -166,6 +166,16 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual(ended.round.ended.cancelled.map(row => row.date), ['2026-12-21', '2027-01-04', '2027-01-18'])
   assert.equal((await call('glove.visits.read', { jobId: other.id, status: 'booked' })).total, 1)
 
+  // A part that was agreed and is also recorded on site stands on the draft twice, and the draft says so.
+  assert.equal(invoice.onBillTwice, undefined)
+  const { record: pump } = await call('glove.jobs.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Label the board', lines: [{ description: 'Labels as agreed', quantity: '6', unitPrice: '2.00', serviceId: label.id }] })
+  const { record: labels } = await call('glove.visits.book', { jobId: pump.id, technicianId: b.priya.id, date: '2026-11-04', start: '14:00', end: '15:00' })
+  await b.priyaPerson.run('visit.arrive', { visitId: labels.id, deviceTime: '2026-11-04T00:40:00Z' })
+  await b.priyaPerson.run('visit.capture', { visitId: labels.id, deviceTime: '2026-11-04T00:45:00Z', kind: 'material', description: label.name, serviceId: label.id, quantity: '6' })
+  await b.priyaPerson.run('visit.complete', { visitId: labels.id, deviceTime: '2026-11-04T00:50:00Z', summary: 'Done', signoff: { absentReason: 'Customer away' } })
+  const { record: twice } = await call('glove.invoices.prepare', { jobId: pump.id })
+  assert.deepEqual([twice.lines.length, twice.onBillTwice], [2, ['Circuit label is on this bill twice: as an agreed line and as a part recorded on site. Check that both were used.']])
+
   // Pause stops the next call; a narrower grant cannot write; the sponsor's own role still limits the agent.
   await h.command('agents.pause', { paused: true })
   await call('glove.customers.update', { id: saved.id, contact: 'R' }, { outcome: 'refused', code: 'agents_paused' })
