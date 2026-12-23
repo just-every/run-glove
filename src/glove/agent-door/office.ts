@@ -26,6 +26,8 @@ type Office = {
   /** The record a call changes, or null when it makes a new one. */
   record: (args: Args) => [Collection, string] | null
   command: (args: Args, s: State) => { type: string; payload: Args }
+  /** The command also looks at how emails went. */
+  deliveries?: true
   effect: (args: Args, proposed: Proposed) => Effect
   /** The same payment or email already in the records, made under another key. */
   repeated?: (args: Args, s: State, delivery: Delivery) => Repeat | undefined
@@ -110,11 +112,11 @@ export const office: Office[] = [
     command: (args, s) => ({ type: 'enquiry.contact', payload: { ...args, version: version(s, 'enquiries', args.enquiryId) } }),
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Request answered', args.note] } }) },
   { name: 'glove.requests.close', title: 'Close a request that comes to nothing', clauses: ['BOOK-003'], classes: ['standard'],
-    description: 'Closes an open request without work, with the reason: the customer chose somebody else, never answered, wants something the company does not do, or it was no real request. It is counted as lost and cannot be opened again. A request nobody has answered is refused: the customer is still waiting. A quote only drafted, or sent before the customer asked for an update, is no answer.',
+    description: 'Closes an open request without work, with the reason: the customer chose somebody else, never answered, wants something the company does not do, or it was no real request. It is counted as lost and cannot be opened again. A request nobody has answered is refused: the customer is still waiting. A quote only drafted, or sent before the customer asked for changes or an update, or whose email did not go through, is no answer.', deliveries: true,
     schema: object({ enquiryId: string(), reason: string(500) }, ['enquiryId', 'reason']), record: args => ['enquiries', args.enquiryId],
     command: (args, s) => {
       const request = known(s, 'enquiries', args.enquiryId)
-      if (unheard(s, request)) throw new ToolRefusal('customer_waiting', 'customer_waiting', { message: 'Nobody has answered this customer yet, so the request stays open.', next: 'Ask an office person to answer the customer, record that with glove.requests.contacted, then close it. An office person can close one that is no real request under Quotes.' })
+      if (unheard(s, request)) throw new ToolRefusal('customer_waiting', 'customer_waiting', { message: 'Nobody has answered this customer yet, so the request stays open.', next: 'A quote only drafted, or whose email did not go through, has not reached them. Ask an office person to answer the customer, record that with glove.requests.contacted, then close it. An office person can close one that is no real request under Quotes.' })
       return { type: 'enquiry.close', payload: { ...args, version: request.version } }
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Close the request', args.reason] } }) },
@@ -260,7 +262,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
 
   /** The command's own checks and change, stopped before anything is saved or sent. */
   async function prepare(tool: Office, args: Args, ctx: ToolContext): Promise<Admission> {
-    const { actor, s } = await desk(ctx)
+    const { actor, s: own } = await desk(ctx), s = tool.deliveries ? await deskRecords(env, actor) : own
     try {
       const command = tool.command(args, s)
       let effect: Effect | undefined

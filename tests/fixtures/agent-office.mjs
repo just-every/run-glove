@@ -94,6 +94,12 @@ export async function agentRunsTheOffice(t) {
   await call('glove.quotes.send', { quoteId: quote.id }, { key: sendKey })
   await call('glove.quotes.send', { quoteId: quote.id }, { outcome: 'refused', code: 'already_sent' })
   assert.equal(h.email.sent.filter(m => textOf(m).includes('Switchboard upgrade')).length, 1, 'a repeated call emails nobody twice')
+  // The customer asks for changes on their link: they wait again, in their own words, and cannot be closed.
+  await h.setTime('2026-11-02T05:40:00Z')
+  const link = await h.command('quote.link', { quoteId: quote.id, version: (await h.state()).quotes.find(q => q.id === quote.id).version })
+  assert.equal((await h.request('/api/glove/public/quote', { as: '', method: 'POST', headers: { authorization: `Bearer ${link.token}` }, body: { action: 'changes', name: 'Rosa Quill', message: 'Could it be done on a Saturday?' } })).status, 200)
+  assert.deepEqual((await call('glove.work.read')).enquiries.new.map(row => [row.id, row.wantsUpdatedQuote, row.asked]), [[asked.id, quote.id, 'Could it be done on a Saturday?']])
+  await call('glove.requests.close', { enquiryId: asked.id, reason: 'Never answered' }, { outcome: 'refused', code: 'customer_waiting' })
   await call('glove.quotes.answer', { quoteId: quote.id, revision: 1, accepted: true, method: 'phone', customerName: 'Rosa Quill', note: 'Rang the office on 2 November' })
 
   // The job, a clash told in the screen's words, the visit, and the bill.

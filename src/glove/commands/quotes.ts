@@ -123,7 +123,7 @@ export const quotes: Handler = async (c, type, p) => {
     case 'enquiry.contact': {
       const row = openEnquiry(c, p)
       const contact = { note: text(p.note, 'note', { optional: true, max: 1000 }), by: who(c), at: c.now }
-      const contacted = bump(c.s, 'enquiries', row, { contacts: [...row.contacts, contact], ...(row.status === 'new' ? { status: 'contacted', stageAt: c.now } : {}) })
+      const contacted = bump(c.s, 'enquiries', row, { contacts: [...(row.contacts ?? []), contact], ...(row.status === 'new' ? { status: 'contacted', stageAt: c.now } : {}) })
       event(c, { jobId: null, subjectKind: 'enquiry', subjectId: row.id, kind: 'enquiry.contacted', summary: `${c.actor.name} contacted ${find(c.s, 'customers', row.customerId).name} about their request${contact.note ? `: ${contact.note}` : ''}`, data: null })
       return contacted
     }
