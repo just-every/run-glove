@@ -2063,11 +2063,16 @@
         "modules/agent-door/wire.ts"
       ],
       "adapted": {
-        "src/modules/agent-door/page-frame.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+        "src/modules/agent-door/page-frame.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/modules/agent-door/policy-head.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
       },
       "acknowledged": {
         "src/modules/agent-door/page-frame.ts": {
           "sha256": "cf36395e92e7d6cb7c50e2e6af37efdf0c392f363b12e90cb883a50083acc66d",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/policy-head.ts": {
+          "sha256": "ed4b95bff5fcc4507ebfc658b9e41fa388bbedea258de297990401fc513dbffd",
           "mode": "100644"
         }
       }
