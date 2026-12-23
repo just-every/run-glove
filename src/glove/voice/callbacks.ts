@@ -20,8 +20,8 @@ type Kind = typeof paths[keyof typeof paths]
 const callSid = /^CA[0-9a-f]{32}$/i
 const terminal = ['completed', 'busy', 'no-answer', 'failed', 'canceled']
 const day = 24 * 3_600_000
-/** Callers who heard busy are still listed, up to this many a day. */
-const listedBusy = 200
+/** Callers who heard busy are still listed, up to this many calls a day. One caller, or all who withhold their number, fill at most a few of them. */
+const listedBusy = 200, listedBusyEach = 10
 /** One number uses at most a quarter of the day's calls, so it cannot keep everybody else out. */
 const perCaller = (perDay: number) => Math.max(10, Math.ceil(perDay / 4))
 
@@ -114,13 +114,13 @@ async function arrive(known: Known): Promise<Answer> {
   const rang = recent.filter(call => !turnedAway.includes(call) && !spoken.includes(call)), silent = !permitted ? 'setup' : !route.length ? 'closed' : null, today = silent ? spoken : rang
   const reason = today.length >= limits.perDay || caller && today.filter(call => call.caller === caller).length >= perCaller(limits.perDay) ? 'limit'
     : silent ?? (rang.filter(call => ['ringing', 'talking'].includes(standing(call, now))).length >= limits.atOnce ? 'busy' : null)
-  if ((reason === 'limit' || reason === 'busy') && turnedAway.length >= listedBusy) return xml(busy)
+  if ((reason === 'limit' || reason === 'busy') && (turnedAway.length >= listedBusy || turnedAway.filter(call => call.caller === caller).length >= listedBusyEach)) return xml(busy)
   // A customer is linked only when the number is theirs alone. Nobody becomes a customer by calling.
   const matches = caller ? await liveCustomers(db, b, caller) : []
   const response = !reason ? dial(line, id, 0, route[0], { screen: !!voice.screen, minutes: limits.minutes }) : reason === 'closed' ? closed(b) : reason === 'setup' ? sorry(b) : busy
   const row: Row = {
     id, version: 1, createdAt: now, customerId: matches.length === 1 ? matches[0].id : null, jobId: null, kind: 'call', provider: 'twilio', providerCallId: sid, connectionId: line.connectionId, configId: voice.configId,
-    caller, direction: 'inbound', outcome: reason ? 'missed' : 'ringing', ...(reason ? { reason } : {}), desk: { state: 'waiting' }, durationSeconds: 0, minutes: 0, recording: null, recordingNotice: 'Not recorded', text: 'Business-number call; recording is off',
+    called: line.number, caller, direction: 'inbound', outcome: reason ? 'missed' : 'ringing', ...(reason ? { reason } : {}), desk: { state: 'waiting' }, durationSeconds: 0, minutes: 0, recording: null, recordingNotice: 'Not recorded', text: 'Call to the business number',
     by: { id: 'provider:Twilio', name: 'Twilio', role: 'provider' }, plan, screen: !!voice.screen, maxMinutes: limits.minutes, nextStep: 0, initialFingerprint: fingerprint, initialResponse: response, routeCount: route.length, receipts: {},
   }
   const why = { limit: 'the day’s call limit was reached', busy: 'every line allowed at once was in use', setup: 'the call settings need the owner', closed: 'the firm is closed' }

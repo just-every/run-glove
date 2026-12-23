@@ -90,7 +90,8 @@ export function stream(v: State, events: StreamEvent[], scope: { customerId: str
         id: `call:${x.id}`, ...(canLink ? { callId: x.id } : {}),
         at: x.createdAt, jobId: x.jobId, kind: 'call', direction: x.direction, channel: provider ? 'business phone' : 'phone call (logged)',
         author: inbound ? customer.name : x.by.name, to: inbound ? (provider ? v.business[0]?.name ?? null : x.by.name) : customer.name,
-        recordedBy: x.by.name, text: x.text,
+        // What the desk noted on a missed call stays with its customer and job.
+        recordedBy: provider ? null : x.by.name, text: [x.text, ...(x.desk?.notes ?? []).map((n: Row) => `${n.by.name}: ${n.text}`)].join(' · '),
         delivery: provider ? `${x.outcome}, ${x.durationSeconds} seconds · ${x.recordingNotice}` : `${x.outcome}${x.minutes !== null ? `, ${x.minutes} min` : ''}`,
       }
     }),
