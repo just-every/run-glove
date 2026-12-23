@@ -20,7 +20,7 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 
 | Role | Can |
 | --- | --- |
-| Owner | Everything at the desk: business settings, price book, technicians, roles, move-in, approvals and invoices |
+| Owner | Everything at the desk: business settings, price book, technicians, roles, move-in, approvals and invoices. An owner who does the work and is linked to a technician also records and completes that technician's visits, and no others |
 | Dispatcher | Customers and sites, requests, quotes (draft, approve the price, record sent and the answer), jobs, booking and changing visits, reviewing conflicts and late evidence, deciding agent proposals |
 | Office | Customers and sites, requests, recording a quote as sent, preparing, approving, exporting and correcting invoices |
 | Technician | Their own visits, including arrival, checklist, notes, photos, materials and completion. With an owner grant, they can draft field quotes online for desk approval. |

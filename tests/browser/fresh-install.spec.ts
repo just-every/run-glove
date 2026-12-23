@@ -244,8 +244,8 @@ test('DATA-004 fresh local installation completes service work as four separatel
     await proof(o, 'invoice')
     const beforeRefusals = await state(owner)
     const stable = (s: any) => Object.fromEntries(['version', 'business', 'services', 'technicians', 'enquiries', 'quotes', 'jobs', 'visits', 'captures', 'invoices', 'payments', 'exports', 'approvals', 'events'].map(k => [k, s[k]]))
-    // Each role attempts a valid operation belonging to someone else's role.
-    await command(owner, 'visit.arrive', { visitId: visit.id, deviceTime: phoneTime.toISOString() }, 'FORBIDDEN')
+    // Each role attempts a valid operation belonging to someone else's role; the owner, who is no technician here, someone else's visit.
+    await command(owner, 'visit.arrive', { visitId: visit.id, deviceTime: phoneTime.toISOString() }, 'TECHNICIAN')
     await command(d, 'invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: 1 }, 'FORBIDDEN')
     await command(phone, 'payment.record', { invoiceId: invoice.id, version: invoice.version, amount: '200.00', method: 'check', reference: 'synthetic-glove-refused' }, 'FORBIDDEN')
     await command(o, 'service.save', { code: 'synthetic-glove-forbidden', name: 'Unauthorized price', unitPrice: '1.00' }, 'FORBIDDEN')

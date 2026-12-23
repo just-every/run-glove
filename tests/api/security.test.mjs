@@ -21,7 +21,7 @@ const allowed = {
   'job.create': ['owner', 'dispatcher', 'office'], 'visit.book': ['owner', 'dispatcher', 'office'], 'visit.change': ['owner', 'dispatcher'], 'assessment.book': ['owner', 'dispatcher'], 'series.create': ['owner', 'dispatcher'], 'series.change': ['owner', 'dispatcher'], 'series.end': ['owner', 'dispatcher'],
   'visit.cancel': ['owner', 'dispatcher'], 'visit.reviewLateEvidence': ['owner', 'dispatcher'],
   'proposal.prepare': ['owner', 'dispatcher', 'agent'], 'proposal.approve': ['owner', 'dispatcher'], 'proposal.decline': ['owner', 'dispatcher'],
-  'visit.arrive': ['technician'], 'visit.capture': ['technician'], 'visit.complete': ['technician'],
+  'visit.arrive': ['owner', 'technician'], 'visit.capture': ['owner', 'technician'], 'visit.complete': ['owner', 'technician'],
   'clock.in': ['technician'], 'clock.out': ['technician'], 'timer.start': ['technician'], 'timer.stop': ['technician'], 'time.correct': ['owner', 'dispatcher', 'office'], 'payroll.settings': ['owner'], 'timesheet.approve': ['owner'],
   'expense.record': ['owner', 'office', 'technician'], 'expense.price': ['owner', 'office'],
   'report.link': ['owner', 'dispatcher', 'office'], 'report.revoke': ['owner', 'dispatcher', 'office'], 'report.quote': ['owner', 'dispatcher'],
