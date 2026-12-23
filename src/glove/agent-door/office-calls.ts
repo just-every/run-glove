@@ -1,5 +1,6 @@
 import { days } from '../eligibility'
 import type { State } from '../model'
+import { callerWords } from '../voice/desk'
 import { bounds } from '../voice/policy'
 import { settledAs } from '../voice/desk-commands'
 import { clock, customer, facts, flag, free, known, many, object, oneOf, standard, string, version, type Args, type Effect, type Office } from './office-tool'
@@ -10,7 +11,7 @@ import { clock, customer, facts, flag, free, known, many, object, oneOf, standar
 
 const call = (args: Args): ['conversations', string] => ['conversations', args.callId]
 const change = (type: string) => (args: Args, s: State) => ({ type, payload: { ...args, version: version(s, ...call(args)) } })
-const from = (s: State, args: Args) => known(s, ...call(args)).caller ?? 'a withheld number'
+const from = (s: State, args: Args) => callerWords(known(s, ...call(args)))
 /** The caller's saved customer, or the number they rang from. */
 const caller = (s: State, args: Args) => { const saved = customer(s, known(s, ...call(args)).customerId); return 'id' in saved ? saved : { name: from(s, args) } }
 const plain = (args: Args, s: State, ...items: Parameters<typeof facts>): Effect => ({ classes: [standard()], summary: { target: caller(s, args), items: facts(...items) } })

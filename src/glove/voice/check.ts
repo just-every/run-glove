@@ -41,7 +41,7 @@ function numberStep(line: Line, found: Provider): Step {
 /** What happened to the latest call to this number, also one from before its key was entered again. */
 function lastCall(s: State, line: Line, now: string) {
   const call = s.conversations.filter(c => c.provider === 'twilio' && c.direction === 'inbound' && (c.called === line.number || c.connectionId === line.connectionId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-  return call ? { at: call.createdAt, caller: call.caller, state: standing(call, now), reason: call.reason ?? null, why: standing(call, now) === 'missed' ? reasons[call.reason ?? 'unanswered'] : null, durationSeconds: call.durationSeconds } : null
+  return call ? { at: call.createdAt, caller: call.caller, passedOn: !!call.passedOn, state: standing(call, now), reason: call.reason ?? null, why: standing(call, now) === 'missed' ? reasons[call.reason ?? 'unanswered'] : null, durationSeconds: call.durationSeconds } : null
 }
 
 /** The setup page's own reading. `ask` also looks at the provider. */

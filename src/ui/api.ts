@@ -5,7 +5,7 @@ import { keepDay, readDay } from './offline-day'
 export type Rec = { id: string; version: number; [key: string]: any }
 /** One caller nobody took (COMM-009), for the desk. */
 export type MissedCall = {
-  id: string; version: number; at: string; firstAt: string; count: number; caller: string | null; reason: string; why: string
+  id: string; version: number; at: string; firstAt: string; count: number; caller: string | null; passedOn?: true; texted?: true; reason: string; why: string
   customer: { id: string; name: string } | null; candidates?: { id: string; name: string }[]; job: { id: string; number: string } | null
   notes: { at: string; by: { name: string }; text: string }[]; state: 'waiting' | 'settled'; settled?: { how: 'calledBack' | 'noNeed' | 'unwanted' | 'blocked' | 'job'; at: string; by: string }
 }

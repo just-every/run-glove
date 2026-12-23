@@ -40,7 +40,9 @@ There are two ways, and both are arranged outside Glove:
 Two things to check if you forward:
 
 - **No phone on your list may forward to the business number, and your forwarded main line must not be on the list.** Such a call would come straight back, and that phone never rings. Glove gives the call a busy tone when it can tell. When it cannot, your limit on calls at once ends the circle.
-- **Look at the number on the first forwarded call.** It should be the caller's. Some phone companies pass on your main number instead, and then the desk cannot tell who rang.
+- **Look at the number on the first forwarded call.** It should be the caller's. Some phone companies pass on your main number instead, and then the desk cannot tell who rang. Ask them to pass on the caller's number.
+
+Save your main number as **Phone** under Manage → Team and settings → **Business**. When a call then shows that number, Glove lists it as "Came through your main number", each call on its own line. Without it, Glove takes all those callers for one: when one of them gets through, the others leave the list, and they share the limits for one number.
 
 ## What a caller hears
 
@@ -69,7 +71,7 @@ Tap the number to call back from your own phone. Then:
 
 - **Called back** closes the line.
 - **Note** keeps what you learned, for whoever picks it up next.
-- **Link to customer** says who rang. Glove does this itself only when exactly one customer has that number. When several share it, or a customer's number has no area code, you choose.
+- **Link to customer** says who rang. Glove does this itself only when exactly one customer has that number. When several share it, or a customer's number has no area code, you choose. If they ring again while the line waits, the new call is linked the same way.
 - **New customer** adds the caller. A stranger never becomes a customer just by calling.
 - **New job** makes a service call for the linked customer, named after your latest note unless you change it, and closes the line.
 - **Close** is for a call that needs no call back, or an unwanted one. **Block this number** is there too, and only a person without a branch limit can do it. The owner sees **Blocked numbers** on the Calls page and can let one ring again.
@@ -78,7 +80,9 @@ Closed calls stay for seven days under **Dealt with this week**. **Put back** ma
 
 A caller who withheld their number is listed without one. Somebody limited to a branch sees a call only once it is linked to a customer or job of that branch, so a person without that limit has to look after strangers' calls.
 
-The owner can also answer a customer's missed call with one booking text, if that customer agreed to such texts. There is no button for it; the [command API](https://github.com/just-every/run-glove/blob/main/API.md) has the details.
+Calls missed before you updated to 0.1.16 are not on this list. They are in the customer's conversation, for the owner.
+
+The owner can also answer a customer's missed call with one booking text, if that customer agreed to such texts. A text may not arrive, so the line stays, marked "booking text asked for", until somebody closes it. There is no button for it; the [command API](https://github.com/just-every/run-glove/blob/main/API.md) has the details.
 
 ## What Twilio charges for
 
@@ -90,7 +94,7 @@ Twilio bills your account, not Glove. Expect to pay for the number each month, f
 
 ## Privacy, export and backup
 
-- **Erasing a customer** also erases their calls, including calls from their number that nobody linked to them. To erase a stranger who rang, add them as a customer first, then erase that customer.
+- **Erasing a customer** also erases their calls, including calls from their number that nobody linked to them. If another customer has the same number, those unlinked calls stay, because they may be the other's. To erase a stranger who rang, add them as a customer first, then erase that customer.
 - **The owner's business export** holds the calls. The Auth Token is in no export and no backup.
 - **After you restore a backup**, enter the Auth Token again: under **Calls**, or under **Customer texts** if calls use your texts' number. Glove takes no calls until you do. The phones, hours and limits are kept, and if Glove's web address is the same, nothing changes at Twilio. If it is a new address, paste it at Twilio.
 

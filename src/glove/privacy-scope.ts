@@ -1,5 +1,17 @@
 import { collections, noName, type State, type Row } from './model'
-import { isCallers } from './voice/numbers'
+import { anyCallers } from './voice/numbers'
+import { lineOf } from './voice/policy'
+
+/** COMM-028: whether a caller's number is this group's alone: on their record, or only ever linked to them, and neither
+ * another customer's nor the firm's own. A number somebody else can be reached on is kept for that other person. */
+function callersOf(s: State, customers: Set<string>) {
+  const b = s.business[0], live = s.customers.filter(c => !c.erasedAt)
+  const phones = (rows: Row[]) => anyCallers(b, rows.flatMap(c => [c.phone, ...(c.contacts ?? []).map((x: Row) => x.phone)]))
+  const linked = (group: boolean) => new Set(s.conversations.filter(call => call.caller && call.customerId && customers.has(call.customerId) === group).map(call => call.caller))
+  const onRecord = phones(live.filter(c => customers.has(c.id))), anothers = phones(live.filter(c => !customers.has(c.id))), firms = anyCallers(b, [b?.phone, lineOf(b)?.number, b?.voice?.phones, b?.voice?.forward, b?.voice?.onCall].flat())
+  const rangAs = linked(true), rangForAnother = linked(false)
+  return (caller: string | null) => !!caller && !anothers(caller) && !firms(caller) && (onRecord(caller) || rangAs.has(caller) && !rangForAnother.has(caller))
+}
 
 /** Follow ownership, never a free-text mention, into the erased group. */
 export function privacyScope(s: State, customerId: string, references: string[] = []) {
@@ -11,8 +23,8 @@ export function privacyScope(s: State, customerId: string, references: string[] 
   }
   const ids = new Set(customers), selected = new Set<string>()
   // COMM-028: calls from this person's number that nobody linked to a customer are theirs too.
-  const phones = s.customers.filter(c => customers.has(c.id)).flatMap(c => [c.phone, ...(c.contacts ?? []).map((x: Row) => x.phone)])
-  for (const call of s.conversations) if (call.caller && !call.customerId && phones.some(phone => isCallers(s.business[0], call.caller, phone))) { selected.add(`conversations:${call.id}`); ids.add(call.id) }
+  const theirs = callersOf(s, customers)
+  for (const call of s.conversations) if (!call.customerId && theirs(call.caller)) { selected.add(`conversations:${call.id}`); ids.add(call.id) }
   const shared = new Set(['business', 'branches', 'branchAccess', 'services', 'technicians', 'roles', 'grants', 'forms', 'stock', 'rules', 'customFields', 'segments', 'manuals', 'crews', 'plans'])
   const links = ['customerId', 'siteId', 'jobId', 'visitId', 'quoteId', 'enquiryId', 'equipmentId', 'captureId', 'reportId', 'agreementId', 'subjectId', 'survivorId']
   for (let changed = true; changed;) {
@@ -37,7 +49,7 @@ export function privacyScope(s: State, customerId: string, references: string[] 
   for (const enquiry of records.enquiries) for (const key of ['name', 'phone', 'email']) { add(enquiry.intake?.contact?.[key]); add(enquiry.website?.contact?.[key]) }
   for (const enquiry of records.enquiries) add(enquiry.website?.address)
   // A phone provider writes the number in full, however the customer's record spells it.
-  for (const call of records.conversations) if (call.caller) add(call.caller)
+  for (const call of records.conversations) if (theirs(call.caller)) add(call.caller)
   // The placeholder of a customer whose form gave no name is shared text, not anyone's name.
   personal.delete(noName)
   // Record IDs and provider references are unique machine strings: match them wherever they appear.

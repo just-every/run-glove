@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { when } from '../api'
 import { Badge, Field, type Tone } from '../controls'
-import { shownNumber } from '../phone-number'
+import { callerName, shownNumber } from '../phone-number'
 import { talked, type CallSetup, type Step } from './setup'
 
 const tones: Record<Step['state'], Tone> = { done: 'green', todo: 'gold', unknown: 'grey' }
@@ -36,7 +36,7 @@ export function TryIt({ setup, zone }: { setup: CallSetup; zone: string }) {
       <li>Call again and let it ring out. The call should appear under <a href="#today">Missed calls</a> on Today.</li>
       <li>Then ask your phone company to forward your main number to {number}, or move your main number to Twilio.</li>
     </ol>
-    <div className="last-call" role="status" aria-label="Last call"><strong>Last call</strong>{call ? <p>{call.caller ? shownNumber(call.caller) : 'Number withheld'}, {when(call.at, zone)}: {happened(call)}</p> : <p className="muted">None yet. A call shows here by itself within a few seconds.</p>}</div>
+    <div className="last-call" role="status" aria-label="Last call"><strong>Last call</strong>{call ? <><p>{callerName(call)}, {when(call.at, zone)}: {happened(call)}</p>{call.passedOn && <p>This call showed your main number. If a customer rang, Glove cannot tell who: ask your phone company to pass on the caller’s own number.</p>}</> : <p className="muted">None yet. A call shows here by itself within a few seconds.</p>}</div>
     <p><strong>Do not forward the phones on your list back to {number}.</strong> The call would come straight back. Glove gives it a busy tone when it can tell. When it cannot, your limit on calls at once ends the circle.</p>
   </section>
 }

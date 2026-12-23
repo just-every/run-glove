@@ -3,7 +3,7 @@ import { when, type Failure, type Glove, type MissedCall, type Outcome, type Run
 import { Empty, Problem, useAction } from './controls'
 import { Glyph } from './glyphs'
 import { CallCustomer, CallJob, CallLink, CallNote, CloseCall } from './missed-call-forms'
-import { shownNumber } from './phone-number'
+import { callerName } from './phone-number'
 import { can } from './roles'
 import { TodayRows } from './today-rows'
 
@@ -11,14 +11,13 @@ import { TodayRows } from './today-rows'
 // called back or found there is no need. Nothing here calls or texts anybody:
 // the number is a link the person's own phone dials.
 
-const callerName = (line: MissedCall) => line.caller ? shownNumber(line.caller) : 'Number withheld'
 /** A caller who rings again gets a newer call; what the person is typing on their line stays. */
 const callerKey = (line: MissedCall) => line.caller ?? line.id
 const settledWords = { calledBack: 'Called back by', job: 'Made a job by', noNeed: 'No call back needed, closed by', unwanted: 'Unwanted, closed by', blocked: 'Number blocked by' } as const
 const settledBy = ({ settled }: MissedCall) => settled ? `${settledWords[settled.how]} ${settled.by}` : ''
 
 function CallerNumber({ line }: { line: MissedCall }) {
-  return line.caller ? <a className="caller-number" href={`tel:${line.caller}`}><Glyph name="phone" />{callerName(line)}</a> : <span className="caller-number withheld">Number withheld</span>
+  return line.caller ? <a className="caller-number" href={`tel:${line.caller}`}><Glyph name="phone" />{callerName(line)}</a> : <span className="caller-number withheld">{callerName(line)}</span>
 }
 
 export function MissedCalls({ s, run }: { s: Glove; run: Run }) {
@@ -64,7 +63,7 @@ function WaitingCall({ s, run, line, zone, gone, moved }: { s: Glove; run: Run; 
     <div className="call-about">
       {line.customer ? <p><a href={`#customers/${line.customer.id}`}><strong>{line.customer.name}</strong></a>{may('call.link') && <> <button type="button" className="link-button change" aria-expanded={panel === 'link'} onClick={() => show('link')}>Change</button></>}</p>
         : !candidates.length && <p><strong>{line.caller ? 'Not a customer yet' : 'Unknown caller'}</strong></p>}
-      <p className="muted">{line.why} · {when(line.at, zone)}{line.count > 1 && <> · called {line.count} times, first {when(line.firstAt, zone)}</>}</p>
+      <p className="muted">{line.why} · {when(line.at, zone)}{line.count > 1 && <> · called {line.count} times, first {when(line.firstAt, zone)}</>}{line.texted && ' · booking text asked for'}</p>
       {candidates.length > 0 && <div className="candidates"><p>{candidates.length === 1 ? 'A customer’s number matches. Was it them?' : 'More than one customer’s number matches. Who called?'}</p>{may('call.link') ? <div className="actions">{candidates.map(c => <button type="button" key={c.id} onClick={() => void send('call.link', { customerId: c.id })}>{candidates.length === 1 ? `It was ${c.name}` : c.name}</button>)}</div> : <p>{candidates.map(c => c.name).join(', ')}</p>}</div>}
       {line.notes.length > 0 && <ul className="call-notes">{line.notes.map(n => <li key={n.at + n.text}>{n.text} <span className="muted">{n.by.name}, {when(n.at, zone)}</span></li>)}</ul>}
     </div>

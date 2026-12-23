@@ -41,7 +41,7 @@ export function CallCustomer({ line, send, error, mayLink }: { line: MissedCall;
       <Field label="Name" error={fieldError(error, 'name')}>{p => <input {...p} value={form.name} onChange={set('name')} autoComplete="off" required />}</Field>
       <Field label="Address of the work (optional)" error={fieldError(error, 'address')}>{p => <input {...p} value={form.address} onChange={set('address')} autoComplete="off" />}</Field>
       <Field label="Email (optional)" error={fieldError(error, 'email')}>{p => <input {...p} type="email" value={form.email} onChange={set('email')} autoComplete="off" />}</Field>
-      {!line.caller && <Field label="Phone (optional)" hint="The caller withheld their number." error={fieldError(error, 'phone')}>{p => <input {...p} type="tel" value={form.phone} onChange={set('phone')} autoComplete="off" />}</Field>}
+      {!line.caller && <Field label="Phone (optional)" hint={line.passedOn ? 'Your main number was passed on instead of the caller’s.' : 'The caller withheld their number.'} error={fieldError(error, 'phone')}>{p => <input {...p} type="tel" value={form.phone} onChange={set('phone')} autoComplete="off" />}</Field>}
     </div>
     {!error?.details?.field && <Problem error={error} />}
     <div className="actions">{known ? <>

@@ -2,7 +2,7 @@ import { setup } from '../commands/setup'
 import type { Handler } from '../commands/types'
 import { bump, business, event, fail, find, oneOf, text, type Context, type Row } from '../model'
 import { actorRef } from '../sms-shared'
-import { gotThrough, shownCall, waitingWith } from './desk'
+import { callerWords, gotThrough, shownCall, waitingWith } from './desk'
 import { mayBeCallers } from './numbers'
 import { standing } from './policy'
 
@@ -21,12 +21,12 @@ function missedCall(c: Context, p: any) {
   if (standing(call, c.now) !== 'missed') fail('CALL_STATE', 'That call was answered.')
   return call
 }
-/** Every waiting call of this caller changes together. */
-function change(c: Context, call: Row, changes: Record<string, unknown>) {
-  const calls = waitingWith(c.s, call, c.now)
-  for (const row of calls.some(r => r.id === call.id) ? calls : [call]) bump(c.s, 'conversations', row, changes)
+/** A person says who this caller is: for every call of theirs that waits, and one they are ringing or talking on right now. */
+function link(c: Context, call: Row, customerId: string) {
+  const calls = waitingWith(c.s, call, c.now), live = c.s.conversations.filter(row => !!call.caller && row.caller === call.caller && !!row.desk && ['ringing', 'talking'].includes(standing(row, c.now)))
+  for (const row of [...calls.some(r => r.id === call.id) ? calls : [call], ...live]) bump(c.s, 'conversations', row, { customerId, chosen: true })
 }
-const who = (call: Row) => call.caller ?? 'a withheld number'
+const who = callerWords
 const record = (c: Context, call: Row, kind: string, summary: string, data: Record<string, unknown> = {}) => event(c, { jobId: null, subjectKind: 'conversation', subjectId: call.id, kind, summary, data: { customerId: call.customerId, ...data } })
 const answer = (c: Context, call: Row) => shownCall(c.s, find(c.s, 'conversations', call.id), c.now)
 const addNote = (c: Context, call: Row, note: string) => { const row = find(c.s, 'conversations', call.id); bump(c.s, 'conversations', row, { desk: { ...row.desk, notes: [...row.desk.notes ?? [], { at: c.now, by: actorRef(c), text: note }] } }) }
@@ -51,7 +51,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
       return { number: p.number, blocked: false }
     }
     const call = missedCall(c, p)
-    if (!call.caller) return fail('CALL_STATE', 'This caller withheld their number, so there is none to block.')
+    if (!call.caller) return fail('CALL_STATE', 'This caller’s number is not known, so there is none to block.')
     if (blocked.some(entry => entry.number === call.caller)) fail('DUPLICATE', 'That number is already blocked.')
     if (blocked.length >= 1000) fail('INPUT', 'At most 1,000 numbers are blocked. Let one ring through again first.', null, 400)
     bump(c.s, 'business', b, { blockedCallers: [...blocked, { number: call.caller, at: c.now, by: actorRef(c) }] })
@@ -70,7 +70,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
     const customer = find(c.s, 'customers', p.customerId)
     if (customer.erasedAt) fail('NOT_FOUND', 'That customer was erased.', null, 404)
     if (customer.mergedInto) fail('MERGED', `${customer.name} was merged into another customer; choose that customer.`)
-    change(c, call, { customerId: customer.id })
+    link(c, call, customer.id)
     record(c, call, 'call.linked', `${c.actor.name} linked the missed call from ${who(call)} to ${customer.name}`, { customerId: customer.id })
     return answer(c, call)
   }
@@ -80,7 +80,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
     if (known && p.another !== true) fail('DUPLICATE', `The number of ${known.name} matches this caller’s. Link the call to them, or add another customer all the same.`, { customerId: known.id, name: known.name })
     const customer = await setup(c, 'customer.save', { name: p.name, kind: p.kind, email: p.email, phone: call.caller ?? p.phone }, db) as Row
     if (p.address) await setup(c, 'site.save', { customerId: customer.id, address: p.address }, db)
-    change(c, call, { customerId: customer.id })
+    link(c, call, customer.id)
     record(c, call, 'call.linked', `${c.actor.name} added ${customer.name} from the missed call from ${who(call)}`, { customerId: customer.id })
     return answer(c, call)
   }

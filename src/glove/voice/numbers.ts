@@ -27,6 +27,16 @@ export function ringable(value: unknown, name = 'phone'): string {
 
 /** Whether this is certainly the caller's number: the same number in full, however it was typed. One without a country code is one of the firm's own country. */
 export const isCallers = (b: Row | null | undefined, caller: string | null, typed: unknown) => !!caller && fullNumber(typed, callingCode(lineOf(b)?.number ?? caller)) === caller
+/** The same question about many typed numbers, read once and then asked for every caller. */
+export function anyCallers(b: Row | null | undefined, typed: unknown[]) {
+  const full = new Map<string, Set<string | null>>()
+  return (caller: string | null) => {
+    if (!caller) return false
+    const home = callingCode(lineOf(b)?.number ?? caller)
+    if (!full.has(home)) full.set(home, new Set(typed.map(number => fullNumber(number, home))))
+    return full.get(home)!.has(caller)
+  }
+}
 /** Whether it may be the caller's: the same last digits, such as a number saved without its area code. Only ever offered to a person. */
 export function mayBeCallers(caller: string | null, typed: unknown) {
   const digits = mainNumber(typed).replace(/\D/g, '').replace(/^0+/, '')

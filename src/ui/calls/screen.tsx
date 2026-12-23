@@ -69,7 +69,7 @@ export function CallsLink({ s }: { s: Glove }) {
   const b = s.business[0]
   if (!b || !can(s.actor, 'voice.configure')) return null
   return <section className="panel" aria-label="Calls"><h2>Calls</h2>
-    <p>{b.voice?.enabled ? 'Ringing is on for your business number. The Calls page shows which phones ring and whether anything is missing.' : 'Put your business number on Glove: your own phones ring, and calls nobody takes wait on Today.'}</p>
+    <p>{b.voice?.enabled ? 'You turned ringing on. The Calls page shows whether your phones ring now and whether anything is missing.' : 'Put your business number on Glove: your own phones ring, and calls nobody takes wait on Today.'}</p>
     <div className="actions"><a className="button" href="#calls">{b.voice?.enabled ? 'Change call settings' : 'Set up calls'}</a></div>
   </section>
 }

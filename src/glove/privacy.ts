@@ -140,6 +140,8 @@ export const privacy: Handler = async (c, type, p, db) => {
           const { effects, moves, ...rest } = r
           return [{ ...scope.redact(rest), id: r.id, version: r.version + 1, effects, moves: moves.map((m: Row) => ({ ...m, reason: scope.redact(m.reason) })) }]
         }
+        // COMM-028: a call that stays is somebody else's too, so its number stays to ring back.
+        if (kind === 'conversations' && r.caller && !importedPeers.has(r.id) && scope.matches(r)) return [{ ...scope.redact(r), id: r.id, caller: r.caller, version: r.version + 1 }]
         // COMM-009: the owner may have tried the number from a phone that also rings. The firm's own phones and number keep
         // working; a blocked number of the erased person is no longer kept.
         if (kind === 'business') {

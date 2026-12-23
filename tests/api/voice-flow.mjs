@@ -77,7 +77,9 @@ export async function voiceFlow(t, inspect = null) {
   await h.command('voice.textBack', reply, { commandId })
   await h.command('voice.textBack', reply, { commandId })
   assert.equal(h.twilio.messages.size, 1)
-  const message = [...h.twilio.messages.values()][0]
+  const texted = (await h.state()).missedCalls.waiting.find(c => c.id === call.id)
+  assert.equal(texted.texted, true, 'a text may not arrive, so the caller waits until a person closes the call')
+  const message =[...h.twilio.messages.values()][0]
   assert.equal(message.to, customer.phone)
   assert.equal(message.body, `Sorry we missed your call. Choose a service time: ${h.origin}/book#token=${offer.token}\n\nHarbour Air & Electrical\nReply STOP to stop texts, HELP for help, START to request texts again.`)
   let state = await h.state(), sms = state.messages.find(m => m.voiceCallId === call.id)
@@ -101,7 +103,11 @@ export async function voiceFlow(t, inspect = null) {
       const visible = await response.json()
       const reply = visible.messages.find(m => m.id === sms.id)
       if (person === b.office || person === b.dispatcher) assert.ok(reply, 'ordinary text history remains available to the desk')
-      assert.ok(!JSON.stringify(visible).includes(call.id), `${person.id} cannot read the native call identity through ${path}`)
+      // The desk's own line of the call still waits; nothing else names the call, and the provider's reference is nowhere.
+      const { missedCalls, ...others } = visible
+      assert.equal(!!missedCalls?.waiting.some(c => c.id === call.id), path === '/api/glove/state' && (person === b.office || person === b.dispatcher))
+      assert.ok(!JSON.stringify(others).includes(call.id), `${person.id} cannot read the native call identity through ${path}`)
+      assert.ok(!JSON.stringify(visible).includes(missedSid), `${person.id} cannot read the provider's reference through ${path}`)
       if (reply) {
         assert.equal(reply.voiceCallId, undefined, 'native call references remain Owner-only')
         assert.equal(reply.bookingOfferId, undefined, 'the call-to-offer association remains Owner-only')

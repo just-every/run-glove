@@ -18,7 +18,7 @@ export type CallSetup = {
   voice: (Ringing & { enabled: boolean; phones: string[]; onCall: string | null }) | null; proposal: Proposal | null
   blocked: { number: string; at: string; by: string }[]; ringsNow: boolean; address: string
   bounds: Record<Limit, [number, number]>; defaults: { mode: 'order'; outside: 'message'; limits: Record<Limit, number> }
-  steps: Step[]; ready: boolean; lastCall: { at: string; caller: string | null; state: 'ringing' | 'talking' | 'answered' | 'missed'; why: string | null; durationSeconds: number } | null
+  steps: Step[]; ready: boolean; lastCall: { at: string; caller: string | null; passedOn: boolean; state: 'ringing' | 'talking' | 'answered' | 'missed'; why: string | null; durationSeconds: number } | null
 }
 
 /** What only the provider can tell; a reading without the check does not have it. */
