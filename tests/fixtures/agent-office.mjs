@@ -69,9 +69,13 @@ export async function agentRunsTheOffice(t) {
   // Work asked for by phone joins the same queue. Somebody rang back; another came to nothing. Neither is waiting any more.
   const { record: rang } = await call('glove.requests.record', { customerId: saved.id, siteId: site.id, source: 'phone', description: 'Two more sockets in the garage' })
   assert.deepEqual([rang.status, rang.source, (await call('glove.work.read')).enquiries.total], ['new', 'phone', 2])
+  // Nobody has spoken with them yet: the request cannot be closed over their head, and it stays listed until it is quoted, booked or closed.
+  await call('glove.requests.close', { enquiryId: rang.id, reason: 'Too small' }, { outcome: 'refused', code: 'customer_waiting' })
   assert.deepEqual((({ status, contacts }) => [status, contacts.map(row => row.note)])((await call('glove.requests.contacted', { enquiryId: rang.id, note: 'Priya rang back on 2 November; Rosa will think about it' })).record), ['contacted', ['Priya rang back on 2 November; Rosa will think about it']])
-  assert.deepEqual((await call('glove.work.read')).enquiries.new.map(row => row.id), [asked.id])
+  const open = async () => { const { enquiries: { new: waiting, answered } } = await call('glove.work.read'); return [waiting.map(row => row.id), answered.map(row => [row.id, row.lastContact.note])] }
+  assert.deepEqual(await open(), [[asked.id], [[rang.id, 'Priya rang back on 2 November; Rosa will think about it']]])
   assert.equal((await call('glove.requests.close', { enquiryId: rang.id, reason: 'Chose somebody else' })).record.status, 'lost')
+  assert.deepEqual(await open(), [[asked.id], []])
   await call('glove.requests.contacted', { enquiryId: rang.id, note: 'Rang again' }, { outcome: 'refused', code: 'enquiry_state' })
 
   // Quote: prepared alone, its price held for the owner, then sent and answered.
