@@ -1,4 +1,4 @@
-import { bump, business, event, expectVersion, fail, find, newId, oneOf, text } from './model'
+import { bump, business, event, expectVersion, fail, find, newId, oneOf, text, type Row } from './model'
 import type { Handler } from './commands/types'
 import { accountPattern, actorRef, owner, phone, zone } from './sms-shared'
 
@@ -31,7 +31,7 @@ export const smsCommands: Handler = async (c, type, p) => {
   if (p.provider === null) {
     c.sql.push({ sql: "DELETE FROM glove_provider_keys WHERE provider='sms'", params: [] })
     event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: 'sms.disconnected', summary: 'Owner disconnected customer texts', data: null })
-    return bump(c.s, 'business', b, { sms: null })
+    return bump(c.s, 'business', b, { sms: null, ...callsFollow(b, null) })
   }
   oneOf(p.provider, ['twilio'] as const, 'provider')
   const accountSid = text(p.accountSid, 'accountSid', { max: 34 }), authToken = text(p.authToken, 'authToken', { max: 32 }), fromNumber = phone(p.fromNumber)
@@ -44,5 +44,12 @@ export const smsCommands: Handler = async (c, type, p) => {
   c.sql.push({ sql: "INSERT INTO glove_provider_keys(provider,value,set_by,set_at) VALUES('sms',?,?,?) ON CONFLICT(provider) DO UPDATE SET value=excluded.value,set_by=excluded.set_by,set_at=excluded.set_at", params: [authToken, c.actor.id, c.now] })
   const sms = { provider: 'twilio', accountSid, fromNumber, registration, origin: origin.origin, connectionId: newId(), enabled: false, connectedAt: c.now, by: actorRef(c) }
   event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: 'sms.connected', summary: 'Owner connected an existing registered US Twilio number; customer texts remain disabled', data: { provider: 'twilio', registration } })
-  return bump(c.s, 'business', b, { sms })
+  return bump(c.s, 'business', b, { sms, ...callsFollow(b, sms) })
+}
+
+/** COMM-009: calls that ring through the texts number stay on after its key is entered again; for another number, or none, the owner turns them on anew. */
+function callsFollow(b: Row, sms: { connectionId: string; fromNumber: string } | null) {
+  if (!b.voice || b.phoneLine) return {}
+  const same = !!sms && b.sms?.connectionId === b.voice.connectionId && b.sms?.fromNumber === sms.fromNumber
+  return { voice: same ? { ...b.voice, connectionId: sms.connectionId } : { ...b.voice, enabled: false } }
 }

@@ -14,7 +14,8 @@ export const hangup = '<Hangup/>'
 /** Turned away before it is answered, which is the one answer the provider does not charge for. */
 export const busy = '<Reject reason="busy"/>'
 
-const firm = (b: Row | null) => esc(String(b?.name ?? '').trim() || 'this business')
+/** A name can be pasted with a control character, which XML does not allow. */
+const firm = (b: Row | null) => esc(String(b?.name ?? '').replace(/\p{Cc}+/gu, ' ').trim() || 'this business')
 export const sorry = (b: Row | null) => `<Say>Sorry, nobody at ${firm(b)} can take your call right now, but we have noted that you rang.</Say>${hangup}`
 export const closed = (b: Row | null) => `<Say>${firm(b)} is closed right now, but we have noted that you rang.</Say>${hangup}`
 
