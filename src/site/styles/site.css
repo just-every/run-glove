@@ -31,6 +31,9 @@ img, svg, picture { display: block; max-width: 100%; }
 .site-footer { background: #fff; border-top: 1px solid var(--line); }
 .site-footer-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0 26px; }
 .site-footer nav { display: flex; gap: 30px; font-size: 17px; }
+.site-footer-maker { margin-top: 0; margin-bottom: 0; padding-bottom: 26px; font-size: 15px; }
+.site-footer-maker a { color: #3c455b; text-decoration: none; text-underline-offset: 6px; }
+.site-footer-maker a:hover { color: var(--ink); text-decoration: underline; }
 
 /* The one action and its two text links. */
 .site-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 36px; }
