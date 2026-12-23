@@ -15,7 +15,8 @@ import { readFieldPulse, fieldpulseMapping } from './fieldpulse'
 import { readHousecall, housecallMapping } from './housecall'
 import { readJobber, jobberMapping } from './jobber'
 import { JOBBER_CLIENTS_NAMESPACE, JOBBER_CLIENTS_SYSTEM, JOBBER_CLIENTS_VERSION, readJobberClients } from './jobber-clients'
-import { goneSince, isChanged, keptId, reviewRepeat } from './repeat'
+import { refuseErased } from './erased'
+import { goneSince, isChanged, keptId, reviewRepeat, stillMissing } from './repeat'
 import { readServiceFusion, reviewServiceFusion, serviceFusion, serviceFusionCustomerName } from './service-fusion'
 
 // Glove's side of Base's import kit: a dry-run preview of a ServiceM8 move-in
@@ -90,8 +91,9 @@ function kitContext(db: D1Database, batch: Row, guard: Guard): D1ImportContext {
 
 async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
   let read = systemOf(batch).read(batch, s)
+  await refuseErased(db, DESTINATION, batch.system, read.bundle)
   if (batch.system === serviceFusion.system) read = await reviewServiceFusion(db, DESTINATION, read)
-  if (repeatable.has(batch.system)) read = await reviewRepeat(db, DESTINATION, batch.system, read)
+  if (repeatable.has(batch.system)) read = await reviewRepeat(db, DESTINATION, batch.system, batch.id, read)
   if (batch.system === 'ServiceM8') {
     // Main-era journals predate price-line sourceId metadata. Reuse their exact
     // effects only when that old mapping hashes to the existing claim. The kit
@@ -254,6 +256,10 @@ export async function stage(db: D1Database, c: Context, p: any) {
     ? batchDuplicates(c.s, incoming.map(customer => ({ customer, addresses: incomingSites.get(customer.id) ?? [] })))
     : incoming.map(customer => duplicatesOf(c.s, customer))
   const possibleDuplicates = incoming.map((x, i) => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: matches[i] })).filter(x => x.duplicates.length)
+  if (repeatable.has(system)) {
+    const missing = stillMissing(c.s, system)
+    for (const r of reviewed.records) if (r.alreadyMovedIn || r.status === 'changed') { r.missingAttachments = missing.get(`${r.sourceKind} ${r.sourceId}`) ?? []; reviewed.missingAttachments.push(...r.missingAttachments.map(({ name }) => ({ sourceId: r.sourceId, name }))) }
+  }
   // Lists that name visits also show which visits still ahead have left the old tool since they moved in.
   const visitKinds = new Set(c.s.visits.flatMap(v => v.source?.system === system ? [v.source.kind] : [])), listed = reviewed.records.filter(r => visitKinds.has(r.sourceKind)).map(r => r.sourceId)
   const gone = repeatable.has(system) && listed.length ? goneSince(c.s, system, new Set(listed), c.now, b.timezone) : []

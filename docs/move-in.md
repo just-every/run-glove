@@ -52,6 +52,8 @@ Export everything again and preview it as a new move-in. This works for Jobber, 
 - **Changed since they moved in:** what Glove has and what the new files have, such as a visit at another time or with another technician.
 - **Booked in Glove, no longer in these files:** visits still ahead that the old system cancelled or deleted. Glove keeps them, and still sends the technician, until you cancel them.
 
+A customer you erased in Glove does not come back this way. If the new files still hold one, the preview is refused, names the rows and keeps nothing of the files. Delete the customer in the old system and export again, or take those records out of the files.
+
 Moved-in visits carry no arrival or sign-off unless ServiceM8 had them.
 
 ## Undo

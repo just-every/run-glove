@@ -1,6 +1,6 @@
-import { canonicalJson, sha256, type ImportMapping, type SourceBundle } from '../../modules/import-kit/src/d1/index'
+import type { ImportMapping, SourceBundle } from '../../modules/import-kit/src/d1/index'
 import { sourceIdentity } from '../../modules/import-kit/src/provenance/identity'
-import type { Row, State } from '../model'
+import { collections, type Row, type State } from '../model'
 import { dayLabel, localParts } from '../time'
 
 // A second export of the same system, a few days after the first: the old tool ran
@@ -15,7 +15,7 @@ export const isChanged = (reason: string | undefined) => !!reason?.startsWith(`$
 export const keptId = (sourceId: string) => sourceId.includes(KEPT) ? sourceId.slice(0, sourceId.lastIndexOf(KEPT)) : undefined
 
 type Source = { bundle: SourceBundle; mapping: ImportMapping }
-type Claim = { identity: string; source_hash: string; effects_hash: string; mapping_version: string; edited: number }
+type Claim = { identity: string; source_hash: string }
 
 const records = async (db: D1Database, where: string, value: string) => new Map((await db.prepare(`SELECT id,data FROM glove_records WHERE ${where}`).bind(value).all<{ id: string; data: string }>()).results.map(r => [r.id, JSON.parse(r.data) as Row]))
 
@@ -31,20 +31,19 @@ function facts(kind: string, row: Row, name: (id: string) => string): Record<str
 }
 const nouns: Record<string, string> = { workorders: 'Job', visits: 'Visit', customers: 'Customer', sites: 'Address', invoices: 'Invoice', quotes: 'Quote', technicians: 'Technician', enquiries: 'Request', services: 'Price-book item', captures: 'Note or file' }
 
-/** Keep what moved in before out of the way of the new records, and say where this export differs from Glove. */
-export async function reviewRepeat(db: D1Database, destination: string, system: string, read: Source): Promise<Source> {
+/**
+ * Keep what moved in before out of the way of the new records, and say where this export differs from Glove. Each batch
+ * keeps under its own ID, so the journal does not read an earlier batch again for every record that stays as it is.
+ */
+export async function reviewRepeat(db: D1Database, destination: string, system: string, batch: string, read: Source): Promise<Source> {
   const keys = read.bundle.records.map(r => sourceIdentity(destination, r.namespace, r.kind, r.sourceId))
-  const claims = new Map((await db.prepare(`SELECT s.identity,s.source_hash,s.effects_hash,s.mapping_version,
-    EXISTS(SELECT 1 FROM ik_provenance p LEFT JOIN glove_records r ON r.id=p.target_id AND r.kind=CASE p.target_kind WHEN 'workorders' THEN 'jobs' ELSE p.target_kind END
-      WHERE p.source_identity=s.identity AND p.reversed=0 AND (r.revision IS NULL OR r.revision<>json_extract(p.record_json,'$.appliedRevision'))) AS edited
-    FROM ik_sources s WHERE s.identity IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(keys)).all<Claim>()).results.map(c => [c.identity, c]))
+  const claims = new Map((await db.prepare('SELECT identity,source_hash FROM ik_sources WHERE identity IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).all<Claim>()).results.map(c => [c.identity, c]))
   const kept = new Map<string, ReturnType<ImportMapping['map']> & { identity: string; changed: boolean }>()
   const reviewed = read.bundle.records.map((record, index) => {
     const claim = claims.get(keys[index])
     if (!claim) return record
     const mapped = read.mapping.map(record), changed = claim.source_hash !== record.payloadHash
-    if (!changed && !claim.edited && claim.mapping_version === read.mapping.version && claim.effects_hash === sha256(canonicalJson(mapped.effects))) return record
-    const sourceId = `${record.sourceId}${KEPT}${record.payloadHash}`
+    const sourceId = `${record.sourceId}${KEPT}${batch}`
     const recurrence = mapped.effects.flatMap(({ value }) => { const field = (value as Row).importedRecurrence?.unmapped; return field ? [{ field: `recurrence: ${field}`, reason: 'Kept for review.' }] : [] })
     kept.set(sourceId, { ...mapped, unmapped: [...mapped.unmapped ?? [], ...recurrence], identity: keys[index], changed })
     return { ...record, sourceId }
@@ -84,6 +83,18 @@ export async function reviewRepeat(db: D1Database, destination: string, system: 
         : { effects: [], unmapped: [...unmapped, { field: '', reason: 'Already moved in; left exactly as Glove has it.' }] }
     } },
   }
+}
+
+/** Files of the old system that Glove still has no copy of, by the record they stand on, so a later preview goes on naming them. */
+export function stillMissing(s: State, system: string) {
+  const missing = new Map<string, { name: string; reason: string }[]>()
+  for (const kind of collections) for (const row of s[kind]) {
+    const from = row.importSource ?? row.source
+    if (from?.system !== system) continue
+    const files = [...(row.kind === 'attachment' ? [row] : []), ...(row.importedAttachments ?? [])].filter(file => file.bytes?.status === 'missing').map(file => ({ name: file.name as string, reason: file.bytes.reason as string }))
+    if (files.length) missing.set(`${from.kind} ${from.id}`, [...missing.get(`${from.kind} ${from.id}`) ?? [], ...files])
+  }
+  return missing
 }
 
 /** Visits still ahead that moved in from this system and are no longer in its files: cancelled or deleted there since. */
