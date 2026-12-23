@@ -17,29 +17,29 @@ A company has one number for calls, and it serves every branch.
 Only the owner, signed in and without a branch limit, can do this. Open Manage → **Calls** and work down the page. **Is everything ready?** on that page says what is still missing.
 
 1. **Connect the number.** Enter the Account SID, the Auth Token (both are on the first page of the Twilio console) and the number. If Glove already sends your texts through Twilio, calls use that number and you can skip this. Calls need no text registration. The token is never shown again.
-2. **Choose the phones.** Write each with a plus sign and country code, such as +1 312 555 0123. They ring in your order, 20 seconds each, or all together for 30 seconds. Glove refuses emergency, short and service numbers, and the premium-rate ranges it knows. It does not know them all, so check a foreign number yourself.
+2. **Choose the phones.** A number without a country code is taken to be in the same country as your business number; one abroad needs its plus sign and code. They ring in your order, 20 seconds each, or all together for 30 seconds. Glove refuses emergency, short and service numbers, and the premium-rate ranges it knows. It does not know them all, so check a foreign number yourself.
 3. **Leave the press-1 question on.** Whoever picks up hears "A call for" and your business name, and presses 1 to take the call. Without it, a mobile's own voicemail can take a call that nobody hears.
 4. **Set your hours**, in your business's time zone. With no hours, the phones ring at any time. Outside your hours you choose: callers hear that you are closed, the same phones ring, or one other phone rings.
 5. **Tick your approval of the phones named there**, and choose **Save and start ringing**.
 6. **Tell Twilio where to send calls.** Copy the address Glove shows. In Twilio, open Phone Numbers → Manage → Active numbers → your number. Under Voice, "A call comes in", choose Webhook, paste the address, choose HTTP POST and save.
-7. **Press "Check the setup".** Glove reads the number's settings at Twilio, changes nothing there, and names anything that is still wrong.
+7. **Press "Check the setup".** Glove reads the number's settings at Twilio, changes nothing there, and names anything that is still wrong. It does the same whenever you open the page.
 
 Your own agent can suggest the hours, the order and the limits. Nothing changes until you save, and it can never choose the phones, the number or the key.
 
 ## Try it
 
-Call the number from a phone that is not on your list. Take the call once. Then call again and let it ring out: it should appear under **Missed calls** on **Today**. Press **Called back** when you have dealt with it.
+Call the number from a phone that is not on your list. Take the call once. Then call again and let it ring out: it should appear under **Missed calls** on **Today** within about half a minute. Press **Called back** when you have dealt with it.
 
 ## Then bring your main number
 
 There are two ways, and both are arranged outside Glove:
 
 - **Forward it.** Ask your phone company to forward your main number to the Twilio number.
-- **Move it.** Ask Twilio to take the number over from your phone company. Keep the old service until the move is finished, then connect the moved number in Glove.
+- **Move it.** Ask Twilio to take the number over from your phone company. Keep the old service until the move is finished, then connect the moved number in Glove. Connecting another number turns the ringing off, so tick your approval and save your phones again straight away, and paste the address for the new number at Twilio.
 
 Two things to check if you forward:
 
-- **No phone on your list may forward to the business number, and your forwarded main line must not be on the list.** Such a call would come straight back. Glove gives it a busy tone and does not ring in a circle, but that phone never rings.
+- **No phone on your list may forward to the business number, and your forwarded main line must not be on the list.** Such a call would come straight back, and that phone never rings. Glove gives the call a busy tone when it can tell. When it cannot, your limit on calls at once ends the circle.
 - **Look at the number on the first forwarded call.** It should be the caller's. Some phone companies pass on your main number instead, and then the desk cannot tell who rang.
 
 ## What a caller hears
@@ -56,7 +56,7 @@ Two things to check if you forward:
 
 Your phones show the business number, not the caller's. The caller's number is in Glove.
 
-The limits protect you from a flood of calls and its cost. They start at 5 calls at once, 60 minutes a call and 100 calls in 24 hours, and you can change them. A call that reaches its minutes ends. Calls that only heard that you are closed are counted apart, so a busy night leaves the day free. One number can use at most a quarter of the day's calls, or ten if that is more. Callers who hear a busy tone are listed, up to 200 a day.
+The limits protect you from a flood of calls and its cost. They start at 5 calls at once, 60 minutes a call and 100 calls in 24 hours, and you can change them. A call that reaches its minutes ends. Calls that only heard that you are closed are counted apart, so a busy night leaves the day free. One number can use at most a quarter of the day's calls, or ten if that is more. Callers who hear a busy tone are listed, up to 200 calls a day and 10 from one number. Callers who withhold their number count together as one.
 
 If the owner who saved the phones loses that role, no phone rings: callers hear the "Sorry" sentence and wait on the desk until an owner saves the phones again.
 
@@ -70,10 +70,10 @@ Tap the number to call back from your own phone. Then:
 - **Note** keeps what you learned, for whoever picks it up next.
 - **Link to customer** says who rang. Glove does this itself only when exactly one customer has that number. When several share it, or a customer's number has no area code, you choose.
 - **New customer** adds the caller. A stranger never becomes a customer just by calling.
-- **New job** makes a service call for the linked customer and closes the line.
+- **New job** makes a service call for the linked customer, named after your latest note unless you change it, and closes the line.
 - **Close** is for a call that needs no call back, or an unwanted one. **Block this number** is there too, and only a person without a branch limit can do it. The owner sees **Blocked numbers** on the Calls page and can let one ring again.
 
-Closed calls stay for seven days under **Dealt with this week**. **Put back** makes one wait again, unless the caller has got through since.
+Closed calls stay for seven days under **Dealt with this week**. **Put back** makes one wait again, unless the caller has got through since. It does not unblock a number.
 
 A caller who withheld their number is listed without one. Somebody limited to a branch sees a call only once it is linked to a customer or job of that branch, so a person without that limit has to look after strangers' calls.
 
