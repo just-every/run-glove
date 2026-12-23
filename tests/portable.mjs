@@ -1,4 +1,5 @@
 import { twilioEdge } from './fixtures/twilio.mjs'
+import { connectPhoneLine, restoredPhoneLine } from './fixtures/phone-archive.mjs'
 // Leave with everything: a real installation (rer setup + rer dev) runs a
 // job from quote to field evidence and a ServiceM8 move-in, `rer export`
 // writes the archive, `rer import` restores it into a fresh checkout, and the
@@ -229,7 +230,9 @@ async function start(root, port) {
       get: async path => (await request(path, 'GET', undefined, cookie)).json(),
     })
     return {
-      request, owner: as(await enter(fragment.get('as'))),
+      origin, request, owner: as(await enter(fragment.get('as'))),
+      // A phone provider's signed request, through the same local gate.
+      provider: async signed => fetch(signed.url, { method: signed.method, headers: { ...Object.fromEntries(signed.headers), cookie: gate }, body: await signed.text() }),
       events: ({ raw, headers }) => fetch(origin + '/api/glove/mail/events', { method: 'POST', headers: { 'content-type': 'application/json', cookie: gate, ...headers }, body: raw }),
       callback: password => fetch(origin + '/api/glove/mail/events', { method: 'POST', headers: { 'content-type': 'application/json', cookie: gate, authorization: `Basic ${Buffer.from(`glove:${password}`).toString('base64')}` }, body: '{}' }),
       quoteRespond: (token, body) => fetch(origin + '/api/glove/public/quote', { method: 'POST', headers: { origin, 'content-type': 'application/json', authorization: `Bearer ${token}`, cookie: gate }, body: JSON.stringify(body) }),
@@ -396,7 +399,7 @@ async function mailRestore() {
   const archive = join(parent, 'mail-installation.rer')
   await command(source, ['export', '--output', archive])
   const archiveBytes = await readFile(archive), manifest = JSON.parse(archiveBytes.toString('utf8').split('\n')[0])
-  for (const table of ['glove_provider_keys', 'glove_mail_callback_auth']) assert.ok(!manifest.tables.some(t => t.name === table), `COMM-018 actual archive omits ${table}`)
+  for (const table of ['glove_provider_keys', 'glove_phone_line_keys', 'glove_mail_callback_auth']) assert.ok(!manifest.tables.some(t => t.name === table), `COMM-018 actual archive omits ${table}`)
   for (const value of secrets) {
     assert.ok(!archiveBytes.includes(Buffer.from(value)), 'COMM-018 actual archive holds no provider key, event key or callback password')
     assert.ok(!archiveBytes.includes(Buffer.from(createHash('sha256').update(value).digest('hex'))), 'COMM-018 actual archive holds no credential hash')
@@ -578,6 +581,7 @@ try {
     const smsFixture = twilioEdge()
     const smsConnection = await owner.cmd('sms.connect', { version: (await owner.get('/api/glove/state')).business[0].version, provider: 'twilio', accountSid: smsFixture.accountSid, authToken: smsFixture.authToken, fromNumber: smsFixture.fromNumber, registration: 'a2p10dlc', registered: true, live: true })
     assert.equal(smsConnection.sms.enabled, false)
+    const phoneLine = await connectPhoneLine(running, owner)
     const sourceBatches = []
     for (const format of ['fieldpulse','workiz','servicetitan','jobber']) {
       const staged = await owner.cmd('import.stage', { format, files: await exportedFixture(format), balanceAsOf: '2026-10-22' })
@@ -704,7 +708,7 @@ try {
     const archiveBytes = await readFile(archive)
     assert.ok(!archiveBytes.includes(Buffer.from('synthetic-glove-52')), 'COMM-001 point 3: the actual archive excludes the Postmark API key')
     assert.ok(!archiveBytes.includes(Buffer.from(postmark.callbackPassword)) && !archiveBytes.includes(Buffer.from(callbackHash)), 'COMM-001 archive excludes the Postmark callback password and its hash')
-    assert.ok(!archiveBytes.includes(Buffer.from(smsFixture.authToken)), 'SMS archive never carries the Twilio auth credential')
+    for (const key of [smsFixture.authToken, phoneLine.secret]) assert.ok(!archiveBytes.includes(Buffer.from(key)), 'the archive never carries a Twilio credential, for texts or for calls')
     for (const value of [fleetKey, '41.89067', '-87.63067']) assert.ok(!archiveBytes.includes(Buffer.from(value)), 'DISP-005 archive excludes coordinates and fleet key')
     assert.ok(!archiveBytes.includes(Buffer.from(mapsKey)), 'DISP-011 archive excludes the Maps credential')
     const audienceManifest = JSON.parse(archiveBytes.toString('utf8').split('\n')[0])
@@ -731,6 +735,7 @@ try {
     assert.equal(oldCallback.status, 404, 'COMM-001 restored email must be reconnected')
     assert.equal((await running.owner.get('/api/glove/state')).mailCallbacks.verifiedAt, null)
     assert.equal((await running.owner.get('/api/glove/state')).smsConnected, false, 'restored SMS metadata grants no provider authority before reconnect')
+    await restoredPhoneLine(running, running.owner, phoneLine)
     const restoredPosition = (await running.owner.get('/api/glove/map?date=2026-10-16')).technicians.find(t => t.id === tech.id).live
     assert.equal(restoredPosition.position, null, 'DISP-005 restored installation has no captured position')
     const restoredFleet = await running.request('/api/glove/commands', 'POST', { commandId: randomUUID(), type: 'location.fleetRead', payload: { technicianId: tech.id } }, running.owner.cookie)
