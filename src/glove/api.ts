@@ -1,5 +1,5 @@
 import { agreementAgent, maintenanceFollowUps, maintenanceVisits } from './agreement-agent'
-import { voiceCommands, voiceEvents } from './voice'
+import { callDesk, missedCalls, voiceEvents, voiceSettings, voiceSetup, voiceTextBack } from './voice'
 import { xeroAfterCommit } from './xero/outcome'
 import { xero } from './xero/commands'
 import { collectionAgent } from './collection-agent'
@@ -60,7 +60,7 @@ import { branchState, branchEvent, inBranch } from './branch-access'
 import { activityPage, eventColumns, visibleChanges } from './activity'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
-import { customerPreviewAuthorityMessage, allow, authority, currentActor, fieldRole, grantable, grants, mayRead, type Door } from './access'
+import { customerPreviewAuthorityMessage, allow, authority, currentActor, fieldRole, grantable, grants, mayRead, mayTakeCalls, type Door } from './access'
 import { Problem, fail, type Actor, type Context, type State } from './model'
 import { eraseAgentWork } from './agent-door/erasure'
 import { load, saved, commit } from './storage'
@@ -159,7 +159,7 @@ import { tokens, tokenList } from './tokens'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
-const families = [agreementAgent, voiceCommands, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, bankCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, tools, problems, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
+const families = [agreementAgent, voiceSettings, voiceTextBack, callDesk, xero, collectionAgent, customerHub, customerHubLinks, quickbooks, reviewRequests, technicianPortraits, smsInbox, savedCardCommands, visitStatusNotices, locations, calendarSync, smsCommands, followupCommands, visitResponseCommands, readinessCommands, fieldQuotes, reminderCommands, financing, instantPayouts, payouts, deposits, balanceCommands, bankCommands, payments, intake, recurringBilling, routing, documents, privacy, quoteLinks, mail, bookingOffers, serviceReports, tokens, subcontract, setup, taxCertificates, taxLookup, branches, companycam, pricebook, calendar, maps, leads, tools, problems, quotes, dispatch, series, assessments, rules, segments, marketing, field, time, forms, stock, purchasing, invoices, equipment, nameplates, callbacks, suggest, push, payroll, expenses, agentGrants, merge, conversations, agreements]
 
 function readRole(actor: Actor, door: Door) {
   if (!mayRead(actor, door)) fail('FORBIDDEN', `Your role (${actor.custom?.name ?? actor.role}) cannot read this.`, null, 403)
@@ -243,7 +243,13 @@ async function read(url: URL, env: Bindings, actor: Actor): Promise<Response> {
     const subscription = actor.role === 'owner' && s.business[0]?.mail?.provider === 'ses' ? await db.prepare("SELECT kind,summary FROM glove_events WHERE kind LIKE 'mail.subscription.%' ORDER BY sequence DESC LIMIT 1").first<{ kind: string; summary: string }>() : null
     const clientFences = (await db.prepare('SELECT operator_id AS operatorId,visit_id AS visitId,job_id AS jobId FROM glove_privacy_client_fences').all<any>()).results.filter(f => fieldRole(actor) ? f.operatorId === actor.id : view.jobs.some(j => j.id === f.jobId))
     const privacyFences = [...new Set([...clientFences.flatMap(f => [f.visitId, f.jobId]), ...(!fieldRole(actor) ? [...view.customers, ...view.sites, ...view.jobs, ...view.invoices].filter((r: any) => r.erasedAt).map(r => r.id) : [])])]
-    return json({ ...view, ...hubLinks, privacyFences, ...mailState, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
+    return json({ ...view, ...(mayTakeCalls(actor) ? { missedCalls: missedCalls(branchState(full, actor), new Date().toISOString()) } : {}), ...hubLinks, privacyFences, ...mailState, ...(actor.role === 'owner' && !actor.branch && !actor.token ? { reviewJobs: view.jobs.filter(j => !j.erasedAt).map(j => ({ id: j.id, workReady: reviewWorkReady(s, j), reason: reviewReason(s, j, new Date().toISOString()) })) } : {}), ...(actor.role === 'owner' ? { mailCallbacks: { verifiedAt: callback?.verified_at ?? null, previousUntil: callback?.previous_until ?? null, warning: subscription && subscription.kind !== 'mail.subscription.confirmed' ? subscription.summary : null } } : {}), companycamConfigured, integrationTokens, actor: { branch: actor.branch, id: actor.id, name: actor.name, role: actor.role, roleName: actor.custom?.name ?? null, ...grants(actor) }, events: visibleChanges(events, view, actor.role === 'owner' && !actor.branch), operators, ...(actor.role === 'owner' ? { grantable } : {}) })
+  }
+  // COMM-009: the owner's call setup, with what is still missing. ?check=1 also reads the number's settings at the provider.
+  if (url.pathname === '/api/glove/voice/setup') {
+    allow(actor, 'voice.configure')
+    if (!actor.sessionId || actor.branch) fail('FORBIDDEN', 'Only the signed-in owner without branch limits sets up calls.', null, 403)
+    return json(await voiceSetup(db, full, new Date().toISOString(), new URL(env.AUTH_ORIGIN).origin, url.searchParams.get('check') === '1'))
   }
   // BOOK-018: the connected website, for the desk and agents.
   if (url.pathname === '/api/glove/tools') {

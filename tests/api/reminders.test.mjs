@@ -764,4 +764,10 @@ async function sendExplicitReviewRequests(t) {
 }
 
 import { voiceFlow } from './voice-flow.mjs'
-test('COMM-009, COMM-028 signed known-customer calls route in order and retain outcomes; Owner explicitly texts one consented booking reply', voiceFlow)
+import { deskCallsBack, phoneSetup, strangersRing } from './missed-calls.mjs'
+test('COMM-009, COMM-028 every caller rings the firm’s phones and a missed call waits at the desk; Owner explicitly texts one consented booking reply', async t => {
+  await scenario(t, 'a known customer’s calls route in order and keep their outcomes', voiceFlow)
+  await scenario(t, 'the owner sets up the number, phones and hours', phoneSetup)
+  await scenario(t, 'strangers ring through within the firm’s limits', strangersRing)
+  await scenario(t, 'the desk deals with missed calls', deskCallsBack)
+})

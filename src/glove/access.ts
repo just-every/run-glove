@@ -18,6 +18,18 @@ const desk: Role[] = ['owner', 'dispatcher', 'office']
 export const permissions: Record<string, Role[]> = {
   'voice.configure': ['owner'],
   'voice.textBack': ['owner'],
+  // COMM-009: the owner connects the number and says whose phones ring; the owner's agent may suggest how.
+  'voice.connect': ['owner'],
+  'voice.propose': ['owner'],
+  'voice.dismissProposal': ['owner'],
+  // COMM-009: the desk deals with calls nobody took.
+  'call.note': desk,
+  'call.link': desk,
+  'call.customer': desk,
+  'call.close': desk,
+  'call.reopen': desk,
+  'call.block': desk,
+  'call.unblock': desk,
   'xero.sync': ['owner'],
   'xero.reconcile': ['owner'],
   'xero.pull': ['owner'],
@@ -308,12 +320,14 @@ export const grantable = [...Object.keys(permissions).filter(t => t !== 'invoice
 
 const branchReadOnly = new Set(['service.onlineBooking', 'calendar.connect', 'invoice.fieldConfigure', 'booking.offer', 'location.fleetConnect', 'location.fleetRead', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'lead.connect', 'tool.connect', 'tool.sendEarlier', 'maps.connect', 'document.template', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'payroll.settings', 'plan.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'role.set', 'role.save', 'service.save', 'form.save', 'field.save', 'template.save', 'manual.save', 'pricebook.category', 'pricebook.adjust', 'pricebook.import', 'marketing.connect', 'model.connect', 'push.setup', 'companycam.connect', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo'])
 
-for (const type of ['voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
+for (const type of ['voice.configure', 'voice.connect', 'voice.propose', 'voice.dismissProposal', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'qbo.createCustomer', 'qbo.discover', 'qbo.reconcile', 'qbo.confirmLinks', 'qbo.connect', 'qbo.configure', 'qbo.map', 'qbo.sync', 'qbo.pull', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview']) {
   ownerOnly.add(type)
   branchReadOnly.add(type)
 }
 // One bank account serves every branch, so its lines and moves need the whole company's invoices.
 for (const type of ['statement.record', 'payment.move']) branchReadOnly.add(type)
+// COMM-009: one phone number serves every branch, so a blocked caller is blocked for the whole company.
+for (const type of ['call.block', 'call.unblock']) branchReadOnly.add(type)
 fieldOnly.add('visit.onMyWay')
 fieldOnly.add('technician.portrait')
 
@@ -323,6 +337,9 @@ const holds = (actor: Actor, type: string) => {
   if (type === 'template.save') return actor.role === 'owner' && !!actor.sessionId && !actor.token
   return actor.custom ? actor.custom.permissions.includes(type === 'invoice.prepareBatch' ? 'invoice.prepare' : type) : permissions[type].includes(actor.role as Role)
 }
+
+/** COMM-009: who sees the calls nobody took: the people who deal with them. */
+export const mayTakeCalls = (actor: Actor) => holds(actor, 'call.close') || holds(actor, 'call.note')
 
 export const customerPreviewAuthorityMessage = 'An Owner without branch limits must sign in to inspect this customer preview'
 

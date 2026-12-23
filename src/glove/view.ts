@@ -60,7 +60,7 @@ export function financialReadState(s: State, actor: Actor): State {
   if (!(wide && !actor.token && !actor.custom)) s = { ...s,
     conversations: s.conversations.filter(call => call.provider !== 'twilio'),
     messages: s.messages.map(({ voiceCallId: _call, bookingOfferId: _offer, ...message }) => message as Row),
-    business: s.business.map(({ voice: _voice, ...b }) => b as Row),
+    business: s.business.map(({ voice: _voice, phoneLine: _line, voiceProposal: _proposal, blockedCallers: _blocked, ...b }) => b as Row),
   }
   const withoutAutopay = () => s.jobs.map(job => {
     if (!job.series?.billing) return job
@@ -74,7 +74,7 @@ export function financialReadState(s: State, actor: Actor): State {
     jobs: withoutAutopay(),
     customers: s.customers.map(({ savedCards, ...customer }) => ({ ...customer, ...(['owner', 'office'].includes(actor.role) && !actor.token && !actor.custom ? { savedCards: (savedCards ?? []).map(savedCardDisplay) } : {}) })),
     messages: ['owner', 'office', 'dispatcher'].includes(actor.role) && !actor.token && !actor.custom ? s.messages : s.messages.map(({ body: _body, ...message }) => message as Row),
-    business: s.business.map(({ voice: _voice, sms: _sms, wisetack: _w, payoutFeeSchedule: _f, qbo: _qbo, qboPrevious: _qboPrevious, xeroInspection: _xero, ...b }) => b as Row),
+    business: s.business.map(({ voice: _voice, phoneLine: _line, voiceProposal: _proposal, blockedCallers: _blocked, sms: _sms, wisetack: _w, payoutFeeSchedule: _f, qbo: _qbo, qboPrevious: _qboPrevious, xeroInspection: _xero, ...b }) => b as Row),
     payouts: s.payouts.filter(p => p.kind === 'depositBatch'),
     financings: actor.role === 'owner' ? s.financings : [],
     payments: s.payments.map(({ payoutAllocationId: _p, savedCard, autopay: _autopay, ...payment }) => ({ ...payment, ...(savedCard && ['owner', 'office'].includes(actor.role) && !actor.token && !actor.custom ? { savedCard: savedCardDisplay(savedCard) } : {}) }) as Row),
@@ -83,7 +83,7 @@ export function financialReadState(s: State, actor: Actor): State {
 
 export function visible(s: State, actor: Actor) {
   s = { ...s, technicians: s.technicians.map(({ portrait, ...tech }) => ({ ...tech, ...(tech.operatorId === actor.id && actor.role === 'technician' && !actor.token && !actor.custom && portrait ? { portrait } : {}) })) }
-  const businessView = actor.role === 'owner' && !actor.branch ? s.business : s.business.map(({ voice: _voice, sms: _sms, wisetack: _w, payoutFeeSchedule: _f, qbo: _qbo, qboPrevious: _qboPrevious, xeroInspection: _xero, ...b }) => b as Row)
+  const businessView = actor.role === 'owner' && !actor.branch ? s.business : s.business.map(({ voice: _voice, phoneLine: _line, voiceProposal: _proposal, blockedCallers: _blocked, sms: _sms, wisetack: _w, payoutFeeSchedule: _f, qbo: _qbo, qboPrevious: _qboPrevious, xeroInspection: _xero, ...b }) => b as Row)
   if (actor.role === 'subcontractor') return subcontracted(s, actor)
   if (actor.role !== 'technician') {
     // Expense costs and markups are margins, like purchase orders' unit costs: a custom role sees them only with reports.read.

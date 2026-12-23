@@ -1,4 +1,5 @@
 import { collections, noName, type State, type Row } from './model'
+import { sameNumber } from './voice/numbers'
 
 /** Follow ownership, never a free-text mention, into the erased group. */
 export function privacyScope(s: State, customerId: string, references: string[] = []) {
@@ -9,6 +10,9 @@ export function privacyScope(s: State, customerId: string, references: string[] 
     for (const m of s.merges) if ([m.survivorId, ...m.mergedIds].some(id => customers.has(id))) for (const id of [m.survivorId, ...m.mergedIds]) if (!customers.has(id)) { customers.add(id); changed = true }
   }
   const ids = new Set(customers), selected = new Set<string>()
+  // COMM-028: calls from this person's number that nobody linked to a customer are theirs too.
+  const phones = s.customers.filter(c => customers.has(c.id)).flatMap(c => [c.phone, ...(c.contacts ?? []).map((x: Row) => x.phone)])
+  for (const call of s.conversations) if (call.caller && !call.customerId && phones.some(phone => sameNumber(call.caller, phone))) { selected.add(`conversations:${call.id}`); ids.add(call.id) }
   const shared = new Set(['business', 'branches', 'branchAccess', 'services', 'technicians', 'roles', 'grants', 'forms', 'stock', 'rules', 'customFields', 'segments', 'manuals', 'crews', 'plans'])
   const links = ['customerId', 'siteId', 'jobId', 'visitId', 'quoteId', 'enquiryId', 'equipmentId', 'captureId', 'reportId', 'agreementId', 'subjectId', 'survivorId']
   for (let changed = true; changed;) {
@@ -29,6 +33,8 @@ export function privacyScope(s: State, customerId: string, references: string[] 
   for (const site of records.sites) for (const key of ['address', 'contact', 'contactPhone', 'contactEmail']) add(site[key])
   for (const enquiry of records.enquiries) for (const key of ['name', 'phone', 'email']) { add(enquiry.intake?.contact?.[key]); add(enquiry.website?.contact?.[key]) }
   for (const enquiry of records.enquiries) add(enquiry.website?.address)
+  // A phone provider writes the number in full, however the customer's record spells it.
+  for (const call of records.conversations) if (call.caller) add(call.caller)
   // The placeholder of a customer whose form gave no name is shared text, not anyone's name.
   personal.delete(noName)
   // Record IDs and provider references are unique machine strings: match them wherever they appear.

@@ -140,6 +140,12 @@ export const privacy: Handler = async (c, type, p, db) => {
           const { effects, moves, ...rest } = r
           return [{ ...scope.redact(rest), id: r.id, version: r.version + 1, effects, moves: moves.map((m: Row) => ({ ...m, reason: scope.redact(m.reason) })) }]
         }
+        // COMM-009: the owner may have tried the number from a phone that also rings. The firm's own phones and number keep
+        // working; a blocked number of the erased person is no longer kept.
+        if (kind === 'business') {
+          const { voice, phoneLine, blockedCallers, ...rest } = r, kept = blockedCallers?.filter((entry: Row) => !scope.matches(entry.number))
+          return scope.matches(rest) || kept?.length !== blockedCallers?.length ? [{ ...scope.redact(rest), id: r.id, version: r.version + 1, ...(voice ? { voice } : {}), ...(phoneLine ? { phoneLine } : {}), ...(kept ? { blockedCallers: kept } : {}) }] : [r]
+        }
         return !importedPeers.has(r.id) && scope.matches(r) ? [{ ...scope.redact(r), id: r.id, version: r.version + 1 }] : [r]
       })
     }
