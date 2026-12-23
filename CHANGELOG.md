@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.1.14 (23 Dec 2026)
+
+The homepage now follows one job through Glove as it works today, from the call you answer to the check you record. Glove itself works as it did in 0.1.13.
+
+**What the page shows**
+
+- **The office:** you answer the phone and type what the customer says, Glove turns the call into a job, and you book the technician on the day board.
+- **Ringing your phones:** online, with your own US Twilio number, Glove can ring your phones in turn when a customer you already have calls, and lists the call as missed if nobody picks up. It hangs up on new customers, so it is not for your main number. There is no screen to set it up yet.
+- **On site, also without a signal:** arrival, photos, checklist, parts and the customer’s signature stay on the phone and send when it reconnects.
+- **Quotes:** the customer picks an option and signs on a link, which needs a signal and Glove online.
+- **When a part is late:** who moved the visit, when and why stay on the job.
+- **The money:** the invoice starts from the accepted quote and the work done. You approve it, record the check, cash or transfer, see who still owes you, and download a CSV for your books. Once Glove is online and your email service is connected, you can email the approved invoice.
+- **Maintenance plans:** each visit goes on a list when it is due and stays there until it is done.
+- **Moving in:** what a customer export brings across, before anything is kept, and what past jobs need.
+
+**What you need**
+
+- A new part of the page says what works on your computer alone, what needs Glove online, and what needs your own email service, Twilio or Google Maps account.
+- It also says what Glove does not do: answer your phone or your texts, keep a live QuickBooks up to date, payroll, GPS hardware and marketing campaigns.
+- Card payments stand under **Next**. Today only Stripe’s test mode works, so you cannot charge a real card.
+
+The README, the docs, the Run page and the catalogue description say the same. There is a new page about quotes, and the docs name the menus as Glove shows them.
+
+**Limits**
+
+- Every name, job and amount in the page’s pictures is invented.
+- No company’s online Glove has passed our full check yet, and moving in was tested with made-up files only.
+
+There are no migrations.
+
+**Returning to v0.1.13.** Use the v0.1.13 source on the same stores. No data change is needed, nothing is lost and nothing is sent to a customer because of it.
+
 ## 0.1.13 (23 Dec 2026)
 
 Let your own agent, such as Claude Code or Codex, work in Glove with a key you make yourself. You need no Business account for it.
