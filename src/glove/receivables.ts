@@ -33,8 +33,7 @@ const amounts = (b: ReturnType<typeof emptyBuckets>) => Object.fromEntries(aging
 
 export function receivables(s: State, asOf: string) {
   calendarDate(asOf)
-  // As in balances(): a bill of an erased customer takes no payment, so nobody can be asked for it.
-  const invoices = s.invoices.filter(inv => !inv.erasedAt).flatMap(inv => {
+  const invoices = s.invoices.flatMap(inv => {
     const dates = invoiceDates(s, inv)
     const approved = inv.revisions.filter((r: Row) => r.approval && localParts(r.approval.at, branchZone(s, s.jobs.find(j => j.id === inv.jobId)!)).date <= asOf)
     const opening = inv.openingBalance && inv.openingBalance.asOf <= asOf ? inv.openingBalance : null

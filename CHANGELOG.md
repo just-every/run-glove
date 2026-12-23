@@ -39,6 +39,7 @@ Move in from Jobber with one press, and get from a finished job to its bill in o
 
 - A later export changes nothing that is already in Glove: you make those changes by hand. A repeated ServiceM8 export must still be unchanged.
 - Prices on Jobber’s jobs do not move in. Enter them on the bill.
+- If a customer you erase still has an open bill, it stays among the overdue bills without a name and takes no payment. Record the money first.
 - **Job done** is not for repeating jobs or assessments.
 - Glove looks for how to pay in the invoice’s terms and footer only, so it can miss unusual wording.
 - If you connected a review tool, it hears of a job marked done at the office like of any other finished job, and may ask the customer for a review.

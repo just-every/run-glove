@@ -37,7 +37,7 @@ export function CustomerPrivacy({ s, run, customer }: { s: Glove; run: Run; cust
           <p>{preview.customerIds.length} merged identities. {preview.peersAffected ? `${preview.peersAffected} other customers stand in the same saved files or signed copies. Glove removes those files; the records of the other customers stay.` : 'No other customer is affected.'}</p>
           <ul>{Object.entries(preview.counts).filter(([, n]) => Number(n) > 0).map(([store, n]) => <li key={store}>{storeLabel[store] ?? store.replace(/([A-Z])/g, ' $1')}: {String(n)} affected records</li>)}</ul>
           {preview.openInvoices.length > 0 && <section aria-label="Bills still open"><h3>Bills still open</h3>
-            <p>Once erased, these no longer count in what customers owe, and no payment can be recorded on them. If you still expect the money, record it first or keep the bill outside Glove.</p>
+            <p>Once erased, they stay among the overdue bills without a name, and no payment can be recorded on them. If you still expect the money, record it first or keep the bill outside Glove.</p>
             <ul>{preview.openInvoices.map((i: Rec) => <li key={i.id}>{i.number}: {money(i.due, i.currency)} open</li>)}</ul>
           </section>}
           <h3>Shared originals withdrawn</h3>

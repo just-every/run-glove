@@ -2193,7 +2193,7 @@ Erasure first produces a preview bound to the customer group's current version.
 
 The preview gives counts per store and names: each import batch whose Undo/resume will be retired and why, each shared original artifact that will be withdrawn, and the number of peer customers whose source file becomes unavailable.
 
-It also names each bill of the customer that is still open, with its amount: once erased, that bill no longer counts in what customers owe and takes no payment.
+It also names each bill of the customer that is still open, with its amount: once erased, that bill stays among the overdue bills without a name and takes no payment.
 
 Confirmation repeats the preview's fingerprint, and a stale preview is refused.
 

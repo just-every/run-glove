@@ -184,7 +184,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "70d5e8e4c3f99e237a47d441a3d77ddc4c02d6ed61d25a87493314a87129070e",
+      "sha256": "1763ff0169c097826596a59489c0cbe3eb035e549b20e954f2e353befbd8f245",
       "executable": false
     },
     "composition.lock.json": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "bcb53f3f9e31a9032b8adf55cb5e9ad8c1577af9a402efbf0d47b4425bf51516",
+      "sha256": "342bb59b23109c9522ed25c894d3c9669e1a18b9279a9127836d7098ee0141b1",
       "executable": false
     },
     "docs/site.json": {
@@ -976,7 +976,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f7180f89a0d5654db6d9ce48b029fc2bb57cd753f972684473b130dbba9427e5",
+      "sha256": "846cf1f460f7b6e2e89bf50734700ebd4403a15c0f28bce097801275eb75780a",
       "executable": false
     },
     "rer-project.json": {
@@ -2584,7 +2584,7 @@
       "executable": false
     },
     "src/glove/privacy-preview.ts": {
-      "sha256": "efcb0f6040f1ac16bd1caa6fa4a916c729a745ac7aad0cd9cd483b901a012d9e",
+      "sha256": "084795907b138f2d185c79955e80443516a0ebdf85e1bd5e09c69060e51d254f",
       "executable": false
     },
     "src/glove/privacy-scope.ts": {
@@ -2672,7 +2672,7 @@
       "executable": false
     },
     "src/glove/receivables.ts": {
-      "sha256": "c4ba81fff8b6c47c54b7857772b94ddab5843f28ea225e7b9622363ebfe8d37c",
+      "sha256": "b61083bc766955eff7ad994e27c326c95ce4e5e916e8f9ba283165fbf1f45cdc",
       "executable": false
     },
     "src/glove/recurrence.ts": {
@@ -6104,7 +6104,7 @@
       "executable": false
     },
     "src/ui/privacy.tsx": {
-      "sha256": "b9fcf211a365560ce4bdda4a1523688f5b3a996d10d0379165621e949f124730",
+      "sha256": "7d670faf919c5fe7993344d8bcf2c6ffa2d9f917858b81b2e8270e5da6130fc7",
       "executable": false
     },
     "src/ui/property-history.tsx": {
@@ -6600,7 +6600,7 @@
       "executable": false
     },
     "tests/api/privacy.test.mjs": {
-      "sha256": "e3f6288742e6255b736e268a6af2dd9a078d778bfc3c0ccb8e2bb06b0da1aee2",
+      "sha256": "42be8f17230c0ce87c14777686c9f6a49920897a6d547dd1bd626a6b4119d30d",
       "executable": false
     },
     "tests/api/purchasing.test.mjs": {
