@@ -42,16 +42,21 @@ const permission = (record: Row | undefined) => Object.fromEntries(Object.entrie
 const totals = (row: Row | undefined) => row && pick(row, 'subtotal', 'gst', 'total', 'currency')
 const lines = (rows: Row[] | undefined) => (rows ?? []).map(line => pick(line, 'description', 'quantity', 'unitPrice', 'unitPriceWithTax', 'tax', 'serviceId', 'total', 'totalWithTax'))
 const choice = (row: Row) => ({ ...pick(row, 'id', 'name'), lines: lines(row.lines), totals: totals(row.totals) })
+/** What an old tool's record said that Glove itself keeps only as history: its state there, its notes and a repeat nobody set up yet. */
+const movedIn = (row: Row) => {
+  const from = row.importSource ?? row.source, notes = (row.importedNotes ?? []).map((note: Row) => ({ text: note.text, ...(note.sourceTime ? { at: note.sourceTime } : {}) }))
+  return typeof from?.system === 'string' ? { movedInFrom: { system: from.system, ...(row.importedStatus ? { status: row.importedStatus } : {}), ...(notes.length ? { notes } : {}), ...(row.importedRecurrence && !row.series ? { repeatNotSetUp: row.importedRecurrence.reason } : {}), ...(row.sourcePriceUnavailable ? { price: 'Not moved in: enter the price lines on its invoice.' } : {}) } } : {}
+}
 /** Every email about a document: the revision it carried and how it went. */
 const emails = (s: State, row: Row) => s.messages.filter(message => message.subjectId === row.id).map(message => ({ ...pick(message, 'id', 'kind', 'to', 'status', 'text', 'next', 'at'), ...(['quote', 'invoice'].includes(message.kind) ? { revision: revisionOf(row, message) } : {}) }))
 
 const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   customers: (s, row) => ({ ...pick(row, 'id', 'version', 'name', 'kind', 'email', 'phone', 'contact', 'billingAddress', 'billingContact', 'apEmail', 'requirePo', 'contacts', 'tags', 'mergedInto', 'erasedAt'),
-    permissions: { email: permission(row.automaticEmail), text: permission(row.automaticSms) },
+    ...movedIn(row), permissions: { email: permission(row.automaticEmail), text: permission(row.automaticSms) },
     sites: s.sites.filter(site => site.customerId === row.id).map(site => pick(site, 'id', 'version', 'address', 'zip', 'accessNotes', 'contact', 'contactPhone', 'contactEmail')) }) as unknown as Row,
   jobs: (s, row, at) => {
     const revision = row.series?.revisions?.at(-1), billing = row.series?.billing?.revisions?.at(-1)
-    return { ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId', 'siteId', 'quoteId', 'agreementId', 'completedAt'), customer: name(s, row.customerId), lines: lines(row.lines), totals: totals(row.totals),
+    return { ...pick(row, 'id', 'version', 'number', 'title', 'description', 'status', 'customerId', 'siteId', 'quoteId', 'agreementId', 'completedAt'), ...movedIn(row), customer: name(s, row.customerId), lines: lines(row.lines), totals: totals(row.totals),
       ...(revision ? { round: { repeats: ruleLabel(revision.rule, revision.from), ...pick(revision, 'from', 'start', 'end', 'technicianId', 'rule'), ...pick(row.series, 'until', 'through', 'missed'), ...(row.series.ended ? { ended: pick(row.series.ended, 'from', 'reason', 'at', 'cancelled', 'staying') } : {}),
         billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), lines: lines(billing.lines) } : null, unbilledVisits: visitsToBill(s, row, at) } } : {}) } as unknown as Row
   },
@@ -62,7 +67,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   },
   quotes: (s, row, at) => {
     const revision = row.revisions.at(-1), options = revision.options ?? [{ id: 'option-1', name: '', lines: revision.lines, totals: revision.totals }]
-    return { ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId', 'siteId', 'jobId'), customer: name(s, row.customerId), revision: revision.n, options: options.map(choice), addOns: (revision.addOns ?? []).map(choice),
+    return { ...pick(row, 'id', 'version', 'number', 'title', 'status', 'customerId', 'siteId', 'jobId'), ...movedIn(row), customer: name(s, row.customerId), revision: revision.n, options: options.map(choice), addOns: (revision.addOns ?? []).map(choice),
       ...pick(revision, 'validUntil', 'notes', 'terms'), approvedBy: revision.approval ? pick(revision.approval, 'name', 'at') : null, sent: (row.sent ?? []).map((sent: Row) => pick(sent, 'revision', 'channel', 'at', 'note', 'messageId')), emails: emails(s, row),
       ...(row.acceptance || row.declined ? { answer: pick(row.acceptance ?? row.declined, 'method', 'customerName', 'note', 'at', 'choice', 'totals') } : {}), followUp: quoteFollowupState(s, row, at) } as unknown as Row
   },

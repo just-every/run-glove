@@ -9,6 +9,7 @@ import { dirname } from 'node:path'
 import { installation, business, assertTrail } from './harness.mjs'
 import { serviceM8Balances } from '../fixtures/servicem8-balances.mjs'
 import { paidInvoice } from '../fixtures/payment-journey.mjs'
+import { installerKey, officeAgent } from '../fixtures/agent-office.mjs'
 
 const fixture = 'tests/fixtures/servicem8-small-hvac/'
 const files = async () => [
@@ -277,7 +278,7 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
 })
 
   await scenario(t, 'MOVE-001, MOVE-007 Jobber saved responses and product CSV preview, retain recurring visits, repeat without duplicates and undo while keeping native work', async t => {
-  const h = await installation(); t.after(() => h.close()); const b = await business(h)
+  const installer = installerKey(), h = await installation({ installerKeys: installer.keys }); t.after(() => h.close()); const b = await business(h)
   const files = await exportedFixture('jobber'), before = await h.state()
   await b.office.run('import.stage', { format: 'jobber', files }, { error: 'FORBIDDEN' })
   const stage = input => h.command('import.stage', { format: 'jobber', files: input, balanceAsOf: '2026-10-22' })
@@ -362,6 +363,13 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
     assert.equal(row.importedAttachments.length, ownerKind === 'requests' ? 0 : 1)
     assert.ok(!JSON.stringify(row.importedAttachments).includes('https:'), 'no source URL becomes a native fetch target')
   }
+  // The office's agent reads the same history: a wish that stands only in an old note must not be missed.
+  const { call } = await officeAgent(h, installer, new Date().toISOString())
+  const [read] = (await call('glove.customers.read', { id: sourceCustomer.id })).customers
+  assert.deepEqual(read.movedInFrom, { system: 'Jobber', notes: [{ text: sourceCustomer.importedNotes[0].text, at: '2026-09-29T09:15:00-05:00' }] })
+  assert.deepEqual((await call('glove.quotes.read', { customerId: sourceCustomer.id })).quotes.map(q => [q.status, q.movedInFrom.status]), [['imported', 'approved']])
+  const [round] = (await call('glove.jobs.read', { id: imported('jobs').find(j => j.source.id === 'synthetic-glove-job').id })).jobs
+  assert.deepEqual([round.movedInFrom.status, round.movedInFrom.price, /recurrence definition is not mapped/.test(round.movedInFrom.repeatNotSetUp)], ['ACTIVE', 'Not moved in: enter the price lines on its invoice.', true])
   assert.equal(sourceCustomer.importedAttachments[0].bytes.status, 'retained')
   assert.equal(sourceQuote.importedAttachments[0].bytes.status, 'missing')
   assert.deepEqual(imported('captures').filter(c => c.kind === 'note').map(c => c.importedNoteId), ['synthetic-glove-note'])
