@@ -11,7 +11,7 @@ export function FrontOffice() {
   return <Section id="front-office" className="front-office">
     <Copy id="front-office" eyebrow="7:42 am · Front office" title={<>Take the call.<br /> Book the visit.</>}
       note={<>
-        <Note icon="phone">Online, with your own Twilio number, Glove also rings the phones you choose for every caller, new customers included. If nobody picks up, the call waits on your desk until someone calls back. No assistant answers. Twilio bills you for the calls. Tried with made-up calls only so far.</Note>
+        <Note icon="phone">Online, with your own Twilio number, Glove also rings the phones you choose for every caller, new customers included. If nobody picks up, the call waits on your desk until someone calls back. No assistant answers. Twilio bills you for the calls. Tested only with a stand-in for Twilio, never with a real provider or a real call.</Note>
         <Note icon="calendar">Once Glove is online, customers can also book a free time themselves, for the services you publish. Glove sends them no message, so you confirm it.</Note>
       </>}>
       You answer the phone and type what the customer says. Glove turns the call into a job, and you book the technician.

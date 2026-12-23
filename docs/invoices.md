@@ -1,5 +1,7 @@
 **Invoices** is where the office prepares invoices and exports them to the business's own accounting system. When Glove is [hosted online](https://run-glove.com/docs/hosting) and an email provider is connected, a person can also email an approved invoice from Glove. Glove records what was paid, credited and refunded; it takes no real card or bank payments, only Stripe test ones.
 
+Glove bills in US, Australian or New Zealand dollars, with US sales tax or GST. It can't bill in euros, pounds or any other currency, and has no VAT.
+
 ## Prepare an invoice
 
 Completed jobs wait under **Completed jobs to invoice**. **Prepare invoice** starts a draft from the job's accepted lines plus the materials recorded on site, priced from your price book. When a recorded material is also one of the accepted lines, both stand on the draft and Glove says so: take one off with **Revise lines** if it was used once. If the technician recorded a material that is not in the price book, Glove asks you to price it first (**Prepare invoice with these lines**).

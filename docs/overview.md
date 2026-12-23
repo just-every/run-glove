@@ -2,7 +2,7 @@ Glove runs field service for a small trade business: two to ten technicians doin
 
 ## One job, start to finish
 
-1. **A request comes in.** The desk records the customer, the site and what they need.
+1. **A request comes in.** The desk records the customer, the site and what they need. Once Glove is hosted online, it can also ring your own phones and keep the calls nobody took: see [Calls on your business number](/docs/calls).
 2. **A quote goes out.** Lines come from your price book, the sales tax or GST from your own settings is worked out to the cent, and a person approves the exact price before anyone records it as sent.
 3. **The customer says yes.** Glove records who accepted it and how (on a customer link, signed, an email reply, on the phone or in person).
 4. **The job is booked.** The accepted quote becomes a job with the checklist from its services. The dispatcher books a visit for a technician on the day board.
@@ -16,8 +16,8 @@ Every step lands on the job's timeline with who did it and in which role. See [G
 | Role | What they do in Glove |
 | --- | --- |
 | Owner | Everything at the desk: business settings, roles, move-in, approvals and invoices. One who does the work also completes their own visits |
-| Dispatcher | Customers, requests, quotes, jobs, booking and changing visits, deciding agent proposals |
-| Office | Customers, requests, recording a quote as sent, and invoices |
+| Dispatcher | Customers, requests, quotes, jobs, booking and changing visits, deciding agent proposals, missed calls |
+| Office | Customers, requests, recording a quote as sent, invoices and missed calls |
 | Technician | Their own visits on a phone: arrival, checklist, notes, photos, materials and sign-off |
 | Agent | Prepares quote drafts, dispatch proposals and invoice drafts for a person to approve |
 | Viewer | Reads the desk's records |
