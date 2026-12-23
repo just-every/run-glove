@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.1.12 (23 Dec 2026)
+
+If you do the work yourself, you can now run your whole day from your phone, also where there is no signal, while your agent answers for the office.
+
+**Your own visits**
+
+- **My visits.** Under More → Team → Technicians, add yourself and choose your own sign-in. **My visits** then appears in the menu and opens your visits on your phone. You record your arrival, checklist, notes, photos, materials and expenses there, and complete the visit with the customer’s signature.
+- You complete only the visits booked for you. Another technician’s visit stays theirs, and nobody else gains anything: office, dispatcher and custom roles, your agent and integration tokens still cannot complete a visit.
+- **When the signal drops,** what you record waits on your phone and is sent once when you are back online. The office screen shows how many items are waiting. A completion that is waiting says so, so you do not record it twice.
+
+**Your agent and new requests**
+
+- **Requests by phone.** Your agent records work a customer asked for by phone, text or in person in the same list as website requests. It books the job and the visit for you as before.
+- It records that somebody answered a request, with what was said, and closes one that comes to nothing, with the reason. It never calls the customer itself.
+- **A customer who is still waiting cannot be closed by your agent.** That covers a customer nobody has answered, one whose quote was only drafted or whose quote email did not go through, and one who asked for changes or an updated quote. You can still close any request yourself under Quotes.
+- A customer who asks for changes or an updated quote on their link is now listed for your agent as waiting again, with their words.
+- Your agent keeps the access you gave it. No new grant is needed for this.
+
+**Bills and forms**
+
+- When a material needs a price from you, the bill you fill in now also carries billable expenses and work added on site, at the price Glove would have given them. Before, they were left out without a word. **Look again at bills where you typed the price of a material yourself:** a receipt may be missing.
+- A website form that asks for the “Street address of the work” now fills in the address.
+- Recording an answer to a request moved in from Jobber no longer fails.
+
+**Limits**
+
+- My visits needs a signal to open. Once a visit is open, you can go on without one. Only a Technician’s phone keeps the whole day.
+- When you do the visit yourself, there is no clock-in and no way to add price-book work on site, and you cannot send the customer an on-my-way text. Arrival and completion texts are not sent for your own visits.
+- While you are offline, Today says “Failed to fetch”. Your visits are not affected.
+- An expense on a bill you priced yourself still shows as billable afterwards. A second bill for that job is refused.
+- An agent that writes its own invoice lines must include expenses itself.
+- This was tested in a phone-sized browser, not on a real phone, and without real mail or texts.
+
+There are no migrations.
+
+**Returning to v0.1.11.** Use the v0.1.11 source on the same stores. No data change is needed, nothing is lost and nothing is sent to a customer because of it.
+
+First open Glove on your phone with a signal and let everything send: v0.1.11 does not send what is still waiting. Complete visits you have begun yourself, or give them to a technician afterwards, because v0.1.11 does not let an owner complete a visit. Visits you completed stay completed and can be billed.
+
+Requests your agent recorded, answered or closed stay as they are. On v0.1.11 it cannot do that, so an office person does it under Quotes.
+
 ## 0.1.11 (23 Dec 2026)
 
 Your agent can now bill every finished visit once, take your bank statement and mark the bills it pays. Website requests come in, and finished visits reach your review tool.
