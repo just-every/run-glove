@@ -12,7 +12,7 @@ export function crewNotes(s: State) {
     const mine = captures.get(visit.id) ?? []
     return [
       ...mine.filter(x => x.kind === 'checklist' && x.result === 'not applicable').map(x => `Not done: ${x.label}${x.note ? ` (${x.note})` : ''}`),
-      visit.completion.summary, visit.completion.findings, ...mine.filter(x => x.kind === 'note').map(x => x.text),
+      visit.completion.office ? `Marked done at the office by ${visit.completion.office.name}: ${visit.completion.summary}` : visit.completion.summary, visit.completion.findings, ...mine.filter(x => x.kind === 'note').map(x => x.text),
     ].filter(Boolean)
   }
   return Object.fromEntries(s.invoices.filter(i => !i.erasedAt && !i.openingBalance && !emailed.has(i.id)).flatMap(invoice => {

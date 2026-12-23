@@ -4,11 +4,17 @@
 
 Completed jobs wait under **Completed jobs to invoice**. **Prepare invoice** starts a draft from the job's accepted lines plus the materials recorded on site, priced from your price book. When a recorded material is also one of the accepted lines, both stand on the draft and Glove says so: take one off with **Revise lines** if it was used once. If the technician recorded a material that is not in the price book, Glove asks you to price it first (**Prepare invoice with these lines**).
 
+When the work is finished but nobody recorded it on a phone, open the job and press **Job done: prepare invoice**. It closes the job and the visits that took place, drafts the invoice and opens it. If a required checklist item was not recorded, you say why the job is done without it. A visit still to come has to be cancelled first. The record says who marked it done and that there was no sign-off; the customer gets no report or message from this. The technician can still record their own visit that day.
+
 You can revise a draft's lines with a reason before it is approved.
 
 ## Approve and export
 
-A person approves one exact revision. A sign-in with the Agent role can prepare or revise a draft but never approve it, even if it is later given another role. Your own agent, let in with a key, asks the owner before it approves one, unless you have written a rule that allows it; see [Agents and company policy](/docs/agents).
+You approve one exact revision. It keeps its number, gets its issue and due dates and is frozen: a later change is a new revision with its own approval. Approving emails nobody; sending the invoice is a separate step.
+
+If the invoice does not say how to pay, Glove tells you before you approve it. As the owner you can add a bank account or a payment link right there, and every invoice then shows it. You can also approve without one.
+
+Your own agent, let in with a key, may approve an invoice only where you allow it: by a rule for prices in Glove's policy, or under the policy you signed in the Business, which then decides alone. Otherwise it asks you first. See [Agents and company policy](/docs/agents). A sign-in with the older Agent role can prepare or revise a draft but not approve it.
 
 **Export N approved** writes each approved revision once. AUD and NZD exports use Xero sales-invoice columns and account 200. NZD rows carry “15% GST on Income” or “No GST”, and AUD rows carry “GST on Income” or “GST Free Income”. USD exports include the approved sales-tax breakdown. Invoice numbers run `INV-0001`, `INV-0002`…, and payment is due after your payment terms (14 days unless you change it). **Download CSV** keeps every export available. Check the file against your own accounting settings before importing it.
 

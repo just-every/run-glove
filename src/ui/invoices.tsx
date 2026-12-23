@@ -12,8 +12,10 @@ import { TaxTotalRows } from './tax-totals'
 import { useEffect, useState } from 'react'
 import { byId, roleName, when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
-import { defaultTaxCode, shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
-import { LinesEditor, blankLine, enteredPrice, lineDraft, payloadLines, type LineDraft } from './lines'
+import { shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
+import { BillLines, draftedLines, needsLines } from './bill-lines'
+import { ApproveInvoice } from './invoice-approve'
+import { LinesEditor, lineDraft, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload } from './discount'
 import { can } from './roles'
 import { onBillTwice } from '../glove/on-bill-twice'
@@ -42,9 +44,9 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
       <div>
         <section className="panel"><h2>Completed jobs to invoice</h2>
           <InvoiceBatch s={s} run={run} jobs={ready} />
-          {!ready.length ? <Empty title="Nothing waiting">Completed jobs appear here until an invoice is prepared.</Empty> : <ul className="rows">{ready.map(j => <ReadyJob key={j.id} s={s} job={j} run={run} />)}</ul>}
+          {!ready.length ? <Empty title="Nothing waiting">Completed jobs appear here until an invoice is prepared.</Empty> : <ul className="rows">{ready.map(j => <ReadyJob key={j.id} s={s} job={j} run={run} prepared={setOpen} />)}</ul>}
         </section>
-        <VisitsToBill s={s} run={run} />
+        <VisitsToBill s={s} run={run} prepared={setOpen} />
         <ProgressInvoices s={s} run={run} />
         <section className="panel"><h2>Invoices</h2>
           {!s.invoices.length ? <Empty title="No invoices yet" /> : <table className="table"><thead><tr><th>Invoice</th><th>Customer</th><th>Total incl. tax</th><th>Status</th></tr></thead><tbody>
@@ -63,7 +65,7 @@ export function Invoices({ s, run, focus = '' }: { s: Glove; run: Run; focus?: s
 }
 
 /** Finished visits of repeating jobs that no invoicing rule bills, or that a rule could not price; each is billed once. */
-function VisitsToBill({ s, run }: { s: Glove; run: Run }) {
+function VisitsToBill({ s, run, prepared }: { s: Glove; run: Run; prepared: (invoiceId: string) => void }) {
   const [visits, setVisits] = useState<Rec[]>([]), [problem, setProblem] = useState('')
   const reads = ['owner', 'office'].includes(s.actor.role)
   useEffect(() => {
@@ -77,33 +79,21 @@ function VisitsToBill({ s, run }: { s: Glove; run: Run }) {
   if (!problem && !visits.length) return null
   return <section className="panel"><h2>Finished visits to invoice</h2>
     {problem ? <p role="alert" className="problem">{problem}</p> : <p className="muted">Visits of repeating jobs that no invoicing rule billed. Choose which to invoice; nothing goes to a customer until an invoice is approved and sent.</p>}
-    <ul className="rows">{visits.map(v => { const job = byId(s.jobs, v.jobId); return job && <ReadyJob key={v.visitId} s={s} job={job} visit={v} run={run} /> })}</ul>
+    <ul className="rows">{visits.map(v => { const job = byId(s.jobs, v.jobId); return job && <ReadyJob key={v.visitId} s={s} job={job} visit={v} run={run} prepared={prepared} /> })}</ul>
   </section>
 }
 
-function ReadyJob({ s, job, visit, run }: { s: Glove; job: Rec; visit?: Rec; run: Run }) {
+function ReadyJob({ s, job, visit, run, prepared }: { s: Glove; job: Rec; visit?: Rec; run: Run; prepared: (invoiceId: string) => void }) {
   const target = { jobId: job.id, ...(visit ? { visitId: visit.visitId } : {}) }
   const money = useMoney()
   const { error, act } = useAction()
   const [lines, setLines] = useState<LineDraft[] | null>(null)
-  // Materials recorded without a price-book entry need a price from the office. These lines become the whole
-  // bill, so work added on site and billable expenses stand here at the price the server would have given them.
-  const billable = s.expenses.filter(e => e.jobId === job.id && e.billable && !e.invoiceId && (!visit || e.visitId === visit.visitId))
-  const marked = (e: Rec) => (Math.floor((Math.round(Number(e.amount) * 100) * (10000 + e.markupBasisPoints) + 5000) / 10000) / 100).toFixed(2)
-  const draft = (): LineDraft[] => [
-    ...(job.lines ?? []).map(lineDraft),
-    ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'line').map(a => { const service = s.services.find(x => x.id === a.serviceId); return { description: `${a.description} (added on site, approved by ${a.approval.customerName})`, quantity: a.quantity, ...enteredPrice(service), tax: service?.tax ?? defaultTaxCode(s.business[0]?.currency), serviceId: service?.id ?? '' } }),
-    ...billable.map(e => ({ ...blankLine(s.business[0]?.currency), description: [e.vendor, e.description].filter(Boolean).join(': '), unitPrice: marked(e), tax: e.tax ?? defaultTaxCode(s.business[0]?.currency) })),
-    ...s.captures.filter(x => x.jobId === job.id && (!visit || x.visitId === visit.visitId) && x.kind === 'material').map(m => { const service = s.services.find(x => x.id === m.serviceId); return { description: `${m.description} (used on site)`, quantity: m.quantity, ...enteredPrice(service), tax: service?.tax ?? 'GST', serviceId: service?.id ?? '' } }),
-  ]
-  const prepare = async () => { if (visit?.unpriced) return setLines(draft()); const outcome = await act(run('invoice.prepare', target)); if (!outcome.ok && outcome.error.code === 'UNPRICED_MATERIALS') setLines(draft()) }
+  const draft = () => setLines(draftedLines(s, job, visit?.visitId))
+  const send = async (given?: Record<string, unknown>[]) => { const outcome = await act(run('invoice.prepare', { ...target, ...(given ? { lines: given } : {}) }), invoice => prepared(invoice.id)); if (!outcome.ok && needsLines(outcome.error)) draft() }
   return <li><div><strong>{job.number} · {job.title}{visit ? ` · visit on ${visit.date}` : ''}</strong><p className="muted">{byId(s.customers, job.customerId)?.name}{job.totals ? ` · accepted ${money(job.totals.total, job.totals.currency)}` : ''}</p>{visit && <p className="muted">{visit.why ?? visit.reason}</p>}
-    {lines ? <form onSubmit={e => { e.preventDefault(); void act(run('invoice.prepare', { ...target, lines: payloadLines(lines) })) }}>
-      <p>Price the materials recorded on site that are not in the price book.</p>
-      <LinesEditor s={s} lines={lines} setLines={setLines} />
-      <div className="actions"><button className="primary" type="submit">Prepare invoice with these lines</button></div>
-    </form> : <Problem error={error} />}</div>
-    {!lines && can(s.actor, 'invoice.prepare') && <button onClick={() => void prepare()}>Prepare invoice</button>}</li>
+    {lines && <BillLines s={s} lines={lines} setLines={setLines} send={given => void send(given)} />}
+    <Problem error={lines && error && needsLines(error) ? null : error} /></div>
+    {!lines && can(s.actor, 'invoice.prepare') && <button onClick={() => visit?.unpriced ? draft() : void send()}>Prepare invoice</button>}</li>
 }
 
 function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }) {
@@ -114,7 +104,7 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
   const [lines, setLines] = useState<LineDraft[]>(rev.lines.map(lineDraft))
   const { error, act } = useAction()
   const exported = invoice.status === 'exported', type = exported ? 'invoice.correct' : 'invoice.revise'
-  const customer = byId(s.customers, invoice.customerId), [po, setPo] = useState(invoice.poNumber ?? '')
+  const customer = byId(s.customers, invoice.customerId)
   return <section className="panel" aria-labelledby="invoice-title">
     {invoice.recurring && <p role="status">{invoice.status === 'draft' ? 'Proposed — not approved, not sent' : 'Recurring invoice'}{invoice.recurring.periodStart ? ` · ${invoice.recurring.periodStart} to ${invoice.recurring.periodEnd} · proposed issue ${invoice.recurring.proposedIssuedOn}` : ` · billing date ${invoice.recurring.dueDate}`}</p>}
     {invoice.progress && <p>Stage {invoice.progress.sequence} · {invoice.progress.name}{invoice.progress.final ? ' · final' : ''} · contract {money(invoice.progress.sourceTotal)}</p>}
@@ -139,10 +129,9 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
     <InvoicePayments s={s} invoice={invoice} run={run} />
     <h3>Correction trail</h3>
     <ol className="timeline-list plain">{invoice.revisions.map((r: Rec) => <li key={r.n}>Revision {r.n}: {money(r.totals.total)}{r.reason ? ` — ${r.reason}` : ''}{r.approval ? ` · approved by ${r.approval.name}` : ' · not approved'}{r.export ? ` · exported in ${r.export.number}` : ''}</li>)}</ol>
+    <ApproveInvoice s={s} invoice={invoice} customer={customer} run={run} />
     <Problem error={error} />
     <div className="actions">
-      {invoice.status === 'draft' && can(s.actor, 'invoice.approve') && customer?.requirePo && !invoice.poNumber && <Field label="Purchase-order number" hint={`${customer.name} requires one on its invoices`}>{p => <input {...p} value={po} onChange={e => setPo(e.target.value)} />}</Field>}
-      {invoice.status === 'draft' && can(s.actor, 'invoice.approve') && <button className="primary" onClick={() => act(run('invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: rev.n, ...(po ? { poNumber: po } : {}) }))}>Approve revision {rev.n} at {money(rev.totals.total)}</button>}
       {!invoice.openingBalance && can(s.actor, type) && <button onClick={() => setEditing(!editing)}>{editing ? 'Stop editing' : exported ? 'Record a correction' : 'Revise lines'}</button>}
     </div>
     {editing && <form onSubmit={e => { e.preventDefault(); void act(run(type, { invoiceId: invoice.id, version: invoice.version, reason, lines: payloadLines(lines), discount: discountPayload(discount) }), () => setEditing(false)) }}>

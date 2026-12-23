@@ -3,6 +3,7 @@ import { calendarDate } from './equipment'
 import { relocate } from '../maps'
 import { normalizeTaxSettings } from '../sales-tax'
 import { discountLimits } from '../discounts'
+import { taxNumberLabel, taxNumberProblem } from '../tax-number'
 import { roles, fail, text, oneOf, find, expectVersion, put, bump, event, newId, type Context, type Collection, type Row } from '../model'
 import { chosenBranch, siteBranch } from '../branches'
 import { payee } from '../subcontract'
@@ -70,11 +71,14 @@ export const setup: Handler = async (c, type, p, db) => {
     case 'business.save': {
       const fields = { name: text(p.name, 'name', { max: 200 }), abn: p.abn === undefined ? c.s.business[0]?.abn ?? '' : text(p.abn, 'abn', { optional: true, max: 20 }), timezone: validZone(p.timezone), email: text(p.email, 'email', { optional: true, max: 200 }), phone: text(p.phone, 'phone', { optional: true, max: 50 }), address: text(p.address, 'address', { optional: true, max: 500 }), paymentTermsDays: Number.isInteger(p.paymentTermsDays) && p.paymentTermsDays >= 0 && p.paymentTermsDays <= 120 ? p.paymentTermsDays : 14, currency: c.s.business[0]?.currency ?? oneOf(p.currency ?? 'USD', currencies, 'currency'), ...(p.taxSettings !== undefined ? { taxSettings: normalizeTaxSettings(p.taxSettings) } : {}), eligibility: rules(p.eligibility ?? c.s.business[0]?.eligibility), marginWatch: watchSettings(p.marginWatch ?? c.s.business[0]?.marginWatch) }
       const existing = c.s.business[0]
+      // Said once, when the number is entered or changed. The owner may keep it: the check is about the digits, not about whose number it is.
+      const doubt = fields.abn === (existing?.abn ?? '') ? null : taxNumberProblem(fields.currency, fields.abn)
+      if (doubt && p.keepTaxNumber !== true) fail('TAX_NUMBER', `${doubt} Correct it, or choose to keep it as entered.`, { field: 'abn', keep: 'keepTaxNumber' })
       Object.assign(fields, await identity(c, p, existing))
       // QUOTE-007, QUOTE-019: each role's maximum discount; the owner is unlimited.
       if (p.discountLimits !== undefined) Object.assign(fields, { discountLimits: discountLimits(c.s, p.discountLimits) })
       const row = existing ? (expectVersion(existing, p.version), bump(c.s, 'business', existing, { ...fields, updatedAt: c.now })) : put(c.s, 'business', { id: 'business', version: 1, createdAt: c.now, counters: {}, ...fields })
-      event(c, { jobId: null, subjectKind: 'business', subjectId: row.id, kind: 'business.saved', summary: `Business details saved (${row.timezone})`, data: fields })
+      event(c, { jobId: null, subjectKind: 'business', subjectId: row.id, kind: 'business.saved', summary: `Business details saved (${row.timezone})${doubt ? `; ${taxNumberLabel(row.currency)} ${row.abn} kept as entered. ${doubt}` : ''}`, data: fields })
       return row
     }
     case 'role.save': {

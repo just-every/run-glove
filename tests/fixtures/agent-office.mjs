@@ -157,6 +157,29 @@ export async function agentRunsTheOffice(t) {
   assert.deepEqual([work.invoices.overdue.map(row => row.id), work.invoices.disputed.map(row => row.id)], [[invoice.id], [invoice.id]])
   await h.setTime('2026-11-04T01:00:00Z')
 
+  // Work nobody finished on a phone: one call marks it done and drafts its bill, and tells the customer nothing.
+  const mailed = h.email.sent.length
+  const { record: tap } = await call('glove.jobs.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Bathroom fit-out', lines: [{ description: 'Fit-out, per day', quantity: '1.5', unitPrice: '1695.30' }] })
+  const { record: fitting } = await call('glove.visits.book', { jobId: tap.id, technicianId: b.tom.id, date: '2026-11-04', start: '13:00', end: '15:00' })
+  const { record: next } = await call('glove.visits.book', { jobId: tap.id, technicianId: b.tom.id, date: '2026-11-06', start: '13:00', end: '15:00' })
+  assert.deepEqual((await call('glove.jobs.finish', { jobId: tap.id }, { outcome: 'refused', code: 'visits_booked' })).visits.map(row => row.visitId), [next.id], 'work still to come is not marked done')
+  await call('glove.visits.cancel', { visitId: next.id, reason: 'Finished in one visit' })
+  const { record: bill } = await call('glove.jobs.finish', { jobId: tap.id, note: 'Mei confirmed it is finished' })
+  assert.deepEqual([bill.status, bill.jobId, bill.totals.total], ['draft', tap.id, '2797.25'])
+  assert.deepEqual([(await call('glove.jobs.read', { id: tap.id })).jobs[0].status, (await call('glove.visits.read', { id: fitting.id })).visits[0].status, h.email.sent.length], ['completed', 'completed', mailed])
+  // The bill does not say how to pay. The agent and the owner are told before the yes; bank details added while it waits do not spoil it.
+  assert.match(bill.notices.join(), /does not say how to pay.*Document templates/)
+  const billKey = randomUUID(), asking = await call('glove.invoices.approve', { invoiceId: bill.id, revision: 1 }, { key: billKey, outcome: 'pending' })
+  await h.command('document.template', { kind: 'invoice', version: (await h.state()).business[0].version, heading: 'Invoice', terms: 'Bank transfer: BSB 062-000, account 1234 5678', footer: '' })
+  assert.match((await decide(h, asking.approval.id)).asked.summary.items.join(), /emails nobody.*does not say how to pay/)
+  assert.equal((await call('glove.invoices.approve', { invoiceId: bill.id, revision: 1 }, { key: billKey })).record.status, 'approved')
+  // Tom's own record of the visit still arrives, and takes the office's place on it.
+  const tom = b.tomPerson
+  await tom.run('visit.arrive', { visitId: fitting.id, deviceTime: '2026-11-04T00:50:00Z' })
+  await tom.run('visit.complete', { visitId: fitting.id, deviceTime: '2026-11-04T00:55:00Z', summary: 'Fitted and tested', signoff: { absentReason: 'Customer away' } })
+  const { visits, jobs } = await h.state()
+  assert.deepEqual([visits.find(v => v.id === fitting.id).completion.summary, visits.find(v => v.id === fitting.id).completion.office, jobs.find(j => j.id === tap.id).status], ['Fitted and tested', undefined, 'completed'])
+
   // A round billed after each visit; approving its own future invoices is a commitment the policy sees.
   const { record: round } = await call('glove.rounds.create', { jobId: other.id, rule: { unit: 'week', interval: 2 }, date: '2026-12-07', start: '09:00', end: '10:00', technicianId: b.tom.id, until: '2027-01-18', billing: { mode: 'per-visit' } })
   assert.deepEqual([round.round.billing.mode, (await call('glove.visits.read', { jobId: other.id, status: 'booked' })).total], ['per-visit', 4])
@@ -167,14 +190,13 @@ export async function agentRunsTheOffice(t) {
   assert.equal((await call('glove.visits.read', { jobId: other.id, status: 'booked' })).total, 1)
 
   // A part that was agreed and is also recorded on site stands on the draft twice, and the draft says so.
-  assert.equal(invoice.onBillTwice, undefined)
   const { record: pump } = await call('glove.jobs.create', { customerId: b.customer.id, siteId: b.site.id, title: 'Label the board', lines: [{ description: 'Labels as agreed', quantity: '6', unitPrice: '2.00', serviceId: label.id }] })
   const { record: labels } = await call('glove.visits.book', { jobId: pump.id, technicianId: b.priya.id, date: '2026-11-04', start: '14:00', end: '15:00' })
   await b.priyaPerson.run('visit.arrive', { visitId: labels.id, deviceTime: '2026-11-04T00:40:00Z' })
   await b.priyaPerson.run('visit.capture', { visitId: labels.id, deviceTime: '2026-11-04T00:45:00Z', kind: 'material', description: label.name, serviceId: label.id, quantity: '6' })
   await b.priyaPerson.run('visit.complete', { visitId: labels.id, deviceTime: '2026-11-04T00:50:00Z', summary: 'Done', signoff: { absentReason: 'Customer away' } })
   const { record: twice } = await call('glove.invoices.prepare', { jobId: pump.id })
-  assert.deepEqual([twice.lines.length, twice.onBillTwice], [2, ['Circuit label is on this bill twice: as an agreed line and as a part recorded on site. Check that both were used.']])
+  assert.deepEqual([twice.lines.length, twice.notices.filter(notice => notice.includes('twice'))], [2, ['Circuit label is on this bill twice: as an agreed line and as a part recorded on site. Check that both were used.']])
 
   // Pause stops the next call; a narrower grant cannot write; the sponsor's own role still limits the agent.
   await h.command('agents.pause', { paused: true })

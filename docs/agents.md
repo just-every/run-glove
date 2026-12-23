@@ -84,9 +84,10 @@ use a Business access token instead. Without valid credentials the door returns
 | `glove.customers.update`, `glove.sites.update`, `glove.customers.permission` | `office:write` | Customers, addresses, and a permission with where the customer gave it. |
 | `glove.requests.record`, `glove.requests.contacted`, `glove.requests.close` | `office:write` | A customer's request: asked for by phone, answered by somebody, or come to nothing. |
 | `glove.jobs.create`, `glove.visits.book`, `glove.visits.change`, `glove.visits.cancel` | `office:write` | Jobs and visits. |
+| `glove.jobs.finish` | `office:write` | Mark a job done and draft its invoice, in one call. |
 | `glove.rounds.create`, `glove.rounds.change`, `glove.rounds.end`, `glove.rounds.billing` | `office:write` | Repeating jobs, how they end and how they are invoiced. |
 | `glove.quotes.prepare`, `glove.quotes.revise`, `glove.quotes.approve`, `glove.quotes.send`, `glove.quotes.answer` | `office:write` | Quotes, and the customer's yes or no. |
-| `glove.invoices.prepare`, `glove.invoices.revise`, `glove.invoices.approve`, `glove.invoices.send`, `glove.invoices.dispute` | `office:write` | Bills, and pausing reminders on a disputed one. `onBillTwice` names a part that a draft carries as an agreed line and again as recorded on site. |
+| `glove.invoices.prepare`, `glove.invoices.revise`, `glove.invoices.approve`, `glove.invoices.send`, `glove.invoices.dispute` | `office:write` | Bills, and pausing reminders on a disputed one. `notices` on a draft says what to look at before it is approved, such as a part it carries as an agreed line and again as recorded on site. |
 | `glove.payments.record` | `office:write` | A payment already received. |
 | `glove.statement.match` | `payments:match` | See which invoice each line of a bank export pays, and why. |
 | `glove.statement.record` | `payments:record` | Record the clear lines and return the rest as questions. |
@@ -99,6 +100,14 @@ use a Business access token instead. Without valid credentials the door returns
 
 Each write runs the same command, checks and history as the office screen, needs
 an `idempotency_key`, and is recorded as the agent acting for its sponsor.
+
+**A finished job.** When the company says the work is over and nobody recorded it on a
+phone, call `glove.jobs.finish` with the `jobId` and a `note` of what was done. It closes the
+job and the visits that took place, and answers with the draft invoice. It never claims an
+arrival or a sign-off, and the customer hears nothing. A visit still to come is refused as
+`visits_booked`; cancel it first. Required checklist items nobody recorded are refused as
+`checklist` until `checklistReason` says why. `notices` on a draft invoice says what to put
+right before it is approved, such as terms that do not say how to pay.
 
 **Bank statements.** To put a month of transfers on the right invoices, pass the bank's
 CSV or OFX file unchanged to `glove.statement.record`. Use it, not
@@ -170,8 +179,8 @@ Amounts are in the smallest unit of the currency. Without the second rule, a lar
 price still waits for the owner. A policy signed in Business decides alone: if it lets
 agents do everything, an agent may approve its own prices. To keep prices with a person,
 add a rule for `commitment` there. A signed-in person manages policy,
-Pause, approvals and audit at `/agents`. The technician still marks their own
-visits arrived and finished.
+Pause, approvals and audit at `/agents`. Only a technician records their own arrival,
+checklist and sign-off.
 
 Finished jobs, and each finished visit of a round, reach a connected review tool by
 themselves; do not enter them there by hand. A bill disputed with

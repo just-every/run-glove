@@ -4,11 +4,11 @@ import { CompanyCamJob } from './companycam'
 import { recordZone } from './branches'
 import { useState } from 'react'
 import { byId, dateLabel, roleName, timeRange, useTimeline, when, type Glove, type Rec, type Run } from './api'
-import { Badge, Empty, Problem, useMoney, useAction } from './controls'
-import { can } from './roles'
+import { Badge, Empty, useMoney } from './controls'
 import { Glyph } from './glyphs'
 import { JobExpenses } from './expenses'
 import { JobTime } from './clock'
+import { JobDone } from './job-done'
 import { FilledForm } from './forms'
 import { JobCosting, CostingReport } from './costing'
 import { JobSeries } from './series'
@@ -64,7 +64,6 @@ export function Evidence({ s, capture }: { s: Glove; capture: Rec }) {
 function JobDetail({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
   const money = useMoney(job.totals?.currency)
   const zone = recordZone(s, job)
-  const { error, act } = useAction()
   const customer = byId(s.customers, job.customerId), site = byId(s.sites, job.siteId)
   const visits = s.visits.filter(v => v.jobId === job.id)
   const captures = s.captures.filter(x => x.jobId === job.id)
@@ -82,10 +81,11 @@ function JobDetail({ s, job, run }: { s: Glove; job: Rec; run: Run }) {
       {job.sourcePriceUnavailable && <p className="muted">No source price was supplied; review pricing before preparing a new invoice.</p>}
       {job.totals && !job.sourcePriceUnavailable && !job.serviceCall && <p><span className="muted">{job.source ? 'Source price' : 'Accepted price'}</span><span className="job-total"><b className="num">{money(job.totals.total)}</b> incl. tax</span></p>}
       {job.invoiceAssignee && !invoice && <p className="muted">Invoice preparation assigned to {job.invoiceAssignee.name}</p>}
-      {job.status === 'completed' && !job.series?.billing && !invoice && can(s.actor, 'invoice.prepare') && <button className="primary" onClick={() => act(run('invoice.prepare', { jobId: job.id }), () => { window.location.hash = 'invoices' })}>{job.series ? 'Prepare one invoice for the whole job' : 'Prepare invoice'}</button>}
+      <JobDone s={s} job={job} run={run} />
+      {!job.series?.billing && invoices.length > 0 && <ul className="plain" aria-label="Invoices for this job">{invoices.map(i => <li key={i.id}><a href={`#invoices/${i.id}`}>{i.number}</a> · {i.status}</li>)}</ul>}
       {job.series?.billing && invoices.length > 0 && <ul className="plain" aria-label="Recurring invoices">{invoices.map(i => <li key={i.id}><a href={`#invoices/${i.id}`}>{i.number}</a> · {i.recurring?.periodEnd ?? i.recurring?.dueDate ?? ''} · {i.status === 'draft' ? 'Proposed — not approved, not sent' : i.status}</li>)}</ul>}
     </div>
-    <Problem error={error} /><CompanyCamJob s={s} job={job} run={run} />
+    <CompanyCamJob s={s} job={job} run={run} />
     <div className="job-grid">
       <div>
         {job.checklist.length > 0 && <><h3>Checklist</h3><ul className="checklist-summary">{job.checklist.map((i: Rec) => { const r = results.get(i.id); return <li key={i.id}><Badge tone={r ? 'green' : i.required ? 'red' : 'grey'} check={r?.result === 'done'}>{r ? r.result : i.required ? 'Required' : 'To do'}</Badge> {i.label}{r?.note ? ` — ${r.note}` : ''}</li> })}</ul></>}

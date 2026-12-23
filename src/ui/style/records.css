@@ -9,6 +9,8 @@
 .glove-app .job-price { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 20px 0 0; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
 .glove-app .job-price p { display: grid; margin: 0; }
 .glove-app .job-price .muted { font-size: 16px; }
+.glove-app .job-done { flex: 1 1 100%; min-width: 0; }
+.glove-app .job-done .muted { margin: 8px 0 0; font-size: 14px; }
 .glove-app .job-total { font-size: 18px; color: var(--ink); }
 .glove-app .job-total b { font: 800 26px/32px var(--font-head); margin-right: 6px; }
 .glove-app .job-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; }

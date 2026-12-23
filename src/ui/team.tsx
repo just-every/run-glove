@@ -6,6 +6,7 @@ import { CalendarSync } from './calendar-sync'
 import { WebsiteRequests } from './website-requests'
 import { ConnectedTools } from './connected-tools'
 import { DocumentTemplates } from './documents'
+import { TaxNumber } from './tax-number'
 import { CustomerEmailConnect } from './customer-email'
 import { CustomerSmsConnect } from './customer-sms'
 import { MessageTemplates } from './message-templates'
@@ -50,6 +51,7 @@ export function Team({ s, run, refresh }: { s: Glove; run: Run; refresh: () => P
 function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   const b = s.business[0]
   const [form, setForm] = useState({ currency: b?.currency ?? 'USD', name: b?.name ?? '', abn: b?.abn ?? '', timezone: b?.timezone ?? 'America/Chicago', email: b?.email ?? '', phone: b?.phone ?? '', address: b?.address ?? '', paymentTermsDays: String(b?.paymentTermsDays ?? 14) })
+  const [keepTaxNumber, setKeepTaxNumber] = useState(false)
   const [eligibility, setEligibility] = useState<Record<string, string>>({ ...defaultRules, ...(b?.eligibility ?? {}) })
   const [taxSettings, setTaxSettings] = useState(taxSettingsOf(b))
   const [identity, setIdentity] = useState(identityOf(b))
@@ -59,12 +61,12 @@ function BusinessForm({ s, run }: { s: Glove; run: Run }) {
   const [watch, setWatch] = useState({ costPercent: b?.marginWatch?.costPercent ?? '', marginFloor: b?.marginWatch?.marginFloor ?? '' })
   const { error, act } = useAction()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
-  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('business.save', { ...form, taxSettings, ...(b ? identityPayload(identity) : {}), eligibility, marginWatch: watch, ...(b ? { discountLimits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '')) } : {}), paymentTermsDays: Number(form.paymentTermsDays), ...(b ? { version: b.version } : {}) })) }}>
+  return <form className="panel" onSubmit={e => { e.preventDefault(); void act(run('business.save', { ...form, ...(keepTaxNumber ? { keepTaxNumber } : {}), taxSettings, ...(b ? identityPayload(identity) : {}), eligibility, marginWatch: watch, ...(b ? { discountLimits: Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== '')) } : {}), paymentTermsDays: Number(form.paymentTermsDays), ...(b ? { version: b.version } : {}) })) }}>
     <h2>{b ? 'Business' : 'Set up your business'}</h2>
     {!b && <p className="muted">Start here: your business name and the timezone your visits are booked in.</p>}
     <div className="form-grid two">
       <Field label="Business name">{p => <input {...p} value={form.name} onChange={set('name')} required />}</Field>
-      <Field label={form.currency === 'NZD' ? 'GST number' : 'Tax ID (EIN)'}>{p => <input {...p} value={form.abn} onChange={set('abn')} />}</Field>
+      <TaxNumber currency={form.currency} value={form.abn} saved={b?.abn ?? ''} keep={keepTaxNumber} onChange={abn => setForm({ ...form, abn })} onKeep={setKeepTaxNumber} />
       {!b && <Field label="Billing currency">{p => <select {...p} value={form.currency} onChange={set('currency')}><option value="USD">USD · US sales tax</option><option value="AUD">AUD · Australian GST</option><option value="NZD">NZD · New Zealand GST (15%)</option></select>}</Field>}
       <Field label="Timezone for bookings">{p => <select {...p} value={form.timezone} onChange={set('timezone')}>{[...new Set([...zones, form.timezone])].map(z => <option key={z}>{z}</option>)}</select>}</Field>
       <Field label="Email">{p => <input {...p} type="email" value={form.email} onChange={set('email')} />}</Field>

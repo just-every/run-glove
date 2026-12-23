@@ -19,7 +19,7 @@ Choose **Save draft**. A quote is good for 30 days unless you give it another da
 
 The owner or a dispatcher approves one exact revision: **Approve revision 1 at $…**, or with the number of options when there are several. To change a price, choose **Revise price**. That makes a new revision that needs its own approval; earlier revisions and approvals stay on the record.
 
-An agent can draft a quote. Its price waits for a person, unless the owner has written a rule that lets their own agent approve prices; see [Agents and company policy](/docs/agents).
+An agent can draft a quote. Its price waits for a person, unless the owner lets their own agent approve prices, by a rule in Glove's policy or in the policy signed in the Business; see [Agents and company policy](/docs/agents).
 
 ## Get it to the customer
 

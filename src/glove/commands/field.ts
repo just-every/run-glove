@@ -1,7 +1,7 @@
 import { queueArrivalNotice } from '../visit-arrival-notice'
 import { queueCompletionNotice } from '../visit-status-notices'
 import { completionReportFields, createServiceReport } from '../service-reports'
-import { fail, text, oneOf, find, put, bump, event, newId, business, type Context, type Row } from '../model'
+import { fail, text, oneOf, find, put, bump, event, newId, business, type Context, type Row, type State } from '../model'
 import { clockLabel } from '../time'
 import { thousandths, quantity } from '../money'
 import { equipmentAt } from './equipment'
@@ -41,8 +41,15 @@ export function assigned(c: Context, visitId: unknown) {
   if (c.actor.role === 'subcontractor' && (visit.technicianId !== tech.id || visit.status === 'cancelled')) fail('FORBIDDEN', 'This visit is not currently assigned to you.', null, 403)
   const everAssigned = visit.assignments.some((a: Row) => a.technicianId === tech.id)
   if (!everAssigned) fail('FORBIDDEN', 'This visit was never assigned to you.', null, 403)
-  const current = visit.technicianId === tech.id && !['cancelled', 'completed'].includes(visit.status)
+  // A visit the office marked done (finish.ts) is still its technician's to record: their own finish takes that one's place.
+  const current = visit.technicianId === tech.id && (!['cancelled', 'completed'].includes(visit.status) || !!visit.completion?.office)
   return { visit, tech, current }
+}
+
+/** The required checklist items of a job that nobody has recorded yet. */
+export function openChecklist(s: State, job: Row): Row[] {
+  const recorded = new Set(s.captures.filter(x => x.jobId === job.id && x.kind === 'checklist').map(x => x.itemId))
+  return (job.checklist ?? []).filter((item: Row) => item.required && !recorded.has(item.id))
 }
 
 /** Sent from a visit: by its technician, or by the owner who does the work and names the visit alone, as their phone does. */
@@ -65,7 +72,7 @@ export const field: Handler = async (c, type, p, db) => {
       if (current && visit.arrival) fail('ARRIVED', 'Arrival is already recorded for this visit.', { arrival: visit.arrival })
       const capture = record(c, visit, tech, current, 'arrival', at, {}, 'recorded arrival on site')
       if (current) {
-        const arrived = bump(c.s, 'visits', c.s.visits.find(v => v.id === visit.id)!, { status: 'arrived', arrival: { technicianId: tech.id, deviceTime: at, receivedAt: c.now, captureId: capture.id } })
+        const arrived = bump(c.s, 'visits', c.s.visits.find(v => v.id === visit.id)!, { ...(visit.completion?.office ? {} : { status: 'arrived' }), arrival: { technicianId: tech.id, deviceTime: at, receivedAt: c.now, captureId: capture.id } })
         await queueArrivalNotice(c, arrived, db)
       }
       return capture
@@ -136,8 +143,7 @@ export const field: Handler = async (c, type, p, db) => {
       // PLAN-001, PLAN-006: a visit completes a recurring job only once its series has ended and no other visit is still booked.
       const jobComplete = p.jobComplete !== false && (!job.series || (!!job.series.until && job.series.through === job.series.until && !c.s.visits.some(v => v.jobId === job.id && v.id !== visit.id && v.status === 'booked')))
       if (jobComplete) {
-        const results = new Map(c.s.captures.filter(x => x.jobId === job.id && x.kind === 'checklist').map(x => [x.itemId, x.result]))
-        const open = job.checklist.filter((i: Row) => i.required && !results.has(i.id))
+        const open = openChecklist(c.s, job)
         if (open.length) fail('CHECKLIST', 'Finish the required checklist items, or mark them not applicable with a reason.', { open: open.map((i: Row) => i.label) })
       }
       const summary = text(p.summary, 'summary', { max: 4000 })

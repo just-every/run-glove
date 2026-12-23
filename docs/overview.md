@@ -27,6 +27,6 @@ A technician sees only the visits assigned to them, with those jobs' customers, 
 ## What makes it different
 
 - **A lost signal does not stop a visit.** What a technician records waits in that phone's browser and is recorded once when the signal returns. Quotes need a signal. See [On site, on the phone](/docs/on-site).
-- **Prices are approved by a person.** Any price change is a new revision that needs its own approval. Your own agent approves one only if you write a rule that lets it.
+- **Prices are approved by a person.** Any price change is a new revision that needs its own approval. Your own agent approves one only where you allow it: by a rule in Glove's policy, or under the policy you signed in the Business.
 - **Nothing is claimed without evidence.** A quote "recorded as sent" is a person's statement, not a delivery receipt; a technician has arrived only when their phone recorded it.
 - **Your history comes with you.** Move in from ServiceM8, Housecall Pro, Jobber, FieldPulse, Workiz, ServiceTitan, Service Fusion or a customer spreadsheet. You check a preview first and can undo it, and each system [leaves some records behind](/docs/move-in). Later, take the whole installation with you as one archive.

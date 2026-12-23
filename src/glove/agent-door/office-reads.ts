@@ -5,7 +5,6 @@ import { invoiceBalance } from '../balances'
 import { branchState } from '../branch-access'
 import { quoteFollowupState } from '../followups'
 import { dollars } from '../money'
-import { onBillTwice } from '../on-bill-twice'
 import { invoiceDates, receivables } from '../receivables'
 import { recurringBillingDue, unbilledVisitList, visitsToBill } from '../recurring-billing'
 import { ruleLabel } from '../recurrence'
@@ -15,6 +14,7 @@ import { load } from '../storage'
 import { localParts } from '../time'
 import { financialReadState, visible } from '../view'
 import type { Actor, Row, State } from '../model'
+import { billNotices } from './bill-notices'
 import { shownRequest, unanswered } from './enquiries'
 import { nativeActor } from './native'
 import { refusal } from './refusals'
@@ -48,10 +48,12 @@ const movedIn = (row: Row) => {
   const from = row.importSource ?? row.source, notes = (row.importedNotes ?? []).map((note: Row) => ({ text: note.text, ...(note.sourceTime ? { at: note.sourceTime } : {}) }))
   return typeof from?.system === 'string' ? { movedInFrom: { system: from.system, ...(row.importedStatus ? { status: row.importedStatus } : {}), ...(notes.length ? { notes } : {}), ...(row.importedRecurrence && !row.series ? { repeatNotSetUp: row.importedRecurrence.reason } : {}), ...(row.sourcePriceUnavailable ? { price: 'Not moved in: enter the price lines on its invoice.' } : {}) } } : {}
 }
-/** What the technician recorded on the visit: the parts, and once finished what was done, found and advised. */
+/** When a visit ended, or that the old tool or the office closed it: neither of those has a technician's own finish. */
+const finishedOn = ({ completion }: Row) => completion?.receivedAt ? { completedAt: completion.receivedAt, ...(completion.office ? { markedDoneAtOfficeBy: completion.office.name } : {}) } : completion?.note ? { completion: completion.note } : {}
+/** What the technician recorded on the visit: the parts, and once finished what was done, found and advised. The office's own words stand on the job. */
 const recorded = (s: State, row: Row) => {
   const parts = s.captures.filter(item => item.visitId === row.id && item.kind === 'material').map(item => pick(item, 'description', 'quantity', 'unit'))
-  const said = pick(row.completion ?? {}, 'summary', 'findings'), advised = (row.completion?.recommendations ?? []).map((item: Row) => item.title)
+  const said = row.completion?.office ? {} : pick(row.completion ?? {}, 'summary', 'findings'), advised = (row.completion?.recommendations ?? []).map((item: Row) => item.title)
   return parts.length || Object.keys(said).length || advised.length ? { recorded: { ...said, ...(advised.length ? { recommendations: advised } : {}), parts } } : {}
 }
 /** Every email about a document: the revision it carried and how it went. */
@@ -64,13 +66,14 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   jobs: (s, row, at) => {
     const revision = row.series?.revisions?.at(-1), billing = row.series?.billing?.revisions?.at(-1)
     return { ...pick(row, 'id', 'version', 'number', 'title', 'description', 'status', 'customerId', 'siteId', 'quoteId', 'agreementId', 'completedAt'), ...movedIn(row), customer: name(s, row.customerId), lines: lines(row.lines), totals: totals(row.totals),
+      ...(row.markedDone ? { markedDoneAtOffice: { by: row.markedDone.by.name, ...pick(row.markedDone, 'at', 'note', 'unrecorded', 'reason') } } : {}),
       ...(revision ? { round: { repeats: ruleLabel(revision.rule, revision.from), ...pick(revision, 'from', 'start', 'end', 'technicianId', 'rule'), ...pick(row.series, 'until', 'through', 'missed'), ...(row.series.ended ? { ended: pick(row.series.ended, 'from', 'reason', 'at', 'cancelled', 'staying') } : {}),
         billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), lines: lines(billing.lines) } : null, unbilledVisits: visitsToBill(s, row, at) } } : {}) } as unknown as Row
   },
   visits: (s, row) => {
     const job = s.jobs.find(item => item.id === row.jobId)
     return { ...pick(row, 'id', 'version', 'jobId', 'status', 'technicianId', 'arrivalWindow'), ...pick(row.local ?? {}, 'date', 'start', 'end'), job: job ? `${job.number} ${job.title}` : null, customerId: job?.customerId ?? null, customer: name(s, job?.customerId),
-      ...(row.series ? { occurrence: row.series.occurrence } : {}), ...(row.completion?.receivedAt ? { completedAt: row.completion.receivedAt } : row.completion?.note ? { completion: row.completion.note } : {}), ...recorded(s, row), ...(row.cancelled ? { cancelled: pick(row.cancelled, 'at', 'reason') } : {}) } as unknown as Row
+      ...(row.series ? { occurrence: row.series.occurrence } : {}), ...finishedOn(row), ...recorded(s, row), ...(row.cancelled ? { cancelled: pick(row.cancelled, 'at', 'reason') } : {}) } as unknown as Row
   },
   quotes: (s, row, at) => {
     const revision = row.revisions.at(-1), options = revision.options ?? [{ id: 'option-1', name: '', lines: revision.lines, totals: revision.totals }]
@@ -79,12 +82,12 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
       ...(row.acceptance || row.declined ? { answer: pick(row.acceptance ?? row.declined, 'method', 'customerName', 'note', 'at', 'choice', 'totals') } : {}), followUp: quoteFollowupState(s, row, at) } as unknown as Row
   },
   invoices: (s, row, at) => {
-    const revision = row.revisions.at(-1), balance = invoiceBalance(s, row), dates = invoiceDates(s, row), twice = row.status === 'draft' ? onBillTwice(revision?.lines) : []
-    return { ...pick(row, 'id', 'version', 'number', 'status', 'customerId', 'jobId', 'poNumber', 'progress'), customer: name(s, row.customerId), revision: revision?.n ?? null, lines: lines(revision?.lines), totals: totals(revision?.totals), ...(twice.length ? { onBillTwice: twice } : {}),
-      ...(row.recurring? { round: pick(row.recurring, 'mode', 'visitId', 'periodStart', 'periodEnd') } : {}), approvedBy: revision?.approval ? pick(revision.approval, 'name', 'at') : null, ...(dates ? { issuedOn: dates.issuedOn, dueOn: dates.dueOn } : {}),
+    const revision = row.revisions.at(-1), balance = invoiceBalance(s, row), dates = invoiceDates(s, row)
+    return { ...pick(row, 'id', 'version', 'number', 'status', 'customerId', 'jobId', 'poNumber', 'progress'), customer: name(s, row.customerId), revision: revision?.n ?? null, lines: lines(revision?.lines), totals: totals(revision?.totals),
+      ...(row.recurring ? { round: pick(row.recurring, 'mode', 'visitId', 'periodStart', 'periodEnd') } : {}), approvedBy: revision?.approval ? pick(revision.approval, 'name', 'at') : null, ...(dates ? { issuedOn: dates.issuedOn, dueOn: dates.dueOn } : {}),
       balanceDue: balance === null ? null : dollars(Math.max(0, balance)), overdue: !!balance && balance > 0 && !!dates && dates.dueOn < todayOf(s, at),
       emails: emails(s, row), payments: s.payments.filter(payment => payment.invoiceId === row.id).map(payment => pick(payment, 'id', 'kind', 'method', 'amount', 'status', 'reference', 'confirmedAt')),
-      dispute: row.dispute ? pick(row.dispute, 'active', 'reason', 'at') : null, reminders: paymentReminderState(s, row) } as unknown as Row
+      dispute: row.dispute ? pick(row.dispute, 'active', 'reason', 'at') : null, reminders: paymentReminderState(s, row), ...(row.status === 'draft' ? { notices: billNotices(s, row) } : {}) } as unknown as Row
   },
 }
 const name = (s: State, id: string | undefined) => s.customers.find(row => row.id === id)?.name ?? null
@@ -127,7 +130,7 @@ async function work(env: Bindings, ctx: ToolContext | ResourceContext) {
   // deskRecords put each email's delivery on the message itself.
   const delivery = new Map(s.messages.map(message => [message.id as string, message as unknown as MailState]))
   const invoiced = new Set(s.invoices.map(row => row.jobId)), unpaid = mayRead(actor, 'reports') ? receivables(s, today).customers.flatMap(row => row.invoices) : []
-  const invoice = (row: Row) => { const shape = shapes.invoices(s, row, at); return pick(shape, 'id', 'version', 'number', 'status', 'customerId', 'customer', 'revision', 'totals', 'dueOn', 'balanceDue', 'dispute', 'reminders') }
+  const invoice = (row: Row) => { const shape = shapes.invoices(s, row, at); return pick(shape, 'id', 'version', 'number', 'status', 'customerId', 'customer', 'revision', 'totals', 'dueOn', 'balanceDue', 'dispute', 'reminders', 'notices') }
   const planned = s.visits.filter(row => ['booked', 'arrived', 'started'].includes(row.status) && row.local?.date).sort((a, b) => `${a.local.date} ${a.local.start}`.localeCompare(`${b.local.date} ${b.local.start}`))
   const passed = planned.filter(row => row.local.date < today), coming = planned.filter(row => row.local.date >= today)
   return {
@@ -154,7 +157,7 @@ const about: Record<Kind, { title: string; description: string; clauses: string[
   jobs: { title: 'Read jobs', description: 'Jobs and rounds: price lines, status, and how a round repeats and is invoiced. Status is open, assessed, completed or invoiced.', clauses: ['GLOVE-05', 'PLAN-001'] },
   visits: { title: 'Read visits', description: 'Visits in date order with their technician and state, and what the technician recorded: the work done, findings and parts. Status is booked, arrived, completed or cancelled; from and to are visit dates.', clauses: ['GLOVE-07', 'DISP-001'] },
   quotes: { title: 'Read quotes', description: 'Quotes with every option, approval, how each was sent and the customer’s answer. Status is draft, approved, sent, accepted, declined, or waiting (approved or sent, no answer).', clauses: ['GLOVE-03', 'QUOTE-001'] },
-  invoices: { title: 'Read invoices', description: 'Invoices with approval, email delivery, payments, balance, dispute and reminder state. Status is draft, approved, exported, unpaid, overdue or disputed.', clauses: ['GLOVE-09', 'PAY-001'] },
+  invoices: { title: 'Read invoices', description: 'Invoices with approval, email delivery, payments, balance, dispute and reminder state. A draft has notices of what to put right before it is approved. Status is draft, approved, exported, unpaid, overdue or disputed.', clauses: ['GLOVE-09', 'PAY-001'] },
 }
 const inspect = () => [{ class: 'standard' as const, facts: { measure: 1 } }]
 

@@ -88,7 +88,7 @@ function exportTaxes(rev: Row, rate: number) {
 }
 
 /** Shared single-job preparation, including its pricing and approval boundary. */
-function prepare(c: Context, p: any) {
+export function prepare(c: Context, p: any) {
   const job = find(c.s, 'jobs', p.jobId)
   if (c.actor.branch && branchIdOf(c.s, job) !== c.actor.branch.id) fail('NOT_FOUND', 'No such job in your branch.', null, 404)
   if (p.visitId !== undefined) return prepareVisit(c, job, p)

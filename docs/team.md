@@ -2,7 +2,7 @@
 
 ## Business
 
-Business name, tax ID (EIN), the time zone visits are booked in, email, phone and invoice payment terms in days.
+Business name, tax ID (EIN), the time zone visits are booked in, email, phone and invoice payment terms in days. A New Zealand business enters its GST number instead of an EIN. If its check digit does not match, Glove says so at once; correct it, or tick **Keep this number as entered**.
 
 ## Price book
 

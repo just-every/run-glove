@@ -129,11 +129,12 @@ Core · published · **partial**
 
 Core · published · **partial**
 
-**Requirement.** The technician completes a visit only after recording their arrival, and completes the job only when every required checklist item is done or not applicable with a reason. Completion carries a work summary and either the customer's name and drawn signature or why the customer could not sign. The [operating rules](docs/service-work-rules.md#glove-08-operating-rules) retain the record formats and calculations.
+**Requirement.** The technician completes a visit only after recording their arrival, and completes the job only when every required checklist item is done or not applicable with a reason. Completion carries a work summary and either the customer's name and drawn signature or why the customer could not sign. When nobody finished the work on a phone, the office or an agent may mark the job done instead; the record names who did and claims no arrival, checklist result or signature. The [operating rules](docs/service-work-rules.md#glove-08-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. Completion refuses a missing arrival or an unanswered required checklist item.
 2. A completed job retains its work summary and the customer name and drawn signature, or the recorded reason for a missing signature.
+3. A job marked done at the office is refused while a later visit is booked or a required checklist item is unrecorded without a reason, tells the customer nothing, and yields to the technician's own completion.
 
 **Evidence.** `tests/api/flows.test.mjs`, `tests/browser/journey.spec.ts`
 **Gap.** The audit records 0 separately asserted outcome(s). Complete proof is not located for point 1 — Completion refuses a missing arrival or an unanswered required checklist item.; point 2 — A completed job retains its work summary and the customer name and drawn signature, or the recorded reason for a missing signature. See docs/contract/DONE-AUDIT.md for each named outcome.

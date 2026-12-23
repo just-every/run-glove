@@ -202,11 +202,12 @@ The primary journey: Capture the customer request, quote and book the work, disp
 
 #### GLOVE-08 — Customer completion evidence
 
-**Requirement.** The technician completes a visit only after recording their arrival, and completes the job only when every required checklist item is done or not applicable with a reason. Completion carries a work summary and either the customer's name and drawn signature or why the customer could not sign. The [operating rules](docs/service-work-rules.md#glove-08-operating-rules) retain the record formats and calculations.
+**Requirement.** The technician completes a visit only after recording their arrival, and completes the job only when every required checklist item is done or not applicable with a reason. Completion carries a work summary and either the customer's name and drawn signature or why the customer could not sign. When nobody finished the work on a phone, the office or an agent may mark the job done instead; the record names who did and claims no arrival, checklist result or signature. The [operating rules](docs/service-work-rules.md#glove-08-operating-rules) retain the record formats and calculations.
 
 **Acceptance.**
 1. Completion refuses a missing arrival or an unanswered required checklist item.
 2. A completed job retains its work summary and the customer name and drawn signature, or the recorded reason for a missing signature.
+3. A job marked done at the office is refused while a later visit is booked or a required checklist item is unrecorded without a reason, tells the customer nothing, and yields to the technician's own completion.
 
 #### GLOVE-09 — Invoice preparation, export and correction trail
 
@@ -3060,7 +3061,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company's policy decides every ca
 | `glove.quotes.decide` | Record a business price decision or a customer decision with its actual actor | GLOVE-03, GLOVE-04, QUOTE-001, QUOTE-002, QUOTE-008, QUOTE-009, QUOTE-010, QUOTE-011, QUOTE-012, QUOTE-013 | commitment (+ external) | `glove.quotes.approve` and `glove.quotes.answer`; change orders unbuilt |
 | `glove.quotes.send` | Issue quote links and purpose-bound follow-up | QUOTE-004 | external | Approved quote by email; links and follow-up unbuilt |
 | `glove.documents.render` | Produce branded customer documents and immutable reports | QUOTE-005, QUOTE-015, FIELD-003 | standard (+ external) | Documents; MCP mapping unbuilt |
-| `glove.dispatch.update` | Book, move and optimize individual and crew visits with calendar busy time | GLOVE-07, DISP-001, DISP-002, DISP-010, DISP-003, DISP-011, DISP-004, DISP-007, DISP-013, DISP-014, DISP-008, DISP-015 | standard (+ external) | `glove.jobs.create` and `glove.visits.book`, `change` and `cancel`; crews and route planning unbuilt |
+| `glove.dispatch.update` | Book, move and optimize individual and crew visits with calendar busy time | GLOVE-07, DISP-001, DISP-002, DISP-010, DISP-003, DISP-011, DISP-004, DISP-007, DISP-013, DISP-014, DISP-008, DISP-015 | standard (+ external) | `glove.jobs.create` and `glove.visits.book`, `change` and `cancel`; `glove.jobs.finish` marks a job done and drafts its invoice; crews and route planning unbuilt |
 | `glove.location.read` | Read the current technician position under an explicit shift-scoped grant | DISP-005, DISP-012, DISP-009 | standard (+ external) | Map; MCP mapping unbuilt |
 | `glove.numbers.manage` | Order, port or host a business number and manage its provider connection | COMM-002, COMM-009, COMM-028 | accounts · money (+ gated) (+ security) (+ external) | Number ordering and porting unbuilt |
 | `glove.messages.send` | Send configured email, SMS, notices, reviews and call follow-up | COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018, COMM-002, COMM-003, COMM-019, COMM-020, COMM-004, COMM-021, COMM-008, COMM-026, COMM-027, COMM-009, COMM-028 | external | Communications; MCP mapping unbuilt |

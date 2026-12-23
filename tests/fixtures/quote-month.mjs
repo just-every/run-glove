@@ -10,6 +10,12 @@ export async function quotesRevisedAndSentAgain(t, { tax, first, second }) {
   const at = '2026-11-02T00:00:00.000Z', later = '2026-11-10T00:00:00.000Z', key = installerKey(), h = await installation({ at, installerKeys: key.keys })
   t.after(() => h.close())
   await h.command('business.save', { name: 'Clear View Windows', currency: 'NZD', abn: '', timezone: 'Pacific/Auckland', email: 'office@clearview.example', paymentTermsDays: 7 })
+  // A GST number one digit out is said before it stands on every bill. The owner may keep it on purpose; it is not asked again.
+  const details = async more => ({ ...(await h.state()).business[0], logo: undefined, ...more })
+  assert.match((await h.command('business.save', await details({ abn: '136-410-133' }), { error: 'TAX_NUMBER' })).message, /check digit does not match/)
+  assert.equal((await h.command('business.save', await details({ abn: '136-410-133', keepTaxNumber: true }))).abn, '136-410-133')
+  await h.command('business.save', await details({ paymentTermsDays: 7 }))
+  assert.equal((await h.command('business.save', await details({ abn: '136-410-132' }))).abn, '136-410-132')
   await connectMail(h, 'postmark')
   const { document } = await (await h.request('/agents/api/policy')).json()
   const ruled = await h.request('/agents/api/policy', { method: 'PUT', body: { document: { ...document, rules: [{ id: 'prices', class: 'commitment', do: 'autonomous' }, ...document.rules] } } })

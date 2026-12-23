@@ -34,9 +34,13 @@ The dispatcher changes a visit's technician, date or time with a reason. The cha
 
 The technician completes a visit only after recording their arrival, and completes the job only when every required checklist item is done or not applicable with a reason. Completion carries a work summary and either the customer's name and drawn signature or why the customer could not sign.
 
+The owner, dispatcher, office or an agent may mark an open job done when nobody finished it on a phone. This closes its booked and arrived visits dated today or earlier and is refused while a later visit is booked, on an assessment and on a repeating job. Required checklist items nobody recorded need a reason, kept with their names. The job and each visit name who marked it done; no arrival, checklist result or signature is claimed, no service report is made and no completion notice is sent. The assigned technician may still record arrival and completion; their completion then replaces the office's on that visit and the job and its invoice stay as they are.
+
 ## GLOVE-09 operating rules
 
 For a completed job, the office prepares an invoice from the accepted lines plus the recorded materials priced from the price book (unpriced materials must be priced explicitly), approves one exact revision, and exports every approved revision once in a CSV in Xero's sales-invoice import columns. An exported invoice is never changed: a correction is a new revision that names the revision and export it corrects, is approved, and exports as its own numbered row. Sending, payment and live sync are `PAY-001` and `LEDGER-*`.
+
+Marking a job done and drafting its invoice may be one step; if the invoice cannot be priced, neither happens. Approval keeps the draft's number, sets its dates, freezes the revision and emails nobody. When the invoice terms and footer hold no way to pay, the draft says so before approval, to the office, the agent and the owner asked to approve it. The notice never prevents approval.
 
 ## GLOVE-10 operating rules
 
