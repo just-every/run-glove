@@ -45,6 +45,13 @@ Compare the counts with ServiceM8 before you commit.
 
 A large move-in is written in passes. Keep the page open: it shows how many records are done and carries on until all of them are in. If the page closes part-way, open **Move in** and choose **Commit exactly this preview** again; it goes on from where it stopped.
 
+## When the old system ran on after the first export
+
+Export everything again and preview it as a new move-in. This works for Jobber, Housecall Pro, FieldPulse, Workiz and ServiceTitan files; a repeated ServiceM8 export must still be unchanged. New records move in. A record that already moved in stays exactly as Glove has it, also when somebody changed it in Glove since. The preview lists two things for you to settle by hand in Glove:
+
+- **Changed since they moved in:** what Glove has and what the new files have, such as a visit at another time or with another technician.
+- **Booked in Glove, no longer in these files:** visits still ahead that the old system cancelled or deleted. Glove keeps them, and still sends the technician, until you cancel them.
+
 Moved-in visits carry no arrival or sign-off unless ServiceM8 had them.
 
 ## Undo

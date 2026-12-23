@@ -2,9 +2,11 @@ import { Buffer } from 'node:buffer'
 import { loadPlans } from '../modules/import-kit/src/d1/plans'
 import { importTargets } from './movein/kit'
 import { JOBBER_CLIENTS_NAMESPACE, JOBBER_CLIENTS_SYSTEM } from './movein/jobber-clients'
+import { keptId } from './movein/repeat'
 import { serviceFusion } from './movein/service-fusion'
 import { canonicalJson, sha256, type ImportPlan } from '../modules/import-kit/src/d1/index'
 import { formatCsv, parseCsv } from './csv-format'
+import type { Row } from './model'
 import type { privacyScope } from './privacy'
 
 export function jobberClientOwner(entry: ImportPlan['entries'][number]) {
@@ -47,15 +49,26 @@ export function customerPlanEntries(plan: ImportPlan, scope: ReturnType<typeof p
   const companies = new Set(scope.records.customers.filter(c => c.source?.system === 'ServiceM8').map(c => c.source.id))
   const jobberClients = new Set(scope.records.customers.filter(c => c.source?.system === JOBBER_CLIENTS_SYSTEM).map(c => c.source.id))
   const fusionCustomers = new Set(scope.records.customers.filter(c => c.source?.system === serviceFusion.system).map(c => c.source.id))
+  // A later export's copy of a record that already moved in belongs to the customer of that record.
+  const movedIn = new Set(Object.values(scope.records).flat().flatMap(r => { const from = r.importSource ?? r.source; return from?.id ? [`${from.system.toLowerCase()} ${from.kind} ${from.id}`] : [] }))
   const owners = servicem8Owners(plan)
   return plan.entries.filter(e => {
     if (e.erased) return false
     if (e.effects.some(effect => scope.ids.has(effect.targetId))) return true
+    if (movedIn.has(`${e.source.namespace} ${e.source.kind} ${keptId(e.source.sourceId)}`)) return true
     if (e.source.namespace === JOBBER_CLIENTS_NAMESPACE) return jobberClients.has(jobberClientOwner(e))
     if (e.source.namespace === serviceFusion.namespace) return fusionCustomers.has(e.source.sourceId.split(':', 1)[0])
     if (e.source.namespace !== 'servicem8') return scope.matches(e.source.payload)
     return owners(e).some(company => companies.has(company))
   })
+}
+
+/** A preview compares Glove with a later export in sentences; the erased customer's sentences go whole, not only their name. */
+export function withoutChanges(batch: Row, scope: ReturnType<typeof privacyScope>): Row {
+  const p = batch.preview
+  if (!p?.changed && !p?.gone) return batch
+  const others = (list?: Row[]) => list?.filter(entry => !scope.matches(entry))
+  return { ...batch, preview: { ...p, changed: others(p.changed), gone: others(p.gone), records: p.records.map((r: Row) => scope.matches(r.rejection) ? { ...r, rejection: 'Erased' } : r) } }
 }
 
 /** Files named by retained source objects remain in custody even when no

@@ -4,7 +4,7 @@ import { privacyScope } from './privacy-scope'
 import { routeVisits, type RoutingScope } from './routing'
 export { privacyScope } from './privacy-scope'
 import { erasurePreview } from './privacy-preview'
-import { customerImportData, privacyTargets } from './privacy-imports'
+import { customerImportData, privacyTargets, withoutChanges } from './privacy-imports'
 import { cents, dollars } from './money'
 import { formatCsv } from './csv-format'
 import { Buffer } from 'node:buffer'
@@ -124,7 +124,7 @@ export const privacy: Handler = async (c, type, p, db) => {
           // counts with only the subject's values redacted. The uploaded files (source text and
           // attachments) are withdrawn whole, and so is the listing of any withdrawn shared file;
           // a retired batch keeps nothing else.
-          const { files: _files, fileSummary, ...kept } = r
+          const { files: _files, fileSummary, ...kept } = withoutChanges(r, scope)
           if (!retired) return [{ ...scope.redact(kept), ...(fileSummary ? { fileSummary: scope.redact(fileSummary).filter((f: Row) => !privacyOmissions.some(o => o.sha256 === f.sha256)) } : {}), id: r.id, jobId: r.jobId, version: r.version + 1, label: privacyOmissions.length ? 'Shared original withdrawn; peer Undo remains available' : 'Customer data erased from this batch; peer Undo remains available', privacyOmissions }]
           return [{ id: r.id, jobId: r.jobId, version: r.version + 1, status: 'privacy-withdrawn', system: r.system, createdAt: r.createdAt, label: 'Source and Undo withdrawn for customer privacy', privacyOmissions }]
         }

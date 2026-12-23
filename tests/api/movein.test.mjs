@@ -346,7 +346,7 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   const chunks = (await h.db.prepare('SELECT bytes FROM ik_d1_original_chunks WHERE job_id=? AND kind=? AND original_key=? ORDER BY ordinal').bind(original.job_id, original.kind, original.original_key).all()).results
   const kept = chunks.length ? Buffer.from(chunks.map(c => c.bytes).join(''), 'base64') : Buffer.from(original.bytes)
   assert.equal(kept.toString(), 'synthetic-glove-attachment\n')
-  assert.equal((await stage(files.filter(f => !f.base64))).preview.missingAttachments.length, 4)
+  assert.equal((await stage(files.filter(f => !f.base64))).preview.missingAttachments.length, 2, 'files Glove already keeps are not called missing when a later export comes without them')
 
   const sourceCustomer = imported('customers')[0], sourceRequest = imported('enquiries')[0]
   for (const [row, type, ownerKind, sourceId, time] of [
@@ -493,6 +493,21 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   assert.deepEqual(field.quotes, [])
   assert.deepEqual(field.invoices, [])
   assert.deepEqual(field.enquiries, [])
+
+  // The old tool runs on for some days: a later export brings its new visit, says what changed, and leaves Glove's own work alone.
+  const [person] = imported('technicians'), day = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10)
+  const linked = await h.command('technician.save', { id: person.id, version: person.version, name: person.name, phone: '512-555-0144' })
+  const visitsFile = change => files.map(f => { if (f.name !== 'visits.json') return f; const value = JSON.parse(f.text); change(value.data.visits.nodes); return { ...f, text: JSON.stringify(value) } })
+  const later = await h.command('import.stage', { format: 'jobber', balanceAsOf: '2026-10-25', files: visitsFile(nodes => { nodes.push({ ...nodes[0], id: 'synthetic-glove-visit-3', startAt: `${day}T15:00:00Z`, endAt: `${day}T16:00:00Z` }); nodes[0].startAt = '2026-10-23T18:00:00Z'; nodes[0].endAt = '2026-10-23T19:00:00Z' }) })
+  assert.deepEqual([later.preview.rejections, later.preview.gone, later.preview.changed.map(c => c.sourceId)], [[], undefined, ['synthetic-glove-visit-1']])
+  assert.match(later.preview.changed[0].reason, /^Changed in Jobber since it moved in\. Visit JB-\S+ .* for .*: Glove has time \w{3} Oct 2\d \d\d:00–\d\d:00; this export has time \w{3} Oct 2\d \d\d:00–\d\d:00\. Glove keeps its own/)
+  const laterBatch = await h.command('import.commit', { batchId: later.id, version: later.version, fingerprint: later.preview.fingerprint })
+  const caughtUp = await h.state()
+  assert.deepEqual(caughtUp.visits.filter(v => v.source?.system === 'Jobber').map(v => v.startAt).sort(), ['2026-10-23T14:00:00.000Z', '2026-11-23T14:00:00.000Z', `${day}T15:00:00.000Z`])
+  assert.deepEqual([caughtUp.technicians.find(p => p.id === person.id).phone, caughtUp.invoices.length], [linked.phone, state.invoices.length])
+  assert.deepEqual((await stage(files)).preview.gone.map(v => [v.visit.startsWith('JB-'), v.technician]), [[true, person.name]], 'a visit still ahead that left the old tool is named')
+  await h.command('import.undo', { batchId: laterBatch.id, version: laterBatch.version, reason: 'Wrong later snapshot' })
+  assert.equal((await h.state()).visits.filter(v => v.source?.system === 'Jobber').length, 2, 'undoing the later move-in leaves the first one')
 })
   await scenario(t, 'an undo that takes several passes holds its records until it finishes', async (t) => {
   const h = await installation()

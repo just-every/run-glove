@@ -15,6 +15,7 @@ import { readFieldPulse, fieldpulseMapping } from './fieldpulse'
 import { readHousecall, housecallMapping } from './housecall'
 import { readJobber, jobberMapping } from './jobber'
 import { JOBBER_CLIENTS_NAMESPACE, JOBBER_CLIENTS_SYSTEM, JOBBER_CLIENTS_VERSION, readJobberClients } from './jobber-clients'
+import { goneSince, isChanged, keptId, reviewRepeat } from './repeat'
 import { readServiceFusion, reviewServiceFusion, serviceFusion, serviceFusionCustomerName } from './service-fusion'
 
 // Glove's side of Base's import kit: a dry-run preview of a ServiceM8 move-in
@@ -69,6 +70,8 @@ const systems: Record<string, { namespace: string; mappingVersion: string; read(
   CSV: { namespace: CSV_NAMESPACE, mappingVersion: CSV_MAPPING_VERSION, read: (batch, s) => readCsv(s ?? fail('IMPORT_STATE', 'A CSV plans against the current Glove records.'), batch) },
   [serviceFusion.system]: { ...serviceFusion, read: batch => readServiceFusion(batch.files) },
 }
+/** Systems whose saved lists can be moved in again after the old tool ran on (repeat.ts). */
+const repeatable = new Set(['ServiceTitan', 'Workiz', 'FieldPulse', 'HousecallPro', 'Jobber'])
 const systemOf = (batch: Row) => systems[batch.system] ?? fail('IMPORT_STATE', `Unknown import source ${batch.system}.`)
 const noun = (batch: Row) => batch.system === 'CSV' ? 'Customer CSV import' : `${batch.system} move-in`
 
@@ -88,6 +91,7 @@ function kitContext(db: D1Database, batch: Row, guard: Guard): D1ImportContext {
 async function plan(db: D1Database, batch: Row, guard: Guard, s?: State) {
   let read = systemOf(batch).read(batch, s)
   if (batch.system === serviceFusion.system) read = await reviewServiceFusion(db, DESTINATION, read)
+  if (repeatable.has(batch.system)) read = await reviewRepeat(db, DESTINATION, batch.system, read)
   if (batch.system === 'ServiceM8') {
     // Main-era journals predate price-line sourceId metadata. Reuse their exact
     // effects only when that old mapping hashes to the existing claim. The kit
@@ -163,16 +167,17 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
       const attachment = e.source.payload as any
       missingAttachments.push({ name: `${attachment.attachment_name?.trim() || 'attachment'}${attachment.file_type?.trim() || ''}`, reason: 'The file was not included with this move-in.' })
     }
-    const alreadyMovedIn = already.has(e.identity) && !(e.source.namespace === serviceFusion.namespace && e.rejection)
-    return { sourceKind: e.source.kind, sourceId: e.source.sourceId, location: e.source.location,
+    const kept = e.source.namespace === serviceFusion.namespace ? undefined : keptId(e.source.sourceId), changed = kept !== undefined && isChanged(e.rejection)
+    const alreadyMovedIn = kept !== undefined ? !e.rejection : already.has(e.identity) && !(e.source.namespace === serviceFusion.namespace && e.rejection)
+    return { sourceKind: e.source.kind, sourceId: kept ?? e.source.sourceId, location: e.source.location,
       ...(e.source.namespace === serviceFusion.namespace ? { sourceName: serviceFusionCustomerName(e.source.payload) ?? null } : {}),
-      status: alreadyMovedIn ? 'already-moved-in' : e.rejection ? 'rejected' : destinations.length ? 'mapped' : mergeTargets.length ? 'merged' : 'unused',
+      status: alreadyMovedIn ? 'already-moved-in' : changed ? 'changed' : e.rejection ? 'rejected' : destinations.length ? 'mapped' : mergeTargets.length ? 'merged' : 'unused',
       alreadyMovedIn, destinations, mergeTargets, rejection: e.rejection ?? null,
       unusedReason: !e.rejection && !destinations.length && !mergeTargets.length ? reasons.join('; ') || 'Retained in the source file; no Glove record is created.' : null,
       reasons, missingAttachments }
   })
-  const byKind: Record<string, { input: number; mapped: number; merged: number; rejected: number; unused?: number }> = {}
-  const rejections: { kind: string; sourceId: string; reason: string; location: unknown }[] = []
+  const byKind: Record<string, { input: number; mapped: number; merged: number; rejected: number; unused?: number; changed?: number }> = {}
+  const rejections: { kind: string; sourceId: string; reason: string; location: unknown }[] = [], changed: typeof rejections = []
   const unmappedFields = new Map<string, Set<string>>()
   const missingAttachments: { sourceId: string; name: string }[] = []
   const incoming: Row[] = []
@@ -182,7 +187,8 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
     if (records[index].alreadyMovedIn) alreadyMovedIn++
     const k = (byKind[e.source.kind] ??= { input: 0, mapped: 0, merged: 0, rejected: 0 })
     k.input++
-    if (e.rejection) { k.rejected++; rejections.push({ kind: e.source.kind, sourceId: e.source.sourceId, reason: e.rejection, location: e.source.location }) }
+    if (records[index].status === 'changed') { k.changed = (k.changed ?? 0) + 1; changed.push({ kind: e.source.kind, sourceId: records[index].sourceId, reason: e.rejection!, location: e.source.location }) }
+    else if (e.rejection) { k.rejected++; rejections.push({ kind: e.source.kind, sourceId: records[index].sourceId, reason: e.rejection, location: e.source.location }) }
     else if (e.effects.length) k.mapped++
     else if (records[index].mergeTargets.length) k.merged++
     else k.unused = (k.unused ?? 0) + 1
@@ -202,7 +208,7 @@ function preview(p: ImportPlan, already: Set<string>, displayMapping?: ImportMap
     }
     for (const attachment of records[index].missingAttachments) missingAttachments.push({ sourceId: e.source.sourceId, name: attachment.name })
   }
-  return { records, incoming, incomingSites, fingerprint: p.fingerprint, counts: p.counts, alreadyMovedIn, byKind, effects: p.counts.byKind, rejections, unmappedFields: Object.fromEntries([...unmappedFields].map(([k, v]) => [k, [...v].sort()])), missingAttachments, diagnostics: p.diagnostics.map(d => ({ severity: d.severity, code: d.code, message: d.message, sourceId: d.sourceId })) }
+  return { records, incoming, incomingSites, fingerprint: p.fingerprint, counts: p.counts, alreadyMovedIn, byKind, effects: p.counts.byKind, rejections, ...(changed.length ? { changed } : {}), unmappedFields: Object.fromEntries([...unmappedFields].map(([k, v]) => [k, [...v].sort()])), missingAttachments, diagnostics: p.diagnostics.filter(d => !isChanged(d.message)).map(d => ({ severity: d.severity, code: d.code, message: d.message, sourceId: d.sourceId })) }
 }
 
 /** The dry run of a staged batch: what it would write, already moved in, rejected or unmapped. */
@@ -246,7 +252,10 @@ export async function stage(db: D1Database, c: Context, p: any) {
     ? batchDuplicates(c.s, incoming.map(customer => ({ customer, addresses: incomingSites.get(customer.id) ?? [] })))
     : incoming.map(customer => duplicatesOf(c.s, customer))
   const possibleDuplicates = incoming.map((x, i) => ({ name: x.name, sourceId: x.source?.id ?? null, duplicates: matches[i] })).filter(x => x.duplicates.length)
-  const staged = { ...batch, preview: { ...reviewed, possibleDuplicates }, fileSummary: planned.source.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) }
+  // Lists that name visits also show which visits still ahead have left the old tool since they moved in.
+  const visitKinds = new Set(c.s.visits.flatMap(v => v.source?.system === system ? [v.source.kind] : [])), listed = reviewed.records.filter(r => visitKinds.has(r.sourceKind)).map(r => r.sourceId)
+  const gone = repeatable.has(system) && listed.length ? goneSince(c.s, system, new Set(listed), c.now, b.timezone) : []
+  const staged = { ...batch, preview: { ...reviewed, possibleDuplicates, ...(gone.length ? { gone } : {}) }, fileSummary: planned.source.artifacts.map(a => ({ name: a.name, sha256: a.sha256, size: a.size })) }
   if ([serviceFusion.system, JOBBER_CLIENTS_SYSTEM].includes(system) && new TextEncoder().encode(JSON.stringify(staged)).length > 1_950_000) {
     const guidance = system === serviceFusion.system ? 'Export smaller creation-date ranges.' : 'Preview smaller groups of CSV files or split large files at record boundaries.'
     fail('IMPORT_SIZE', `The source files and preview are too large to store together. ${guidance}`, null, 400)
