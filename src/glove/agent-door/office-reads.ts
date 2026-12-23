@@ -1,5 +1,5 @@
 import type { Bindings } from '../../auth.server'
-import { ToolRefusal, type JsonSchemaObject, type ResourceContext, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import type { JsonSchemaObject, ResourceContext, ToolContext, ToolDefinition } from '../../modules/agent-door/index.ts'
 import { fieldRole, mayRead } from '../access'
 import { invoiceBalance } from '../balances'
 import { branchState } from '../branch-access'
@@ -16,6 +16,7 @@ import { financialReadState, visible } from '../view'
 import type { Actor, Row, State } from '../model'
 import { shownRequest, unanswered } from './enquiries'
 import { nativeActor } from './native'
+import { refusal } from './refusals'
 import { emailed, revisionOf } from './repeats'
 
 const text = { type: 'string', minLength: 1, maxLength: 200 }, day = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
@@ -25,7 +26,7 @@ const todayOf = (s: State, at: string) => localParts(at, s.business[0]?.timezone
 
 /** The same records and hidden fields as this person's own screens. */
 export function deskView(full: State, actor: Actor) {
-  if (fieldRole(actor) || !mayRead(actor, 'state')) throw new ToolRefusal('forbidden')
+  if (fieldRole(actor) || !mayRead(actor, 'state')) throw refusal('forbidden')
   const s = financialReadState(branchState(full, actor), actor)
   return { ...s, ...visible(s, actor) } as State
 }

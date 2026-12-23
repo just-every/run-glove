@@ -1,8 +1,10 @@
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
+import { businessOpenProof } from './modules/owner-claim/business-open.mjs'
 import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { AuthError, createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
+import { businessTrust } from './business-trust'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 
@@ -27,6 +29,8 @@ export interface Bindings {
  RER_DEV_KEY?: string
  RER_DEV_IDENTITY?: string
  RER_BUSINESS_TRUST?: string
+ /** `off` closes agent imports whatever the owner chose under Agents. */
+ RER_IMPORT_DOOR?: string
  AUTH_ALLOW_LIST?: string
  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
  RER_OWNER_CLAIM_ISSUER?: string
@@ -58,8 +62,13 @@ async function mailOffRefusal<T>(attempt: Promise<T>): Promise<T> {
  }
 }
 
-export function operatorAuth(env: Bindings) {
- const auth = createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+export function operatorAuth(env: Bindings, waitUntil?: (work: Promise<unknown>) => void) {
+ const trust = businessTrust(env)
+ const auth = createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), waitUntil,
+  // The Business relay mails only the owner, so nobody else is asked for a mailed link.
+  hooks: env.MAIL_PROVIDER === 'rer' ? { mailReaches: ({ email }) => email.toLowerCase() === env.OWNER_EMAIL.trim().toLowerCase() } : {},
+  // The owner's signed Open from the Business shows who they are, so a first yes needs no mail.
+  ...(trust ? { businessOpenProof: businessOpenProof({ db: env.DB, trust }) } : {}), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
  if (env.MAIL_PROVIDER !== 'none') return auth
  return {
   ...auth,
@@ -71,7 +80,7 @@ export function operatorAuth(env: Bindings) {
 
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' }
 
-export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
+export async function authResponse(request: Request, original: Bindings, waitUntil: (work: Promise<unknown>) => void): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  if (url.pathname.startsWith('/.well-known/rer-') || url.pathname.startsWith('/auth/dependencies/')) {
   const linked = await createDependencies({ db: env.DB, origin: env.AUTH_ORIGIN, name: branding.name, provider: env.IDENTITY_PROVIDER, local: env.AUTH_LOCAL === 'true', auth: operatorAuth(env), claimOwner: token => createIdpOwnerClaimHandler({db:env.DB,authConfig:authConfig(env),clientIp:()=>request.headers.get('CF-Connecting-IP')??''})(new Request(env.AUTH_ORIGIN+'/auth/owner-claim',{method:'POST',headers:{Host:new URL(env.AUTH_ORIGIN).host,Origin:env.AUTH_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({token})})) }).handle(request)
@@ -86,10 +95,10 @@ export async function authResponse(request: Request, original: Bindings): Promis
  }
  // The shared server-rendered sign-in page: plain forms that work before any script.
  if (url.pathname === '/signin') {
-  const page = await createSignInHandler(operatorAuth(env), { defaultReturnTo: '/setup' })(request)
+  const page = await createSignInHandler(operatorAuth(env, waitUntil), { defaultReturnTo: '/setup' })(request)
   if (page) return fontDocumentResponse(page)
  }
- if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
+ if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env, waitUntil))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (setup) return setup

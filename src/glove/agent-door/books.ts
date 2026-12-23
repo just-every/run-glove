@@ -7,6 +7,7 @@ import { check, entriesPage } from '../pantry/check'
 import { planSend, send, type SendChoice, type SendPlan } from '../pantry/send'
 import { load } from '../storage'
 import { nativeActor } from './native'
+import { native, refusal } from './refusals'
 
 const text = (description: string) => ({ type: 'string', minLength: 1, maxLength: 200, description })
 const day = (description: string) => ({ type: 'string', format: 'date', description })
@@ -15,7 +16,7 @@ const period = { from: day('First day, YYYY-MM-DD.'), to: day('Last day, YYYY-MM
 
 async function refusing<T>(work: () => Promise<T>): Promise<T> {
   try { return await work() } catch (cause) {
-    if (cause instanceof Problem) throw new ToolRefusal(cause.code.toLowerCase(), cause.message, { message: cause.message, ...(cause.details as object | null ?? {}) })
+    if (cause instanceof Problem) throw native(cause)
     throw cause
   }
 }
@@ -23,16 +24,16 @@ async function refusing<T>(work: () => Promise<T>): Promise<T> {
 /** The books need every invoice and payment, so the sponsor must be allowed to see and export all of them. */
 async function bookkeeper(env: Bindings, ctx: ToolContext) {
   const actor = await nativeActor(env, ctx)
-  if (actor.branch) throw new ToolRefusal('branch_limited', 'The sponsor sees only one branch.', { message: 'The sponsor sees only one branch, so the figures would be partial.', next: 'Ask an owner or office person who sees every branch to sponsor this agent.' })
+  if (actor.branch) throw new ToolRefusal('branch_limited', 'The sponsor sees only one branch, so the figures would be partial.', { next: 'Ask an owner or office person who sees every branch to sponsor this agent.' })
   try { allow(actor, 'invoice.export') } catch { throw forbidden() }
   if (!mayRead(actor, 'export') || !mayRead(actor, 'reports')) throw forbidden()
   const live = authority(actor)
-  if (!(await env.DB.prepare(`SELECT (${live.sql}) AS ok`).bind(...live.params).first<{ ok: number }>())?.ok) throw new ToolRefusal('unauthenticated')
+  if (!(await env.DB.prepare(`SELECT (${live.sql}) AS ok`).bind(...live.params).first<{ ok: number }>())?.ok) throw refusal('unauthenticated')
   const door = actor.agentDoor!
   // A renewed policy keeps its revision. A changed one needs a new decision.
   return JSON.stringify([actor.id, actor.role, actor.custom?.version ?? 0, door.localRevision, door.envelope && JSON.parse(door.envelope).revision])
 }
-const forbidden = () => new ToolRefusal('forbidden', 'The sponsor may not export invoices and payments.', { message: 'The sponsor may not export invoices and payments.', next: 'Ask an owner or office person to sponsor this agent.' })
+const forbidden = () => new ToolRefusal('forbidden', 'The sponsor may not export invoices and payments.', { next: 'Ask an owner or office person to sponsor this agent.' })
 
 const several = (counts: Record<string, number>) => Object.entries(counts).map(([kind, count]) => `${count} ${kind}${count === 1 ? '' : 's'}`).join(', ')
 
@@ -40,7 +41,7 @@ export function booksTools(env: Bindings): ToolDefinition[] {
   // Kept for one request. A held call is planned again when it is approved, and
   // the door compares the new summary with the one the person approved.
   const plans = new WeakMap<object, { plan: SendPlan; state: Awaited<ReturnType<typeof load>>; standing: string }>()
-  const planned = (args: object) => plans.get(args) ?? (() => { throw new ToolRefusal('evidence_unavailable') })()
+  const planned = (args: object) => plans.get(args) ?? (() => { throw refusal('evidence_unavailable') })()
   return [{
     name: 'glove.books.send', title: 'Send what is new to Pantry', scope: 'books:send', readOnly: false, untrusted: true,
     description: 'Record everything new from Glove in the Pantry books: approved invoices and their corrections, credits, payments and refunds, each once with its own date, tax and customer. Glove works out what Pantry does not have yet, so start with no arguments. One call sends at most 200 entries; when more is above 0, call again with after. If Pantry has several income or bank accounts the call is refused with choose_account and lists them. Sending again never records twice. Then use glove.books.check for the month.',

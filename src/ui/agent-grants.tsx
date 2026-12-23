@@ -38,3 +38,11 @@ export function AgentGrants({ s, run }: { s: Glove; run: Run }) {
     <Problem error={error} />
   </section>
 }
+
+/** The owner's way to the agent door's own pages: keys for an agent they run, and what waits for their yes. */
+export function OwnAgent() {
+  return <section className="panel"><h2>Your own agent</h2>
+    <p>An agent you run yourself, such as Claude Code or Codex on your computer, can work in Glove with a key you make. It can only look, or also do office work under your rules. You can stop it at any time.</p>
+    <div className="actions"><a className="button" href="/agents/keys">Let your own agent in</a><a className="button" href="/agents">Rules, requests and Pause</a></div>
+  </section>
+}

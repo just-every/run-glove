@@ -1,5 +1,6 @@
 import { authConfig, operatorAuth, type Bindings } from '../../auth.server'
 import { isActiveOperator, type Operator as NativeOperator } from '../../modules/operator-auth/index.mjs'
+import { businessTrust } from '../../business-trust'
 import type { PeopleAdapter, Person } from '../../modules/agent-door/index.ts'
 import type { TeamAdapter } from '../../modules/business-settings/index.ts'
 import { roleSql } from '../access'
@@ -20,7 +21,9 @@ export function glovePeople(env: Bindings): PeopleAdapter & { owner(): Promise<P
   }
   const person = async (id: string): Promise<Person | null> => {
     const row = await db.prepare(`SELECT id,email,display_name AS displayName,role,${roleSql('oa_operators.id')} AS effectiveRole,status,version,created_at AS createdAt FROM oa_operators WHERE id=?`).bind(id).first<Operator>()
-    policyRoles.set(id, row && !env.RER_BUSINESS_TRUST ? row.role === 'owner' ? 'owner' : null : (await membership(id))?.role ?? null)
+    // The owner who set Glove up keeps it, also before a Business is linked and after its link ended.
+    const own = row?.role === 'owner' && (!env.RER_BUSINESS_TRUST || (await owner())?.id === id)
+    policyRoles.set(id, own ? 'owner' : env.RER_BUSINESS_TRUST ? (await membership(id))?.role ?? null : null)
     return row ? { id: row.id, email: row.email, name: row.displayName, role: row.effectiveRole, active: isActiveOperator(row, authConfig(env).allowList) } : null
   }
   return {
@@ -41,6 +44,14 @@ export function glovePeople(env: Bindings): PeopleAdapter & { owner(): Promise<P
       if (!(await person(p.id))?.active) return null
       return membership(p.id)
     },
+    // Every change of the account, of its Glove role and of its branch limit ends the keys made with it.
+    async accessVersion(id) {
+      const row = await db.prepare(`SELECT o.version,${roleSql('o.id')} AS role,(SELECT version FROM glove_records WHERE kind='branchAccess' AND id=o.id) AS branch FROM oa_operators o WHERE o.id=?`).bind(id).first<{ version: number; role: string; branch: number | null }>()
+      return row ? `${row.version}:${row.role}:${row.branch ?? 0}` : null
+    },
+    provenNow: request => operatorAuth(env).provenWhereMailReaches!(request),
+    // An owner linked to a Business can always show who they are: Open in the Business. Without one there is nothing to open.
+    ...(businessTrust(env) ? { provesPerson: (request: Request) => operatorAuth(env).provesPerson!(request) } : {}),
     async session(request) {
       const session = await operatorAuth(env).getSession(request)
       const current = session && await person(session.operator.id)

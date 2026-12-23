@@ -13,7 +13,7 @@ const custody = {
   agent_door_audit: { columns: ['sequence', 'id', 'at', 'agent', 'classes', 'row', 'evidence'], text: 'row', id: 'id', open: `instr(row,'"outcome":"running"')>0`, page: 1000 },
   agent_door_calls: { columns: ['agent', 'key', 'digest', 'decision_id', 'created_at', 'state', 'outcome', 'expires_at'], text: "key||coalesce(outcome,'')", id: 'decision_id', open: "state<>'done'", page: 100 },
   agent_door_approvals: { columns: ['id', 'state', 'saved', 'approvals', 'result', 'version'], text: "saved||coalesce(result,'')", id: 'id', open: 'result IS NULL', page: 100 },
-  agent_door_reviews: { columns: ['id', 'state', 'saved', 'marked_by', 'marked_at'], text: 'saved', id: 'id', open: '0', page: 500 },
+  agent_door_reviews: { columns: ['id', 'state', 'saved', 'marked_by', 'marked_at', 'version'], text: 'saved', id: 'id', open: '0', page: 500 },
   agent_door_events: { columns: ['sequence', 'id', 'uri', 'event'], text: 'uri||event', id: 'id', open: '0', page: 1000 },
 }
 type Table = keyof typeof custody
@@ -37,6 +37,7 @@ export const agentArtifacts: AgentArtifactMap = { artifacts: [
   { table: 'agent_door_retired_refs', columns: ['digest', 'marker'], unrelated: 'Value-free digests of retired staff references.' },
   { table: 'agent_door_installer_grants', columns: ['id', 'token_hash', 'request_jti', 'kid', 'agent', 'agent_name', 'job', 'scopes', 'sponsor', 'issued_at', 'expires_at', 'revoked_at', 'revoked_by', 'revoked_person'], unrelated: 'Installation authority; no customer record.' },
   { table: 'agent_door_access_revocations', columns: ['issuer', 'origin', 'business', 'installation_id', 'token_id', 'token_exp'], unrelated: 'Withdrawn access tokens.' },
+  { table: 'agent_door_standing_approvals', columns: ['id', 'business', 'installation', 'owner', 'native_owner', 'surface', 'rule', 'classes', 'granted_at', 'granted_by_approval', 'revoked_at', 'revoked_by'], unrelated: 'The owner’s lasting choices, such as imports turned off; no customer record.' },
 ] }
 
 const identities = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g

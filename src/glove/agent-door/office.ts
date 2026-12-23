@@ -12,6 +12,7 @@ import { load } from '../storage'
 import { unheard } from './enquiries'
 import { nativeActor } from './native'
 import { deskRecords, deskView, shown } from './office-reads'
+import { native, refusal } from './refusals'
 import type { Repeats } from './repeat-answers'
 import { emailed, recorded, recordedBefore, revisionOf, sentBefore, type Delivery, type First, type Repeat, type Standing } from './repeats'
 
@@ -58,7 +59,7 @@ const currency = (s: State) => String(s.business[0]?.currency ?? 'USD')
 const promised = (s: State, total: string): ClassAndFacts => ({ class: 'commitment', facts: { measure: cents(total, 'total'), currency: currency(s), counterparty: 'known' } })
 const row = (s: State, kind: Collection, id: string) => s[kind].find(item => item.id === id)
 const known = (s: State, kind: Collection, id: string) => row(s, kind, id) ?? missing()
-const missing = (): never => { throw new ToolRefusal('not_found', 'not_found', { message: 'No such record for you. Read it again for its current id.' }) }
+const missing = (): never => { throw new ToolRefusal('not_found', 'No such record for you.', { next: 'Read it again for its current id.' }) }
 const version = (s: State, kind: Collection, id: string) => known(s, kind, id).version
 const customer = (s: State, id: string | undefined) => { const item = s.customers.find(entry => entry.id === id); return item ? { id: item.id, name: item.name } : {} }
 const amount = (s: State, value: string) => ({ value: Number(value), currency: currency(s) })
@@ -116,7 +117,7 @@ export const office: Office[] = [
     schema: object({ enquiryId: string(), reason: string(500) }, ['enquiryId', 'reason']), record: args => ['enquiries', args.enquiryId],
     command: (args, s) => {
       const request = known(s, 'enquiries', args.enquiryId)
-      if (unheard(s, request)) throw new ToolRefusal('customer_waiting', 'customer_waiting', { message: 'Nobody has answered this customer yet, so the request stays open.', next: 'A quote only drafted, or whose email did not go through, has not reached them. Ask an office person to answer the customer, record that with glove.requests.contacted, then close it. An office person can close one that is no real request under Quotes.' })
+      if (unheard(s, request)) throw new ToolRefusal('customer_waiting', 'Nobody has answered this customer yet, so the request stays open.', { next: 'A quote only drafted, or whose email did not go through, has not reached them. Ask an office person to answer the customer, record that with glove.requests.contacted, then close it. An office person can close one that is no real request under Quotes.' })
       return { type: 'enquiry.close', payload: { ...args, version: request.version } }
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Close the request', args.reason] } }) },
@@ -246,12 +247,12 @@ function round(args: Args, { before, c }: Proposed): Effect {
 
 /** A native refusal in the agent's words: what the screen would have said, and what to correct. */
 const refused = (cause: unknown): never => {
-  if (cause instanceof Problem) throw new ToolRefusal(cause.code.toLowerCase(), cause.message, { message: cause.message, ...(cause.details && typeof cause.details === 'object' && !Array.isArray(cause.details) ? cause.details : {}) })
+  if (cause instanceof Problem) throw native(cause)
   throw cause
 }
 
 type Admission = { payload: Args; type: string; authority: string; effect: Effect; delivery: Delivery }
-const once = (tool: Office, args: Args, s: State, delivery: Delivery) => { const repeat = tool.repeated?.(args, s, delivery); if (repeat) { const { code, ...details } = repeat; throw new ToolRefusal(code, code, details) } }
+const once = (tool: Office, args: Args, s: State, delivery: Delivery) => { const repeat = tool.repeated?.(args, s, delivery); if (repeat) { const { code, message, ...details } = repeat; throw new ToolRefusal(code, message, details) } }
 const same = (a: Effect, b: Effect) => canonicalJson(a) === canonicalJson(b)
 
 export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
@@ -268,7 +269,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
       let effect: Effect | undefined
       const record = tool.record(args), delivery: Delivery = tool.repeated && record ? await messageStates(env.DB, s.messages.filter(message => message.subjectId === record[1])) : new Map()
       const earlier = await runCommand(env, actor, { commandId: commandId(ctx), ...command }, proposed => { once(tool, args, proposed.before, delivery); effect = tool.effect(args, proposed); return false })
-      if (!effect) throw new ToolRefusal('already_recorded', 'already_recorded', { message: 'This exact call was already saved. Read the record before trying again.', id: earlier?.result?.id })
+      if (!effect) throw new ToolRefusal('already_recorded', 'This exact call was already saved.', { next: 'Read the record before trying again.', id: earlier?.result?.id })
       const admission = { ...command, authority: JSON.stringify(authority(actor)), effect, delivery }
       admitted.set(`${tool.name}:${ctx.operationId}`, admission)
       return admission
@@ -283,7 +284,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
     const delivery: Delivery = tool.repeated && record ? await messageStates(env.DB, s.messages.filter(message => message.subjectId === record[1])) : new Map()
     const { code, details, message, next, revision } = tool.standing?.(args, s, first, delivery)
       ?? { message: `This was already done at ${first.at} by an earlier call with this idempotency_key. Nothing was recorded or sent now.`, next: 'For new work, call with a new idempotency_key.' } as Standing
-    if (code) throw new ToolRefusal(code, code, { message, next, ...details })
+    if (code) throw new ToolRefusal(code, message, { next, ...details })
     repeats.note(ctx, answer => {
       const now = (['customers', 'enquiries', 'jobs', 'visits', 'quotes', 'invoices'] as const).map(kind => row(s, kind, answer.record?.id)).find(Boolean), state = answer.email && delivery.get(answer.email.id)
       const changed = now && answer.record.version !== undefined && now.version !== answer.record.version
@@ -309,11 +310,11 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
     async revision(args, ctx) { const record = tool.record(args); return record ? row((await desk(ctx)).s, ...record)?.version ?? null : null },
     async run(args, ctx) {
       const admission = admitted.get(`${tool.name}:${ctx.operationId}`), actor = await nativeActor(env, ctx)
-      if (!admission || JSON.stringify(authority(actor)) !== admission.authority) throw new ToolRefusal('revision_conflict')
+      if (!admission || JSON.stringify(authority(actor)) !== admission.authority) throw refusal('revision_conflict')
       try {
         const outcome = await runCommand(env, actor, { commandId: commandId(ctx), type: admission.type, payload: admission.payload }, proposed => {
           once(tool, args, proposed.before, admission.delivery)
-          if (!same(tool.effect(args, proposed), admission.effect)) throw new ToolRefusal('revision_conflict', 'revision_conflict', { message: 'The records changed while this was being checked. Read them and try again.' })
+          if (!same(tool.effect(args, proposed), admission.effect)) throw refusal('revision_conflict')
           return true
         })
         const after = await deskRecords(env, actor), result = outcome.result as Row, email = after.messages.find(message => admission.type === 'email.send' && message.id === result.id), [kind, id] = tool.answer?.(args, result) ?? tool.record(args) ?? ['customers', result.id]

@@ -1,4 +1,4 @@
-import { REPLAY_WINDOW_MS, type AgentDoor, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { answerFor, REPLAY_WINDOW_MS, type AgentDoor, type AnswerEntry, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import type { Row } from '../model'
 
 // The shared door answers a repeated idempotency_key with the saved first answer,
@@ -9,10 +9,12 @@ import type { Row } from '../model'
 export type Say = (answer: Row) => Row
 export type Repeats = { note(ctx: ToolContext, say: Say): void; watch(tool: ToolDefinition): ToolDefinition; answer(door: AgentDoor): AgentDoor }
 
-// The door refuses these with a bare code. Nothing ran, and sending a corrected document again can meet both.
-const unsaid: Record<string, { message: string; next: string }> = {
+/** Glove's words where the shared door's do not say that nothing was sent. Sending a corrected document again can meet both. */
+export const doorWords: Record<string, AnswerEntry> = {
   idempotency_conflict: { message: 'This idempotency_key was already used for a call with other arguments. Nothing was sent or recorded now.', next: 'For new work, such as sending a revised document, call with a new idempotency_key.' },
-  approval_evidence_changed: { message: 'What the owner was asked to approve changed before it could be carried out. Nothing was sent or recorded.', next: 'Read the record again, then call with a new idempotency_key. It may need approval again.' },
+  // Where the door names what changed, its own words say more.
+  approval_evidence_changed: fields => Array.isArray(fields.changed) ? answerFor('approval_evidence_changed', fields)!
+    : { message: 'What the owner was asked to approve changed before it could be carried out. Nothing was sent or recorded.', next: 'Read the record again, then call with a new idempotency_key. It may need approval again.' },
 }
 
 export function repeatAnswers(db: D1Database): Repeats {
@@ -36,14 +38,12 @@ export function repeatAnswers(db: D1Database): Repeats {
       const response = await door.handle(request)
       if (!response?.headers.get('content-type')?.includes('application/json')) return response
       const body = await response.clone().json() as { result?: Row }, result = body?.result
-      const failure: Row | undefined = result?._meta?.['com.runeditrun/error'], words = failure && unsaid[failure.code]
       // A refusal, a pending approval or an erased subject carries no saved answer.
       const say = result?.isError || !result?.structuredContent ? undefined : notes.get(result._meta?.['com.runeditrun/decision']?.id)
-      if (!result || !(words || say)) return response
-      const answer: Row = words ? { ...failure, ...words } : say!(result.structuredContent), headers = new Headers(response.headers)
+      if (!result || !say) return response
+      const answer = say(result.structuredContent), headers = new Headers(response.headers)
       headers.delete('content-length')
-      const carried = words ? { _meta: { ...result._meta, 'com.runeditrun/error': answer } } : { structuredContent: answer }
-      return new Response(JSON.stringify({ ...body, result: { ...result, ...carried, content: [{ type: 'text', text: JSON.stringify(answer) }, ...result.content.slice(1)] } }), { status: response.status, headers })
+      return new Response(JSON.stringify({ ...body, result: { ...result, structuredContent: answer, content: [{ type: 'text', text: JSON.stringify(answer) }, ...result.content.slice(1)] } }), { status: response.status, headers })
     } }),
   }
 }

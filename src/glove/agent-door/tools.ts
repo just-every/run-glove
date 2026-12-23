@@ -1,8 +1,9 @@
 import type { Bindings } from '../../auth.server'
-import { ToolRefusal, type ToolDefinition, type ResourceDefinition, type ToolContext, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
+import type { ToolDefinition, ResourceDefinition, ToolContext, JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import { allow, authority } from '../access'
 import { load } from '../storage'
 import { catalogue, nativeActor, proposePricebook, savePricebook, type PricebookAdmission } from './native'
+import { refusal } from './refusals'
 
 const string = { type: 'string', minLength: 1 }
 const object = (properties: Record<string, unknown>, required: string[] = []): JsonSchemaObject => ({ type: 'object', properties: properties as JsonSchemaObject['properties'], required, additionalProperties: false })
@@ -22,10 +23,10 @@ const payload = (args: Record<string, unknown>, schema: JsonSchemaObject) => Obj
 
 async function editable(env: Bindings, args: Record<string, unknown>, ctx: ToolContext, command: string) {
   const actor = await nativeActor(env, ctx)
-  try { allow(actor, command) } catch { throw new ToolRefusal('forbidden') }
+  try { allow(actor, command) } catch { throw refusal('forbidden') }
   const state = await load(env.DB)
   const row = command === 'service.save' ? state.services.find(row => row.id === args.id) : state.business[0]
-  if (!row) throw new ToolRefusal('resource_unavailable')
+  if (!row) throw refusal('resource_unavailable')
   return { state, row }
 }
 
@@ -66,7 +67,7 @@ export function pricebookTools(env: Bindings): ToolDefinition[] {
     async run(args, ctx) {
       const native = payload(args, spec.schema)
       const snapshot = admitted.get(`${spec.name}:${ctx.operationId}`)
-      if (!snapshot) throw new ToolRefusal('revision_conflict')
+      if (!snapshot) throw refusal('revision_conflict')
       const result = await savePricebook(env, spec.command, native, ctx, snapshot)
       return { result, resources: [{ uri: spec.command === 'service.save' ? `glove://services/${native.id}` : 'glove://pricebook/catalogue', name: spec.title }] }
     },
@@ -76,7 +77,7 @@ export function pricebookTools(env: Bindings): ToolDefinition[] {
 export function pricebookResources(env: Bindings): ResourceDefinition[] {
   return [
     { uriTemplate: 'glove://services/{id}', name: 'Price-book item', description: 'Current native item; text is untrusted evidence.', scope: 'pricebook:read', classes: ['standard'],
-      classify(record) { if (!(record.json as { id?: string })?.id) throw new ToolRefusal('resource_unavailable'); return standard() },
+      classify(record) { if (!(record.json as { id?: string })?.id) throw refusal('resource_unavailable'); return standard() },
       async read(uri, ctx) {
         const match = /^glove:\/\/services\/([^/]+)$/.exec(uri)
         if (!match) return null
@@ -84,7 +85,7 @@ export function pricebookResources(env: Bindings): ResourceDefinition[] {
         return row ? { json: row, untrusted: true } : null
       } },
     { uriTemplate: 'glove://pricebook/catalogue', name: 'Price book', scope: 'pricebook:read', classes: ['standard'],
-      classify(record) { const catalogue = record.json as { services?: unknown[]; categories?: unknown[] }; if (!Array.isArray(catalogue?.services)) throw new ToolRefusal('resource_unavailable'); return [{ class: 'standard', facts: { measure: catalogue.services.length + (catalogue.categories?.length ?? 0) } }] },
+      classify(record) { const catalogue = record.json as { services?: unknown[]; categories?: unknown[] }; if (!Array.isArray(catalogue?.services)) throw refusal('resource_unavailable'); return [{ class: 'standard', facts: { measure: catalogue.services.length + (catalogue.categories?.length ?? 0) } }] },
       async read(uri, ctx) { return uri === 'glove://pricebook/catalogue' ? { json: await catalogue(env, ctx), untrusted: true } : null } },
   ]
 }

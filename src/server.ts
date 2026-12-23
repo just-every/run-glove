@@ -39,7 +39,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindin
     if (asset) return asset
     const glove = await gloveResponse(request, env)
     if (glove) return glove
-    const auth = await authResponse(request, env)
+    const auth = await authResponse(request, env, work => execution.waitUntil(work))
     if (auth) return auth
     // The installed variant: the Lobby at / and the public claim state it reads.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).

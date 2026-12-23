@@ -1,6 +1,12 @@
 import type { Bindings } from '../../auth.server'
-import type { InstallerGrantOptions } from '../../modules/agent-door/index.ts'
+import type { InstallerGrantOptions, OwnKeyOptions } from '../../modules/agent-door/index.ts'
 import { glovePeople } from './people'
+
+/** What the owner's own agent may do with a key from /agents/keys. "Look only" opens the reads; "Look and work" adds the office work. */
+export const ownAgentScopes: OwnKeyOptions = {
+  look: ['office:read', 'payments:match', 'pricebook:read', 'books:check', 'books:entries', 'events:read'],
+  work: ['office:write', 'payments:record', 'pricebook:write', 'books:send'],
+}
 
 /** Whoever installs Glove may issue the company's agent its own grant for these jobs; without their public keys nothing can be issued. */
 export function officeInstaller(env: Bindings): InstallerGrantOptions {
