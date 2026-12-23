@@ -2,7 +2,7 @@ Quotes live under **Quotes**: requests, priced quotes and the customer's answer.
 
 ## Record a request
 
-Under **Record a request**, choose the customer, the site if you know it and the source (phone, website, referral and so on), write what the customer needs, then choose **Record request**. Nobody answers your phone for you: a person takes the call and types it in.
+Under **Record a request**, choose the customer, the site if you know it and the source (phone, website, referral and so on), write what the customer needs, then choose **Record request**. Nobody answers your phone for you: a person takes the call and types it in. Glove can ring your phones and keep the calls nobody took: see [Calls on your business number](/docs/calls).
 
 Open requests wait under **Request pipeline**. **Contacted** says you have spoken to the customer, **Quote it** starts a quote, **Service call** books the work without a quote, **Assessment** books a look at it first, and **Lost** closes a request with the reason.
 

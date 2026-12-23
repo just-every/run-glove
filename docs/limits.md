@@ -9,18 +9,20 @@ The README's steps run Glove on your own computer, and only that computer can op
 - **Technicians' phones**, including recording a visit without a signal.
 - **Anything a customer opens**: quote links, the customer hub, online booking and the website request form. Online booking sends the customer no confirmation, and the request form also needs your own Cloudflare Turnstile keys.
 - **Email and texts.** A Glove on your own computer sends none, even with a provider connected.
+- **Calls.** A call to your business number can only reach a Glove that is online.
 
 ## What works only after you connect a provider
 
 - **Email to customers.** On a hosted Glove, once the owner connects SendGrid, Resend, Postmark or Amazon SES, a signed-in person at the desk can email a quote, an invoice or a purchase order from Glove. Automatic emails, such as visit and payment reminders, stay off until the owner turns them on and the customer's permission is recorded. No screen records permission for visit emails yet; an agent or the command API does. Delivery is what the provider reports. Until a provider is connected, Glove only records how a person sent a quote.
 - **Texts to customers.** On a hosted Glove, texts go through the owner's own Twilio account and a US number that is already registered there, only to customers whose consent is recorded, and are off until the owner turns them on. Glove does not register numbers.
+- **Calls.** On a hosted Glove with the owner's own Twilio number, every call rings the phones the owner chose, new customers included, and a call nobody takes waits on **Today** until somebody calls back. It is off until the owner turns it on. It has never been tried with a real provider or a real call. Glove does not order or move numbers. See [Calls on your business number](/docs/calls).
 - **Maps and routes.** The map board, drive times and suggested visit order need the owner's Google Maps key. Without one there is no map.
 
 [Data that leaves Glove](/docs/data-flows) lists what each provider receives.
 
 ## What Glove does not do
 
-- **Answering calls or texts.** No assistant answers your phone or writes back to customers. A hosted Glove with the owner's US Twilio number can ring up to five phones in order, and one more after them; a person answers, and a person types in the request. It does this only when the caller's number belongs to exactly one customer and is saved there in full, such as +15125550123, and it lists the call on that customer as answered or missed. **It hangs up on every other caller, new customers among them**, so do not give that number out as your main line. There is no screen for this: the owner sets it with the `voice.configure` command. Calls are never recorded. A customer's text gets no automatic reply from Glove.
+- **Answering calls or texts.** No assistant answers your phone or writes back to customers. Glove can ring your phones; a person answers, and a person types in the request. There is no voicemail, no recording, no menu of extensions and no automatic text to a caller. A company has one number for calls, and your phones show that number, not the caller's. A customer's text gets no automatic reply from Glove.
 - **Taking real money.** The desk records cash, checks, bank transfers and cards taken elsewhere, and the owner records credits and refunds; that is bookkeeping, and Glove moves no money for it. Card and bank payments, saved cards, deposits and card refunds work in Stripe's test mode only, in US dollars. There are no live card payments and no tap to pay.
 - **Keeping your books or filing tax.** Glove exports invoices as a CSV; the Xero import columns have not been tried in a live Xero organization. The owner can connect a QuickBooks sandbox (test) company and send one reviewed record at a time; a live QuickBooks company cannot be connected. Glove can read a Xero organization through its command API, but changes nothing there as installed. Nothing posts by itself, and neither replaces your ledger. The tax report says what it counts; filing the return stays with you.
 - **Other currencies.** Glove keeps its books in US, Australian or New Zealand dollars. No other currency can be chosen.

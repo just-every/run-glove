@@ -21,6 +21,12 @@
       "title": "Daily work",
       "pages": [
         {
+          "slug": "calls",
+          "title": "Calls on your business number",
+          "file": "voice.md",
+          "summary": "Ring your own phones for every caller, and call back the ones nobody took. Needs Glove online and your own Twilio number."
+        },
+        {
           "slug": "quotes",
           "title": "Requests and quotes",
           "file": "quotes.md",

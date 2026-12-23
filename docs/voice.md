@@ -1,52 +1,100 @@
-# Business-number calls
+Put your business number on Glove and every call to it rings your own phones, whether the caller is a customer or a stranger. A call nobody takes waits on **Today** until somebody has called back.
 
-The current preparatory flow uses an existing registered Twilio connection.
-Voice routing starts off. A signed-in Owner without branch limits explicitly
-approves the ordered office and on-call phones, plus an optional final phone
-system destination through the native call commands documented in `API.md`.
-The Owner configures Twilio's incoming voice URL to the installation origin
-with the path `/api/glove/voice/inbound`, using POST.
+A person answers every call. Glove has no assistant that talks to callers, no voicemail and no recording, and it texts nobody by itself.
 
-Glove authenticates the exact external URL and decoded form fields with the
-Twilio signature and checks the connected account and called number. Only a
-unique current customer number is accepted. A TwiML Dial action rings each
-approved destination for 20 seconds before the next, ending on an answered
-leg or after all destinations. The final configured destination can be the
-Owner's existing phone system. A stale configuration or withdrawn configuring
-Owner authority closes further routing. Signed callback replays preserve one
-call record and one set of outcomes. Calls show their provider references,
-caller, duration and actual answered or missed outcome in the Owner's customer
-Conversation, Activity and business export.
+This has been tested with a stand-in for Twilio, never with a real provider or a real call. Try it with a number you can spare before you move your main number.
 
-Recording is unavailable. Glove requests no recording, stores no recording
-URL and makes no claim about recording outside Glove. Unknown or shared
-numbers and caller-disconnect status callbacks remain unbuilt. There is no
-claim that the current slice logs every call or supplies recording notice.
+## What you need
 
-Missed-call webhooks send nothing automatically. The Owner can explicitly
-request one booking text for a missed call using their existing, unexpired,
-unrevoked offer for that same customer. Separate missed-call consent must
-retain the current number, source, exact wording, time and customer zone.
-Visit consent does not grant this permission. Texts obey quiet hours and STOP,
-include the business identity and opt-out instructions, reserve one provider
-attempt and never automatically retry. A provider acceptance is not delivery;
-only an authenticated callback supplies the latter. The booking bearer and
-text body are transient and never enter call logs or archives.
+- **Glove [hosted online](https://run-glove.com/docs/hosting).** A Glove on your own computer cannot be reached by a call.
+- **Your own Twilio account with one phone number that takes voice calls.** Upgrade the account from its trial: a trial account plays callers a notice and rings only phones you have verified at Twilio.
+- **One to six phones to ring**, mobiles or landlines.
 
-Only the unscoped Owner receives native call metadata or routing configuration.
-Customer erasure removes related calls, messages, saved outcomes and personal
-history. An opaque saved callback identity remains as an inert tombstone; a
-replay cannot revive an erased call even after the phone number is reused. Existing archive rules exclude Twilio
-keys, send reservations and booking credentials. Restored history is inert
-until reconnection and explicit fresh actions; the new connection identity
-cannot accept the old callback context. Complete restoration proof remains a
-Gap. Browser configuration and reply controls, recording, automatic texts,
-unknown callers and number activation remain COMM-009, COMM-028 work. The adopted
-preparatory authority, custody and explicit reply defaults await ct approval;
-COMM-009, COMM-028 stays PARTIAL.
+A company has one number for calls, and it serves every branch.
 
-Protocol references consulted on 27 October 2026:
-[Twilio Dial](https://www.twilio.com/docs/voice/twiml/dial) and
-[request validation](https://www.twilio.com/docs/usage/security).
-The provider-edge fake is in `tests/fixtures/twilio.mjs`; the public-door flow
-is in `tests/api/voice-flow.mjs`, registered by `tests/api/reminders.test.mjs`.
+## Set it up
+
+Only the owner, signed in and without a branch limit, can do this. Open Manage → **Calls** and work down the page. **Is everything ready?** on that page says what is still missing.
+
+1. **Connect the number.** Enter the Account SID, the Auth Token (both are on the first page of the Twilio console) and the number. If Glove already sends your texts through Twilio, calls use that number and you can skip this. Calls need no text registration. The token is never shown again.
+2. **Choose the phones.** Write each with a plus sign and country code, such as +1 312 555 0123. They ring in your order, 20 seconds each, or all together for 30 seconds. Glove refuses emergency, short and service numbers, and the premium-rate ranges it knows. It does not know them all, so check a foreign number yourself.
+3. **Leave the press-1 question on.** Whoever picks up hears "A call for" and your business name, and presses 1 to take the call. Without it, a mobile's own voicemail can take a call that nobody hears.
+4. **Set your hours**, in your business's time zone. With no hours, the phones ring at any time. Outside your hours you choose: callers hear that you are closed, the same phones ring, or one other phone rings.
+5. **Tick your approval of the phones named there**, and choose **Save and start ringing**.
+6. **Tell Twilio where to send calls.** Copy the address Glove shows. In Twilio, open Phone Numbers → Manage → Active numbers → your number. Under Voice, "A call comes in", choose Webhook, paste the address, choose HTTP POST and save.
+7. **Press "Check the setup".** Glove reads the number's settings at Twilio, changes nothing there, and names anything that is still wrong.
+
+Your own agent can suggest the hours, the order and the limits. Nothing changes until you save, and it can never choose the phones, the number or the key.
+
+## Try it
+
+Call the number from a phone that is not on your list. Take the call once. Then call again and let it ring out: it should appear under **Missed calls** on **Today**. Press **Called back** when you have dealt with it.
+
+## Then bring your main number
+
+There are two ways, and both are arranged outside Glove:
+
+- **Forward it.** Ask your phone company to forward your main number to the Twilio number.
+- **Move it.** Ask Twilio to take the number over from your phone company. Keep the old service until the move is finished, then connect the moved number in Glove.
+
+Two things to check if you forward:
+
+- **No phone on your list may forward to the business number, and your forwarded main line must not be on the list.** Such a call would come straight back. Glove gives it a busy tone and does not ring in a circle, but that phone never rings.
+- **Look at the number on the first forwarded call.** It should be the caller's. Some phone companies pass on your main number instead, and then the desk cannot tell who rang.
+
+## What a caller hears
+
+| When | The caller hears | On the desk |
+| --- | --- | --- |
+| Somebody takes the call | The person | Nothing to do |
+| Nobody takes it | "Sorry, nobody at (your business) can take your call right now, but we have noted that you rang." | Waits |
+| They hang up first | | Waits |
+| Outside your hours, if you chose the closed message | "(Your business) is closed right now, but we have noted that you rang." | Waits |
+| Too many calls at once, or in 24 hours | A busy tone | Waits |
+| You blocked the number | A busy tone | Not listed |
+| Ringing is off | The call ends at once | **Not listed** |
+
+Your phones show the business number, not the caller's. The caller's number is in Glove.
+
+The limits protect you from a flood of calls and its cost. They start at 5 calls at once, 60 minutes a call and 100 calls in 24 hours, and you can change them. A call that reaches its minutes ends. Calls that only heard that you are closed are counted apart, so a busy night leaves the day free. One number can use at most a quarter of the day's calls, or ten if that is more. Callers who hear a busy tone are listed, up to 200 a day.
+
+If the owner who saved the phones loses that role, no phone rings: callers hear the "Sorry" sentence and wait on the desk until an owner saves the phones again.
+
+## Deal with missed calls
+
+The owner, dispatchers and the office see **Missed calls** on **Today**, longest waiting first. One caller is one line, however often they rang. If they get through later, the line goes away.
+
+Tap the number to call back from your own phone. Then:
+
+- **Called back** closes the line.
+- **Note** keeps what you learned, for whoever picks it up next.
+- **Link to customer** says who rang. Glove does this itself only when exactly one customer has that number. When several share it, or a customer's number has no area code, you choose.
+- **New customer** adds the caller. A stranger never becomes a customer just by calling.
+- **New job** makes a service call for the linked customer and closes the line.
+- **Close** is for a call that needs no call back, or an unwanted one. **Block this number** is there too, and only a person without a branch limit can do it. The owner sees **Blocked numbers** on the Calls page and can let one ring again.
+
+Closed calls stay for seven days under **Dealt with this week**. **Put back** makes one wait again, unless the caller has got through since.
+
+A caller who withheld their number is listed without one. Somebody limited to a branch sees a call only once it is linked to a customer or job of that branch, so a person without that limit has to look after strangers' calls.
+
+The owner can also answer a customer's missed call with one booking text, if that customer agreed to such texts. There is no button for it; the [command API](https://github.com/just-every/run-glove/blob/main/API.md) has the details.
+
+## What Twilio charges for
+
+Twilio bills your account, not Glove. Expect to pay for the number each month, for the minutes of each incoming call, and for the minutes of the second call that Twilio makes to your phone. When several phones pick up and wait for the 1, each may count. A busy tone should cost nothing. Twilio's price list has the amounts.
+
+## Pause and Stop
+
+**Pause** and **Stop** hold what agents do. They do not silence your phone. To stop the ringing, choose **Turn ringing off** on the Calls page; see [Go back](#go-back) first.
+
+## Privacy, export and backup
+
+- **Erasing a customer** also erases their calls, including calls from their number that nobody linked to them. To erase a stranger who rang, add them as a customer first, then erase that customer.
+- **The owner's business export** holds the calls. The Auth Token is in no export and no backup.
+- **After you restore a backup**, enter the Auth Token again: under **Calls**, or under **Customer texts** if calls use your texts' number. Glove takes no calls until you do. The phones, hours and limits are kept, and if Glove's web address is the same, nothing changes at Twilio. If it is a new address, paste it at Twilio.
+
+[Data that leaves Glove](/docs/data-flows) says what Twilio receives.
+
+## Go back
+
+Point the number somewhere else first: end the forwarding at your phone company, or change "A call comes in" at Twilio. Then turn ringing off in Glove. In the other order, callers are cut off and not listed until the number points elsewhere.
