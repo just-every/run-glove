@@ -21,8 +21,8 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 | Role | Can |
 | --- | --- |
 | Owner | Everything at the desk: business settings, price book, technicians, roles, move-in, approvals and invoices. An owner who does the work and is linked to a technician also records and completes that technician's visits, and no others |
-| Dispatcher | Customers and sites, requests, quotes (draft, approve the price, record sent and the answer), jobs, booking and changing visits, reviewing conflicts and late evidence, deciding agent proposals |
-| Office | Customers and sites, requests, recording a quote as sent, preparing, approving, exporting and correcting invoices |
+| Dispatcher | Customers and sites, requests, quotes (draft, approve the price, record sent and the answer), jobs, booking and changing visits, reviewing conflicts and late evidence, deciding agent proposals, missed calls |
+| Office | Customers and sites, requests, recording a quote as sent, preparing, approving, exporting and correcting invoices, missed calls |
 | Technician | Their own visits, including arrival, checklist, notes, photos, materials and completion. With an owner grant, they can draft field quotes online for desk approval. |
 | Agent | Reads the desk's records and prepares requests, quote drafts, dispatch proposals and invoice drafts |
 | Viewer | Reads the desk's records |
@@ -38,6 +38,7 @@ once. See [Glove for agents](/docs/agents).
 For an intake clerk who creates classified customers and logs requests, build a
 custom role with `customer.save`, `record.custom` and `enquiry.create`. Custom
 roles can read desk records. The export and report permissions are separate.
+[Missed calls](/docs/calls) show only to a role that may add notes to them or close them.
 Choose the saved role when inviting the person under **People and roles**.
 
 On the owner's local computer, open the private development entry in a separate

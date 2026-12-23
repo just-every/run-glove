@@ -12,7 +12,7 @@ const Need = ({ icon, tone, title, children }: { icon: IconName; tone: 'green' |
 export function Needs() {
   return <Section id="needs" className="needs">
     <Copy id="needs" eyebrow="Before you start" title="What you need.">
-      Glove is free and needs no account to try. Hosting, email, texts and maps come from your own accounts, at their prices.
+      Glove is free and needs no account to try. Hosting, email, texts, calls and maps come from your own accounts, at their prices.
     </Copy>
     <ul className="nd-cards">
       <Need icon="check" tone="green" title="Just your computer">
@@ -28,6 +28,6 @@ export function Needs() {
       </Need>
     </ul>
     <p className="card nd-next"><b className="pill pill-orange">Next</b><span>Card payments through your own Stripe account. Not ready yet: today only Stripe’s test mode works, so you cannot charge a real card.</span></p>
-    <p className="card nd-limits"><span className="nd-limits-icon"><Icon name="wrench" /></span><span><b>What it doesn’t do:</b> answer your phone or your texts, keep your live QuickBooks up to date (you download a CSV), payroll, GPS hardware or marketing campaigns. <a href={`${links.docs}/limits`}>Read the limits</a></span></p>
+    <p className="card nd-limits"><span className="nd-limits-icon"><Icon name="wrench" /></span><span><b>What it doesn’t do:</b> answer your phone or your texts, keep your live QuickBooks up to date (you download a CSV), payroll, GPS hardware or marketing campaigns. Glove bills in US, Australian or New Zealand dollars, with US sales tax or GST. It can’t bill in euros, pounds or any other currency, and has no VAT. <a href={`${links.docs}/limits`}>Read the limits</a></span></p>
   </Section>
 }

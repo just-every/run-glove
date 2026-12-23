@@ -8,7 +8,7 @@
     "id": "job",
     "record": "A trade job from an accepted quote through booked visits, technician evidence and invoice preparation"
   },
-  "description": "Glove runs a small trade company's day: requests and quotes, the day board, the technician's phone, sign-offs, invoices and who still owes you. It runs on your own computer; technicians' phones and customer links need it hosted online.",
+  "description": "Glove runs a small trade company's day: requests and quotes, the day board, the technician's phone, sign-offs, invoices and who still owes you. It bills in US, Australian or New Zealand dollars only, with no VAT. It runs on your own computer; technicians' phones and customer links need it hosted online.",
   "capabilities": [
     {
       "id": "http-dispatch",
@@ -228,9 +228,9 @@
       "id": "twilio",
       "name": "Twilio",
       "required": false,
-      "why": "Texts to customers who agreed, and ringing staff phones when a known customer calls, through the owner's own account and registered US number, on a hosted Glove",
+      "why": "On a hosted Glove, through the owner's own account: texts from a registered US number to customers who agreed, and ringing the firm's own phones for every call to its Twilio number",
       "data": [
-        "Phone numbers and message text"
+        "Phone numbers, message text and the business name spoken on calls"
       ],
       "adapters": []
     },

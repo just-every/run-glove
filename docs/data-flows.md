@@ -138,11 +138,12 @@ Only the vehicle ID and an installation-secret Authorization header leave for
 Samsara. The adapter retains only that vehicle's latitude, longitude and GPS time;
 redirects, missing records, stale timestamps and failed reads are refused.
 
-Only the owner reads current positions within the selected branch scope.
+The owner reads current positions within the selected branch scope, and can grant a
+Dispatcher or a named agent a view of one technician for that technician's current shift.
 The already-connected Google Routes API receives only origin and destination
 coordinates, with no technician, customer or job identity, for a traffic-unaware
 driving estimate. No automatic customer notice or visit change follows.
-Dispatchers and agents retain their existing delay proposals and receive no position data.
+Without that grant, dispatchers and agents receive no position data.
 `COMM-004, COMM-021` carries customer notices; `FIELD-005` carries native background capture.
 
 Only the latest position is stored. Positions become unavailable after two
