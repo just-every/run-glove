@@ -302,7 +302,7 @@ test('Imported provider exports retain records and refuse unsafe undo for every 
   assert.deepEqual(imported('customers')[0].contacts.map(c => [c.sourceId, c.email, c.phone, c.sourceContactId]), [['synthetic-glove-email', 'synthetic-glove-1@example.test', '', 'synthetic-glove-contact'], ['synthetic-glove-phone', '', '+15125550123', 'synthetic-glove-contact']])
   assert.equal(imported('jobs').find(j => j.source.id === 'synthetic-glove-job-2').status, 'archived')
   assert.equal(imported('enquiries')[0].customerId, imported('customers')[0].id)
-  assert.equal(imported('technicians')[0].operatorId, null)
+  assert.deepEqual([imported('technicians')[0].name, imported('technicians')[0].operatorId], ['Synthetic Technician', null])
   assert.equal(imported('jobs')[0].importedRecurrence.active, false)
   assert.equal(imported('jobs')[0].series, undefined)
   assert.equal(imported('jobs')[0].importedRecurrence.source.calendarRule, 'synthetic-glove-source-rule')

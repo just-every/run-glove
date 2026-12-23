@@ -41,7 +41,7 @@ export function jobberMapping(bundle: SourceBundle, batch: { timezone: string; b
         const emails = list(o.emails), phones = list(o.phones)
         const channels = [...emails.map(e => ({ sourceId: str(e.id), name: str(e.description), email: str(e.address), phone: '', role: '', sourceContactId: str(e.contact?.id) })), ...phones.map(p => ({ sourceId: str(p.id), name: str(p.description), email: '', phone: str(p.number), role: '', sourceContactId: str(p.contact?.id) }))]
         if (channels.some(c => !c.sourceId || !c.email && !c.phone)) fail('IMPORT_CONTACT', 'Every exported contact channel needs its source id and address or phone number.', null, 400)
-        add('customers', o.id, { ...customerFields(str(o.name) || str(o.companyName) || address(o.firstName, o.lastName), str(o.email) || str(emails.find(e => e.primary)?.address), str(o.phone) || str(phones.find(p => p.primary)?.number), place(o.billingAddress)), kind: o.isCompany ? 'business' : 'residential', archived: o.isArchived === true, contacts: channels, ...jobberNotes(bundle, r) })
+        add('customers', o.id, { ...customerFields(str(o.name) || str(o.companyName) || `${str(o.firstName)} ${str(o.lastName)}`.trim(), str(o.email) || str(emails.find(e => e.primary)?.address), str(o.phone) || str(phones.find(p => p.primary)?.number), place(o.billingAddress)), kind: o.isCompany ? 'business' : 'residential', archived: o.isArchived === true, contacts: channels, ...jobberNotes(bundle, r) })
         break
       }
       case 'properties':
@@ -50,7 +50,7 @@ export function jobberMapping(bundle: SourceBundle, batch: { timezone: string; b
         break
       case 'users':
         use('name', 'email', 'phone', 'status')
-        add('technicians', o.id, { name: typeof o.name === 'string' ? o.name : address(o.name?.first, o.name?.last), operatorId: null, email: typeof o.email === 'string' ? o.email : str(o.email?.raw), phone: typeof o.phone === 'string' ? o.phone : str(o.phone?.number), active: str(o.status).toUpperCase() === 'ACTIVE', branchId: null, skills: [], hours: [], timeOff: [], zips: [] })
+        add('technicians', o.id, { name: typeof o.name === 'string' ? o.name : `${str(o.name?.first)} ${str(o.name?.last)}`.trim(), operatorId: null, email: typeof o.email === 'string' ? o.email : str(o.email?.raw), phone: typeof o.phone === 'string' ? o.phone : str(o.phone?.number), active: str(o.status).toUpperCase() === 'ACTIVE', branchId: null, skills: [], hours: [], timeOff: [], zips: [] })
         break
       case 'requests':
         use('client', 'property', 'title', 'contactName', 'email', 'phone', 'createdAt', 'notes', 'noteAttachments')
