@@ -1,5 +1,6 @@
 import type { Row, State } from '../model'
 import { currentStatusOwner } from '../visit-status-policy'
+import { reasons } from './desk'
 import { bounds, defaults, isOpen, limitsOf, lineKey, lineOf, standing, type Line } from './policy'
 
 // COMM-009: what still stands between a caller and the firm's phones. Glove
@@ -40,7 +41,7 @@ function numberStep(line: Line, found: Provider): Step {
 /** What happened to the latest call, phone by phone, for the owner trying the number. */
 function lastCall(s: State, line: Line, now: string) {
   const call = s.conversations.filter(c => c.provider === 'twilio' && c.direction === 'inbound' && c.connectionId === line.connectionId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-  return call ? { at: call.createdAt, caller: call.caller, state: standing(call, now), reason: call.reason ?? null, durationSeconds: call.durationSeconds } : null
+  return call ? { at: call.createdAt, caller: call.caller, state: standing(call, now), reason: call.reason ?? null, why: standing(call, now) === 'missed' ? reasons[call.reason ?? 'unanswered'] : null, durationSeconds: call.durationSeconds } : null
 }
 
 /** The setup page's own reading. `ask` also looks at the provider. */
@@ -70,7 +71,7 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
   const last = line && lastCall(s, line, now)
   if (line) steps.push(last ? { id: 'tried', state: 'done', text: 'A call has come through this number.' } : { id: 'tried', state: 'todo', text: 'No call has come through this number yet.', next: `Call ${line.number} from a phone that is not on the list, before you give it to customers or move your main number.` })
   return {
-    line: line ? { number: line.number, accountSid: line.accountSid, forTexts: line.forTexts, connected: !!key } : null, textsNumber: b?.sms?.fromNumber ?? null,
+    version: b?.version ?? null, line: line ? { number: line.number, accountSid: line.accountSid, forTexts: line.forTexts, connected: !!key } : null, textsNumber: b?.sms?.fromNumber ?? null,
     voice: voice ? { enabled: !!voice.enabled, phones: [...voice.phones ?? [], ...(voice.forward ? [voice.forward] : [])], mode: voice.mode ?? defaults.mode, screen: !!voice.screen, hours: voice.hours ?? [], outside: voice.outside ?? defaults.outside, onCall: voice.onCall ?? null, limits: limitsOf(voice) } : null,
     proposal: b?.voiceProposal ?? null, blocked: (b?.blockedCallers ?? []).filter((entry: Row) => entry.number.startsWith('+')).map((entry: Row) => ({ number: entry.number, at: entry.at, by: entry.by.name })),
     ringsNow: current && isOpen(voice, b.timezone, now), address: inboundAddress(line?.origin ?? origin), bounds, defaults, steps, ready: steps.every(step => step.state === 'done'), checked: asked, lastCall: last,

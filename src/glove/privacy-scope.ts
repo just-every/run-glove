@@ -1,5 +1,5 @@
 import { collections, noName, type State, type Row } from './model'
-import { sameNumber } from './voice/numbers'
+import { isCallers } from './voice/numbers'
 
 /** Follow ownership, never a free-text mention, into the erased group. */
 export function privacyScope(s: State, customerId: string, references: string[] = []) {
@@ -12,7 +12,7 @@ export function privacyScope(s: State, customerId: string, references: string[] 
   const ids = new Set(customers), selected = new Set<string>()
   // COMM-028: calls from this person's number that nobody linked to a customer are theirs too.
   const phones = s.customers.filter(c => customers.has(c.id)).flatMap(c => [c.phone, ...(c.contacts ?? []).map((x: Row) => x.phone)])
-  for (const call of s.conversations) if (call.caller && !call.customerId && phones.some(phone => sameNumber(call.caller, phone))) { selected.add(`conversations:${call.id}`); ids.add(call.id) }
+  for (const call of s.conversations) if (call.caller && !call.customerId && phones.some(phone => isCallers(s.business[0], call.caller, phone))) { selected.add(`conversations:${call.id}`); ids.add(call.id) }
   const shared = new Set(['business', 'branches', 'branchAccess', 'services', 'technicians', 'roles', 'grants', 'forms', 'stock', 'rules', 'customFields', 'segments', 'manuals', 'crews', 'plans'])
   const links = ['customerId', 'siteId', 'jobId', 'visitId', 'quoteId', 'enquiryId', 'equipmentId', 'captureId', 'reportId', 'agreementId', 'subjectId', 'survivorId']
   for (let changed = true; changed;) {

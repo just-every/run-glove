@@ -14,7 +14,7 @@ const clock = (v: unknown, name: string) => typeof v === 'string' && /^([01]\d|2
 
 function hoursOf(value: unknown): Hours {
   return list(value ?? [], 'hours', 21).map((h: any, i) => {
-    const span = { day: oneOf(h?.day, days, `hours[${i}].day`), start: clock(h?.start, `hours[${i}].start`), end: clock(h?.end, `hours[${i}].end`) }
+    const span = { day: oneOf(h?.day, days, `hours[${i}].day`), start: clock(h?.start, `hours[${i}].start`), end: h?.end === '24:00' ? '24:00' : clock(h?.end, `hours[${i}].end`) }
     return span.end > span.start ? span : fail('INPUT', `hours[${i}] ends after it starts.`, null, 400)
   })
 }

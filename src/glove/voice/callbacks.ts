@@ -3,7 +3,7 @@ import { digest, record } from '../sms-shared'
 import { verifyTwilioSignature } from '../sms-events'
 import { providerEvent } from '../timeline'
 import { currentStatusOwner, statusOwnerAuthority } from '../visit-status-policy'
-import { callerOf, sameNumber } from './numbers'
+import { callerOf, isCallers } from './numbers'
 import { keySql, limitsOf, lineKey, lineOf, planOf, routeOf, standing, stepAfter, type Line } from './policy'
 import { busy, closed, dial, hangup, reject, screenPrompt, sorry, status, xml } from './twiml'
 
@@ -20,8 +20,10 @@ type Kind = typeof paths[keyof typeof paths]
 const callSid = /^CA[0-9a-f]{32}$/i
 const terminal = ['completed', 'busy', 'no-answer', 'failed', 'canceled']
 const day = 24 * 3_600_000
-/** Calls turned away for the day are still listed, up to this many. */
-const listedBeyond = 200
+/** Callers who heard busy are still listed, up to this many a day. */
+const listedBusy = 200
+/** One number uses at most a quarter of the day's calls, so it cannot keep everybody else out. */
+const perCaller = (perDay: number) => Math.max(10, Math.ceil(perDay / 4))
 
 async function boundedForm(request: Request) {
   if (request.headers.get('content-type')?.split(';')[0] !== ['application', 'x-www-form-urlencoded'].join('/')) return null
@@ -81,12 +83,12 @@ const connected = (b: Row, line: Line) => b.voice?.enabled && b.voice.connection
 /** The settings still name this number, and the owner who approved them still holds that authority. */
 const routing = async ({ db, b, line }: Known) => !!connected(b, line) && await currentStatusOwner(db, b.voice)
 
-const liveCustomers = async (db: D1Database, caller: string) => (await db.prepare("SELECT data FROM glove_records WHERE kind='customers'").all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row).filter(c => !c.erasedAt && !c.mergedInto && sameNumber(caller, c.phone))
+const liveCustomers = async (db: D1Database, b: Row, caller: string) => (await db.prepare("SELECT data FROM glove_records WHERE kind='customers'").all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row).filter(c => !c.erasedAt && !c.mergedInto && isCallers(b, caller, c.phone))
 /** A call already on a customer keeps ringing only while it is still theirs. */
-async function stillTheirs(db: D1Database, call: Row) {
+async function stillTheirs({ db, b }: Known, call: Row) {
   if (!call.customerId) return true
   const customer = await record(db, 'customers', call.customerId)
-  return !!customer && !customer.erasedAt && !customer.mergedInto && sameNumber(call.caller, customer.phone)
+  return !!customer && !customer.erasedAt && !customer.mergedInto && isCallers(b, call.caller, customer.phone)
 }
 
 async function arrive(known: Known): Promise<Answer> {
@@ -96,7 +98,7 @@ async function arrive(known: Known): Promise<Answer> {
   const id = identity(line, sid), old = await record(db, 'conversations', id), fingerprint = fingerprintOf(form), permitted = await routing(known)
   if (old) {
     if (old.initialFingerprint !== fingerprint) return reject()
-    return xml(permitted && old.configId === voice.configId && old.outcome === 'ringing' && old.nextStep === 0 && await stillTheirs(db, old) ? old.initialResponse : hangup)
+    return xml(permitted && old.configId === voice.configId && old.outcome === 'ringing' && old.nextStep === 0 && await stillTheirs(known, old) ? old.initialResponse : hangup)
   }
   // The saved callback identity survives personal-outcome erasure as an inert tombstone.
   if (await db.prepare('SELECT 1 AS ok FROM glove_commands WHERE id=?').bind(id).first()) return xml(hangup)
@@ -106,12 +108,15 @@ async function arrive(known: Known): Promise<Answer> {
   if (caller && (b.blockedCallers ?? []).some((blocked: Row) => blocked.number === caller)) return xml(busy)
 
   const recent = (await db.prepare("SELECT data FROM glove_records WHERE kind='conversations' AND json_extract(data,'$.provider')='twilio' AND json_extract(data,'$.createdAt')>?").bind(new Date(Date.parse(now) - day).toISOString()).all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row)
-  const limits = limitsOf(voice), taken = recent.filter(call => !['busy', 'limit'].includes(call.reason))
-  if (recent.length >= limits.perDay + listedBeyond) return xml(busy)
+  const limits = limitsOf(voice), plan = planOf(voice, b.timezone, now), route = routeOf(voice, plan)
+  // Calls that rang and calls that only heard a sentence are counted apart, so a busy night never uses up the day.
+  const turnedAway = recent.filter(call => ['busy', 'limit'].includes(call.reason)), spoken = recent.filter(call => ['closed', 'setup'].includes(call.reason))
+  const rang = recent.filter(call => !turnedAway.includes(call) && !spoken.includes(call)), silent = !permitted ? 'setup' : !route.length ? 'closed' : null, today = silent ? spoken : rang
+  const reason = today.length >= limits.perDay || caller && today.filter(call => call.caller === caller).length >= perCaller(limits.perDay) ? 'limit'
+    : silent ?? (rang.filter(call => ['ringing', 'talking'].includes(standing(call, now))).length >= limits.atOnce ? 'busy' : null)
+  if ((reason === 'limit' || reason === 'busy') && turnedAway.length >= listedBusy) return xml(busy)
   // A customer is linked only when the number is theirs alone. Nobody becomes a customer by calling.
-  const matches = caller ? await liveCustomers(db, caller) : []
-  const plan = planOf(voice, b.timezone, now), route = routeOf(voice, plan)
-  const reason = taken.length >= limits.perDay ? 'limit' : taken.filter(call => ['ringing', 'talking'].includes(standing(call, now))).length >= limits.atOnce ? 'busy' : !permitted ? 'setup' : !route.length ? 'closed' : null
+  const matches = caller ? await liveCustomers(db, b, caller) : []
   const response = !reason ? dial(line, id, 0, route[0], { screen: !!voice.screen, minutes: limits.minutes }) : reason === 'closed' ? closed(b) : reason === 'setup' ? sorry(b) : busy
   const row: Row = {
     id, version: 1, createdAt: now, customerId: matches.length === 1 ? matches[0].id : null, jobId: null, kind: 'call', provider: 'twilio', providerCallId: sid, connectionId: line.connectionId, configId: voice.configId,
@@ -125,22 +130,24 @@ async function arrive(known: Known): Promise<Answer> {
 async function stepOver(known: Known): Promise<Answer> {
   const { db, b, line, form, url } = known, voice = b.voice, sid = form.get('CallSid')!, id = identity(line, sid), old = await record(db, 'conversations', id)
   if (form.get('To') !== line.number) return reject()
-  if (old && !await stillTheirs(db, old)) return xml(hangup)
+  if (old && !await stillTheirs(known, old)) return xml(hangup)
   const step = Number(url.searchParams.get('step')), dialled = form.get('DialCallStatus') ?? '', seconds = form.get('DialCallDuration') ?? '0'
   if (url.searchParams.size !== 2 || url.searchParams.get('callId') !== id || !Number.isInteger(step) || step < 0 || !old || step >= old.routeCount || old.connectionId !== line.connectionId || old.caller !== callerOf(form.get('From')) || form.has('DialCallSid') && !callSid.test(form.get('DialCallSid')!) || !terminal.includes(dialled) || !/^\d{1,5}$/.test(seconds)) return reject()
   const fingerprint = fingerprintOf(form), previous = old.receipts[`dial:${step}`], permitted = await routing(known) && old.configId === voice.configId
   if (previous) return previous.fingerprint === fingerprint ? xml(permitted && old.outcome === 'ringing' && old.nextStep === (previous.nextStep ?? step + 1) ? previous.response : hangup) : reject()
+  // The provider says so when the two never spoke: the caller hung up while the phone was being answered.
+  const spoke = form.get('DialBridged') !== 'false', ended = old.outcome === 'answered' && old.nextStep === step
   // The phone that had the call may already have reported its end.
-  if (old.outcome === 'answered' && old.nextStep === step) return xml(hangup)
-  if (old.nextStep !== step || old.outcome !== 'ringing') return reject()
+  if (ended && spoke) return xml(hangup)
+  if (old.nextStep !== step || old.outcome !== 'ringing' && !ended) return reject()
   // With the press-1 question a phone that merely picked up has not taken the call; a mobile's voicemail picks up too.
-  const answered = !!old.takenAt || !old.screen && dialled === 'completed' && form.get('DialBridged') !== 'false'
+  const answered = spoke && (!!old.takenAt || !old.screen && dialled === 'completed')
   const route = permitted ? routeOf(voice, old.plan ?? 'open') : [], nextStep = stepAfter(route, step, dialled === 'completed')
   const gone = !!form.get('CallStatus') && form.get('CallStatus') !== 'in-progress' && form.get('CallStatus') !== 'ringing'
   const missed = !answered && (gone || !permitted || nextStep >= old.routeCount || !route[nextStep]), rings = !answered && !missed
   const response = answered ? hangup : missed ? sorry(b) : dial(line, id, nextStep, route[nextStep], { screen: !!old.screen, minutes: old.maxMinutes ?? limitsOf(voice).minutes })
   const outcome = answered ? 'answered' : missed ? 'missed' : 'ringing', durationSeconds = answered ? Number(seconds) : 0
-  const row: Row = { ...old, version: old.version + 1, nextStep, outcome, progressAt: known.now, ...(missed ? { reason: gone ? 'hungUp' : 'unanswered' } : {}), durationSeconds, minutes: durationSeconds / 60, receipts: { ...old.receipts, [`dial:${step}`]: { fingerprint, response, nextStep, providerCallId: form.get('DialCallSid'), status: dialled, durationSeconds: Number(seconds) } } }
+  const row: Row = { ...old, version: old.version + 1, nextStep, outcome, progressAt: known.now, ...(answered ? {} : { takenAt: null, takenBy: null }), ...(missed ? { reason: gone ? 'hungUp' : 'unanswered' } : {}), durationSeconds, minutes: durationSeconds / 60, receipts: { ...old.receipts, [`dial:${step}`]: { fingerprint, response, nextStep, providerCallId: form.get('DialCallSid'), status: dialled, durationSeconds: Number(seconds) } } }
   return { old, row, response, rings, event: { kind: answered ? 'voice.answered' : missed ? 'voice.missed' : 'voice.routeFailed', receipt: `dial:${step}`, summary: `Twilio reported call ${sid}: ${outcome}, ${durationSeconds} seconds; leg ${form.get('DialCallSid') ?? 'none'}`, data: { dialCallId: form.get('DialCallSid'), status: dialled } } }
 }
 
@@ -151,7 +158,7 @@ async function onLeg(known: Known): Promise<Answer> {
   if (!callSid.test(parent) || id !== identity(line, parent) || url.searchParams.size !== 3 || !Number.isInteger(step) || step < 0 || !Number.isInteger(phone) || phone < 0) return reject()
   const old = await record(db, 'conversations', id)
   if (!old || old.connectionId !== line.connectionId || step >= old.routeCount) return xml(hangup)
-  const current = old.outcome === 'ringing' && old.nextStep === step && !old.takenAt && await stillTheirs(db, old)
+  const current = old.outcome === 'ringing' && old.nextStep === step && !old.takenAt && await stillTheirs(known, old)
   if (kind === 'screen') return xml(current && old.screen ? screenPrompt(line, b, { callId: id, step, phone }) : hangup)
   const taken = (): Change => ({ old, row: { ...old, version: old.version + 1, takenAt: now, takenBy: { step, phone, providerCallId: leg } }, response: '', rings: false, event: { kind: 'voice.taken', receipt: `taken:${step}:${phone}`, summary: `One of the firm's phones took call ${parent}`, data: { dialCallId: leg, status: 'in-progress' } } })
   const holds = old.takenBy?.providerCallId === leg
@@ -160,7 +167,9 @@ async function onLeg(known: Known): Promise<Answer> {
   if (callStatus === 'in-progress') return current && !old.screen ? taken() : xml()
   // The provider may never report the step when the caller hangs up first, so the phone that had the call ends it.
   const seconds = form.get('CallDuration') ?? '0'
-  if (callStatus !== 'completed' || !holds || old.outcome !== 'ringing' || !/^\d{1,5}$/.test(seconds)) return xml()
+  // Without the press-1 question its end can also arrive before the news that it picked up.
+  const had = holds && old.outcome === 'ringing' || current && !old.screen && Number(seconds) > 0
+  if (callStatus !== 'completed' || !had || !/^\d{1,5}$/.test(seconds)) return xml()
   return { old, row: { ...old, version: old.version + 1, outcome: 'answered', durationSeconds: Number(seconds), minutes: Number(seconds) / 60 }, response: '', rings: false, event: { kind: 'voice.answered', receipt: `ended:${step}:${phone}`, summary: `Twilio reported call ${parent}: answered, ${Number(seconds)} seconds; leg ${leg}`, data: { dialCallId: leg, status: 'completed' } } }
 }
 

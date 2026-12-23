@@ -20,6 +20,7 @@ import { driveTimes, mapsKey, placed } from '../maps'
 import type { LatLng } from '../mercator'
 import { loggedCallCustomer, loggedCallTitle } from '../conversation'
 import { settleCall } from '../voice/desk-commands'
+import { standing } from '../voice/policy'
 import { backorderParts, openJobOrders, partsNeeded, stockAtSlot, stockSource, stockSources } from '../stock'
 
 // An accepted quote becomes a job; a dispatcher books visits on it for a
@@ -215,6 +216,7 @@ function serviceCall(c: Context, p: any) {
   const call = p.callId === undefined ? null : find(c.s, 'conversations', p.callId)
   if (call && (call.kind !== 'call' || call.direction !== 'inbound' || call.provider && !call.desk)) fail('CALL', 'Choose an inbound call logged in Conversation.')
   // COMM-009: a missed call from a stranger names nobody yet, and Glove never guesses who it was.
+  if (call?.provider && standing(call, c.now) !== 'missed') fail('CALL', 'That call is not a missed one. Make the job from the customer.')
   if (call?.provider && !call.customerId) fail('CALL', 'Link the missed call to a customer first.')
   const callCustomer = call ? loggedCallCustomer(c.s, call) : null
   const customer = find(c.s, 'customers', p.customerId ?? enquiry?.customerId ?? callCustomer?.id), site = find(c.s, 'sites', p.siteId ?? enquiry?.siteId, 'sites')

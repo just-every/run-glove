@@ -7,7 +7,7 @@ import { caller, phoneAccount } from '../fixtures/twilio-calls.mjs'
 
 const phones = ['+13125550201', '+13125550202'], stranger = '+13125550777'
 
-async function firm(t, at) {
+export async function firm(t, at) {
   const account = phoneAccount({ accountSid: 'AC' + '5'.repeat(32), authToken: '6'.repeat(32), number: '+13125550300' })
   const h = await installation({ at, edge: account }); t.after(() => h.close())
   const b = await business(h, { name: 'Lakeside Plumbing & Heat', currency: 'USD', timezone: 'America/Chicago' })
