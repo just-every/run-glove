@@ -50,6 +50,8 @@ export async function phoneSetup(t) {
   account.line.trunk_sid = null; assert.equal(step(await setup(true), 'address').state, 'done')
   account.account.type = 'Trial'; assert.equal(step(await setup(true), 'trial').state, 'todo'); account.account.type = 'Full'
   account.unavailable = true; assert.equal(step(await setup(true), 'address').state, 'unknown'); account.unavailable = false
+  await connect({ authToken: 'f'.repeat(32) }); assert.equal(step(await setup(true), 'key').state, 'todo', 'a key the provider refuses is named')
+  await connect(); assert.equal(step(await setup(true), 'key'), undefined)
   // Before any phone is chosen a call is not taken, and the page says so.
   assert.ok((await call().arrive()).hungUp)
   assert.equal(step(await setup(), 'phones').state, 'todo')
@@ -103,8 +105,10 @@ export async function phoneSetup(t) {
   await h.command('agents.pause', { paused: false })
 
   // A new key for the same number keeps the phones ringing; another number waits for the owner.
-  await connect(); assert.equal((await setup()).voice.enabled, true)
-  await connect({ number: '+13125550301' }); assert.equal((await setup()).voice.enabled, false)
+  await connect(); page = await setup()
+  assert.deepEqual([page.voice.enabled, step(page, 'tried').state], [true, 'done'])
+  await connect({ number: '+13125550301' }); page = await setup()
+  assert.deepEqual([page.voice.enabled, step(page, 'tried').state], [false, 'todo'])
   await connect(); await save()
   for (const path of ['/api/glove/voice/setup?check=1', '/api/glove/state', '/api/glove/export']) assert.ok(!(await (await h.request(path)).text()).includes(account.authToken), `${path} never shows the key`)
   const forOffice = JSON.stringify(await b.office.state())
@@ -170,7 +174,9 @@ export async function strangersRing(t) {
   await b.office.run('call.block', { callId: line.id, version: line.version })
   heard = await call('+13125550782').arrive(); assert.ok(heard.rejected); assert.equal(heard.rings.length, 0)
   assert.ok(!(await desk()).waiting.some(c => c.caller === '+13125550782'))
-  await b.office.run('call.unblock', { number: '+13125550782' })
+  assert.equal((await desk()).settled.find(c => c.caller === '+13125550782').settled.how, 'blocked')
+  await b.office.run('call.unblock', { number: '+13125550782' }, { error: 'FORBIDDEN' })
+  await h.command('call.unblock', { number: '+13125550782' })
   assert.equal((await call('+13125550782').arrive()).rings.length, 1)
   assert.ok((await call(account.number).arrive()).rejected, 'a phone that forwards back never rings in a circle')
   await clock('2030-03-11T16:00:00.000Z')

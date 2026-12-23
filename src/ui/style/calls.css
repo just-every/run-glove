@@ -8,8 +8,8 @@
 .glove-app .missed-calls ul { list-style: none; margin: 0; padding: 0; }
 .glove-app .calls > li { display: grid; grid-template-columns: 216px minmax(0, 1fr) auto; gap: 6px 18px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
 .glove-app .calls > li:first-child { border-top: 0; }
-.glove-app .caller-number { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 14px; border-radius: var(--radius-control); background: var(--orange); color: #fff; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; }
-.glove-app a.caller-number:hover { background: var(--orange-hover); }
+.glove-app .caller-number { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 14px; border-radius: var(--radius-control); background: var(--orange-ink); color: #fff; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; }
+.glove-app a.caller-number:hover { filter: brightness(.92); }
 .glove-app .caller-number.withheld { background: var(--row); color: var(--body); font-size: 15px; }
 .caller-number svg { flex: none; width: 19px; height: 19px; }
 .glove-app .call-about { min-width: 0; overflow-wrap: anywhere; }

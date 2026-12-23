@@ -38,9 +38,9 @@ function numberStep(line: Line, found: Provider): Step {
   return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.` }
 }
 
-/** What happened to the latest call, phone by phone, for the owner trying the number. */
+/** What happened to the latest call to this number, also one from before its key was entered again. */
 function lastCall(s: State, line: Line, now: string) {
-  const call = s.conversations.filter(c => c.provider === 'twilio' && c.direction === 'inbound' && c.connectionId === line.connectionId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const call = s.conversations.filter(c => c.provider === 'twilio' && c.direction === 'inbound' && (c.called === line.number || c.connectionId === line.connectionId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
   return call ? { at: call.createdAt, caller: call.caller, state: standing(call, now), reason: call.reason ?? null, why: standing(call, now) === 'missed' ? reasons[call.reason ?? 'unanswered'] : null, durationSeconds: call.durationSeconds } : null
 }
 
@@ -56,7 +56,7 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
   if (line && key) {
     const found = asked ? await provider(line, key) : null
     if (!found) steps.push({ id: 'address', state: 'unknown', text: 'Not checked yet whether Twilio sends the calls here.', next: 'Press Check the setup.' })
-    else if (found.reach === 'refused') steps.push({ id: 'address', state: 'todo', text: 'Twilio refused the Account SID and Auth Token.', next: 'Copy both again from the first page of the Twilio console and connect the number again.' })
+    else if (found.reach === 'refused') steps.push({ id: 'key', state: 'todo', text: 'Twilio refused the Account SID and Auth Token.', next: 'Copy both again from the first page of the Twilio console and connect the number again.' })
     else if (found.reach === 'unreachable') steps.push({ id: 'address', state: 'unknown', text: 'Twilio did not answer the check.', next: 'Try again in a minute.' })
     else {
       if (found.status && found.status !== 'active') steps.push({ id: 'active', state: 'todo', text: `Twilio says this account is ${found.status}.`, next: 'Open the Twilio console and follow what it asks for, usually a payment.' })
@@ -65,7 +65,8 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
     }
   }
   const approved = !!voice?.enabled && !!line && voice.connectionId === line.connectionId, current = approved && await currentStatusOwner(db, voice)
-  steps.push(current ? { id: 'phones', state: 'done', text: `${voice.phones.length + (voice.forward ? 1 : 0)} phone${voice.phones.length + (voice.forward ? 1 : 0) === 1 ? ' rings' : 's ring'} when customers call.` }
+  const rung = current ? voice.phones.length + (voice.forward ? 1 : 0) : 0
+  steps.push(current ? { id: 'phones', state: 'done', text: `Ringing is on, for ${rung} phone${rung === 1 ? '' : 's'}.` }
     : approved ? { id: 'phones', state: 'todo', text: 'The owner who turned calls on has changed their account since, so no phone rings. Callers hear that nobody can answer, and stand under Missed calls.', next: 'Save the phones once more to turn ringing back on.' }
       : { id: 'phones', state: 'todo', text: voice ? 'Ringing is off. Glove hangs up on whoever calls this number.' : 'No phones are chosen, so Glove hangs up on whoever calls this number.', next: 'Choose whose phones ring, then save.' })
   const last = line && lastCall(s, line, now)
