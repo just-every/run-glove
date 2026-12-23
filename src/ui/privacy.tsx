@@ -34,7 +34,7 @@ export function CustomerPrivacy({ s, run, customer }: { s: Glove; run: Run; cust
         <button type="button" onClick={() => void act(run('privacy.preview', { customerId: customer.id, version: customer.version }), result => { setPreview(result); setConfirm(''); setAck(false) })}>Preview erasure</button>
         {preview && <section aria-label="Erasure preview" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
           <h3>What will be erased</h3>
-          <p>{preview.customerIds.length} merged identities. {preview.peersAffected} peer customers lose access to a shared original.</p>
+          <p>{preview.customerIds.length} merged identities. {preview.peersAffected ? `${preview.peersAffected} other customers stand in the same saved files or signed copies. Glove removes those files; the records of the other customers stay.` : 'No other customer is affected.'}</p>
           <ul>{Object.entries(preview.counts).filter(([, n]) => Number(n) > 0).map(([store, n]) => <li key={store}>{storeLabel[store] ?? store.replace(/([A-Z])/g, ' $1')}: {String(n)} affected records</li>)}</ul>
           {preview.openInvoices.length > 0 && <section aria-label="Bills still open"><h3>Bills still open</h3>
             <p>Once erased, these no longer count in what customers owe, and no payment can be recorded on them. If you still expect the money, record it first or keep the bill outside Glove.</p>
