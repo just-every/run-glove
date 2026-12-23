@@ -36,11 +36,19 @@ export function planOf(voice: Row['voice'], timezone: string, now: string): Plan
   const outside = voice.outside ?? defaults.outside
   return outside === 'ring' ? 'open' : outside === 'onCall' && voice.onCall ? 'onCall' : 'none'
 }
-/** The phones rung one step after another; phones in one step ring together. Only saved numbers appear here. */
+/** The phones rung one step after another; phones in one step ring together. Only saved numbers appear here.
+ * The provider stops every other phone as soon as one picks up, and a switched-off mobile's voicemail picks up at
+ * once. With the press-1 question Glove notices, so phones that ring together then get their turn one by one. */
 export function routeOf(voice: Row['voice'], plan: Plan): string[][] {
   if (!voice?.phones || plan === 'none') return []
   if (plan === 'onCall') return voice.onCall ? [[voice.onCall]] : []
-  return [...(voice.mode === 'together' ? [voice.phones] : voice.phones.map((phone: string) => [phone])), ...(voice.forward ? [[voice.forward]] : [])]
+  const single = voice.phones.map((phone: string) => [phone]), together = voice.mode === 'together' && voice.phones.length > 1
+  return [...(together ? [voice.phones] : []), ...(!together || voice.screen ? single : []), ...(voice.forward ? [[voice.forward]] : [])]
+}
+/** The step after this one. Phones that all rang out together are not rung again one by one. */
+export const stepAfter = (route: string[][], step: number, pickedUp: boolean) => {
+  const group = route[step]?.length ?? 1, repeats = group > 1 && route[step + 1]?.[0] === route[step][0]
+  return step + 1 + (repeats && !pickedUp ? group : 0)
 }
 
 /** How long a step may stay silent before nobody can still be ringing. */
