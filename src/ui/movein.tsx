@@ -159,7 +159,7 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
       <ol aria-label="Source record review" style={{ paddingLeft: '1.5rem', overflowWrap: 'anywhere' }}>{p.records.map((r: Rec, i: number) => <li key={i} style={{ marginBottom: '1rem' }}>
         <strong>{r.sourceName ?? `${r.sourceKind} ${r.sourceId}`}</strong>
         <div>{r.location?.artifact} · {position} {r.location?.row}</div>
-        <div>{r.alreadyMovedIn ? 'Already moved in; left unchanged' : r.status === 'mapped' ? 'Becomes Glove records' : r.status === 'merged' ? 'Merged' : r.status === 'rejected' ? 'Rejected' : 'Unused'}</div>
+        <div>{r.alreadyMovedIn ? 'Already moved in; left unchanged' : r.status === 'mapped' ? 'Becomes Glove records' : r.status === 'merged' ? 'Merged' : r.status === 'rejected' ? 'Rejected' : r.status === 'changed' ? 'Changed since it moved in; left as Glove has it' : 'Unused'}</div>
         {r.destinations.map((d: Rec) => <div key={d.kind + d.id}>Destination: {d.kind} {d.id}</div>)}
         {r.mergeTargets.map((d: Rec) => <div key={d.kind + d.id}>Merge target: {d.kind} {d.id}</div>)}
         {r.rejection && <div>Rejection: {r.rejection}</div>}
@@ -170,7 +170,9 @@ function Batch({ s, batch, run }: { s: Glove; batch: Rec; run: Run }) {
     </details>}
     {p.alreadyMovedIn > 0 && <p>{p.alreadyMovedIn} of these were moved in before and will be left exactly as they are.</p>}
     {p.possibleDuplicates?.length > 0 && <><h3>Possible duplicates of your customers ({p.possibleDuplicates.length})</h3><p className="muted">These move in as new customers; review and merge them on the Customers screen afterwards.</p><ul>{p.possibleDuplicates.map((d: Rec) => <li key={d.sourceId ?? d.name}>{d.name}: shares a {[...new Set(d.duplicates.flatMap((x: Rec) => x.matches))].join(', ')} with {d.duplicates.map((x: Rec) => x.name).join(', ')}</li>)}</ul></>}
-    {p.rejections.length > 0 && <><h3>Rejected ({p.rejections.length})</h3><ul>{p.rejections.map((r: Rec) => <li key={r.kind + r.sourceId}>{r.kind} {r.location?.artifact} {position} {r.location?.row}: {r.reason}</li>)}</ul></>}
+    {p.changed?.length > 0 && <><h3>Changed in {batch.system} since they moved in ({p.changed.length})</h3><p className="muted">This move-in leaves these as Glove has them. Make each change in Glove yourself if the new files are right.</p><ul>{p.changed.map((r: Rec) => <li key={r.kind + r.sourceId}>{r.reason}</li>)}</ul></>}
+    {p.gone?.length > 0 && <><h3>Booked in Glove, no longer in these files ({p.gone.length})</h3><p className="muted">Cancelled or deleted in {batch.system} since? Glove still sends the technician until you cancel the visit.</p><ul>{p.gone.map((v: Rec) => <li key={v.visitId}>{v.visit} for {v.customer}: {v.time}{v.technician ? `, ${v.technician}` : ''}</li>)}</ul></>}
+    {p.rejections.length > 0 &&<><h3>Rejected ({p.rejections.length})</h3><ul>{p.rejections.map((r: Rec) => <li key={r.kind + r.sourceId}>{r.kind} {r.location?.artifact} {position} {r.location?.row}: {r.reason}</li>)}</ul></>}
     {p.diagnostics?.filter((d: Rec) => d.code === 'UNMAPPED_COLUMNS').map((d: Rec) => <p key={d.message}>{d.message}</p>)}
     {p.missingAttachments.length > 0 && <><h3>Attachments not included ({p.missingAttachments.length})</h3><p className="muted">These stay listed on their original source records as missing until you add the files.</p><ul>{p.missingAttachments.map((a: Rec) => <li key={a.sourceId}>{a.name}</li>)}</ul></>}
     {Object.keys(p.unmappedFields).length > 0 && <details className="details"><summary>{batch.system} fields Glove does not use</summary><ul>{Object.entries(p.unmappedFields as Record<string, string[]>).map(([k, f]) => <li key={k}>{k}: {f.join(', ')}</li>)}</ul></details>}

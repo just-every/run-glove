@@ -194,6 +194,10 @@ test('DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 owner exports and erases 
     assert.deepEqual(staged.preview.rejections, [])
     await h.command('import.commit', { batchId: staged.id, version: staged.version, fingerprint: staged.preview.fingerprint })
   }
+  const laterFiles = (await exportedFixture('jobber')).map(f => ['visits.json', 'jobs.json'].includes(f.name) ? { ...f, text: f.text.replaceAll('2026-10-23T14', '2026-10-23T13').replaceAll('Synthetic recurring inspection', 'Synthetic later wording') } : f)
+  const later = await h.command('import.stage', { format: 'jobber', files: laterFiles, balanceAsOf: '2026-10-25' })
+  assert.deepEqual([later.preview.rejections, later.preview.changed.map(c => c.kind).sort()], [[], ['jobs', 'visits']])
+  await h.command('import.commit', { batchId: later.id, version: later.version, fingerprint: later.preview.fingerprint })
   const before = await h.state(), fp = before.customers.find(c => c.source?.system === 'FieldPulse'), st = before.customers.find(c => c.source?.system === 'ServiceTitan')
   assert.equal(fp.source.id, st.source.id, 'both unrelated source accounts use customer ID 1')
   const jobber = before.customers.find(c => c.source?.system === 'Jobber')
@@ -228,7 +232,7 @@ test('DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 owner exports and erases 
   await h.command('privacy.erase', { customerId: jobber.id, version: jobber.version, confirm: 'ERASE', fingerprint: preview.fingerprint })
   assert.ok(!JSON.stringify(await h.request('/api/glove/export').then(r => r.json())).includes('jobber@example.test'))
   const erasedExport = JSON.stringify(await h.request('/api/glove/export').then(r => r.json()))
-  for (const value of ['Synthetic Jobber job note', 'Synthetic source quote', 'Synthetic source attachment.txt', 'Call before arranging a date']) assert.ok(!erasedExport.includes(value), 'erasure removes source quote, note, attachment and pending-visit content')
+  for (const value of ['Synthetic Jobber job note', 'Synthetic source quote', 'Synthetic source attachment.txt', 'Call before arranging a date', 'Synthetic later wording']) assert.ok(!erasedExport.includes(value), 'erasure removes source quote, note, attachment and pending-visit content, also from a later export')
 
 })
   await scenario(t, 'DATA-001, DATA-005, DATA-006, DATA-007, DATA-008 erasure tombstones one CSV customer while peers retain source projections and exact Undo', async t => {
