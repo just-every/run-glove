@@ -4,7 +4,7 @@ import { verifyTwilioSignature } from '../sms-events'
 import { providerEvent } from '../timeline'
 import { currentStatusOwner, statusOwnerAuthority } from '../visit-status-policy'
 import { callerOf, sameNumber } from './numbers'
-import { keySql, limitsOf, lineKey, lineOf, planOf, routeOf, standing, type Line } from './policy'
+import { keySql, limitsOf, lineKey, lineOf, planOf, routeOf, standing, stepAfter, type Line } from './policy'
 import { busy, closed, dial, hangup, reject, screenPrompt, sorry, status, xml } from './twiml'
 
 // COMM-009, COMM-028: the phone provider's signed calls to Glove. Every caller
@@ -129,18 +129,18 @@ async function stepOver(known: Known): Promise<Answer> {
   const step = Number(url.searchParams.get('step')), dialled = form.get('DialCallStatus') ?? '', seconds = form.get('DialCallDuration') ?? '0'
   if (url.searchParams.size !== 2 || url.searchParams.get('callId') !== id || !Number.isInteger(step) || step < 0 || !old || step >= old.routeCount || old.connectionId !== line.connectionId || old.caller !== callerOf(form.get('From')) || form.has('DialCallSid') && !callSid.test(form.get('DialCallSid')!) || !terminal.includes(dialled) || !/^\d{1,5}$/.test(seconds)) return reject()
   const fingerprint = fingerprintOf(form), previous = old.receipts[`dial:${step}`], permitted = await routing(known) && old.configId === voice.configId
-  if (previous) return previous.fingerprint === fingerprint ? xml(permitted && old.outcome === 'ringing' && old.nextStep === step + 1 ? previous.response : hangup) : reject()
+  if (previous) return previous.fingerprint === fingerprint ? xml(permitted && old.outcome === 'ringing' && old.nextStep === (previous.nextStep ?? step + 1) ? previous.response : hangup) : reject()
   // The phone that had the call may already have reported its end.
   if (old.outcome === 'answered' && old.nextStep === step) return xml(hangup)
   if (old.nextStep !== step || old.outcome !== 'ringing') return reject()
   // With the press-1 question a phone that merely picked up has not taken the call; a mobile's voicemail picks up too.
   const answered = !!old.takenAt || !old.screen && dialled === 'completed' && form.get('DialBridged') !== 'false'
-  const nextStep = step + 1, route = permitted ? routeOf(voice, old.plan ?? 'open') : []
+  const route = permitted ? routeOf(voice, old.plan ?? 'open') : [], nextStep = stepAfter(route, step, dialled === 'completed')
   const gone = !!form.get('CallStatus') && form.get('CallStatus') !== 'in-progress' && form.get('CallStatus') !== 'ringing'
   const missed = !answered && (gone || !permitted || nextStep >= old.routeCount || !route[nextStep]), rings = !answered && !missed
   const response = answered ? hangup : missed ? sorry(b) : dial(line, id, nextStep, route[nextStep], { screen: !!old.screen, minutes: old.maxMinutes ?? limitsOf(voice).minutes })
   const outcome = answered ? 'answered' : missed ? 'missed' : 'ringing', durationSeconds = answered ? Number(seconds) : 0
-  const row: Row = { ...old, version: old.version + 1, nextStep, outcome, progressAt: known.now, ...(missed ? { reason: gone ? 'hungUp' : 'unanswered' } : {}), durationSeconds, minutes: durationSeconds / 60, receipts: { ...old.receipts, [`dial:${step}`]: { fingerprint, response, providerCallId: form.get('DialCallSid'), status: dialled, durationSeconds: Number(seconds) } } }
+  const row: Row = { ...old, version: old.version + 1, nextStep, outcome, progressAt: known.now, ...(missed ? { reason: gone ? 'hungUp' : 'unanswered' } : {}), durationSeconds, minutes: durationSeconds / 60, receipts: { ...old.receipts, [`dial:${step}`]: { fingerprint, response, nextStep, providerCallId: form.get('DialCallSid'), status: dialled, durationSeconds: Number(seconds) } } }
   return { old, row, response, rings, event: { kind: answered ? 'voice.answered' : missed ? 'voice.missed' : 'voice.routeFailed', receipt: `dial:${step}`, summary: `Twilio reported call ${sid}: ${outcome}, ${durationSeconds} seconds; leg ${form.get('DialCallSid') ?? 'none'}`, data: { dialCallId: form.get('DialCallSid'), status: dialled } } }
 }
 
