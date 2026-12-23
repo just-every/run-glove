@@ -6,7 +6,7 @@ Business name, tax ID (EIN), the time zone visits are booked in, email, phone an
 
 ## Price book
 
-Each service has a code, a name, a unit, a price and whether tax applies. The tax rate comes from your own settings: a US business enters its sales tax rates under **Business** and starts with none, while Australian GST is 10% and New Zealand GST is 15%. Its checklist is one item per line; start a line with `*` to make it required before a job can be completed. Quotes and invoices take their lines from here; materials can be services too (for example refrigerant per kg).
+Each service has a code, a name, a unit, a price before tax and whether tax applies. The tax rate comes from your own settings: a US business enters its sales tax rates under **Business** and starts with none, while Australian GST is 10% and New Zealand GST is 15%. Its checklist is one item per line; start a line with `*` to make it required before a job can be completed. Quotes and invoices take their lines from here; materials can be services too (for example refrigerant per kg).
 
 ## Technicians
 
