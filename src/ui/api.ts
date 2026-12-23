@@ -3,7 +3,14 @@ import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 import { keepDay, readDay } from './offline-day'
 
 export type Rec = { id: string; version: number; [key: string]: any }
+/** One caller nobody took (COMM-009), for the desk. */
+export type MissedCall = {
+  id: string; version: number; at: string; firstAt: string; count: number; caller: string | null; reason: string; why: string
+  customer: { id: string; name: string } | null; candidates?: { id: string; name: string }[]; job: { id: string; number: string } | null
+  notes: { at: string; by: { name: string }; text: string }[]; state: 'waiting' | 'settled'; settled?: { how: 'calledBack' | 'noNeed' | 'unwanted' | 'job'; at: string; by: string }
+}
 export type Glove = {
+  missedCalls?: { waiting: MissedCall[]; settled: MissedCall[] }
   customerHubLinks?: { customerId: string; id: string; expiresAt: string }[]
   reviewJobs?: { id: string; workReady: boolean; reason: string | null }[]; privacyFences?: string[]; version: number; mailCallbacks?: { verifiedAt: string | null; previousUntil: string | null; warning: string | null }; companycamConfigured: boolean; mailConnected?: boolean; smsConnected?: boolean; messages?: Rec[]; crewNotes?: Record<string, { visitId: string; date: string; notes: string[] }[]>; messageStates?: Record<string, { status: string; text: string; next: string | null; at: string }>; emailWarnings?: Record<string, { to: string; status: string; text: string; next: string | null }>; actor: { branch?: { id: string | null; version: number }; id: string; name: string; role: string; roleName: string | null; commands: string[]; reads: string[] }
   routes: Rec[]; privacyRequests: Rec[]; quoteLinks: Rec[]; bookingOffers: Rec[]; serviceReports: Rec[]; serviceReportLinks: Rec[]; business: Rec[]; branchAccess: Rec[]; branches: Rec[]; customers: Rec[]; sites: Rec[]; services: Rec[]; technicians: Rec[]; enquiries: Rec[]; quotes: Rec[]; jobs: Rec[]; visits: Rec[]
@@ -71,7 +78,7 @@ export function useGlove() {
     if (flight.current) return { ok: false, error: { code: 'BUSY', message: 'Another action is still running.' } }
     flight.current = true
     setBusy(true); setNotice('')
-    if (!['financing.connect', 'sms.connect', 'qbo.connect', 'xero.connect'].includes(type)) sessionStorage.setItem(PENDING, JSON.stringify({ commandId, type, payload }))
+    if (!['financing.connect', 'sms.connect', 'voice.connect', 'qbo.connect', 'xero.connect'].includes(type)) sessionStorage.setItem(PENDING, JSON.stringify({ commandId, type, payload }))
     else sessionStorage.removeItem(PENDING) // Provider auth input stays in memory only, never browser storage.
     try {
       const { status, body } = await send(commandId, type, payload)
