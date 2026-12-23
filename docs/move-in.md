@@ -140,8 +140,8 @@ Export to CSV**. Keep its documented columns `Name,Description,Unit Price,Taxabl
 and optional `Unit cost`; values for Taxable and Active are TRUE or FALSE,
 Category is Service or Product, and amounts are plain USD decimals. Extra
 columns are named in the preview. CSV products have no exported provider ID:
-the exact Name is their source identity, and the journal refuses a changed
-repeat rather than overwriting it. See the
+the exact Name is their source identity. A later export with another price keeps
+Glove's price and names the difference in the preview. See the
 [provider column reference](https://help.getjobber.com/en/articles/products-services-list/).
 
 For invoices, also add `invoice-balances.csv` from the

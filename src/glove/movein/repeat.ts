@@ -26,9 +26,10 @@ function facts(kind: string, row: Row, name: (id: string) => string): Record<str
   if (kind === 'customers') return { name: row.name, email: row.email, phone: row.phone, 'billing address': row.billingAddress }
   if (kind === 'sites') return { address: row.address }
   if (kind === 'services') return { name: row.name, price: String(row.unitPrice ?? ''), cost: String(row.unitCost ?? '') }
+  if (kind === 'captures') return { text: row.text ?? row.name ?? row.title ?? '' }
   return { title: row.title ?? row.name ?? row.description ?? '', state: row.importedStatus ?? row.status ?? '' }
 }
-const nouns: Record<string, string> = { workorders: 'Job', visits: 'Visit', customers: 'Customer', sites: 'Address', invoices: 'Invoice', quotes: 'Quote', technicians: 'Technician', enquiries: 'Request', services: 'Price-book item' }
+const nouns: Record<string, string> = { workorders: 'Job', visits: 'Visit', customers: 'Customer', sites: 'Address', invoices: 'Invoice', quotes: 'Quote', technicians: 'Technician', enquiries: 'Request', services: 'Price-book item', captures: 'Note or file' }
 
 /** Keep what moved in before out of the way of the new records, and say where this export differs from Glove. */
 export async function reviewRepeat(db: D1Database, destination: string, system: string, read: Source): Promise<Source> {
@@ -37,7 +38,7 @@ export async function reviewRepeat(db: D1Database, destination: string, system: 
     EXISTS(SELECT 1 FROM ik_provenance p LEFT JOIN glove_records r ON r.id=p.target_id AND r.kind=CASE p.target_kind WHEN 'workorders' THEN 'jobs' ELSE p.target_kind END
       WHERE p.source_identity=s.identity AND p.reversed=0 AND (r.revision IS NULL OR r.revision<>json_extract(p.record_json,'$.appliedRevision'))) AS edited
     FROM ik_sources s WHERE s.identity IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(keys)).all<Claim>()).results.map(c => [c.identity, c]))
-  const kept = new Map<string, ReturnType<ImportMapping['map']> & { changed: boolean }>()
+  const kept = new Map<string, ReturnType<ImportMapping['map']> & { identity: string; changed: boolean }>()
   const reviewed = read.bundle.records.map((record, index) => {
     const claim = claims.get(keys[index])
     if (!claim) return record
@@ -45,22 +46,31 @@ export async function reviewRepeat(db: D1Database, destination: string, system: 
     if (!changed && !claim.edited && claim.mapping_version === read.mapping.version && claim.effects_hash === sha256(canonicalJson(mapped.effects))) return record
     const sourceId = `${record.sourceId}${KEPT}${record.payloadHash}`
     const recurrence = mapped.effects.flatMap(({ value }) => { const field = (value as Row).importedRecurrence?.unmapped; return field ? [{ field: `recurrence: ${field}`, reason: 'Kept for review.' }] : [] })
-    kept.set(sourceId, { ...mapped, unmapped: [...mapped.unmapped ?? [], ...recurrence], changed })
+    kept.set(sourceId, { ...mapped, unmapped: [...mapped.unmapped ?? [], ...recurrence], identity: keys[index], changed })
     return { ...record, sourceId }
   })
   if (!kept.size) return read
-  const now = await records(db, 'id IN (SELECT value FROM json_each(?))', JSON.stringify([...kept.values()].flatMap(k => k.effects.map(e => e.targetId))))
+  // What each kept source record became. A visit given to another technician plans as another Glove record, so compare by source.
+  const became = (await db.prepare('SELECT source_identity AS source,target_kind AS kind,target_id AS id FROM ik_provenance WHERE reversed=0 AND source_identity IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...kept.values()].map(k => k.identity))).all<{ source: string; kind: string; id: string }>()).results
+  const now = await records(db, 'id IN (SELECT value FROM json_each(?))', JSON.stringify(became.map(b => b.id)))
   const people = await records(db, 'kind=?', 'technicians'), customers = await records(db, 'kind=?', 'customers'), jobs = await records(db, 'kind=?', 'jobs')
   const name = (id: string) => people.get(id)?.name ?? 'another technician'
-  const differences = (effects: ReturnType<ImportMapping['map']>['effects']) => effects.flatMap(effect => {
-    const old = now.get(effect.targetId), next = effect.value as Row
-    if (!old || old.erasedAt) return []
-    const here = facts(effect.targetKind, old, name), there = facts(effect.targetKind, next, name), unlike = Object.keys(there).filter(k => String(here[k] ?? '') !== String(there[k] ?? ''))
-    if (!unlike.length) return []
-    const job = old.jobId ? jobs.get(old.jobId) : undefined, whose = customers.get(old.customerId ?? job?.customerId)?.name
-    const what = [nouns[effect.targetKind] ?? effect.targetKind, old.number ?? job?.number, old.title ?? old.name ?? job?.title ?? old.address, whose && `for ${whose}`].filter(Boolean).join(' ')
-    return [`${what}: Glove has ${unlike.map(k => `${k} ${here[k] || 'empty'}`).join(', ')}; this export has ${unlike.map(k => `${k} ${there[k] || 'empty'}`).join(', ')}.`]
-  })
+  const differences = ({ identity, effects }: { identity: string; effects: ReturnType<ImportMapping['map']>['effects'] }) => {
+    const live = became.filter(b => b.source === identity && now.has(b.id) && !now.get(b.id)!.erasedAt)
+    const planned = new Set(effects.map(e => e.targetId)), free = live.filter(b => !planned.has(b.id))
+    const pairs = live.length ? effects.map(e => {
+      const other = live.some(b => b.id === e.targetId) ? -1 : free.findIndex(b => b.kind === e.targetKind)
+      return { kind: e.targetKind, old: now.get(e.targetId) ?? (other < 0 ? undefined : now.get(free.splice(other, 1)[0].id)), next: e.value as Row | undefined }
+    }).concat(free.map(b => ({ kind: b.kind, old: now.get(b.id), next: undefined }))) : []
+    return pairs.flatMap(({ kind, old, next }) => {
+      const here = old ? facts(kind, old, name) : {}, there = next ? facts(kind, next, name) : {}, unlike = Object.keys({ ...here, ...there }).filter(k => String(here[k] ?? '') !== String(there[k] ?? ''))
+      if (!unlike.length) return []
+      const row = (old ?? next)!, job = row.jobId ? jobs.get(row.jobId) : undefined, whose = customers.get(row.customerId ?? job?.customerId)?.name
+      const what = [nouns[kind] ?? kind, row.number ?? job?.number, row.title ?? row.name ?? job?.title ?? row.address, whose && `for ${whose}`].filter(Boolean).join(' ')
+      const said = (side: Record<string, string>, present: unknown) => present ? unlike.map(k => `${k} ${side[k] || 'empty'}`).join(', ') : 'nothing like it'
+      return [`${what}: Glove has ${said(here, old)}; this export has ${said(there, next)}.`]
+    })
+  }
   return {
     bundle: { ...read.bundle, records: reviewed },
     mapping: { ...read.mapping, map(record) {
@@ -68,7 +78,7 @@ export async function reviewRepeat(db: D1Database, destination: string, system: 
       if (!before) return read.mapping.map(record)
       const { unmapped = [], rejection } = before
       if (rejection) return { effects: [], unmapped, rejection }
-      const unlike = before.changed ? differences(before.effects) : []
+      const unlike = before.changed ? differences(before) : []
       return unlike.length
         ? { effects: [], unmapped, rejection: `${CHANGED} in ${system} since it moved in. ${unlike.join(' ')} Glove keeps its own: change it in Glove if this export is right.` }
         : { effects: [], unmapped: [...unmapped, { field: '', reason: 'Already moved in; left exactly as Glove has it.' }] }
