@@ -1,12 +1,13 @@
 import type { Currency } from '../glove/currency'
 import { useEffect, useState, type ReactNode } from 'react'
-import { dateLabel, timeRange, type Glove } from './api'
+import { dateLabel, timeRange, type Glove, type Run } from './api'
 import { Badge, Empty, useMoney } from './controls'
+import { MissedCalls } from './missed-calls'
 import { TodayRows } from './today-rows'
 import { MorningBrief } from './morning-brief'
 import { clockTime } from './clock'
 
-// The owner's home (REPORT-001): today's jobs and their state, who is on the
+// The owner's home (REPORT-001): calls to ring back (COMM-009), today's jobs and their state, who is on the
 // clock (COST-001), what was booked today, open quotes and completed jobs
 // waiting for an invoice, from
 // GET /api/glove/dashboard. Each figure links to the screen holding its records.
@@ -34,7 +35,7 @@ function Tile({ id, title, figure, href, children }: { id: string; title: string
   </section>
 }
 
-export function Today({ s }: { s: Glove }) {
+export function Today({ s, run }: { s: Glove; run: Run }) {
   const money = useMoney()
   const zone = s.business[0]?.timezone ?? 'America/Chicago'
   const [board, setBoard] = useState<{ data: Dashboard | null; error: string }>({ data: null, error: '' })
@@ -48,6 +49,7 @@ export function Today({ s }: { s: Glove }) {
   const d = board.data
   return <div className="page">
     <section className="titlebar"><div><h1>Today</h1><p className="subtitle">{d ? dateLabel(d.date) : 'Your business today'}</p></div></section>
+    <MissedCalls s={s} run={run} />
     {board.error && <div className="problem" role="alert"><strong>{board.error}</strong></div>}
     {!d && !board.error && <p role="status">Loading today…</p>}
     {d && <div className="tiles figures">

@@ -3,6 +3,7 @@ import { expect, type Browser } from '@playwright/test'
 // @ts-expect-error Production HTTP and provider-edge fixtures.
 import { voiceFlow } from '../api/voice-flow.mjs'
 import { deskPage, phoneScreen, origin } from './desk-fixture'
+import { callsBrowser } from './calls-journey'
 
 export async function voiceBrowser(browser: Browser) {
   const cleanup: (() => Promise<void>)[] = []
@@ -32,4 +33,5 @@ export async function voiceBrowser(browser: Browser) {
       }
     })
   } finally { for (const close of cleanup.reverse()) await close() }
+  await callsBrowser(browser)
 }

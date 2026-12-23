@@ -77,7 +77,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
   if (type === 'call.customer') {
     if (call.customerId) fail('DUPLICATE', 'This call is already linked to a customer.', { customerId: call.customerId })
     const known = c.s.customers.find(x => !x.erasedAt && !x.mergedInto && mayBeCallers(call.caller, x.phone))
-    if (known && p.another !== true) fail('DUPLICATE', `${known.name} already has this number. Link the call to them, or add another customer all the same.`, { customerId: known.id, name: known.name })
+    if (known && p.another !== true) fail('DUPLICATE', `The number of ${known.name} matches this caller’s. Link the call to them, or add another customer all the same.`, { customerId: known.id, name: known.name })
     const customer = await setup(c, 'customer.save', { name: p.name, kind: p.kind, email: p.email, phone: call.caller ?? p.phone }, db) as Row
     if (p.address) await setup(c, 'site.save', { customerId: customer.id, address: p.address }, db)
     change(c, call, { customerId: customer.id })

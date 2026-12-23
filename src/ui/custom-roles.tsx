@@ -10,7 +10,12 @@ const builtIn = ['dispatcher', 'technician', 'subcontractor', 'office', 'agent',
 /** Role choices for a person: the built-in roles, then the owner's custom roles. */
 export const roleOptions = (s: Glove) => [...builtIn.map(r => <option key={r} value={r}>{roleName(r)}</option>), ...s.roles.map(r => <option key={r.id} value={`custom:${r.id}`}>{r.name}</option>)]
 
-const label = (permission: string) => ({ 'reports.read': 'See job costs, margins and reports', 'export.read': 'Download the business export and invoice CSVs' }[permission] ?? permission)
+const labels: Record<string, string> = {
+  'reports.read': 'See job costs, margins and reports', 'export.read': 'Download the business export and invoice CSVs',
+  'call.note': 'See missed calls and add notes to them', 'call.link': 'Link a missed call to a customer', 'call.customer': 'Add a customer from a missed call', 'call.close': 'See missed calls and close them once dealt with', 'call.reopen': 'Put a closed missed call back',
+  'call.block': 'Block a caller for the whole company', 'call.unblock': 'Let a blocked caller ring again',
+}
+const label = (permission: string) => labels[permission] ?? permission
 
 export function CustomRoles({ s, run }: { s: Glove; run: Run }) {
   const [editing, setEditing] = useState<Rec | null>(null)
