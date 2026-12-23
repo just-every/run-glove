@@ -26,10 +26,13 @@ function limits(value: any) {
 }
 const flag = (value: unknown, name: string) => value === undefined ? false : typeof value === 'boolean' ? value : fail('INPUT', `${name} is true or false.`, { field: name }, 400)
 /** What an agent may suggest and the owner decides: when and how the phones ring, never which. */
-const ringing = (p: any) => ({
-  mode: oneOf(p.mode ?? defaults.mode, ['order', 'together'] as const, 'mode'), screen: flag(p.screen, 'screen'), hours: hoursOf(p.hours),
-  outside: oneOf(p.outside ?? defaults.outside, ['message', 'ring', 'onCall'] as const, 'outside'), limits: limits(p.limits),
-})
+function ringing(p: any) {
+  const settings = {
+    mode: oneOf(p.mode ?? defaults.mode, ['order', 'together'] as const, 'mode'), screen: flag(p.screen, 'screen'), hours: hoursOf(p.hours),
+    outside: oneOf(p.outside ?? defaults.outside, ['message', 'ring', 'onCall'] as const, 'outside'), limits: limits(p.limits),
+  }
+  return settings.outside !== 'message' && !settings.hours.length ? fail('INPUT', 'Set the hours first: without them your phones ring at every hour.', { field: 'hours' }, 400) : settings
+}
 
 /** The address the provider calls, on this installation's own origin. */
 function callbackOrigin(c: Context) {
@@ -75,7 +78,6 @@ function configure(c: Context, b: Row, p: any) {
   const settings = ringing(p), onCall = settings.outside === 'onCall' ? ringable(p.onCall, 'the on-call phone') : null
   const rung = [...phones, ...(forward ? [forward] : [])]
   if (new Set(rung).size !== rung.length || [...rung, onCall].includes(line.number)) fail('INPUT', 'Use distinct destinations other than the business number.', { field: 'phones' }, 400)
-  if (settings.outside !== 'message' && !settings.hours.length) fail('INPUT', 'Set the hours first: without them your phones ring at every hour.', { field: 'hours' }, 400)
   const voice = { enabled: true, configId: newId(), connectionId: line.connectionId, phones, forward, ...settings, onCall, recording: false, by: actorRef(c), operatorVersion: c.actor.operatorVersion, branchRevision: c.actor.branchRevision ?? 0, approvedAt: c.now }
   event(c, { jobId: null, subjectKind: 'business', subjectId: b.id, kind: 'voice.configure', summary: `Owner approved ${settings.mode === 'together' ? 'office and on-call routing that rings every phone together' : 'ordered office and on-call routing'}; recording and automatic text-back remain off`, data: { enabled: true, destinations: phones.length, forwarding: !!forward, mode: settings.mode, screen: settings.screen, hours: settings.hours.length, outside: settings.outside, limits: settings.limits, recording: false, automaticTextBack: false } })
   return bump(c.s, 'business', b, { voice, voiceProposal: null })

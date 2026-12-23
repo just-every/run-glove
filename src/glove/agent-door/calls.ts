@@ -1,0 +1,45 @@
+import type { Bindings } from '../../auth.server'
+import { allow, mayTakeCalls } from '../access'
+import { Problem, type Actor, type Row, type State } from '../model'
+import { load } from '../storage'
+import { missedCalls, voiceSetup } from '../voice'
+import { native, refusal } from './refusals'
+
+// COMM-009 as an agent reads it: the calls nobody took, for sponsors who deal
+// with them, and for the owner's agent how the phones ring, never which ones.
+
+/** The most calls the work list shows; the total is always given. */
+const MOST = 25
+const waited = (line: Row, at: string): Row => ({ ...line, waitingHours: Math.max(0, Math.floor((Date.parse(at) - Date.parse(line.firstAt)) / 3_600_000)) })
+
+/** Calls to return, longest waiting first. */
+export function callsToReturn(s: State, at: string) {
+  const { waiting } = missedCalls(s, at)
+  return { total: waiting.length, waiting: waiting.slice(0, MOST).map(line => waited(line, at)),
+    ...(waiting.length ? { next: 'You cannot call or text these people: ask an office person to call back, longest waiting first. Write what they learn with glove.calls.note. When it is known who rang, use glove.calls.link for a customer already here or glove.calls.customer for a new one; never guess from the number. Once somebody has spoken with the caller, or no call back is needed, use glove.calls.close.' } : {}) }
+}
+
+/** Every missed call the desk sees: those waiting, and those closed in the last seven days. */
+export function listCalls(s: State, actor: Actor, args: Record<string, any>, at: string) {
+  if (!mayTakeCalls(actor)) throw refusal('forbidden')
+  const { waiting, settled } = missedCalls(s, at), wanted = String(args.search ?? '').toLocaleLowerCase('en-US'), offset = args.offset ?? 0, limit = args.limit ?? 25
+  const lines = [...waiting.map(line => waited(line, at)), ...settled].filter(line => (args.id === undefined || line.id === args.id) && (args.status === undefined || line.state === args.status)
+    && (!wanted || JSON.stringify(line).toLocaleLowerCase('en-US').includes(wanted)))
+  return { total: lines.length, calls: lines.slice(offset, offset + limit), ...(lines.length > offset + limit ? { nextOffset: offset + limit } : {}) }
+}
+
+export const suggestion = (business: Row | undefined) => {
+  const saved = business?.voiceProposal
+  return saved ? { id: saved.id, at: saved.at, by: saved.by.name, mode: saved.mode, screen: saved.screen, hours: saved.hours, outside: saved.outside, limits: saved.limits, ...(saved.note ? { note: saved.note } : {}) } : null
+}
+
+/** The owner's own setup page without the phones that ring, the provider account or its key. */
+export async function callSetup(env: Bindings, actor: Actor, at: string) {
+  try { allow(actor, 'voice.propose') } catch (cause) { throw cause instanceof Problem ? native(cause) : cause }
+  const s = await load(env.DB), { line, voice, steps, ready, ringsNow } = await voiceSetup(env.DB, s, at, new URL(env.AUTH_ORIGIN).origin, false)
+  return {
+    number: line?.number ?? null, timezone: s.business[0]?.timezone ?? null,
+    settings: voice ? { enabled: voice.enabled, phones: voice.phones.length, onCallPhone: !!voice.onCall, mode: voice.mode, screen: voice.screen, hours: voice.hours, outside: voice.outside, limits: voice.limits } : null,
+    ringsNow, ready, steps, suggestion: suggestion(s.business[0]),
+  }
+}

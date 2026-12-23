@@ -12,7 +12,7 @@ export const digest = (v: string) => createHash('sha256').update(v).digest('hex'
 export const purposeOf = (kind: string) => kind === 'quoteFollowup' ? 'quotes' : kind === 'missedCall' ? 'missedCalls' : 'visits'
 export const actorRef = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
 export function owner(c: Context, agentDoor = false) {
-  if (c.actor.role !== 'owner' || !c.actor.sessionId && !c.actor.reminderRun && !(agentDoor && c.actor.agentDoor) || c.actor.token || c.actor.branch || c.actor.custom || c.actor.quoteLink || c.actor.bookingLink || c.actor.websiteIntake || c.actor.paymentProvider || c.actor.leadFeed || c.actor.billingRun || c.actor.visitReply) fail('FORBIDDEN', 'Only the signed-in owner without branch limits manages customer texts.', null, 403)
+  if (c.actor.role !== 'owner' || !c.actor.sessionId && !c.actor.reminderRun && !(agentDoor && c.actor.agentDoor) || c.actor.token || c.actor.branch || c.actor.custom || c.actor.quoteLink || c.actor.bookingLink || c.actor.websiteIntake || c.actor.paymentProvider || c.actor.leadFeed || c.actor.billingRun || c.actor.visitReply) fail('FORBIDDEN', 'Only the signed-in owner without branch limits manages customer texts and calls.', null, 403)
 }
 export function sender(c: Context, kind: string) {
   if (isStatusKind(kind)) { statusPolicy(c, kind); return }

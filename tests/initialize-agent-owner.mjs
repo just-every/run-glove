@@ -1,3 +1,5 @@
+import { phoneLine } from './fixtures/agent-phone-line.mjs'
+
 /** Disposable verification uses the declared native setup-token owner lifecycle. */
 export default async function ({ request, origin, claim, displayName, returnTo }) {
   const response = await request(origin + claim.path, { method: 'POST', redirect: 'manual', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: claim.token, displayName: 'Avery Chen', returnTo }) })
@@ -13,6 +15,10 @@ export default async function ({ request, origin, claim, displayName, returnTo }
   await command('service.save', { code: 'FILTER', name: 'Replace air filter', kind: 'material', category: 'Parts', unitCost: '12.00', unitPrice: '25.00', tax: 'TAXABLE' })
   // The verifier answers this provider itself; the synthetic key reaches nobody.
   await command('mail.connect', { provider: 'sendgrid', apiKey: 'synthetic-key', eventKey: 'c3ludGhldGlj', fromEmail: 'office@avery.example.test' })
+  // The owner's number and phones, so each phase can start with a call nobody took. Nothing is dialled.
+  const { business: [company] } = await (await request(origin + '/api/glove/state', { headers: { Cookie: cookie } })).json()
+  const connected = await command('voice.connect', { version: company.version, provider: 'twilio', ...phoneLine })
+  await command('voice.configure', { version: connected.version, enabled: true, approved: true, phones: ['+13125550201', '+13125550202'], mode: 'order', screen: true })
   // Two approved invoices for the bank-statement tools: one a transfer names, one the payment moves to.
   const customer = await command('customer.save', { name: 'Harbor Dental' })
   const site = await command('site.save', { customerId: customer.id, address: '1 Synthetic Street, Chicago, IL 60601' })

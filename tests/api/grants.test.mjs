@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation, business } from './harness.mjs'
 import { scenario } from '../fixtures/scenario.mjs'
+import { agentDealsWithMissedCalls } from '../fixtures/agent-calls.mjs'
 import { agentRunsTheOffice } from '../fixtures/agent-office.mjs'
 import { quotesRevisedAndSentAgain } from '../fixtures/quote-month.mjs'
 
@@ -65,6 +66,7 @@ test('AGENT-009: an agent books tune-ups under $200 only under an active grant',
   await b.agent.run('enquiry.create', { customerId: b.customer.id, description: 'Noisy unit' })
 
   await scenario(t, 'the owner’s installer grants an agent the office, which it runs from quote to payment under the company’s policy', agentRunsTheOffice)
+  await scenario(t, 'an agent deals with missed calls as people tell it and suggests how the phones ring, never whose', agentDealsWithMissedCalls)
   await scenario(t, 'an agent always knows whether a revised quote left, from a business that charges GST', t => quotesRevisedAndSentAgain(t, { tax: 'GST', first: 'Total: NZ$230.00 including GST', second: 'Total: NZ$207.00 including GST' }))
   await scenario(t, 'the same month from a business that charges no tax', t => quotesRevisedAndSentAgain(t, { tax: 'FREE', first: 'Total: NZ$200.00', second: 'Total: NZ$180.00' }))
 })
