@@ -28,6 +28,6 @@ export function Needs() {
       </Need>
     </ul>
     <p className="card nd-next"><b className="pill pill-orange">Next</b><span>Card payments through your own Stripe account. Not ready yet: today only Stripe’s test mode works, so you cannot charge a real card.</span></p>
-    <p className="card nd-limits"><span className="nd-limits-icon"><Icon name="wrench" /></span><span><b>What it doesn’t do:</b> answer your phone or your texts, keep your live QuickBooks up to date (you download a CSV), payroll, GPS hardware or marketing campaigns. <a href={`${links.docs}/limits`}>Read the limits</a></span></p>
+    <p className="card nd-limits"><span className="nd-limits-icon"><Icon name="wrench" /></span><span><b>What it doesn’t do:</b> answer your phone or your texts, keep your live QuickBooks up to date (you download a CSV), payroll, GPS hardware or marketing campaigns. It keeps its books in US, Australian or New Zealand dollars only. <a href={`${links.docs}/limits`}>Read the limits</a></span></p>
   </Section>
 }

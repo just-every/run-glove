@@ -44,6 +44,7 @@ Move in from Jobber with one press, and get from a finished job to its bill in o
 - Glove looks for how to pay in the invoice’s terms and footer only, so it can miss unusual wording.
 - If you connected a review tool, it hears of a job marked done at the office like of any other finished job, and may ask the customer for a review.
 - A deposit that arrives before there is a bill cannot be recorded yet.
+- Glove keeps its books in US, Australian or New Zealand dollars only. The homepage now says so.
 - Moving in was tested with invented files, not with a real company’s export.
 
 There are no migrations, and the update itself sends nothing to anybody.

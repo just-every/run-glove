@@ -184,7 +184,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1763ff0169c097826596a59489c0cbe3eb035e549b20e954f2e353befbd8f245",
+      "sha256": "568eeb65e25ceb91c0839a22f4c04a2349f9e62065acddb47bbff8d09c5fe0c0",
       "executable": false
     },
     "composition.lock.json": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/limits.md": {
-      "sha256": "881684d6807a92ed5d6f1cb57248523cd24b1c4bc9954e67182fe984b1b918e2",
+      "sha256": "3772a7de8cb708590ddd944b57a7c2d0c6d0d2ec4ce4bff98cb7faa67ae08313",
       "executable": false
     },
     "docs/move-in.md": {
@@ -968,7 +968,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "1640c250dd06f122108835884e26944f193eeaf7e2df248f308d819546e7bc7b",
+      "sha256": "6f7adf1c1ec36c02503eb0b963ff5bc46eb9c526413467c2b08164863df7c0b6",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -976,7 +976,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "846cf1f460f7b6e2e89bf50734700ebd4403a15c0f28bce097801275eb75780a",
+      "sha256": "e3671f539285c85a8d40058d622de356d80ef253a979037b27dea6466c294d8a",
       "executable": false
     },
     "rer-project.json": {
@@ -5688,7 +5688,7 @@
       "executable": false
     },
     "src/site/landing/sections/Needs.tsx": {
-      "sha256": "7866c8cf46081aa22d5a0c033253d267c1675843e69e5acdf8bac7e7359b2e52",
+      "sha256": "aa8c2d27ee6fa621a712eaee21683f141e44f1d9a4835cb22636b6823439ae98",
       "executable": false
     },
     "src/site/landing/sections/PartDelay.tsx": {
