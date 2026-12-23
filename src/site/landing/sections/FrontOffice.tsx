@@ -9,7 +9,7 @@ const LABEL = `The office logs Ellen Brooks’s call at 7:42 am. ${CALL.map(([fi
 export function FrontOffice() {
   return <Section id="front-office" className="front-office">
     <Copy id="front-office" eyebrow="7:42 am · Front office" title={<>Take the call.<br /> Book the visit.</>}
-      note={<Note icon="calendar">Put Glove online and customers can also book a free time themselves, on your own booking page.</Note>}>
+      note={<Note icon="calendar">Once Glove is online, customers can also book a free time themselves, for the services you publish. Glove sends them no message, so you confirm it.</Note>}>
       You answer the phone and type what the customer says. Glove turns the call into a job, and you book the technician.
     </Copy>
     <Drawing className="fo-art" label={LABEL}>

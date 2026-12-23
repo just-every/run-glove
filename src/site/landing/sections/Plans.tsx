@@ -30,7 +30,7 @@ export function Plans() {
           </div>)}
           <ol className="pl-axis">{MONTHS.map((month, i) => { const event = PLAN_EVENTS.find(e => e.month === i)
             return <li key={month} className={event ? `pl-${event.tone}` : ''}><i /><b>{month}</b></li> })}
-            <li className="pl-end pl-purple"><i /></li></ol>
+            <li className="pl-end pl-purple"><i /><b>Oct</b></li></ol>
         </div>
         <ol className="pl-list">{PLAN_EVENTS.map(e => <li key={e.tag} className={`pl-${e.tone}`}><i /><b>{e.date}</b><span>{d(e.text)}</span></li>)}</ol>
       </div>

@@ -1,4 +1,4 @@
-import { ALTERNATIVE, IMPORTED, KEPT_IN_FILE, START } from '../job'
+import { ALTERNATIVE, IMPORTED, KEPT_IN_FILE, START, WHERE } from '../job'
 import { links } from '../../shell/links'
 import { Chip, Copy, Done, Drawing, Groups, keep, Note, Section } from '../parts'
 import '../../styles/sections/move-in.css'
@@ -32,8 +32,9 @@ export function MoveIn() {
           <p className="mv-actions"><span className="drawn-button drawn-main">Commit exactly this preview</span><span>You can undo it later.</span></p>
         </div>
       </Drawing>
-      <div className="terminal mv-terminal" role="img" aria-label={`One command: ${START}. Already have Node 22 or later? ${ALTERNATIVE} does the same.`}>
+      <div className="terminal mv-terminal" role="img" aria-label={`${WHERE} ${START}.Already have Node 22 or later? ${ALTERNATIVE} does the same.`}>
         <div aria-hidden="true"><p className="terminal-dots"><span /><span /><span /></p>
+          <p className="terminal-line terminal-comment"><span className="prompt">#</span><span>{WHERE}</span></p>
           <p className="terminal-line"><span className="prompt">$</span><span>{words(START)}</span></p>
           <p className="terminal-line terminal-comment"><span className="prompt">#</span><span>{words(`Already have Node 22 or later? ${ALTERNATIVE}`)}</span></p></div>
       </div>

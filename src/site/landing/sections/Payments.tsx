@@ -1,5 +1,5 @@
 import { COSTING, INVOICE } from '../job'
-import { Chip, Copy, d, Done, Drawing, Groups, Section } from '../parts'
+import { Chip, Copy, d, Done, Drawing, Groups, Note, Section } from '../parts'
 import '../../styles/sections/payments.css'
 
 // Thursday 10:05 am: the install's invoice prepared from the job and approved (GLOVE-09), the check the office records
@@ -9,7 +9,8 @@ const LABEL = `Invoice ${INVOICE.number} for Ellen Brooks, approved: ${INVOICE.l
 
 export function Payments() {
   return <Section id="payments" className="payments">
-    <Copy id="payments" eyebrow="Thursday 10:05 am · Invoices" title={<>Billed from<br /> the job.</>}>
+    <Copy id="payments" eyebrow="Thursday 10:05 am · Invoices" title={<>Billed from<br /> the job.</>}
+      note={<Note icon="doc">Enter your sales tax rates first. Until you do, a US invoice shows no tax.</Note>}>
       The invoice starts from the accepted quote and the work done. Approve it, print it or save it as a PDF, then record the check, cash or transfer. You always see who still owes you.
     </Copy>
     <Drawing className="pay-art" label={LABEL}>

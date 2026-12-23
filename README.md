@@ -6,7 +6,7 @@ Glove runs a small trade company's day: requests and quotes, the day board, the 
 
 The steps below run Glove on one computer, and only that computer can open it. Technicians' phones and the links you give customers need Glove hosted online: `rer deploy` puts it on your own Cloudflare account, and [the hosting page](https://run-glove.com/docs/hosting) has the steps and the other choices. No hosted installation has been accepted yet.
 
-What Glove does not do: no assistant answers your phone, it takes no live card payments, and it has no payroll, GPS hardware or marketing campaigns. [What Glove does not do](docs/limits.md) has the details.
+What Glove does not do: no assistant answers your phone, it takes no live card payments, it does not keep a live QuickBooks up to date (you download a CSV), and it has no payroll, GPS hardware or marketing campaigns. [What Glove does not do](docs/limits.md) has the details.
 
 # Run it locally
 

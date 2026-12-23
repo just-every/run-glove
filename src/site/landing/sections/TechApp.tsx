@@ -20,7 +20,7 @@ const QUOTE = `The quote link Ellen opens at home: ${OPTIONS.map(o => `${o.tier}
 export function TechApp() {
   return <Section id="tech-app" className="tech-app">
     <Copy id="tech-app" eyebrow="10:52 am · On site" title={<>No signal?<br /> Keep working.</>}
-      note={<Note icon="phone">Phones and customer links work once Glove is online.</Note>}>
+      note={<Note icon="phone">Phones and customer links work once Glove is online. A quote needs a signal, and you write what customers agree to when they sign one.</Note>}>
       Open the visit before you drive in. Arrival, photos, checklist, parts and the customer’s signature stay on the phone and send when it reconnects.
     </Copy>
     <Drawing className="ta-phone-wrap" label={PHONE}>

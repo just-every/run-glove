@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { hostingPageHtml } from '../base/hosting-page'
 import { contractPageHtml } from '../base/contract-page'
-import { runPageHtml, siteNotFoundHtml, type SiteBuild, type SiteContext } from '../base/run-site'
+import { PATHS, runPageHtml, siteNotFoundHtml, type SiteBuild, type SiteContext } from '../base/run-site'
 import { identity } from '../identity'
 import { DocsArticle } from './docs/DocsArticle'
 import { DocsIndex } from './docs/DocsIndex'
@@ -16,7 +16,10 @@ import { run } from './run'
 // Code cards get their Copy button only when script runs; without it the command is still there to select.
 const COPY = "document.querySelectorAll('.docs-copy').forEach(b=>{b.hidden=false;b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.closest('.docs-code').querySelector('code').textContent);b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1600)}catch{}})})"
 
-const SHARE_IMAGE = `${identity.runSite}/site/share.jpg`
+// The shared Run page says mail starts with a mail provider. A Glove on the owner's own computer sends none either way.
+const OWN_COMPUTER = 'This free copy runs only on your computer: nobody else can open it, and it sends no email or texts. Those need Glove online.'
+
+const SHARE_IMAGE =`${identity.runSite}/site/share.jpg`
 
 export function sitePages({ styles, contract, hosting }: SiteContext): SiteBuild {
   const document = (title: string, description: string, body: ReactElement, script = '') => '<!doctype html>' + renderToStaticMarkup(
@@ -51,7 +54,7 @@ export function sitePages({ styles, contract, hosting }: SiteContext): SiteBuild
   return {
     pages: [
       { path: '/', html: document('Glove — First call to final invoice', identity.tagline, <Landing />) },
-      { path: '/run', html: runPageHtml(identity, run, contract) },
+      { path: '/run', html: runPageHtml(identity, run, contract).replace(PATHS.self.email, OWN_COMPUTER) },
       ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),
       { path: '/docs/hosting', html: hostingPageHtml(identity, run, hosting ?? null, contract) },
       { path: '/docs', html: document(...head(), <DocsIndex />) },
