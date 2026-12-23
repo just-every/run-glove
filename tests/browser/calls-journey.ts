@@ -49,13 +49,16 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }))).not.toContain(account.authToken)
 
     await expect(rung.getByRole('checkbox', { name: /presses 1/ })).toBeChecked()
-    await rung.getByLabel('Phone 1', { exact: true }).fill(phones[1])
+    await rung.getByLabel('Phone 1', { exact: true }).fill('312-555-0202')
     await button(rung, 'Add a phone').click()
-    await rung.getByLabel('Phone 2', { exact: true }).fill(phones[1])
+    await rung.getByLabel('Phone 2', { exact: true }).fill('(312) 555-0202')
     await when.getByRole('radio', { name: 'Only in our hours' }).check()
     await expect(when.getByLabel('Monday from', { exact: true })).toHaveValue('08:00')
     await expect(when.getByRole('group', { name: 'Sunday', exact: true })).toContainText('Closed')
     await when.getByLabel('Friday until', { exact: true }).fill('00:00')
+    await when.getByRole('radio', { name: 'At every hour' }).check()
+    await when.getByRole('radio', { name: 'Only in our hours' }).check()
+    await expect(when.getByLabel('Friday until', { exact: true })).toHaveValue('00:00')
     await save.getByRole('checkbox').check()
     await button(save, 'Save and start ringing').click()
     await expect(rung.getByLabel('Phone 2', { exact: true })).toHaveAccessibleDescription('This phone is already on the list.')
@@ -67,7 +70,9 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await expect(button(save, 'Save and start ringing')).toBeDisabled()
     await approval.check()
     await action(page, button(save, 'Save and start ringing'))
-    await expect(page.getByText('Your phones ring', { exact: true })).toBeVisible()
+    await expect(save).toContainText('Saved. These settings are in use.')
+    // A badge that says the phones ring is believed, so it waits until Twilio sends the calls here.
+    await expect(page.getByText('Not ready yet: see “Is everything ready?”', { exact: true })).toBeVisible()
     expect((await h.state()).business[0].voice.hours.at(-1)).toEqual({ day: 'fri', start: '08:00', end: '24:00' })
     await expect(when.getByLabel('Friday until', { exact: true })).toHaveValue('00:00')
 
@@ -76,6 +81,7 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     account.line.voice_url = await twilio.getByLabel('Address for Twilio', { exact: true }).inputValue()
     await button(twilio, 'Check the setup').click()
     await expect(twilio).toContainText('Twilio sends calls to +1 312 555 0300 to Glove.')
+    await expect(page.getByText('Your phones ring', { exact: true })).toBeVisible()
     const last = region(page, 'Try it first').getByRole('status', { name: 'Last call', exact: true })
     await expect(last).toContainText('None yet.')
     await miss('+13125550779')
@@ -94,6 +100,26 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await expect(save.getByRole('checkbox')).not.toBeChecked()
     await action(page, button(suggestion, 'Set aside'))
     await expect(suggestion).toHaveCount(0)
+    // What is typed stays while the owner looks at another page.
+    await page.evaluate(() => { location.hash = '#today' })
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
+    await page.evaluate(() => { location.hash = '#calls' })
+    await expect(rung.getByRole('radio', { name: /All together/ })).toBeChecked()
+    await expect(save).toContainText('Your changes are not saved yet.')
+    // It stays when somebody else saves meanwhile, until this owner asks for the saved settings.
+    const { version } = (await h.state()).business[0]
+    await h.command('voice.configure', { version, enabled: true, approved: true, phones: [phones[1]], mode: 'order', screen: true, hours: [], outside: 'message', limits: { atOnce: 4, minutes: 60, perDay: 100 } })
+    await expect(save).toContainText('These settings were changed elsewhere since you started.', { timeout: 15_000 })
+    await expect(rung.getByLabel('Phone 2', { exact: true })).toHaveValue(phones[1])
+    await phoneScreen(page, 390, 'calls-changed-elsewhere', save)
+    await button(save, 'Show the saved settings instead').click()
+    await expect(rung.getByLabel('Phone 1', { exact: true })).toHaveValue(phones[1])
+    await expect(rung.getByLabel('Phone 2', { exact: true })).toHaveCount(0)
+    await expect(save).not.toContainText('changed elsewhere')
+    account.line.voice_url = 'https://elsewhere.example.test/'
+    await button(twilio, 'Check the setup').click()
+    await expect(page.getByText('Not ready yet: see “Is everything ready?”', { exact: true })).toBeVisible()
+    await phoneScreen(page, 390, 'calls-not-ready')
   } finally { await unrouteHarness(page); await closeHarnessContext(context) }
 }
 
@@ -114,6 +140,9 @@ async function officeCallsBack(browser: Browser, h: any, b: any, miss: (from: st
     await b.office.run('call.note', { callId: row.id, version: row.version, note: 'Water under the kitchen sink.' })
     await button(stranger, 'Note').click()
     await stranger.getByLabel('Note', { exact: true }).fill('No answer when I rang, try after four.')
+    await button(stranger, 'Link to customer').click()
+    await button(stranger, 'Note').click()
+    await expect(stranger.getByLabel('Note', { exact: true })).toHaveValue('No answer when I rang, try after four.')
     await action(page, button(stranger, 'Save note'), false)
     await expect(stranger).toContainText('This call changed since you opened it.')
     await action(page, button(stranger, 'Save note'))
@@ -126,6 +155,7 @@ async function officeCallsBack(browser: Browser, h: any, b: any, miss: (from: st
     await button(stranger, 'New job').click()
     await stranger.getByLabel('Address of the work', { exact: true }).fill('9 Elm St, Chicago, IL 60601')
     await action(page, button(stranger, 'Save address'))
+    await expect(stranger.getByLabel('What the call is for', { exact: true })).toHaveValue('No answer when I rang, try after four.')
     await stranger.getByLabel('What the call is for', { exact: true }).fill('Leak under the sink')
     await phoneScreen(page, 1440, 'missed-call-job', stranger)
     const job = await action(page, stranger.getByRole('button', { name: 'Create service call', exact: true }))
@@ -134,7 +164,9 @@ async function officeCallsBack(browser: Browser, h: any, b: any, miss: (from: st
 
     await page.setViewportSize({ width: 390, height: 844 })
     await gotoHarness(page, `${origin}/app#today`)
-    await expect(missed.getByRole('listitem').filter({ hasText: 'Not a customer yet' })).toHaveCount(3)
+    await expect(missed.getByRole('listitem').filter({ hasText: 'Not a customer yet' })).toHaveCount(2)
+    await expect(line('Number withheld')).toContainText('Unknown caller')
+    await expect(button(line('Number withheld'), 'Called back')).toHaveCount(0)
     await phoneScreen(page, 390, 'missed-calls', missed)
     // Somebody saves this number as a customer's meanwhile: Glove asks before it adds a second one.
     const known = line('+1 312 555 0778'), number = known.getByRole('link', { name: '+1 312 555 0778', exact: true })
@@ -155,6 +187,7 @@ async function officeCallsBack(browser: Browser, h: any, b: any, miss: (from: st
     // One tap closes; what was closed by mistake goes back.
     await action(page, button(known, 'Called back'))
     await expect(known).toHaveCount(0)
+    await expect(missed.getByRole('heading', { name: /^Missed calls/ })).toBeFocused()
     await missed.getByText('Dealt with this week (2)', { exact: true }).click()
     const settled = missed.getByRole('listitem').filter({ hasText: 'Called back by' })
     await phoneScreen(page, 390, 'missed-calls-settled', settled)
@@ -172,6 +205,10 @@ async function officeCallsBack(browser: Browser, h: any, b: any, miss: (from: st
     await action(page, button(line('Number withheld'), 'No need to call back'))
     const nuisance = line('+1 312 555 0779')
     await button(nuisance, 'Close').click()
+    await button(nuisance, 'Block this number').click()
+    await expect(button(nuisance, 'Do not block')).toBeFocused()
+    await button(nuisance, 'Do not block').click()
+    await expect(button(nuisance, 'Block this number')).toBeFocused()
     await button(nuisance, 'Block this number').click()
     await expect(nuisance).toContainText('This blocks the number for the whole company: the caller hears a busy tone')
     await phoneScreen(page, 390, 'missed-call-block', nuisance)

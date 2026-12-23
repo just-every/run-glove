@@ -1,24 +1,28 @@
+import { useRef } from 'react'
 import type { Failure } from '../api'
 import { Field } from '../controls'
 import { Glyph } from '../glyphs'
 import { IconButton } from '../icon-button'
-import { dayNames, fieldError, midnight, week,type Draft, type Span } from './setup'
+import { dayNames, fieldError, midnight, week, type Draft, type Span } from './setup'
 
 type Props = { draft: Draft; change: (next: Partial<Draft>) => void; error: Failure | null; zone: string }
 const usual = { start: '08:00', end: '17:00' }
-const usualWeek = week.slice(0, 5).map(day => ({ day, ...usual }))
+const usualWeek: Span[] = week.slice(0, 5).map(day => ({ day, ...usual }))
 
 /** 3. When the phones ring, and what a caller gets the rest of the time. */
 export function WhenTheyRing({ draft, change, error, zone }: Props) {
   const { hours } = draft
+  // The week last shown comes back when somebody looks at "At every hour" and returns.
+  const lastWeek = useRef(usualWeek)
+  if (hours.length) lastWeek.current = hours
   return <section className="panel call-step" aria-label="When they ring"><h2>When they ring</h2>
     <fieldset className="choices"><legend className="visually-hidden">When they ring</legend>
       <label className="check-line"><input type="radio" name="call-hours" checked={!hours.length} onChange={() => change({ hours: [] })} /> <span>At every hour</span></label>
-      <label className="check-line"><input type="radio" name="call-hours" checked={hours.length > 0} onChange={() => { if (!hours.length) change({ hours: usualWeek }) }} /> <span>Only in our hours</span></label>
+      <label className="check-line"><input type="radio" name="call-hours" checked={hours.length > 0} onChange={() => { if (!hours.length) change({ hours: lastWeek.current }) }} /> <span>Only in our hours</span></label>
     </fieldset>
     {hours.length > 0 && <>
       <div className="week">{week.map(day => <Day key={day} day={day} hours={hours} setHours={next => change({ hours: next })} error={fieldError(error, `hours ${day}`)} />)}</div>
-      {fieldError(error, 'hours') && <p className="field-error" role="alert">{fieldError(error, 'hours')}</p>}
+      {fieldError(error, 'hours') && <p className="field-error" role="alert" tabIndex={-1}>{fieldError(error, 'hours')}</p>}
       <p className="muted">Times are in {zone.replaceAll('_', ' ')}, your business’s time zone.</p>
       <fieldset className="choices"><legend>Outside those hours</legend>
         <label className="check-line"><input type="radio" name="call-outside" checked={draft.outside === 'message'} onChange={() => change({ outside: 'message' })} /> <span>Say we are closed<small>The caller hears that you are closed and have noted the call. It waits under Missed calls.</small></span></label>
@@ -44,6 +48,6 @@ function Day({ day, hours, setHours, error }: { day: Span['day']; hours: Span[];
       {i === 0 ? <IconButton type="button" className="icon-button" tooltip={`More hours on ${name}`} aria-label={`More hours on ${name}`} disabled={spans.length === 3 || spans.at(-1)!.end === midnight} onClick={() => put([...spans, { start: spans.at(-1)!.end, end: spans.at(-1)!.end < '20:00' ? '20:00' : midnight }])}><Glyph name="plus" /></IconButton>
         : <IconButton type="button" className="icon-button" tooltip={`Remove these hours on ${name}`} aria-label={`Remove these hours on ${name}`} onClick={() => put(spans.filter((_, j) => j !== i))}><Glyph name="close" /></IconButton>}
     </div>) : <span className="muted">Closed</span>}
-      {error && <small className="field-error" role="alert">{error}</small>}</div>
+      {error && <small className="field-error" role="alert" tabIndex={-1}>{error}</small>}</div>
   </div>
 }

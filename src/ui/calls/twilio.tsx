@@ -22,7 +22,7 @@ export function AtTwilio({ setup, steps, check, checking }: { setup: CallSetup; 
     <h3>Is everything ready?</h3>
     <ul className="rows call-checks">{steps.map(step => <li key={step.id}><div><p>{step.text}</p>{step.state !== 'done' && step.next && <p className="muted">{step.next}</p>}</div><Badge tone={tones[step.state]} check={step.state === 'done'}>{words[step.state]}</Badge></li>)}</ul>
     <div className="actions"><button type="button" disabled={checking} onClick={() => void check()}>{checking ? 'Asking Twilio…' : 'Check the setup'}</button></div>
-    <p className="muted">The check only reads your settings at Twilio. It changes nothing there and calls nobody.</p>
+    <p className="muted">The check only reads your settings at Twilio, and also runs when you open this page. It changes nothing there and calls nobody.</p>
   </section>
 }
 
@@ -37,7 +37,7 @@ export function TryIt({ setup, zone }: { setup: CallSetup; zone: string }) {
       <li>Then ask your phone company to forward your main number to {number}, or move your main number to Twilio.</li>
     </ol>
     <div className="last-call" role="status" aria-label="Last call"><strong>Last call</strong>{call ? <p>{call.caller ? shownNumber(call.caller) : 'Number withheld'}, {when(call.at, zone)}: {happened(call)}</p> : <p className="muted">None yet. A call shows here by itself within a few seconds.</p>}</div>
-    <p className="warning"><strong>Do not forward the phones on your list back to {number}.</strong> The call would go round in a circle, so Glove gives it a busy tone.</p>
+    <p><strong>Do not forward the phones on your list back to {number}.</strong> The call would come straight back. Glove gives it a busy tone when it can tell. When it cannot, your limit on calls at once ends the circle.</p>
   </section>
 }
 const happened = ({ state, why, durationSeconds }: NonNullable<CallSetup['lastCall']>) => state === 'ringing' ? 'your phones are ringing now.' : state === 'talking' ? 'somebody took it and is talking now.' : state === 'answered' ? `answered, ${talked(durationSeconds)}.` : `not taken. ${why}.`

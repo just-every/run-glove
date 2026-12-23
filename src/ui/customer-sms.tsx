@@ -52,6 +52,7 @@ export function CustomerSmsConnect({ s, run }: { s: Glove; run: Run }) {
     {sms && !connected && <p>The stored connection has no installation credential. Reconnect Twilio before enabling customer texts.</p>}
     {sms?.enabled && <div className="actions"><button type="button" disabled={pending} onClick={() => void configure(false)}>Disable customer texts</button></div>}
     <details className="details"><summary>Manage Twilio connection</summary>
+      {b.voice?.enabled && !b.phoneLine && <p><strong>Calls use this number too.</strong> Disconnecting it, or connecting another number, turns the ringing off, and Glove then hangs up on callers until you save your phones again under <a href="#calls">Calls</a>.</p>}
       <p>Use an existing registered US Twilio number. Registration is your affirmation; Glove does not verify registration or live delivery here.</p>
       {sms && <>
         <Field label="Twilio incoming message webhook" hint="Set this URL on the connected number, and configure its actual HELP response in Twilio before enabling texts.">{p => <input {...p} readOnly value={`${sms.origin}/api/glove/sms/inbound`} />}</Field>
