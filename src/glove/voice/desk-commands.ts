@@ -2,8 +2,8 @@ import { setup } from '../commands/setup'
 import type { Handler } from '../commands/types'
 import { bump, business, event, fail, find, oneOf, text, type Context, type Row } from '../model'
 import { actorRef } from '../sms-shared'
-import { shownCall, waitingWith } from './desk'
-import { sameNumber } from './numbers'
+import { gotThrough, shownCall, waitingWith } from './desk'
+import { mayBeCallers } from './numbers'
 import { standing } from './policy'
 
 // COMM-009: what a person at the desk, or an agent for them, does with a call
@@ -76,7 +76,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
   }
   if (type === 'call.customer') {
     if (call.customerId) fail('DUPLICATE', 'This call is already linked to a customer.', { customerId: call.customerId })
-    const known = c.s.customers.find(x => !x.erasedAt && !x.mergedInto && sameNumber(call.caller, x.phone))
+    const known = c.s.customers.find(x => !x.erasedAt && !x.mergedInto && mayBeCallers(call.caller, x.phone))
     if (known && p.another !== true) fail('DUPLICATE', `${known.name} already has this number. Link the call to them, or add another customer all the same.`, { customerId: known.id, name: known.name })
     const customer = await setup(c, 'customer.save', { name: p.name, kind: p.kind, email: p.email, phone: call.caller ?? p.phone }, db) as Row
     if (p.address) await setup(c, 'site.save', { customerId: customer.id, address: p.address }, db)
@@ -86,6 +86,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
   }
   if (type === 'call.reopen') {
     if (call.desk.state !== 'settled') fail('CALL_STATE', 'This call is still waiting.')
+    if (gotThrough(c.s, call, c.now)) fail('CALL_STATE', 'This caller has got through since, so nobody waits to be called back.')
     // The caller's calls that were settled together come back together.
     const together = c.s.conversations.filter(row => row.id === call.id || !!call.caller && row.caller === call.caller && row.desk?.state === 'settled' && row.desk.at === call.desk.at)
     for (const row of together) {

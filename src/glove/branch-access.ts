@@ -7,6 +7,8 @@ const links = ['jobId', 'siteId', 'customerId', 'visitId', 'technicianId', 'equi
 
 export function recordBranch(s: State, row: Row, seen = new Set<string>()): string | null {
   if (Object.hasOwn(row, 'branchId')) return row.branchId ?? null
+  // COMM-009: a call nobody has put a name to is no branch's yet, so only people without a branch limit see it.
+  if (row.desk && !row.customerId && !row.jobId) return '__unclaimed'
   if (seen.has(row.id)) return null
   seen.add(row.id)
   for (const key of links) if (row[key]) {

@@ -1,7 +1,8 @@
 import { loggedCallCustomer } from '../conversation'
 import type { Row, State } from '../model'
-import { sameNumber } from './numbers'
+import { mayBeCallers } from './numbers'
 import { standing } from './policy'
+import { mainNumber } from './written'
 
 // COMM-009: calls nobody took stand on the desk until a person deals with
 // them. One caller is one line, however often they rang. The desk reads who
@@ -21,9 +22,9 @@ export function callCustomer(s: State, call: Row): Row | null {
 }
 /** Finds the current customers with a caller's number, for a person to choose from. Read once, then asked for every caller. */
 function phoneBook(s: State) {
-  const ending = new Map<string, Row[]>(), last = (value: unknown) => String(value ?? '').replace(/\D/g, '').slice(-8)
+  const ending = new Map<string, Row[]>(), last = (value: unknown) => mainNumber(value).replace(/\D/g, '').slice(-8)
   for (const c of s.customers) if (!c.erasedAt && !c.mergedInto && last(c.phone).length === 8) ending.set(last(c.phone), [...ending.get(last(c.phone)) ?? [], c])
-  return (caller: string | null) => (ending.get(last(caller)) ?? []).filter(c => sameNumber(caller, c.phone))
+  return (caller: string | null) => (ending.get(last(caller)) ?? []).filter(c => mayBeCallers(caller, c.phone))
 }
 type PhoneBook = ReturnType<typeof phoneBook>
 
@@ -36,10 +37,14 @@ function waitingCalls(calls: Row[], now: string) {
     return stands === 'missed' && call.desk.state === 'waiting' && !call.textBack && !through.has(call.caller)
   })
 }
+/** Whether this caller got through, or is talking now, after that call. */
+export const gotThrough = (s: State, call: Row, now: string) => !!call.caller && s.conversations.some(other => isCall(other) && other.caller === call.caller && other.createdAt > call.createdAt && ['answered', 'talking'].includes(standing(other, now)))
+/** A call as the owner reads it, without the answers Glove keeps to repeat to the provider. */
+export const readCall = ({ initialResponse: _response, initialFingerprint: _fingerprint, receipts: _receipts, ...call }: Row): Row => call as Row
 /** Every call this one stands for on the desk, newest first. */
 export const waitingWith = (s: State, call: Row, now: string) => waitingCalls(s.conversations.filter(other => sameCaller(call, other)), now)
 
-const reasons: Record<string, string> = { unanswered: 'Nobody answered', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
+export const reasons: Record<string, string> = { unanswered: 'Nobody answered', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
 
 /** One line on the desk. `calls` are one caller's, newest first. */
 function shown(s: State, calls: Row[], book: PhoneBook): Row {
