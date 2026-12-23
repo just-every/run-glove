@@ -77,6 +77,17 @@ export async function agentDealsWithMissedCalls(t) {
   assert.equal((await done('glove.calls.read', { status: 'settled' })).calls[0].id, callId)
   assert.equal((await write('glove.calls.reopen', { callId })).record.state, 'waiting')
 
+  // A job made from the call closes it: the call names its customer first, and one call makes one job.
+  await miss('+13125550795')
+  const third = (await done('glove.calls.read', { search: '5550795' })).calls[0], site = (await h.state()).sites.find(row => row.customerId === rosa.id)
+  const leak = { callId: third.id, siteId: site.id, title: 'Leak under the sink' }
+  await refused('glove.jobs.create', leak, 'call')
+  await write('glove.calls.link', { callId: third.id, customerId: rosa.id })
+  const { record: job } = await write('glove.jobs.create', leak)
+  const answered = (await done('glove.calls.read', { id: third.id })).calls[0]
+  assert.deepEqual([answered.state, answered.settled.how, answered.job.id], ['settled', 'job', job.id])
+  await refused('glove.jobs.create', leak, 'duplicate')
+
   // The owner's agent reads the setup without the phones, and suggests another. Nothing rings differently.
   const read = await done('glove.phone.read')
   assert.deepEqual([read.number, read.settings.phones, read.settings.onCallPhone, read.settings.mode, read.settings.outside, read.suggestion], [account.number, 2, true, 'order', 'onCall', null])
@@ -105,6 +116,7 @@ export async function agentDealsWithMissedCalls(t) {
   assert.equal((await done('glove.work.read', {}, clerk)).missedCalls, undefined)
   await refused('glove.calls.read', {}, 'forbidden', clerk)
   await refused('glove.calls.close', { callId, how: 'noNeed' }, 'not_found', clerk)
+  await refused('glove.jobs.create', { ...leak, callId }, 'not_found', clerk)
   const branch = await h.command('branch.save', { name: 'North Shore', prefix: 'NTH', zips: [], timezone: 'America/Chicago' })
   await h.command('branch.limit', { operatorId: b.office.id, branchId: branch.id })
   assert.equal((await done('glove.calls.read', {}, office)).total, 0, 'another branch’s calls stay out of sight')
@@ -139,7 +151,7 @@ export async function agentDealsWithMissedCalls(t) {
   const preview = await h.command('privacy.preview', { customerId: rosa.id, version: (await h.state()).customers.find(row => row.id === rosa.id).version })
   await h.command('privacy.erase', { customerId: rosa.id, version: preview.version ?? (await h.state()).customers.find(row => row.id === rosa.id).version, confirm: 'ERASE', fingerprint: preview.fingerprint })
   const left = await kept()
-  assert.deepEqual([stranger, callId, 'Rosa'].filter(value => left.includes(value)), [])
+  assert.deepEqual([stranger, callId, third.id, 'Rosa'].filter(value => left.includes(value)), [])
 
   const stopped = await h.request('/agents/api/agents/bookkeeper/revoke', { method: 'POST', body: {} })
   assert.equal(stopped.status, 200, await stopped.clone().text())

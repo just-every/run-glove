@@ -76,7 +76,8 @@ Missed calls (`COMM-009`) are in `calls.ts` and `office-calls.ts`. `missedCalls`
 `glove.work.read` and `glove.calls.read` show the desk's own lines, only to a sponsor who may
 note or close calls and only for the branches they see. `glove.calls.note`, `link`, `customer`,
 `close` and `reopen` run `call.note`, `call.link`, `call.customer`, `call.close` and
-`call.reopen`. There is no tool for `call.block`, `call.unblock` or `voice.textBack`; blocking
+`call.reopen`. `glove.jobs.create` with a `callId` makes the job for a call already linked to
+its customer and closes the call. There is no tool for `call.block`, `call.unblock` or `voice.textBack`; blocking
 needs a signed-in person, so an integration token is refused too.
 
 `glove.phone.read` is the owner's setup page without the phones that ring, the provider account

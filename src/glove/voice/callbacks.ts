@@ -147,7 +147,9 @@ async function stepOver(known: Known): Promise<Answer> {
   const missed = !answered && (gone || !permitted || nextStep >= old.routeCount || !route[nextStep]), rings = !answered && !missed
   const response = answered ? hangup : missed ? sorry(b) : dial(line, id, nextStep, route[nextStep], { screen: !!old.screen, minutes: old.maxMinutes ?? limitsOf(voice).minutes })
   const outcome = answered ? 'answered' : missed ? 'missed' : 'ringing', durationSeconds = answered ? Number(seconds) : 0
-  const row: Row = { ...old, version: old.version + 1, nextStep, outcome, progressAt: known.now, ...(answered ? {} : { takenAt: null, takenBy: null }), ...(missed ? { reason: gone ? 'hungUp' : 'unanswered' } : {}), durationSeconds, minutes: durationSeconds / 60, receipts: { ...old.receipts, [`dial:${step}`]: { fingerprint, response, nextStep, providerCallId: form.get('DialCallSid'), status: dialled, durationSeconds: Number(seconds) } } }
+  // Somebody, or a mobile's voicemail, picked up at this step or an earlier one and never pressed 1.
+  const notTaken = !!old.screen && !old.takenAt && dialled === 'completed', reason = gone ? 'hungUp' : notTaken || Object.values<Row>(old.receipts).some(receipt => receipt.notTaken) ? 'notTaken' : 'unanswered'
+  const row: Row = { ...old, version: old.version + 1, nextStep, outcome, progressAt: known.now, ...(answered ? {} : { takenAt: null, takenBy: null }), ...(missed ? { reason } : {}), durationSeconds, minutes: durationSeconds / 60, receipts: { ...old.receipts, [`dial:${step}`]: { fingerprint, response, nextStep, providerCallId: form.get('DialCallSid'), status: dialled, durationSeconds: Number(seconds), ...(notTaken ? { notTaken } : {}) } } }
   return { old, row, response, rings, event: { kind: answered ? 'voice.answered' : missed ? 'voice.missed' : 'voice.routeFailed', receipt: `dial:${step}`, summary: `Twilio reported call ${sid}: ${outcome}, ${durationSeconds} seconds; leg ${form.get('DialCallSid') ?? 'none'}`, data: { dialCallId: form.get('DialCallSid'), status: dialled } } }
 }
 

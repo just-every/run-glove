@@ -16,7 +16,7 @@ const waited = (line: Row, at: string): Row => ({ ...line, waitingHours: Math.ma
 export function callsToReturn(s: State, at: string) {
   const { waiting } = missedCalls(s, at)
   return { total: waiting.length, waiting: waiting.slice(0, MOST).map(line => waited(line, at)),
-    ...(waiting.length ? { next: 'You cannot call or text these people: ask an office person to call back, longest waiting first. Write what they learn with glove.calls.note. When it is known who rang, use glove.calls.link for a customer already here or glove.calls.customer for a new one; never guess from the number. Once somebody has spoken with the caller, or no call back is needed, use glove.calls.close.' } : {}) }
+    ...(waiting.length ? { next: 'You cannot call or text these people: ask an office person to call back, longest waiting first. Write what they learn with glove.calls.note. When it is known who rang, use glove.calls.link for a customer already here or glove.calls.customer for a new one; never guess from the number. When work comes of it, glove.jobs.create with its callId makes the job and closes the call. Once somebody has spoken with the caller, or no call back is needed, use glove.calls.close.' } : {}) }
 }
 
 /** Every missed call the desk sees: those waiting, and those closed in the last seven days. */
