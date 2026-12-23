@@ -81,6 +81,8 @@ export async function agentRunsTheOffice(t) {
   // Quote: prepared alone, its price held for the owner, then sent and answered.
   const { record: quote } = await call('glove.quotes.prepare', { customerId: saved.id, siteId: site.id, enquiryId: asked.id, title: 'Switchboard upgrade', lines: [{ description: 'New switchboard', quantity: '1', unitPrice: '900.00' }] })
   assert.equal((await call('glove.work.read')).enquiries.total, 0)
+  // Drafted is not sent: the customer has still heard nothing.
+  await call('glove.requests.close', { enquiryId: asked.id, reason: 'Too busy' }, { outcome: 'refused', code: 'customer_waiting' })
   await call('glove.quotes.send', { quoteId: quote.id }, { outcome: 'refused', code: 'not_approved' })
   const priceKey = randomUUID(), held = await call('glove.quotes.approve', { quoteId: quote.id, revision: 1 }, { key: priceKey, outcome: 'pending' })
   assert.equal((await h.state()).quotes.find(q => q.id === quote.id).status, 'draft')

@@ -110,11 +110,11 @@ export const office: Office[] = [
     command: (args, s) => ({ type: 'enquiry.contact', payload: { ...args, version: version(s, 'enquiries', args.enquiryId) } }),
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Request answered', args.note] } }) },
   { name: 'glove.requests.close', title: 'Close a request that comes to nothing', clauses: ['BOOK-003'], classes: ['standard'],
-    description: 'Closes an open request without work, with the reason: the customer chose somebody else, never answered, wants something the company does not do, or it was no real request. It is counted as lost and cannot be opened again. A request nobody has answered is refused: the customer is still waiting.',
+    description: 'Closes an open request without work, with the reason: the customer chose somebody else, never answered, wants something the company does not do, or it was no real request. It is counted as lost and cannot be opened again. A request nobody has answered is refused: the customer is still waiting. A quote only drafted, or sent before the customer asked for an update, is no answer.',
     schema: object({ enquiryId: string(), reason: string(500) }, ['enquiryId', 'reason']), record: args => ['enquiries', args.enquiryId],
     command: (args, s) => {
       const request = known(s, 'enquiries', args.enquiryId)
-      if (unheard(request)) throw new ToolRefusal('customer_waiting', 'customer_waiting', { message: 'Nobody has answered this customer yet, so the request stays open.', next: 'Ask an office person to answer the customer, record that with glove.requests.contacted, then close it. An office person can close one that is no real request under Quotes.' })
+      if (unheard(s, request)) throw new ToolRefusal('customer_waiting', 'customer_waiting', { message: 'Nobody has answered this customer yet, so the request stays open.', next: 'Ask an office person to answer the customer, record that with glove.requests.contacted, then close it. An office person can close one that is no real request under Quotes.' })
       return { type: 'enquiry.close', payload: { ...args, version: request.version } }
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Close the request', args.reason] } }) },
