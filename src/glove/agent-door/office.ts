@@ -1,5 +1,5 @@
 import type { Bindings } from '../../auth.server'
-import { ToolRefusal, type ApprovalSummary, type ClassAndFacts, type ClassId, type CompanyPolicyContext, type CompanyPolicyDecision, type CompanyPolicyInput, type JsonSchemaObject, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { ToolRefusal, type ClassAndFacts, type CompanyPolicyContext, type CompanyPolicyDecision, type CompanyPolicyInput, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { runCommand, type Proposed } from '../api'
 import { authority } from '../access'
@@ -7,47 +7,25 @@ import { invoiceBalance } from '../balances'
 import { formatMoney, shownUnit, type Currency } from '../currency'
 import { cents } from '../money'
 import { overpayment } from '../overpayment'
-import { Problem, type Collection, type Row, type State } from '../model'
+import { Problem, type Row, type State } from '../model'
 import { messageStates } from '../mail'
 import { sources } from '../pipeline'
 import { load } from '../storage'
 import { approvalNotes, askedNotes } from './bill-notices'
 import { unheard } from './enquiries'
 import { nativeActor } from './native'
+import { callTools } from './office-calls'
 import { deskRecords, deskView, shown } from './office-reads'
+import { clock, customer, facts, flag, free, known, many, object, oneOf, row, standard, string, version, type Args, type Effect, type Office } from './office-tool'
 import { native, refusal } from './refusals'
 import type { Repeats } from './repeat-answers'
-import { emailed, recorded, recordedBefore, revisionOf, sentBefore, type Delivery, type First, type Repeat, type Standing } from './repeats'
+import { emailed, recorded, recordedBefore, revisionOf, sentBefore, type Delivery, type First, type Standing } from './repeats'
 
 // The office month through the agent door. Each tool is one command the screens
 // already send: it fills in the record version, runs the same checks, commit and
 // deliveries, and says which policy class the finished change belongs to.
 
-type Args = Record<string, any>
-type Effect = { classes: ClassAndFacts[]; summary: ApprovalSummary }
-type Office = {
-  name: string; title: string; description: string; clauses: string[]; classes: ClassId[]; schema: JsonSchemaObject
-  /** The record a call changes, or null when it makes a new one. */
-  record: (args: Args) => [Collection, string] | null
-  command: (args: Args, s: State) => { type: string; payload: Args }
-  /** The command also looks at how emails went. */
-  deliveries?: true
-  effect: (args: Args, proposed: Proposed) => Effect
-  /** Advice shown under the effect to whoever approves it. It decides nothing. */
-  notes?: (args: Args, s: State) => string[]
-  /** The same payment or email already in the records, made under another key. */
-  repeated?: (args: Args, s: State, delivery: Delivery) => Repeat | undefined
-  /** Where the work of an earlier call under this same key stands now. */
-  standing?: (args: Args, s: State, first: First, delivery: Delivery) => Standing | undefined
-  /** The record the answer shows, when it is not the command's own result. */
-  answer?: (args: Args, result: Row) => [Collection, string]
-}
-
-const string = (max = 200) => ({ type: 'string', minLength: 1, maxLength: max }), free = (max = 200) => ({ type: 'string', maxLength: max })
-const flag = { type: 'boolean' }, whole = { type: 'integer', minimum: 1 }, day = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, clock = { type: 'string', pattern: '^\\d{2}:\\d{2}$' }
-const oneOf = (...values: string[]) => ({ type: 'string', enum: values })
-const many = (items: unknown, maxItems = 100) => ({ type: 'array', maxItems, items })
-const object = (properties: Record<string, unknown>, required: string[] = []): JsonSchemaObject => ({ type: 'object', properties: properties as JsonSchemaObject['properties'], required, additionalProperties: false })
+const whole = { type: 'integer', minimum: 1 }, day = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
 const line = object({ description: string(500), quantity: string(20), unitPrice: { ...string(20), description: 'Before tax. Send this or unitPriceWithTax.' }, unitPriceWithTax: { ...string(20), description: 'For a business that charges GST: the price including GST. The total is then exactly quantity × this price.' }, tax: oneOf('TAXABLE', 'GST', 'FREE'), serviceId: string() }, ['description', 'quantity'])
 const discount = object({ kind: oneOf('percent', 'amount'), value: string(20), reason: string(100), includesTax: { ...flag, description: 'true to take it off the total including GST. A percentage of lines priced with GST already is.' } }, ['kind', 'value', 'reason'])
 const priced = object({ name: string(), lines: many(line), discount }, ['name', 'lines'])
@@ -61,18 +39,11 @@ const read = { ...whole, description: 'The revision you read. If the current one
 const whoDecides = 'You may approve it where the owner allows it: by a rule for commitments in Glove’s policy that covers it, or under the policy the owner signed in the Business, which then decides alone. Otherwise it waits for the owner.'
 const acknowledge = { ...many(string(60), 20), description: 'Codes from a conflict_review refusal the office has looked at and accepts.' }
 
-const standard = (): ClassAndFacts => ({ class: 'standard', facts: { measure: 1 } })
 const currency = (s: State) => String(s.business[0]?.currency ?? 'USD')
 const promised = (s: State, total: string): ClassAndFacts => ({ class: 'commitment', facts: { measure: cents(total, 'total'), currency: currency(s), counterparty: 'known' } })
-const row = (s: State, kind: Collection, id: string) => s[kind].find(item => item.id === id)
-const known = (s: State, kind: Collection, id: string) => row(s, kind, id) ?? missing()
-const missing = (): never => { throw new ToolRefusal('not_found', 'No such record for you.', { next: 'Read it again for its current id.' }) }
-const version = (s: State, kind: Collection, id: string) => known(s, kind, id).version
-const customer = (s: State, id: string | undefined) => { const item = s.customers.find(entry => entry.id === id); return item ? { id: item.id, name: item.name } : {} }
 const amount = (s: State, value: string) => ({ value: Number(value), currency: currency(s) })
 const items = (rows: Row[] | undefined) => (rows ?? []).map(item => `${item.quantity} × ${item.description} at ${shownUnit(item, value => value)}`)
 const given = (args: Args, ...keys: string[]) => Object.fromEntries(keys.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
-const facts = (...lines: (string | null | undefined | false)[]) => lines.filter((entry): entry is string => !!entry)
 const priceLines = (revision: Row) => (revision.options ?? [{ name: '', lines: revision.lines, totals: revision.totals }]).flatMap((option: Row) => [...facts(option.name && `${option.name}: ${option.totals.total}`), ...items(option.lines)])
 
 const contactFields = ['name', 'kind', 'abn', 'email', 'phone', 'contact', 'billingAddress', 'billingContact', 'apEmail', 'requirePo']
@@ -230,6 +201,7 @@ export const office: Office[] = [
       const saved = known(before, 'invoices', args.invoiceId)
       return { classes: [{ class: 'money', facts: { measure: cents(args.amount, 'amount'), currency: currency(before), counterparty: 'known' } }], summary: { target: { ...customer(before, saved.customerId) }, amount: amount(before, args.amount), items: [`Received for ${saved.number} by ${args.method}`, `Reference: ${args.reference}`] } }
     }, answer: args => ['invoices', args.invoiceId] },
+  ...callTools,
 ]
 
 function visitOf(s: State, id: string) {
@@ -304,7 +276,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
       ?? { message: `This was already done at ${first.at} by an earlier call with this idempotency_key. Nothing was recorded or sent now.`, next: 'For new work, call with a new idempotency_key.' } as Standing
     if (code) throw new ToolRefusal(code, message, { next, ...details })
     repeats.note(ctx, answer => {
-      const now = (['customers', 'enquiries', 'jobs', 'visits', 'quotes', 'invoices'] as const).map(kind => row(s, kind, answer.record?.id)).find(Boolean), state = answer.email && delivery.get(answer.email.id)
+      const now = (['customers', 'enquiries', 'jobs', 'visits', 'quotes', 'invoices', 'conversations'] as const).map(kind => row(s, kind, answer.record?.id)).find(Boolean), state = answer.email && delivery.get(answer.email.id)
       const changed = now && answer.record.version !== undefined && now.version !== answer.record.version
       return { repeat: { at: first.at, ...(revision ? { revision } : {}), message: `${message}${changed ? ' The record has changed since; record shows it as it was then.' : ''}`, next }, ...answer,
         ...(state ? { email: { ...answer.email, status: state.status, text: state.text, next: state.next ?? undefined } } : {}) }

@@ -57,7 +57,7 @@ match that summary or the call is refused as `revision_conflict`.
 
 | Class | Work |
 | --- | --- |
-| standard | Reads; customers, sites, permissions, requests recorded, answered or closed, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
+| standard | Reads; customers, sites, permissions, requests recorded, answered or closed, missed calls noted, linked, closed or put back, a suggested call setup, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
 | external | An approved quote or invoice emailed to the customer |
 | commitment | Approving a quote or invoice price; the customer's answer to a quote; a round that approves its own invoices |
 | money | A payment received, recorded from a bank statement, or moved |
@@ -71,6 +71,19 @@ that allows everything. A payment waits under the shared default money rule.
 `glove.work.read` starts with `enquiries` (`enquiries.ts`): requests with status `new`
 in the branches the sponsor may see, longest waiting first. Requests moved in from
 another tool are listed apart under `movedIn`: only a person knows who answered them.
+
+Missed calls (`COMM-009`) are in `calls.ts` and `office-calls.ts`. `missedCalls` in
+`glove.work.read` and `glove.calls.read` show the desk's own lines, only to a sponsor who may
+note or close calls and only for the branches they see. `glove.calls.note`, `link`, `customer`,
+`close` and `reopen` run `call.note`, `call.link`, `call.customer`, `call.close` and
+`call.reopen`. There is no tool for `call.block`, `call.unblock` or `voice.textBack`; blocking
+needs a signed-in person, so an integration token is refused too.
+
+`glove.phone.read` is the owner's setup page without the phones that ring, the provider account
+and its key: it gives the number of phones and asks the provider nothing. `glove.phone.propose`
+runs `voice.propose`. Its schema takes no phone, number, key or switch, and the command refuses
+them as well. Both need a sponsor who is the owner without a branch limit. The owner saves the
+suggestion or sets it aside.
 
 `repeats.ts` refuses a second email of the same approved revision and a second payment
 with the same amount, method and reference, whichever key or person made the first. An
@@ -97,7 +110,7 @@ at a time, so their size does not stop an erasure.
 
 Not here: changing an existing job's own details (no such command exists on the
 screen either), a technician's arrival, completion and evidence, refunds and card
-charges, texts and conversations, agreements, stock, time, reports, provider
+charges, texts and conversations, calling back, blocking a caller, choosing phones or turning calls on, agreements, stock, time, reports, provider
 connections, connected-tool deliveries, a customer's noted problems, roles and customer erasure. Office records have no resource URIs yet.
 
 ## Price-book, books and bank statement scope
