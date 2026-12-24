@@ -27,10 +27,10 @@ const usDate = date => `${date.slice(5, 7)}/${date.slice(8, 10)}/${date.slice(0,
 
 // DATA-010 point 3: Activity and the business export, read as the owner would.
 const trail = async h => {
-  const activity = await h.request('/api/glove/activity'), exported = await h.request('/api/glove/export')
-  assert.equal(activity.status, 200); assert.equal(exported.status, 200)
-  const { exportedAt, ...rest } = await exported.json()
-  return { activity: (await activity.json()).events, exported: rest }
+  // Each body is read before the next request: one left unread meanwhile can come back as already used.
+  const read = async path => { const res = await h.request(path), text = await res.text(); assert.equal(res.status, 200, text); return JSON.parse(text) }
+  const { events } = await read('/api/glove/activity'), { exportedAt, ...exported } = await read('/api/glove/export')
+  return { activity: events, exported }
 }
 const entries = (r, kind, subjectId) => r.activity.filter(e => e.kind === kind && (!subjectId || e.subjectId === subjectId))
 const unchangedBy = r => ({ activity: r.activity, timeline: r.exported.timeline, invoices: r.exported.invoices })

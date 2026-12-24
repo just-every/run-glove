@@ -1063,7 +1063,8 @@ test('BOOK-003 requests from four sources move through the pipeline into the con
     const taken = hits.at(-1)
     assert.equal(taken.raw, hits[0].raw, 'every attempt sends the identical body')
     assert.deepEqual([taken.type, taken.occurredAt, taken.data.job, taken.data.customer, taken.data.name, taken.data.invoice, taken.data.openProblem, taken.data.doNotContact], ['job.finished', job.completedAt ?? taken.occurredAt, job.id, b.customer.id, b.customer.name, 'none', false, false])
-    assert.doesNotMatch(taken.raw, /4711|Private|189/)
+    // Random ids and the clock can hold these digits by chance, so only the words around them are read.
+    assert.doesNotMatch(taken.raw.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z/g, ''), /4711|Private|189/)
     assert.ok(!('address' in taken.data))
 
     // Down: it retries by itself, and an agent may send it at once when the tool is back.
