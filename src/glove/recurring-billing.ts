@@ -102,6 +102,19 @@ const leftToPerson = (job: Row, visit: Row) => {
   if (rule.paused) return 'Invoicing was paused.'
   return rule.mode === 'as-needed' ? 'The office bills this job as needed.' : 'Its invoicing rule stopped before it billed.'
 }
+/** How one finished visit is billed now. `invoice` already carries it. `mode` is the rule that bills it, with `on` the day a
+ * monthly rule does and `missed` why the rule could not price it. Otherwise nothing bills it and `left` says why;
+ * `unruled` is a visit no rule was ever set for, rather than one the owner's rule leaves to the office. */
+export type VisitBilling = { invoice?: Row; mode?: string; on?: string; missed?: string; left?: string; unruled?: boolean }
+export function visitBilling(s: State, job: Row, visit: Row, at: string): VisitBilling {
+  const invoice = s.invoices.find(i => i.jobId === job.id && billsVisit(job, visit, i))
+  if (invoice) return { invoice }
+  const rule = visitRule(s, job, visit, at), date = billedDate(visit)
+  if (!rule) return { left: leftToPerson(job, visit), unruled: !effective(job, date) }
+  const on = rule.mode === 'fixed-monthly' ? monthEnd(date) : undefined
+  const key = visitModes.includes(rule.mode) ? visitBillingKey(job, visit) : `${job.id}:${on ? `month:${on}` : 'close'}`
+  return { mode: rule.mode, on, missed: (job.series.billing.missed ?? []).find((m: Row) => m.key === key)?.reason }
+}
 /** The finished visits of one job for a person or agent to bill, or not. */
 export const visitsToBill = (s: State, job: Row, at: string) => unbilledVisits(s, job, at).map(v => ({ visitId: v.id as string, date: v.local.date as string, why: leftToPerson(job, v) }))
 
@@ -148,6 +161,9 @@ export function recurringBillingDue(s: State, at: string) {
 }
 
 async function autoApprove(c: Context, invoice: Row, rule: Row) {
+  // An agent works as its sponsor, who may be this very owner. Its call only drafts: the owner's rule approves in the
+  // scheduled pass, on the owner's own standing, so no approval is ever recorded as part of what an agent did.
+  if (c.actor.agentDoor) return
   if (!rule.autoApprove || !invoice.recurring?.mode.startsWith('fixed-') || invoice.recurring.ruleRevision !== rule.n || c.actor.role !== 'owner' || c.actor.token || c.actor.id !== rule.by.id || invoice.status !== 'draft' || invoice.revisions.length !== 1) return
   try {
     const approved = await invoices(c, 'invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: 1 }, undefined as never) as Row
@@ -162,10 +178,10 @@ async function autoApprove(c: Context, invoice: Row, rule: Row) {
   }
 }
 
-/** Called inside the existing command/cron atomic context. No payment/send path. */
-export async function generateRecurringBilling(c: Context) {
+/** Called inside the existing command/cron atomic context. No payment/send path. With `jobId`, only that job's billing. */
+export async function generateRecurringBilling(c: Context, jobId?: string) {
   let prepared = 0, reminders = 0
-  for (const job of c.s.jobs.filter(j => j.series?.billing && !j.erasedAt)) {
+  for (const job of c.s.jobs.filter(j => j.series?.billing && !j.erasedAt && (!jobId || j.id === jobId))) {
     for (const due of occurrences(c.s, job, c.now)) {
       if (fulfilled(c.s, due)) {
         const invoice = c.s.invoices.find(i => i.recurring?.key === due.key)

@@ -51,9 +51,12 @@ const movedIn = (row: Row) => {
   const from = row.importSource ?? row.source, notes = (row.importedNotes ?? []).map((note: Row) => ({ text: note.text, ...(note.sourceTime ? { at: note.sourceTime } : {}) }))
   return typeof from?.system === 'string' ? { movedInFrom: { system: from.system, ...(row.importedStatus ? { status: row.importedStatus } : {}), ...(notes.length ? { notes } : {}), ...(row.importedRecurrence && !row.series ? { repeatNotSetUp: row.importedRecurrence.reason } : {}), ...(row.sourcePriceUnavailable ? { price: 'Not moved in: enter the price lines on its invoice.' } : {}) } } : {}
 }
+/** One visit marked done as somebody reported it: their words, what nobody recorded, and the agent and sponsor if one did it. A whole job marked done keeps its words on the job. */
+const reported = ({ office, deviceTime, summary, unrecorded, reason }: Row) => office && deviceTime === null
+  ? { reported: { note: summary, ...(office.agent ? { agent: office.agent.name, sponsor: office.for.name } : {}), ...(unrecorded ? { checklistNotRecorded: unrecorded, reason } : {}), notRecorded: 'This finish recorded no arrival, time or sign-off.' } } : {}
 /** When a visit ended, or that the old tool or the office closed it: neither of those has a technician's own finish. */
-const finishedOn = ({ completion }: Row) => completion?.receivedAt ? { completedAt: completion.receivedAt, ...(completion.office ? { markedDoneAtOfficeBy: completion.office.name } : {}) } : completion?.note ? { completion: completion.note } : {}
-/** What the technician recorded on the visit: the parts, and once finished what was done, found and advised. The office's own words stand on the job. */
+const finishedOn = ({ completion }: Row) => completion?.receivedAt ? { completedAt: completion.receivedAt, ...(completion.office ? { markedDoneAtOfficeBy: completion.office.name } : {}), ...reported(completion) } : completion?.note ? { completion: completion.note } : {}
+/** What the technician recorded on the visit: the parts, and once finished what was done, found and advised. The office's own words stand apart, on the job or in reported. */
 const recorded = (s: State, row: Row) => {
   const parts = s.captures.filter(item => item.visitId === row.id && item.kind === 'material').map(item => pick(item, 'description', 'quantity', 'unit'))
   const said = row.completion?.office ? {} : pick(row.completion ?? {}, 'summary', 'findings'), advised = (row.completion?.recommendations ?? []).map((item: Row) => item.title)
@@ -146,7 +149,7 @@ async function work(env: Bindings, ctx: ToolContext | ResourceContext) {
     quotes: { toApprove: s.quotes.filter(row => row.status === 'draft').map(named), toSend: s.quotes.filter(row => row.status === 'approved').map(named), waitingForAnswer: s.quotes.filter(row => row.status === 'sent').map(named), acceptedWithoutJob: s.quotes.filter(row => row.status === 'accepted' && !row.jobId).map(named) },
     unscheduledJobs: s.jobs.filter(row => row.status === 'open' && !row.series?.ended && !s.visits.some(visit => visit.jobId === row.id && visit.status !== 'cancelled')).map(named),
     // A day that passed without a finished visit: nobody went, or nobody said so. Either way the customer waits and no bill comes.
-    pastVisitsNotFinished: { total: passed.length, first: passed.slice(0, 15).map(row => shapes.visits(s, row, at)) },
+    pastVisitsNotFinished: { total: passed.length, ...(passed.length ? { next: 'Ask who did the work. Finish each visit they report done with glove.visits.finish, or the whole of a job that does not repeat with glove.jobs.finish. Cancel or move the others only as they say.' } : {}), first: passed.slice(0, 15).map(row => shapes.visits(s, row, at)) },
     nextVisits: coming.slice(0, 15).map(row => shapes.visits(s, row, at)), nextVisitsTotal: coming.length,
     unbilled: { visits: unbilledVisitList(s, at), jobs: s.jobs.filter(row => row.status === 'completed' && !row.series && !invoiced.has(row.id)).map(named), missedRounds: recurringBillingDue(s, at) },
     invoices: { toApprove: s.invoices.filter(row => row.status === 'draft').map(invoice), toSend: s.invoices.filter(row => ['approved', 'exported'].includes(row.status) && !row.openingBalance && !emailed(s, delivery, 'invoice', row) && (invoiceBalance(s, row) ?? 0) > 0).map(invoice),
@@ -161,7 +164,7 @@ const filters = {
 const about: Record<Kind, { title: string; description: string; clauses: string[] }> = {
   customers: { title: 'Read customers', description: 'Customers with their sites and the permissions they gave for automatic email and texts. Search matches any shown text.', clauses: ['GLOVE-02', 'CUST-001'] },
   jobs: { title: 'Read jobs', description: 'Jobs and rounds: price lines, status, and how a round repeats and is invoiced. Status is open, assessed, completed or invoiced.', clauses: ['GLOVE-05', 'PLAN-001'] },
-  visits: { title: 'Read visits', description: 'Visits in date order with their technician and state, and what the technician recorded: the work done, findings and parts. Status is booked, arrived, completed or cancelled; from and to are visit dates.', clauses: ['GLOVE-07', 'DISP-001'] },
+  visits: { title: 'Read visits', description: 'Visits in date order with their technician and state, and what the technician recorded: the work done, findings and parts. reported is what the office was told about a visit marked done with glove.visits.finish. Status is booked, arrived, completed or cancelled; from and to are visit dates.', clauses: ['GLOVE-07', 'DISP-001'] },
   quotes: { title: 'Read quotes', description: 'Quotes with every option, approval, how each was sent and the customer’s answer. Status is draft, approved, sent, accepted, declined, or waiting (approved or sent, no answer).', clauses: ['GLOVE-03', 'QUOTE-001'] },
   invoices: { title: 'Read invoices', description: 'Invoices with approval, email delivery, payments, balance, dispute and reminder state. A draft has notices of what to put right before it is approved. Status is draft, approved, exported, unpaid, overdue or disputed.', clauses: ['GLOVE-09', 'PAY-001'] },
 }

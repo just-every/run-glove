@@ -18,6 +18,7 @@ import { callTools } from './office-calls'
 import { deskRecords, deskView, shown } from './office-reads'
 import { clock, customer, facts, flag, free, known, many, object, oneOf, row, standard, string, version, type Args, type Effect, type Office } from './office-tool'
 import { native, refusal } from './refusals'
+import { visitFinished, visitRefusals } from './visit-finish'
 import type { Repeats } from './repeat-answers'
 import { emailed, recorded, recordedBefore, revisionOf, sentBefore, type Delivery, type First, type Standing } from './repeats'
 
@@ -120,11 +121,17 @@ export const office: Office[] = [
     schema: object({ visitId: string(), reason: string(500) }, ['visitId', 'reason']), record: args => ['visits', args.visitId],
     command: (args, s) => ({ type: 'visit.cancel', payload: { ...args, version: version(s, 'visits', args.visitId) } }),
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: visitOf(before, args.visitId), items: ['Cancel this visit', args.reason] } }) },
-  { name: 'glove.jobs.finish', title: 'Mark a job done and draft its invoice', clauses: ['GLOVE-08', 'GLOVE-09'], classes: ['standard'],
-    description: 'For work the company says is finished: marks the job and its visits done and drafts the invoice in one call, from the agreed prices and what was recorded on site. The answer is the draft invoice, not approved or sent, with notices of anything to put right. note says what was done. Required checklist items nobody recorded need checklistReason, such as who confirmed the work. Give lines when nothing on the job is priced or to bill something else; give invoice false to mark it done without a bill. A job already done is only billed. For one visit of a round, use glove.invoices.prepare.',
+  { name: 'glove.visits.finish', title: 'Mark one visit done, as reported', clauses: ['GLOVE-08', 'GLOVE-09', 'PLAN-005'], classes: ['standard'],
+    description: 'For one visit the company says took place that its technician did not finish on their phone: one date of a round, or one of several visits on a job. Only that visit is finished; every other visit and the round go on. Give visitId, date (its booked day, which has to match) and note (what was reported and by whom, in their words). It records you and your sponsor, never an arrival, time or sign-off. On a round it then follows the invoicing rule, or drafts this visit’s invoice where no rule was ever set; billing says which. Leave out lines, discount and invoice where a rule bills the visit. It approves, collects and sends nothing. When the whole of a job that does not repeat is done, use glove.jobs.finish. To bill a visit already finished, use glove.invoices.prepare.',
+    schema: object({ visitId: string(), date: { ...day, description: 'The day this visit is booked for, YYYY-MM-DD. Refused if the visit is on another day.' }, note: { ...string(4000), description: 'What was reported done, and who reported it.' }, checklistReason: { ...string(500), description: 'Why the visit is done although required checklist items are not recorded on it, such as who confirmed the work.' }, lines: many(line), discount, invoice: { ...flag, description: 'false to draft no invoice for a round without an invoicing rule.' } }, ['visitId', 'date', 'note']),
+    record: args => ['visits', args.visitId], command: (args, s) => ({ type: 'visit.finish', payload: { ...args, version: version(s, 'visits', args.visitId) } }),
+    effect: (args, proposed) => finishedVisit(args, proposed), more: visitFinished, next: visitRefusals },
+  { name: 'glove.jobs.finish', title: 'Mark a whole job done and draft its invoice', clauses: ['GLOVE-08', 'GLOVE-09'], classes: ['standard'],
+    description: 'For a job that does not repeat, when the company says all of it is finished: marks the whole job and its visits done and drafts the invoice in one call, from the agreed prices and what was recorded on site. The answer is the draft invoice, not approved or sent, with notices of anything to put right. note says what was done. Required checklist items nobody recorded need checklistReason, such as who confirmed the work. Give lines when nothing on the job is priced or to bill something else; give invoice false to mark it done without a bill. A job already done is only billed. For one date of a round, or one visit of a job with more to come, use glove.visits.finish.',
     schema: object({ jobId: string(), note: free(4000), checklistReason: string(500), lines: many(line), discount, invoice: { ...flag, description: 'false to mark the job done without drafting an invoice.' } }, ['jobId']),
     record: args => ['jobs', args.jobId], command: (args, s) => ({ type: 'job.finish', payload: { ...args, version: version(s, 'jobs', args.jobId) } }),
-    effect: (args, proposed) => finished(args, proposed), answer: (args, result) => result.invoice ? ['invoices', result.invoice.id] : ['jobs', args.jobId] },
+    effect: (args, proposed) => finished(args, proposed), answer: (args, result) => result.invoice ? ['invoices', result.invoice.id] : ['jobs', args.jobId],
+    next: { job_state: 'If the job repeats, call glove.visits.finish for each visit that was reported done. Otherwise read it with glove.jobs.read.' } },
   { name: 'glove.rounds.create', title: 'Make a job repeat', clauses: ['PLAN-001', 'PLAN-005'], classes: ['standard', 'commitment'],
     description: 'Turns an open job into a round from its first date: every so many weeks or months, with one technician and time. billing says how it is invoiced: per-visit drafts an invoice after each visit; the fixed modes bill the same lines each time and alone may use autoApprove, which approves future invoices without anyone looking.',
     schema: object({ jobId: string(), rule, date: day, start: clock, end: clock, technicianId: string(), until: day, horizonDays: { type: 'integer', minimum: 7, maximum: 730 }, billing, acknowledge }, ['jobId', 'rule', 'date', 'start', 'end', 'technicianId']),
@@ -170,7 +177,7 @@ export const office: Office[] = [
       return { classes: [promised(c.s, total)], summary: { target: { ...customer(c.s, saved.customerId) }, ...(args.accepted ? { amount: amount(c.s, total) } : {}), items: [`${args.customerName} ${args.accepted ? 'accepted' : 'declined'} ${saved.number}`, `${args.method}: ${args.note}`] } }
     } },
   { name: 'glove.invoices.prepare', title: 'Prepare an invoice', clauses: ['GLOVE-09', 'PAY-001'], classes: ['standard'],
-    description: 'Drafts the invoice for a completed job, one finished visit of a round (jobId with its visitId, from unbilled in glove.work.read), or a stage of a quoted job (progress). Each visit is billed once. jobId alone on a finished round bills the job’s lines once for all its visits. Without lines Glove uses the agreed prices and recorded work; a visit whose own rule could not price it needs lines. It is not approved or sent.',
+    description: 'Drafts the invoice for a completed job, one finished visit of a round (jobId with its visitId, from unbilled in glove.work.read), or a stage of a quoted job (progress). A visit reported done but still booked is finished and billed with glove.visits.finish. Each visit is billed once. jobId alone on a finished round bills the job’s lines once for all its visits. Without lines Glove uses the agreed prices and recorded work; a visit whose own rule could not price it needs lines. It is not approved or sent.',
     schema: object({ jobId: string(), visitId: string(), lines: many(line), discount, progress: object({ name: string(100), final: flag }, ['name', 'final']) }, ['jobId']),
     record: args => ['jobs', args.jobId], command: args => ({ type: 'invoice.prepare', payload: args }), effect: (_args, proposed) => billed(proposed, [standard()]), answer: (_args, result) => ['invoices', result.id] },
   { name: 'glove.invoices.revise', title: 'Revise an invoice', clauses: ['GLOVE-09', 'PAY-001'], classes: ['standard'],
@@ -222,6 +229,13 @@ function finished(args: Args, proposed: Proposed): Effect {
   const bill = invoice && billed({ ...proposed, result: invoice }, [standard()])
   return { classes: [standard()], summary: { target: { ...customer(before, job.customerId) }, ...(bill ? { amount: bill.summary.amount } : {}), items: facts(job.status === 'open' && `Mark ${job.number} ${job.title} done`, args.note, args.checklistReason && `Checklist not recorded: ${args.checklistReason}`, ...(bill ? [`Draft ${invoice.number}`, ...bill.summary.items!.slice(1)] : [])) } }
 }
+/** One visit: whoever approves it sees the words that go into its history and the draft that follows, if one does. */
+function finishedVisit(args: Args, proposed: Proposed): Effect {
+  const { before, result } = proposed, { invoice, billing, job } = result as Row
+  const bill = invoice && billing.state === 'drafted' && billed({ ...proposed, result: invoice }, [standard()])
+  return { classes: [standard()], summary: { target: visitOf(before, args.visitId), ...(bill ? { amount: bill.summary.amount } : {}),
+    items: facts(`Mark only this visit done, as reported: ${args.note}`, args.checklistReason && `Checklist not recorded: ${args.checklistReason}`, `${job.visitsLeft} other visit${job.visitsLeft === 1 ? '' : 's'} of ${job.number} left as booked`, ...(bill ? [`Draft ${invoice.number}`, ...bill.summary.items!.slice(1)] : [billing.reason])) } }
+}
 function sending({ before, result }: Proposed, saved: Row, { channel = 'email', again }: Args): Effect {
   const to = (result as Row).to, { totals, n } = saved.revisions.at(-1)
   return { classes: [channel === 'email' ? { class: 'external', facts: { measure: 1, counterparty: 'known' } } : standard()],
@@ -237,9 +251,10 @@ function round(args: Args, { before, c }: Proposed): Effect {
 }
 
 /** A native refusal in the agent's words: what the screen would have said, and what to correct. */
-const refused = (cause: unknown): never => {
-  if (cause instanceof Problem) throw native(cause)
-  throw cause
+const refused = (cause: unknown, tool: Office): never => {
+  if (!(cause instanceof Problem)) throw cause
+  const said = native(cause), next = tool.next?.[said.code]
+  throw next ? new ToolRefusal(said.code, said.message, { next, ...said.details }) : said
 }
 
 type Admission = { payload: Args; type: string; authority: string; effect: Effect; delivery: Delivery }
@@ -264,7 +279,7 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
       const admission = { ...command, authority: JSON.stringify(authority(actor)), effect, delivery }
       admitted.set(`${tool.name}:${ctx.operationId}`, admission)
       return admission
-    } catch (cause) { return refused(cause) }
+    } catch (cause) { return refused(cause, tool) }
   }
 
   /** This key was carried out before, so nothing runs now: say what that call did and where its record stands today. */
@@ -316,8 +331,8 @@ export function officeTools(env: Bindings, repeats: Repeats): ToolDefinition[] {
         ctx.emit('office.changed', uri, { tool: tool.name })
         return { result: { command: admission.type, record: shown(kind, after, id, new Date().toISOString()) ?? { id },
           ...(email ? { email: { id: email.id, to: email.to, revision: saved && revisionOf(saved, email), status: email.status, text: email.text, ...(email.next ? { next: email.next } : {}) } } : {}),
-          ...(result.duplicates?.length ? { possibleDuplicates: result.duplicates.map((entry: Row) => ({ id: entry.id, name: entry.name })) } : {}) } }
-      } catch (cause) { return refused(cause) }
+          ...(result.duplicates?.length ? { possibleDuplicates: result.duplicates.map((entry: Row) => ({ id: entry.id, name: entry.name })) } : {}), ...await tool.more?.(result, after, env) } }
+      } catch (cause) { return refused(cause, tool) }
     },
   }))
 }

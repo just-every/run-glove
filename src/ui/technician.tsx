@@ -178,7 +178,7 @@ function Visit({ s, visit, online, queue, queued, all, keptAt, back, refresh }: 
       </form>
     </section>
     {s.actor.role === 'technician' && <PhoneInvoice s={s} visit={visit} queued={queued} queue={queue} keptAt={keptAt} />}
-    {visit.completion?.office && <p role="status">The office marked this job done. You can still record your visit here.</p>}
+    {visit.completion?.office && <p role="status">The office marked this {job?.markedDone ? 'job' : 'visit'} done. You can still record your visit here.</p>}
     {visit.status === 'completed' && !visit.completion?.office ? <p role="status">Visit completed</p> : queued.some(q => q.type === 'visit.complete' && !q.refused) ? <p role="status">Completion recorded on this phone — waiting to send</p> : completing ? <Completion visit={visit} job={job!} queue={queue} close={() => setCompleting(false)} /> : <button className="complete" disabled={!visit.arrival && !waitingArrival} onClick={() => setCompleting(true)}>Complete visit</button>}
     {!visit.arrival && !waitingArrival && <p className="muted center">Record your arrival first; completion needs it.</p>}
   </>

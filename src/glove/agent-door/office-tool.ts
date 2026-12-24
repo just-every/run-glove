@@ -1,4 +1,5 @@
 import { ToolRefusal, type ApprovalSummary, type ClassAndFacts, type ClassId, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
+import type { Bindings } from '../../auth.server'
 import type { Proposed } from '../api'
 import type { Collection, Row, State } from '../model'
 import type { Delivery, First, Repeat, Standing } from './repeats'
@@ -24,6 +25,10 @@ export type Office = {
   standing?: (args: Args, s: State, first: First, delivery: Delivery) => Standing | undefined
   /** The record the answer shows, when it is not the command's own result. */
   answer?: (args: Args, result: Row) => [Collection, string]
+  /** What the answer says beside the record, from the saved records. */
+  more?: (result: Row, saved: State, env: Bindings) => Promise<Row>
+  /** What an agent does about a refusal of the command, by its code. */
+  next?: Record<string, string>
 }
 
 export const string = (max = 200) => ({ type: 'string', minLength: 1, maxLength: max }), free = (max = 200) => ({ type: 'string', maxLength: max })

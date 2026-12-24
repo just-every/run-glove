@@ -18,6 +18,7 @@ export function crewNotes(s: State) {
     const mine = captures.get(visit.id) ?? []
     return [
       ...mine.filter(x => x.kind === 'checklist' && x.result === 'not applicable').map(x => `Not done: ${x.label}${x.note ? ` (${x.note})` : ''}`),
+      ...(visit.completion.unrecorded ? [`Checklist not recorded: ${visit.completion.unrecorded.join(', ')} (${visit.completion.reason})`] : []),
       officeWords(visit.completion), visit.completion.findings, ...mine.filter(x => x.kind === 'note').map(x => x.text),
     ].filter(Boolean)
   }

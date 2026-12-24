@@ -46,9 +46,9 @@ export function assigned(c: Context, visitId: unknown) {
   return { visit, tech, current }
 }
 
-/** The required checklist items of a job that nobody has recorded yet. */
-export function openChecklist(s: State, job: Row): Row[] {
-  const recorded = new Set(s.captures.filter(x => x.jobId === job.id && x.kind === 'checklist').map(x => x.itemId))
+/** The required checklist items of a job that nobody has recorded yet, or with a visit those nobody recorded on that visit. */
+export function openChecklist(s: State, job: Row, visitId?: string): Row[] {
+  const recorded = new Set(s.captures.filter(x => x.jobId === job.id && x.kind === 'checklist' && (!visitId || x.visitId === visitId)).map(x => x.itemId))
   return (job.checklist ?? []).filter((item: Row) => item.required && !recorded.has(item.id))
 }
 

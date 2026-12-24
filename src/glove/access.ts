@@ -245,6 +245,8 @@ export const permissions: Record<string, Role[]> = {
   'job.create': ['owner', 'dispatcher', 'office'],
   // GLOVE-08: the desk or an agent marks a job done; drafting its invoice in the same step also needs invoice.prepare (finish.ts).
   'job.finish': [...desk, 'agent'],
+  // GLOVE-08: the same for one visit, leaving the job's other visits alone. It sends and approves nothing.
+  'visit.finish': [...desk, 'agent'],
   // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011: Office books only jobs under a real agreement (checked in dispatch.ts).
   'visit.book': ['owner', 'dispatcher', 'office'],
   'visit.change': ['owner', 'dispatcher'],
