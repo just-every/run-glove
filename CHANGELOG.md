@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.1.17 (24 Dec 2026)
+
+Your agent can now finish one visit that was reported done, draft its invoice, and leave the rest of the round alone.
+
+**Know this first**
+
+- **Keys that may already work in your office get the new call with this update.** It is ordinary office work, like booking a visit. Your rules under Agents decide whether it waits for your yes. To be asked each time, add that rule before you update.
+- **A round that approves its own fixed invoices no longer does so during an agent’s call.** Glove’s scheduled check approves them, in your name, within about 15 minutes. Nothing else about that rule changes.
+- **If you connected a review tool, it hears of every finished visit of a round**, also of one your agent finished. By its own settings it may then write to the customer.
+
+**Work reported done**
+
+- Until now your agent could only mark a whole job done. For a round there was no way: the visits stayed open, or somebody lent the agent a sign-in and the history named the wrong person.
+- Now it finishes the one visit you name, with the day it was booked for and the words of whoever reported it. Every other visit stays as it is.
+- The history names the agent, the person it works for, the visit and what was reported. It says that no arrival, time or sign-off was recorded.
+- The round’s own invoicing rule bills the visit: a draft now, the fixed monthly invoice, or one invoice at the end. Where a rule is paused or leaves it to you, nothing is drafted and the agent is told to ask. Where no rule was ever set, it drafts that visit’s invoice.
+- A visit is billed once, whoever finishes it and however often the call is made.
+- It stops when the visit is on another day, still ahead, cancelled or already finished, when the technician’s timer still runs, and when required checklist items are missing without a reason.
+- Earlier dates that nobody finished are named, so that somebody asks about them.
+- The new call approves nothing, collects nothing and sends nothing. The technician can still record the visit on their phone, and that takes the report’s place.
+
+**Which call for what**
+
+- One date of a round, or one visit of a job with more to come: `glove.visits.finish`.
+- The whole of a job that does not repeat: `glove.jobs.finish`, as before.
+- The guide for agents shows both, every answer and every refusal.
+
+**Limits**
+
+- The office screens have no button for one reported visit yet. Your agent has the call, and the technician has their phone.
+- Glove records what it is told. It cannot check that the work took place.
+- Nothing about calls has changed. They were tested with a stand-in for Twilio, never with a real provider or a real call.
+
+**After you update**
+
+If you made your own roles, open Manage → Team and settings and tick **Mark one visit done as reported to the office** for those who may do this, or whose agents may. Owner, Dispatcher and Office have it already.
+
+There is no migration. The update itself changes no record, and it calls, texts and mails nobody.
+
+**Returning to v0.1.16.** Answer the requests that wait for the new call, because v0.1.16 cannot carry them out. Take the new tick out of your own roles, because v0.1.16 does not save a role that holds it. Make a backup. Then use the v0.1.16 source on the same stores. No record is lost: visits finished with the new call stay finished, billed once and in the history. Your agent then has no call for one visit of a round, and a round’s own approval can happen during an agent’s call again.
+
 ## 0.1.16 (23 Dec 2026)
 
 Every caller now rings your own phones, new customers included, and a call nobody takes waits on Today until somebody deals with it.
