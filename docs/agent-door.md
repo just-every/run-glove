@@ -57,7 +57,7 @@ match that summary or the call is refused as `revision_conflict`.
 
 | Class | Work |
 | --- | --- |
-| standard | Reads; customers, sites, permissions, requests recorded, answered or closed, missed calls noted, linked, closed or put back, a suggested call setup, jobs, visits, rounds, drafts, disputes; a quote handed over without email |
+| standard | Reads; customers, sites, permissions, requests recorded, answered or closed, missed calls noted, linked, closed or put back, a suggested call setup, jobs, visits, one visit or a whole job marked done, rounds, drafts, disputes; a quote handed over without email |
 | external | An approved quote or invoice emailed to the customer |
 | commitment | Approving a quote or invoice price; the customer's answer to a quote; a round that approves its own invoices |
 | money | A payment received, recorded from a bank statement, or moved |
@@ -79,6 +79,15 @@ note or close calls and only for the branches they see. `glove.calls.note`, `lin
 `call.reopen`. `glove.jobs.create` with a `callId` makes the job for a call already linked to
 its customer and closes the call. There is no tool for `call.block`, `call.unblock` or `voice.textBack`; blocking
 needs a signed-in person, so an integration token is refused too.
+
+`glove.visits.finish` (`visit-finish.ts`) runs `visit.finish` for one visit named by `visitId` and
+its booked `date`; `glove.jobs.finish` runs `job.finish` for the whole of a job that does not repeat.
+Both record the agent and its sponsor, and neither records an arrival, a time, a checklist result or a
+sign-off. `visit.finish` leaves the job's other visits as they are and lets the round's invoicing rule
+bill the visit. No approval happens inside an agent's call: `autoApprove` in `recurring-billing.ts` does
+nothing for an agent-door actor, also one whose sponsor is the owner who set the rule, and the scheduled
+pass applies that rule as the owner. A connected review tool is told of a finished visit of a round as after a
+technician's own finish.
 
 `glove.phone.read` is the owner's setup page without the phones that ring, the provider account
 and its key: it gives the number of phones and asks the provider nothing. `glove.phone.propose`
@@ -110,7 +119,7 @@ approval summaries and audit for that customer, in the same transaction
 at a time, so their size does not stop an erasure.
 
 Not here: changing an existing job's own details (no such command exists on the
-screen either), a technician's arrival, completion and evidence, refunds and card
+screen either), a technician's own arrival, completion and evidence (a visit or job reported done is marked as such and claims none of it), refunds and card
 charges, texts and conversations, calling back, blocking a caller, choosing phones or turning calls on, agreements, stock, time, reports, provider
 connections, connected-tool deliveries, a customer's noted problems, roles and customer erasure. Office records have no resource URIs yet.
 

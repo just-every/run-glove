@@ -80,14 +80,15 @@ use a Business access token instead. Without valid credentials the door returns
 | Tools | Scope | Work |
 | --- | --- | --- |
 | `glove.work.read` | `office:read` | Start here: new customer requests nobody has answered, visits whose day passed without being finished, then what to approve, send, book, bill or chase today. |
-| `glove.customers.read`, `glove.jobs.read`, `glove.visits.read`, `glove.quotes.read`, `glove.invoices.read` | `office:read` | Find records, balances, email delivery and what is overdue. A visit's `recorded` holds the technician's work done, findings and parts. `movedInFrom` shows what an old system said: its notes, its status, and a price or repeat that did not move in. |
+| `glove.customers.read`, `glove.jobs.read`, `glove.visits.read`, `glove.quotes.read`, `glove.invoices.read` | `office:read` | Find records, balances, email delivery and what is overdue. A visit's `recorded` holds the technician's work done, findings and parts; `reported` holds what the office was told about a visit marked done for them. `movedInFrom` shows what an old system said: its notes, its status, and a price or repeat that did not move in. |
 | `glove.customers.update`, `glove.sites.update`, `glove.customers.permission` | `office:write` | Customers, addresses, and a permission with where the customer gave it. |
 | `glove.requests.record`, `glove.requests.contacted`, `glove.requests.close` | `office:write` | A customer's request: asked for by phone, answered by somebody, or come to nothing. |
 | `glove.calls.read` | `office:read` | Calls to your business number that nobody took: who rang, how often, and how long they have waited. |
 | `glove.calls.note`, `glove.calls.link`, `glove.calls.customer`, `glove.calls.close`, `glove.calls.reopen` | `office:write` | Write down what was said, say who rang, and close a call or put it back. |
 | `glove.phone.read`, `glove.phone.propose` | `office:read`, `office:write` | Only for the owner's agent: read how your phones ring, and suggest another way. |
 | `glove.jobs.create`, `glove.visits.book`, `glove.visits.change`, `glove.visits.cancel` | `office:write` | Jobs and visits. |
-| `glove.jobs.finish` | `office:write` | Mark a job done and draft its invoice, in one call. |
+| `glove.visits.finish` | `office:write` | Mark one visit done, as reported to the office: one date of a round, or one of several visits on a job. The other visits stay. |
+| `glove.jobs.finish` | `office:write` | Mark the whole of a job that does not repeat done and draft its invoice, in one call. |
 | `glove.rounds.create`, `glove.rounds.change`, `glove.rounds.end`, `glove.rounds.billing` | `office:write` | Repeating jobs, how they end and how they are invoiced. |
 | `glove.quotes.prepare`, `glove.quotes.revise`, `glove.quotes.approve`, `glove.quotes.send`, `glove.quotes.answer` | `office:write` | Quotes, and the customer's yes or no. |
 | `glove.invoices.prepare`, `glove.invoices.revise`, `glove.invoices.approve`, `glove.invoices.send`, `glove.invoices.dispute` | `office:write` | Bills, and pausing reminders on a disputed one. `notices` on a draft says what to look at before it is approved, such as a part it carries as an agreed line and again as recorded on site. |
@@ -104,8 +105,80 @@ use a Business access token instead. Without valid credentials the door returns
 Each write runs the same command, checks and history as the office screen, needs
 an `idempotency_key`, and is recorded as the agent acting for its sponsor.
 
-**A finished job.** When the company says the work is over and nobody recorded it on a
-phone, call `glove.jobs.finish` with the `jobId` and a `note` of what was done. It closes the
+**Work reported done.** When the company tells you that work is done and nobody recorded it on a
+phone, choose by what was reported:
+
+| What is done | Call |
+| --- | --- |
+| One date of a round (a job that repeats), or several dates: one call for each | `glove.visits.finish` |
+| One visit of a job that has more visits to come | `glove.visits.finish` |
+| The whole of a job that does not repeat | `glove.jobs.finish` |
+| A visit the technician already finished, listed under `unbilled` | `glove.invoices.prepare` with `jobId` and `visitId` |
+
+Use your own key for this. Never sign in as a person or use a person's session: the history
+would then name somebody who did not do it.
+
+**One visit.** Find it in `pastVisitsNotFinished` or `nextVisits` of `glove.work.read`, or with
+`glove.visits.read`. Then make one call for each visit that was reported, with a new
+`idempotency_key` each:
+
+```json
+{ "name": "glove.visits.finish", "arguments": {
+  "visitId": "…", "date": "2026-11-12",
+  "note": "Tom rang at 4 pm: lawns mown and edged, clippings taken away",
+  "idempotency_key": "…" } }
+```
+
+- `date` is the day the visit is booked for. It has to match, so that a wrong or moved visit is
+  refused and not finished by mistake.
+- `note` is what was reported and by whom. The history shows it with your name, your sponsor and
+  the visit. Glove adds that no arrival, time or sign-off was recorded. Do not put in what nobody
+  told you.
+- `record` in the answer is the visit, `job` says how many visits are left and which is next,
+  `invoice` is the draft, `waiting` what a person still has to do, and `alsoHappened` what else
+  the finish set going.
+
+`billing.state` says how this visit is billed. The round's own invoicing rule comes first:
+
+| `billing.state` | What it means |
+| --- | --- |
+| `drafted` | `invoice` is this visit's draft: from the round's rule, or from this call where no rule was ever set. |
+| `later` | A fixed monthly invoice, or the one invoice when the job closes, covers it. Draft nothing. |
+| `left` | The rule is paused or as needed, or you gave `invoice` false. Ask the office, then use `glove.invoices.prepare`. |
+| `needs price` | The rule had no price for it. Ask, then use `glove.invoices.prepare` with `lines`. |
+| `billed` | An invoice already covers it. |
+| `with the job` | The job does not repeat. It is billed once, when you finish the whole job. |
+
+Leave out `lines`, `discount` and `invoice` on a round that has a rule: they are refused as
+`billing_rule`. Where no rule was ever set, `lines` replaces the job's own price and `invoice`
+false drafts nothing.
+
+Every refusal leaves the records as they were and says in `next` what to do:
+
+| Refusal | Why |
+| --- | --- |
+| `visit_finished` | Somebody finished it already. The answer names who and the invoice. |
+| `visit_date`, `visit_ahead`, `visit_state` | It is on another day, still ahead, or cancelled. |
+| `timer_running` | The technician's timer still runs on it, so the work may not be over. |
+| `checklist` | Required items are not recorded on this visit. Ask, and say why in `checklistReason`. The items stay named as not recorded. |
+| `last_visit` | It is the only visit left on a job that does not repeat: finish the whole job. |
+| `no_lines`, `unpriced_materials` | There is nothing to price it with. Give `lines`, or `invoice` false. |
+
+This call never approves, collects or sends. The draft waits for `glove.invoices.approve`, which
+the company's policy rules as before. If the owner let a round approve its own fixed invoices,
+Glove's scheduled check does that as the owner within about 15 minutes, not your call. Finishing
+the last visit of a round that has ended also completes its job.
+
+Glove tells the customer nothing about it. **A review tool the owner connected is told of every
+finished visit of a round**, by you or by a technician, and may then write to the customer by its
+own settings; `alsoHappened` says so when one is connected. The technician may still record the
+visit on their phone. That replaces your report on the visit, and it is not billed again.
+
+You need `office:write`, and your sponsor's role has to allow it: Owner, Dispatcher and Office do.
+In a custom role the owner ticks *Mark one visit done as reported to the office*. Drafting where
+no rule was set also needs the right to prepare invoices.
+
+**A finished job.** For the whole of a job that does not repeat, call `glove.jobs.finish` with the `jobId` and a `note` of what was done. It closes the
 job and the visits that took place, and answers with the draft invoice. It never claims an
 arrival or a sign-off, and the customer hears nothing. A visit still to come is refused as
 `visits_booked`; cancel it first. Required checklist items nobody recorded are refused as

@@ -14,7 +14,7 @@ export default async function ({ request, origin, cookie, phase }) {
   const day = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
   const from = await missedCall(request, origin)
   const { missedCalls } = await (await request(origin + '/api/glove/state', { headers: { Cookie: cookie } })).json()
-  const prepared = { values: { technician: { id: technician.id }, call: { id: missedCalls.waiting.find(line => line.caller === from).id }, days: { visit: day(3), moved: day(4), round: day(7), changed: day(14) } } }
+  const prepared = { values: { technician: { id: technician.id }, call: { id: missedCalls.waiting.find(line => line.caller === from).id }, days: { done: day(-1), visit: day(3), moved: day(4), round: day(7), changed: day(14) } } }
   if (!['autonomous', 'held', 'blocked:commitment'].includes(phase)) return prepared
   const lines = [{ description: 'Window cleaning', quantity: '1', unitPrice: '125.00', tax: 'FREE' }]
   const customer = await run('customer.save', { name: 'Harbour Dental', email: 'accounts@harbour.example.test' })
