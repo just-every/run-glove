@@ -36,9 +36,9 @@ you press **Stop** beside it, or until your account or role changes. A stopped o
 unknown key gets **401**. **Pause** holds every agent, also this one. Both keys call
 their connection `glove`, so on one computer remove the first before adding another.
 
-Without a Business, the page lists approving a price among the work your policy
-allows without asking. Glove still asks you, until you add a rule for prices yourself:
-see [What waits for the owner](#what-waits-for-the-owner).
+The page also lists what your policy lets an agent do without asking you. Without a
+Business, approving a price is not among it until your own policy allows that: see
+[What waits for the owner](#what-waits-for-the-owner).
 
 ## The first yes, in a Glove linked to a Business
 
@@ -75,6 +75,89 @@ agent, pauses it or revokes it at `/agents`. A company connected to Business can
 use a Business access token instead. Without valid credentials the door returns
 **401** and names its metadata at `/.well-known/oauth-protected-resource/mcp`.
 
+## One call, start to finish
+
+An MCP client such as Claude Code or Codex writes these messages for you. To call the door
+yourself, send each message as one `POST` to `/mcp` with your key. No session has to be opened first.
+
+```sh
+curl https://glove.example/mcp \
+  -H "Authorization: Bearer $GLOVE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2025-11-25" \
+  -d '{ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "glove.work.read", "arguments": {} } }'
+```
+
+`tools/list` in place of `tools/call`, with `"params": {}`, names every tool your key opens and the
+arguments each one takes. The examples further down show only `params`. This is a whole message
+for a change, with its `idempotency_key` among the `arguments`:
+
+```json
+{ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+  "params": { "name": "glove.visits.finish", "arguments": {
+    "visitId": "…", "date": "2026-12-23",
+    "note": "Tom rang at 4 pm: lawns mown",
+    "idempotency_key": "lawns-2026-12-23" } } }
+```
+
+The answers below are shortened: a real one holds more fields. A client that knows only the ones
+named here can do the work.
+
+**Done.** The answer is in `result.structuredContent`. `result.content` holds the same as JSON text.
+
+```json
+{ "jsonrpc": "2.0", "id": 2, "result": {
+  "isError": false,
+  "structuredContent": {
+    "record": { "id": "…", "status": "completed", "date": "2026-12-23" },
+    "invoice": { "number": "INV-0001", "status": "draft" },
+    "waiting": ["…"], "alsoHappened": ["…"] },
+  "content": [{ "type": "text", "text": "…" }],
+  "_meta": { "com.runeditrun/decision": { "disposition": "autonomous" } } } }
+```
+
+**Waiting for a person.** `isError` is true, but nothing failed: a person was asked, and nothing has
+been done yet. Give that person the `url`. They can answer until `expires_at`. This is the answer to
+`glove.invoices.approve` with the `invoiceId`, the `revision` you read and an `idempotency_key`:
+
+```json
+{ "jsonrpc": "2.0", "id": 3, "result": {
+  "isError": true, "requestState": "…",
+  "content": [{ "type": "text", "text": "{\"code\":\"approval_required\",\"message\":\"…\",\"next\":\"…\",\"status\":\"pending\"}" }],
+  "_meta": { "com.runeditrun/error": { "code": "approval_required",
+    "approval": { "id": "…", "url": "https://glove.example/agents/approvals/…", "expires_at": "…" } } } } }
+```
+
+Their yes carries out a change at once. To get its answer, send the same change again with the same
+`arguments` and the same `idempotency_key`:
+
+- Not decided yet: the same waiting answer. Ask again later, every minute or so at most. Start nothing
+  that depends on it, and do not try another way to the same result. Unrelated work can go on.
+- Yes: the answer, starting with `repeat`, because the work was done when they said yes. `approvedBy`
+  names you, who carried it out; the person who said yes is on the page of the `url`.
+- No, or too late: refused, as `approval_rejected` or `approval_expired`.
+
+A read has no key: send it again with the same `arguments` and add the `requestState` beside them,
+`"params": { "name": …, "arguments": …, "requestState": "…" }`. Without it, the read asks the
+person again. A change does not need it: its `idempotency_key` is enough.
+
+**Refused.** `isError` is true and there is no `approval`. Nothing was changed. The reason is in
+`_meta` under `com.runeditrun/error` as `code`. The text in `content` is JSON with the same `code`,
+a `message` and what to do `next`.
+
+```json
+{ "jsonrpc": "2.0", "id": 4, "result": {
+  "isError": true,
+  "content": [{ "type": "text", "text": "{\"code\":\"visit_finished\",\"message\":\"…\",\"next\":\"…\"}" }],
+  "_meta": { "com.runeditrun/error": { "code": "visit_finished", "next": "…" } } } }
+```
+
+All three come with HTTP **200**. A key that does not work (**401**), a tool it does not open (**403**)
+and a message the door cannot read (**400**) come with `error` in place of `result`:
+`error.data` holds `code`, `message` and `next`.
+
 ## What it can do
 
 | Tools | Scope | Work |
@@ -100,10 +183,14 @@ use a Business access token instead. Without valid credentials the door returns
 | `glove.books.send` | `books:send` | Record every new bill, credit, payment and refund in Pantry, once. |
 | `glove.books.check` | `books:check` | Ask whether Pantry and Glove agree for a period. |
 | `glove.books.entries` | `books:entries` | Read the same entries for any other ledger. |
-| `glove.events.list` | `events:read` | Agent-door events, with a Business token. |
+| `glove.events.list` | `events:read` | Agent-door events, with your own key or a Business token. |
 
 Each write runs the same command, checks and history as the office screen, needs
-an `idempotency_key`, and is recorded as the agent acting for its sponsor.
+an `idempotency_key`, and is recorded as the agent acting for its sponsor. What Glove then does
+by itself, after anybody's change, is recorded as Glove's own work: the next dates of every
+round, a draft that a round's rule had due, a warning about a job's margin. That can
+concern other customers. Their history names Glove, never the agent, and the agent's answer
+does not mention them.
 
 **Work reported done.** When the company tells you that work is done and nobody recorded it on a
 phone, choose by what was reported:
@@ -120,7 +207,8 @@ would then name somebody who did not do it.
 
 **One visit.** Find it in `pastVisitsNotFinished` or `nextVisits` of `glove.work.read`, or with
 `glove.visits.read`. Then make one call for each visit that was reported, with a new
-`idempotency_key` each:
+`idempotency_key` each. This is the `params` of
+[the whole message](#one-call-start-to-finish):
 
 ```json
 { "name": "glove.visits.finish", "arguments": {
@@ -137,13 +225,15 @@ would then name somebody who did not do it.
 - `record` in the answer is the visit. Its `completedAt` is when Glove was told, not when the work
   ended.
 - `job` says how many visits are left (`visitsLeft`), which comes next (`nextVisit`), and which
-  earlier dates nobody finished (`earlierNotFinished`). Ask about those. Do not finish them because
+  earlier dates nobody finished (`earlierNotFinished`, counted among those left). Ask about those. Do not finish them because
   a later one was reported.
 - `invoice` is the draft, `waiting` what still needs a person, and `alsoHappened` what else the
-  finish set going, such as the round's next dates that Glove booked.
+  finish did or did not set going, such as the round's next dates that Glove booked. The history names Glove for
+  those, not you.
 - If two of the customer's jobs could be meant, or the report names no day, ask before you call.
 
-`billing.state` says how this visit is billed. The round's own invoicing rule comes first:
+`billing.state` says how this visit is billed, and `billing.by` whether the invoicing rule or this call
+drafted it. The round's own invoicing rule comes first:
 
 | `billing.state` | What it means |
 | --- | --- |
@@ -190,7 +280,8 @@ job and the visits that took place, and answers with the draft invoice. It never
 arrival or a sign-off, and the customer hears nothing. A visit still to come is refused as
 `visits_booked`; cancel it first. Required checklist items nobody recorded are refused as
 `checklist` until `checklistReason` says why. `notices` on a draft invoice says what to put
-right before it is approved, such as terms that do not say how to pay.
+right before it is approved, such as terms that do not say how to pay. A notice does not stop the
+approval. Tell the owner first all the same, because approving fixes that revision as it stands.
 
 **Bank statements.** To put a month of transfers on the right invoices, pass the bank's
 CSV or OFX file unchanged to `glove.statement.record`. Use it, not
@@ -242,11 +333,14 @@ not stop your phones from ringing.
 **When an answer is lost,** repeat the call with the same `idempotency_key`. With a new
 key, an email already sent for that revision is refused as `already_sent`, and the same
 payment (amount, method and reference) as `already_recorded`. Send `again: true` only
-when the customer asked for another copy or their address was corrected.
+when the customer asked for another copy or their address was corrected. If the owner has set
+that work to *Ask first* since, the repeat is refused as `approval_required` without an `approval`:
+nothing was done now, and the earlier call may have been. Read the record to see.
 
 **Did it really leave?** An answer with `repeat` belongs to an earlier call with that key:
 `repeat.at` says when and `repeat.revision` which revision went out then. Nothing was sent
-or recorded now. A send the owner approved while you waited is answered this way too, and
+or recorded now. The records in it are as they were then: an invoice shown as a draft may be
+approved since, so read it again before you act on it. A send the owner approved while you waited is answered this way too, and
 one approved after the document was revised is refused.
 
 Give each send the `revision` you read, and a new `idempotency_key` for each revision; if
@@ -266,8 +360,26 @@ day of the month. The sponsor must be an owner or office person who sees every b
 
 Until the owner changes the policy at `/agents`, approving a price, recording a
 payment, recording a bank statement and moving a payment wait for them. The agent gets an approval to share, and repeats the
-same call once it is decided. Everything else runs at once. The owner can let
-the agent do more, up to an amount, by adding rules above the others:
+same call once it is decided. Everything else runs at once.
+
+**Saving the policy for the first time.** The form at `/agents` shows *Allow* for **Commitments**,
+although Glove holds prices until a policy is saved. Whatever you came to change, the first save
+stores every answer the form shows. To keep prices with you, set **Commitments** to *Ask first* in
+that same save. This is about a Glove on its own; a Glove linked to a Business follows the policy
+kept there.
+
+Two answers reach further than their names say:
+
+- **Commitments** covers approving the price of a quote, an invoice or a round that approves its
+  own invoices. It also covers recording a customer's answer to a quote and sending entries to
+  Pantry. Before a policy is saved only prices wait; once it is saved with *Ask first*, all of
+  these do. *Allow* lets agents approve prices without a person.
+- **Everyday work** covers reading as well as changing. With *Ask first* an agent waits for a yes
+  before it reads the day's work, a job or an invoice, and before it books or finishes a visit.
+  Each read is asked for on its own.
+
+The owner can let the agent do more, up to an amount, by adding rules above the others under
+**Edit policy document**:
 
 ```json
 { "id": "prices", "class": "commitment", "max": { "amount": 50000, "currency": "USD" }, "do": "autonomous" },
@@ -281,6 +393,59 @@ agents do everything, an agent may approve its own prices. To keep prices with a
 add a rule for `commitment` there. A signed-in person manages policy,
 Pause, approvals and audit at `/agents`. Only a technician records their own arrival,
 checklist and sign-off.
+
+### If a policy was already saved
+
+A saved *Allow* for **Commitments** may be the owner's choice, or it may have come along with another
+answer. The saved policy cannot tell which, so Glove neither guesses nor changes it. The owner checks
+three things once:
+
+1. **The policy.** Open `/agents` and read **Commitments** under **Agent policy**. If a form with
+   **Save policy** is there instead, nothing was ever saved, and prices wait. *Ask first* or *Block*:
+   agents approve no price alone. *Allow*: they do. If that is what you want, leave it. If not, open
+   **Edit policy document**, replace the rule with `"class": "commitment"` with this one, and save:
+
+   ```json
+   { "id": "commitment", "class": "commitment", "do": "approval", "approver": ["role:owner"], "wait": "P30D" }
+   ```
+
+   To hold only prices above an amount, use the rules shown above instead.
+2. **Prices already approved.** In **Activity**, the list **Approvals** names who decided each one. Look
+   at those an agent decided since the policy was saved. A changed policy takes nothing back.
+3. **Every repeating job.** While Commitments was *Allow*, an agent could also let a round approve its own
+   fixed invoices. That goes on after you change the policy: see the next section.
+
+In a Glove linked to a Business, the policy is kept in Business. Check the first point there; the other
+two are checked here in the same way.
+
+### Rounds that approve their own invoices
+
+A repeating job billed at a fixed price can approve each of its invoices by itself. This is a standing
+permission. Nobody looks at the single invoice, and Glove acts on it about every 15 minutes. Three
+decisions are therefore named apart:
+
+| Who decided | What the invoice and **Approvals** say |
+| --- | --- |
+| A person | Their name |
+| An agent, in its own call | The agent and whom it works for, such as *Office agent for Olivia Owner* |
+| A standing permission | Approved automatically under billing rule 1, and who set that rule |
+
+A rule an agent set is marked *(agent)*, with the name of whoever said yes to that call, if somebody did.
+A rule saved before Glove 0.1.18 has no such mark, but its name shows it: *Office agent for Olivia Owner*
+is an agent, *Olivia Owner* alone is a person.
+
+**To review them**, open each repeating job and read **Recurring billing**. *Fixed invoices are approved
+automatically* means the permission is on. If you do not want it, untick **Authorize automatic approval of
+these fixed invoices**, leave **Billing from** at today, give a reason and save. Later invoices then
+wait for you. Three things to know:
+
+- Setting Commitments to *Ask first* stops an agent from turning on another one. It does not turn off one
+  that is on. Neither does pausing your agents or ending a key.
+- A visit booked for a day before the change still follows the old rule, also when it is finished later.
+- The box shows what the last rule said. If you change only the price, the permission stays on, now set by you.
+
+An agent sees the same in `round.billing` of `glove.jobs.read` (`autoApprove`, `setBy`) and in `approvedBy`
+of `glove.invoices.read`, where `automaticUnder` names the rule.
 
 Finished jobs, and each finished visit of a round, reach a connected review tool by
 themselves; do not enter them there by hand. A bill disputed with
