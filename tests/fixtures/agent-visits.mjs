@@ -189,7 +189,7 @@ export async function reportedVisitsFollowTheirBilling(t) {
   await refused(automatic, { lines: [line('My own price', '10.00')] }, 'billing_rule')
   const ruled = await finish(automatic)
   assert.deepEqual([ruled.invoice.status, ruled.invoice.totals.total, ruled.billing.mode], ['draft', '77.00', 'fixed-after-visit'])
-  assert.match(ruled.waiting.join(), /owner’s own rule.*This call did not/)
+  assert.match(ruled.waiting.join(), /standing billing rule, set by Olivia Owner,.*This call did not/)
   assert.match(ruled.alsoHappened.join(), /reviews\.example\.com.*may then ask the customer for a review/)
 
   const month = await finish(monthly), office = await finish(needed), stopped = await finish(paused)
@@ -225,12 +225,13 @@ export async function reportedVisitsFollowTheirBilling(t) {
   assert.match((await history(checked.id)).find(e => e.kind === 'visit.markedDone').summary, /Checklist not recorded: Isolate power, Clean filters, Check refrigerant pressure \(Tom confirmed all three on the phone\)$/)
   assert.deepEqual((await state()).captures.filter(x => x.jobId === checked.id && x.kind === 'checklist'), [], 'no item is recorded as done')
 
-  // Only the scheduled pass approves, as the owner; no other draft is approved, and later visits are still booked.
+  // Only the scheduled pass approves, as Glove under the owner's rule; no other draft is approved, and later visits are still booked.
   assert.deepEqual((await state()).invoices.filter(i => i.status !== 'draft'), [])
   await h.setTime('2026-11-12T06:15:00Z'); await h.scheduled('2026-11-12T06:15:00Z')
-  assert.deepEqual((await state()).invoices.filter(i => i.status !== 'draft').map(i => [i.id, i.status, i.approvalAt.name]), [[ruled.invoice.id, 'approved', 'Olivia Owner']])
+  assert.deepEqual((await state()).invoices.filter(i => i.status !== 'draft').map(i => [i.id, i.status, i.approvalAt.name, i.approvalAt.autoRule.grantedBy.name, i.approvalAt.autoRule.grantedBy.role]), [[ruled.invoice.id, 'approved', 'Glove', 'Olivia Owner', 'owner']])
   const approved = (await history(automatic.id)).find(e => e.kind === 'invoice.autoApproved')
-  assert.deepEqual([approved.actorName ?? approved.actor?.name, approved.actorRole ?? approved.actor?.role], ['Olivia Owner', 'owner'])
+  assert.deepEqual([approved.actorName ?? approved.actor?.name, approved.actorRole ?? approved.actor?.role], ['Glove', 'system'])
+  assert.match(approved.summary, /approved automatically under billing rule 1, set by Olivia Owner$/)
   for (const round of [automatic, monthly, needed, paused, unpriced, bare, plain, checked]) assert.deepEqual((await visitsOf(round.id)).map(v => v.status), ['completed', ...(await visitsOf(round.id)).slice(1).map(() => 'booked')])
 
   // The review tool hears of each finished visit once, and of none that is still booked.

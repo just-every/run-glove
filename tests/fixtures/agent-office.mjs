@@ -151,6 +151,7 @@ export async function agentRunsTheOffice(t) {
   await call('glove.payments.record', { invoiceId: invoice.id, amount: '400.00', method: 'bank transfer', reference: 'Quill 1' }, { outcome: 'refused', code: 'already_recorded' })
   const larger = await call('glove.payments.record', { invoiceId: invoice.id, amount: '590.00', method: 'cash', reference: 'Receipt 7' }, { key: 'larger-payment', outcome: 'pending' })
   await decide(h, larger.approval.id, 'reject')
+  await call('glove.payments.record', { invoiceId: invoice.id, amount: '590.00', method: 'cash', reference: 'Receipt 7' }, { key: 'larger-payment', outcome: 'refused', code: 'approval_rejected' })
   assert.equal((await call('glove.invoices.dispute', { invoiceId: invoice.id, disputed: true, reason: 'Says one breaker is missing' })).record.reminders, 'Stopped: invoice disputed')
   await h.setTime('2026-11-09T00:00:00Z')
   const work = await call('glove.work.read')

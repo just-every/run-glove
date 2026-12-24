@@ -2496,8 +2496,8 @@ Its audience export follows the customer CSV permission boundary.
 1. The Worker cron and ordinary mutations generate due drafts; opening state is read-only.
 2. The office can run series billing run action and reads the documented product door for dates without an invoice/reminder and the concrete missing-price/PO problem.
 3. Every finished visit no rule bills (no rule, finished before one was configured, paused, as needed, or a rule replaced or unable to price it) is listed for the office and the agent and can be invoiced once; turning a rule on never bills or sends earlier visits; a completed series without a rule can still be invoiced as one job.
-4. The owner may explicitly authorize automatic approval only for a rule's fixed invoices.
-5. The pass rechecks the configuring owner's current active Owner role and branch scope at commit; no other person's rule or a later edited draft borrows that grant.
+4. The owner may explicitly authorize automatic approval only for a rule's fixed invoices. The rule records whether the owner or an agent for the owner set it, and who said yes to that agent's call.
+5. The pass rechecks the configuring owner's current active Owner role and branch scope at commit; no other person's rule or a later edited draft borrows that grant. The approval names Glove, the rule and who set the rule, never a person as if they had decided about that invoice.
 6. Otherwise normal GLOVE-09 approval applies.
 7. Drafts say “Proposed — not approved, not sent” and count nowhere in aging, revenue, tax, exports or QuickBooks.
 
@@ -2989,8 +2989,8 @@ Its audience export follows the customer CSV permission boundary.
 3. Future communication, payment and accounting flows assert their new kinds before shipping under the carriers below.
 4. DONE covers every current capability.
 5. Every committed Glove command must supply an explicit timeline event; an eventless command is refused before its changes commit.
-6. An event keeps its actual person/agent/rule-creator identity, time, command id, subject and effect.
-7. The command's first event also keeps the ids, before/after versions and changed field names of its changed records, without copying private field values.
+6. An event keeps its actual person/agent/rule-creator identity, time, command id, subject and effect. What Glove does by itself after a command, such as booking every round's next dates, names Glove (role `system`), not whoever gave the command.
+7. The command's first event also keeps the ids, before/after versions and changed field names of the records the command changed, without copying private field values. Records that Glove changed by itself are kept the same way on Glove's own events.
 
 #### DATA-009 — Audit record projections and provider facts
 

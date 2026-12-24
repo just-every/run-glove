@@ -1,4 +1,4 @@
-import { bump, event, expectVersion, fail, find, type Context, type Row, type State } from './model'
+import { automatically, bump, event, expectVersion, fail, find, type Context, type Row, type State } from './model'
 import { allow } from './access'
 import type { Handler } from './commands/types'
 import type { Reminder } from './reminders'
@@ -39,18 +39,21 @@ export function quoteFollowupState(s: State, quote: Row, at: string) {
 }
 
 /** Internal call tasks never place calls. Answered or expired work stays visible
- * as stopped history instead of inviting a late call. */
-export function stopQuoteCallTasks(c: Context) {
+ * as stopped history instead of inviting a late call. Glove does this by itself, for every quote, before any command is saved. */
+export const stopQuoteCallTasks = (c: Context) => automatically(c, () => {
   for (const quote of c.s.quotes) {
     const revision = quote.revisions.at(-1)
     if (c.s.business[0]?.messageAutomation?.enabled && quote.status === 'sent' && revision?.validTo > c.now && !(quote.customerRequests ?? []).some((r: Row) => r.revision === revision.n)) continue
     if ((quote.followupTasks ?? []).some((t: Row) => t.status === 'open')) {
+      // The command may answer with this very row, so it is changed in place and its version there stays the saved one.
+      const key = `quotes:${quote.id}`
+      if (!c.automaticFrom!.has(key)) c.automaticFrom!.set(key, { ...quote })
       quote.followupTasks = quote.followupTasks.map((t: Row) => t.status === 'open' ? { ...t, status: 'stopped', stoppedAt: c.now } : t)
       quote.version++
       event(c, { jobId: quote.jobId ?? null, subjectKind: 'quote', subjectId: quote.id, kind: 'quote.followupsStopped', summary: `${quote.number} pending call tasks stopped because its sequence, revision or response changed`, data: null })
     }
   }
-}
+})
 
 export const followupCommands: Handler = async (c, type, p) => {
   if (type !== 'quote.followupComplete') return undefined

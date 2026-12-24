@@ -14,6 +14,7 @@ import { load } from '../storage'
 import { localParts } from '../time'
 import { financialReadState, visible } from '../view'
 import type { Actor, Row, State } from '../model'
+import { ruleSetter, standingRule } from '../standing-rule'
 import { shownCall } from '../voice/desk'
 import { billNotices } from './bill-notices'
 import { callSetup, callsToReturn, listCalls, suggestion } from './calls'
@@ -74,7 +75,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
     return { ...pick(row, 'id', 'version', 'number', 'title', 'description', 'status', 'customerId', 'siteId', 'quoteId', 'agreementId', 'completedAt'), ...movedIn(row), customer: name(s, row.customerId), lines: lines(row.lines), totals: totals(row.totals),
       ...(row.markedDone ? { markedDoneAtOffice: { by: row.markedDone.by.name, ...pick(row.markedDone, 'at', 'note', 'unrecorded', 'reason') } } : {}),
       ...(revision ? { round: { repeats: ruleLabel(revision.rule, revision.from), ...pick(revision, 'from', 'start', 'end', 'technicianId', 'rule'), ...pick(row.series, 'until', 'through', 'missed'), ...(row.series.ended ? { ended: pick(row.series.ended, 'from', 'reason', 'at', 'cancelled', 'staying') } : {}),
-        billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), lines: lines(billing.lines) } : null, unbilledVisits: visitsToBill(s, row, at) } } : {}) } as unknown as Row
+        billing: billing ? { ...pick(billing, 'mode', 'from', 'paused', 'autoApprove'), setBy: ruleSetter(billing.by), lines: lines(billing.lines) } : null, unbilledVisits: visitsToBill(s, row, at) } } : {}) } as unknown as Row
   },
   visits: (s, row) => {
     const job = s.jobs.find(item => item.id === row.jobId)
@@ -90,7 +91,7 @@ const shapes: Record<Kind, (s: State, row: Row, at: string) => Row> = {
   invoices: (s, row, at) => {
     const revision = row.revisions.at(-1), balance = invoiceBalance(s, row), dates = invoiceDates(s, row)
     return { ...pick(row, 'id', 'version', 'number', 'status', 'customerId', 'jobId', 'poNumber', 'progress'), customer: name(s, row.customerId), revision: revision?.n ?? null, lines: lines(revision?.lines), totals: totals(revision?.totals),
-      ...(row.recurring ? { round: pick(row.recurring, 'mode', 'visitId', 'periodStart', 'periodEnd') } : {}), approvedBy: revision?.approval ? pick(revision.approval, 'name', 'at') : null, ...(dates ? { issuedOn: dates.issuedOn, dueOn: dates.dueOn } : {}),
+      ...(row.recurring ? { round: pick(row.recurring, 'mode', 'visitId', 'periodStart', 'periodEnd') } : {}), approvedBy: revision?.approval ? standingRule(revision.approval) ? { name: 'Glove', at: revision.approval.at, automaticUnder: standingRule(revision.approval) } : pick(revision.approval, 'name', 'at') : null, ...(dates ? { issuedOn: dates.issuedOn, dueOn: dates.dueOn } : {}),
       balanceDue: balance === null ? null : dollars(Math.max(0, balance)), ...(balance !== null && balance < 0 ? { credit: dollars(-balance) } : {}), overdue: !!balance && balance > 0 && !!dates && dates.dueOn < todayOf(s, at),
       emails: emails(s, row), payments: s.payments.filter(payment => payment.invoiceId === row.id).map(payment => pick(payment, 'id', 'kind', 'method', 'amount', 'status', 'reference', 'confirmedAt')),
       dispute: row.dispute ? pick(row.dispute, 'active', 'reason', 'at') : null, reminders: paymentReminderState(s, row), ...(row.status === 'draft' ? { notices: billNotices(s, row) } : {}) } as unknown as Row

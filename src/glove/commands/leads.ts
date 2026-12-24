@@ -1,11 +1,10 @@
 import { dollarSymbol } from '../currency'
 import { allow } from '../access'
-import { fail, text, oneOf, find, expectVersion, bump, event, business } from '../model'
+import { fail, text, oneOf, find, expectVersion, bump, event, business, who } from '../model'
 import { address, queueEmail, requireOutboundMail } from '../mail'
 import { cents, dollars } from '../money'
 import { password, hash } from '../mail-callbacks'
 import { providers, providerLabel, googleLeads, land } from '../leads'
-import { who } from './dispatch'
 import type { Handler } from './types'
 
 // BOOK-004, BOOK-014, BOOK-015, BOOK-016, BOOK-017: the owner connects each lead source; the desk reads Google's new

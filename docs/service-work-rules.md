@@ -1842,7 +1842,7 @@ Without a rule, or for visits finished before one was configured, each finished 
 
 A visit marked done at the office follows the same rule as one its technician finished. Without any rule for its date, `visit.finish` drafts it at once under the same visit identity, unless it is given `invoice` false. Prices, or `invoice` false, given for a visit that a rule bills or leaves to the office are refused, and nothing is recorded.
 
-The owner's auto-approval of fixed invoices never runs inside an agent's call, also when the owner sponsors that agent. The next scheduled pass applies it as the owner.
+The owner's auto-approval of fixed invoices never runs inside an agent's call, also when the owner sponsors that agent. The next scheduled pass applies it. The rule records whether the owner or an agent for the owner set it, and who said yes to that agent's call. The approval names Glove, the rule and who set the rule, never a person as if they had decided about that invoice. Rules and approvals saved earlier are not rewritten.
 
 The desk and the agent read the crew's notes on the billed visits beside an invoice until it is emailed; the notes are not part of the invoice.
 
@@ -2259,7 +2259,7 @@ Every committed Glove command must supply an explicit timeline event; an eventle
 
 An event keeps its actual person/agent/rule-creator identity, time, command id, subject and effect.
 
-The command's first event also keeps the ids, before/after versions and changed field names of its changed records, without copying private field values.
+The command's first event also keeps the ids, before/after versions and changed field names of the records the command changed, without copying private field values. What Glove does by itself after a command, such as booking every round's next dates, names Glove (role `system`), not whoever gave the command, and Glove's own events keep the records it changed in the same way.
 
 Activity's changed-record details follow the same current visibility as the underlying records.
 

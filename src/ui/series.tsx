@@ -5,6 +5,7 @@ import { occurrences, addDays, endingVisits } from '../glove/recurrence'
 import { byId, today, timeRange, type Glove, type Rec, type Run } from './api'
 import { Field, Problem, useMoney, useAction } from './controls'
 import { can } from './roles'
+import { ruleSetter } from '../glove/standing-rule'
 
 // Recurring jobs (PLAN-001, PLAN-006) on the job screen: make a job repeat on a rule, or
 // change or end its series from a date. Skipping or moving one visit is the ordinary
@@ -120,7 +121,7 @@ function JobBilling({ s, run, job }: { s: Glove; run: Run; job: Rec }) {
   return <section aria-label={`Recurring billing for ${job.number}`}>
     <h3>Recurring billing</h3>
     <p>Invoices stay proposed until approved. Payments, automatic charges, receipts and dunning are not available.</p>
-    {job.series.billing?.revisions.map((rule: Rec) => <p key={rule.n}>From {rule.from}: {modes.find(([key]) => key === rule.mode)?.[1]}{rule.paused ? ' · paused' : ''}{rule.autoApprove ? ' · owner auto-approval of fixed invoices' : ' · drafts require approval'}{rule.mode.startsWith('fixed-') && <span> · {rule.lines.map((line: Rec) => `${line.description}: ${line.quantity} × ${shownUnit(line, money)}${line.unitPriceWithTax ? '' : ' before tax'}`).join('; ')}</span>}</p>)}
+    {job.series.billing?.revisions.map((rule: Rec) => <p key={rule.n}>From {rule.from}: {modes.find(([key]) => key === rule.mode)?.[1]}{rule.paused ? ' · paused' : ''}{rule.autoApprove ? ' · fixed invoices are approved automatically' : ' · drafts require approval'} · set by {ruleSetter(rule.by)}{rule.mode.startsWith('fixed-') && <span> · {rule.lines.map((line: Rec) => `${line.description}: ${line.quantity} × ${shownUnit(line, money)}${line.unitPriceWithTax ? '' : ' before tax'}`).join('; ')}</span>}</p>)}
     {readError && <p role="alert" className="problem">{readError}</p>}
     {missed.length > 0 && <div role="status"><h4>Billing dates needing review</h4><ul>{missed.map(row => <li key={row.key}>{row.dueDate}: {row.reason}</li>)}</ul></div>}
     {unbilled.length > 0 && <div role="status"><h4>Finished visits not invoiced</h4><p>An invoicing rule does not bill these. Prepare the ones you want to charge; nothing is sent until you approve and send it.</p><ul>{unbilled.map(row => <li key={row.visitId}>{row.date}: {row.why} {can(s.actor, 'invoice.prepare') && <button type="button" aria-label={`Prepare invoice for the visit on ${row.date}`} onClick={() => void act(run('invoice.prepare', { jobId: job.id, visitId: row.visitId }))}>Prepare invoice</button>}</li>)}</ul></div>}

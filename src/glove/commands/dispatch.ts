@@ -1,5 +1,5 @@
 import { defaultTaxCode, gstRate } from '../currency'
-import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, Problem, type Context, type Row, type State } from '../model'
+import { fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, Problem, who, type Context, type Row, type State } from '../model'
 import { dayLabel, instant, overlaps, wallRange, wallTime } from '../time'
 import { approval } from './quotes'
 import { equipmentAt } from './equipment'
@@ -28,8 +28,6 @@ import { backorderParts, openJobOrders, partsNeeded, stockAtSlot, stockSource, s
 // with something (another visit for that technician, evidence already
 // captured on the visit) is refused until the dispatcher reviews those exact
 // conflicts and confirms them.
-
-export const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
 
 export type Slot = { technicianId: string; startAt: string; endAt: string; local: { date: string; start: string; end: string; timezone: string }; arrivalWindow?: { start: string; end: string } }
 

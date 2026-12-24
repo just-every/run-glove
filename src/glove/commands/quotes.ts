@@ -2,7 +2,7 @@ import { defaultTaxCode, dollarSymbol, gstRate } from '../currency'
 import { depositAmount, depositRule } from '../deposits'
 import { quoteValidity } from '../quote-validity'
 import { branchIdOf } from '../branches'
-import { fail, text, oneOf, find, expectRevision, expectVersion, put, bump, event, newId, nextNumber, type Context, type Row, type State } from '../model'
+import { fail, text, oneOf, find, expectRevision, expectVersion, put, bump, event, newId, nextNumber, who, type Context, type Row, type State } from '../model'
 import { lines, totals, thousandths, quantity, dollars, documentDiscount, priceOf, taxCodes, unitCents } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { isMemberDiscount, memberDiscount } from '../agreements'
@@ -15,9 +15,7 @@ import type { Handler } from './types'
 // recorded with how it was given. A changed price is a new revision that needs
 // its own approval; an accepted quote is frozen.
 
-const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
-
-/** Record a person's decision on agent- or person-prepared work, with the exact version decided. */
+/** Record the decision on agent- or person-prepared work, with the exact version decided and who decided: Glove when a standing rule did. */
 export function approval(c: Context, subjectKind: string, subject: Row, label: string, revision: number, preparedBy: unknown, decision: 'approved' | 'declined', note = '') {
   return put(c.s, 'approvals', { id: newId(), version: 1, createdAt: c.now, subjectKind, subjectId: subject.id, subjectLabel: label, revision, preparedBy, approvedBy: who(c), decision, note })
 }

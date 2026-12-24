@@ -68,6 +68,24 @@ decides that very call; a rule that does not reach it, by amount or by counterpa
 leaves it waiting. A policy signed in Business always decides alone, including one
 that allows everything. A payment waits under the shared default money rule.
 
+The first form at `/agents` does not know of that hold: it shows Allow for Commitments, and the
+first save stores it with whatever else was changed. Until the shared pages can say so, the owner
+sets Commitments to Ask first in the same save ([guide](agents.md#what-waits-for-the-owner)). A saved
+Allow is respected and never rewritten.
+
+After every command Glove does its own work across all rounds and jobs: the next dates
+(`extendSeries`), recurring drafts that are due, margin warnings, and follow-ups that a quote's
+answer ends. `automatically` in `model.ts` records that as Glove (`system:Glove`, role `system`)
+on the event, on the booked visit's assignment and in `recordChanges`, whoever gave the command.
+A draft that bills the very visit an agent finished stays the agent's.
+
+An invoice that a round's own rule approves is Glove's too (`followRule` in `recurring-billing.ts`):
+the approval has the actor `system:Glove` and `autoRule`, with the rule's number and `grantedBy`, who
+set it. An agent is recorded there with role `agent`, its own id and name, and `yes`, the people who
+approved its call. `grantedBy.id` is the owner in either case, because the scheduled pass uses a rule only
+while that owner still is one. Rules and approvals saved before 0.1.18 are not rewritten; `standing-rule.ts`
+words them from what they hold.
+
 `glove.work.read` starts with `enquiries` (`enquiries.ts`): requests with status `new`
 in the branches the sponsor may see, longest waiting first. Requests moved in from
 another tool are listed apart under `movedIn`: only a person knows who answered them.
@@ -86,7 +104,7 @@ Both record the agent and its sponsor, and neither records an arrival, a time, a
 sign-off. `visit.finish` leaves the job's other visits as they are and lets the round's invoicing rule
 bill the visit. No approval happens inside an agent's call: `autoApprove` in `recurring-billing.ts` does
 nothing for an agent-door actor, also one whose sponsor is the owner who set the rule, and the scheduled
-pass applies that rule as the owner. A connected review tool is told of a finished visit of a round as after a
+pass applies that rule. A connected review tool is told of a finished visit of a round as after a
 technician's own finish.
 
 `glove.phone.read` is the owner's setup page without the phones that ring, the provider account

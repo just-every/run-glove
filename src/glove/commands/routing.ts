@@ -1,8 +1,8 @@
 import { allow } from '../access'
 import { chosenBranch } from '../branches'
-import { bump, event, expectVersion, fail, find, newId, put, text, type Row } from '../model'
+import { bump, event, expectVersion, fail, find, newId, put, text, who, type Row } from '../model'
 import { routeDependencies, routeVisits, validateAcceptedRoute, type RoutingScope } from '../routing'
-import { dispatch, who } from './dispatch'
+import { dispatch } from './dispatch'
 import type { Handler } from './types'
 
 export const routing: Handler = async (c, type, p, db) => {

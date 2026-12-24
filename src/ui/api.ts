@@ -109,7 +109,7 @@ export const timeRange = (start: string, end: string) => `${ampm(start)} – ${a
 export const shiftDate = (date: string, days: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10) }
 export const when = (iso: string | null | undefined, zone: string) => iso ? new Intl.DateTimeFormat('en-US', { timeZone: zone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : ''
 /** A role for people; a custom role (custom:<id>) by the name the owner gave it. */
-export const roleName = (role: string, roles: Rec[] = []) => role.startsWith('custom:') ? roles.find(r => `custom:${r.id}` === role)?.name ?? 'Custom role' : ({ owner: 'Owner', dispatcher: 'Dispatcher', technician: 'Technician', subcontractor: 'Subcontractor', office: 'Office', agent: 'Agent', viewer: 'Viewer', import: 'Move-in' }[role] ?? role)
+export const roleName = (role: string, roles: Rec[] = []) => role.startsWith('custom:') ? roles.find(r => `custom:${r.id}` === role)?.name ?? 'Custom role' : ({ owner: 'Owner', dispatcher: 'Dispatcher', technician: 'Technician', subcontractor: 'Subcontractor', office: 'Office', agent: 'Agent', viewer: 'Viewer', import: 'Move-in', system: 'automatic' }[role] ?? role)
 
 /** One job's whole timeline, oldest first, read again whenever the records change. */
 export function useTimeline(jobId: string, version: number) {

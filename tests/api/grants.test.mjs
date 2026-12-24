@@ -5,6 +5,7 @@ import { scenario } from '../fixtures/scenario.mjs'
 import { agentDealsWithMissedCalls } from '../fixtures/agent-calls.mjs'
 import { agentRunsTheOffice } from '../fixtures/agent-office.mjs'
 import { agentFinishesReportedVisits, reportedVisitsFollowTheirBilling } from '../fixtures/agent-visits.mjs'
+import { agentReportsOneVisit, businessDecidesPrices, standingRuleIsNamed } from '../fixtures/agent-policy.mjs'
 import { quotesRevisedAndSentAgain } from '../fixtures/quote-month.mjs'
 
 // AGENT-009: the owner grants an agent named actions with limits, a daily
@@ -69,6 +70,9 @@ test('AGENT-009: an agent books tune-ups under $200 only under an active grant',
   await scenario(t, 'the owner’s installer grants an agent the office, which it runs from quote to payment under the company’s policy', agentRunsTheOffice)
   await scenario(t, 'an agent finishes each visit reported done and no other, with an honest history and one draft each', agentFinishesReportedVisits)
   await scenario(t, 'a visit reported done follows its round’s own invoicing rule, and only the owner’s rule approves', reportedVisitsFollowTheirBilling)
+  await scenario(t, 'an agent reports one visit: Glove’s own bookings are named as Glove’s, and prices wait for the owner until the owner lets them go', agentReportsOneVisit)
+  await scenario(t, 'a round that approves its own invoices is named as a standing rule, apart from a decision of the owner or an agent', standingRuleIsNamed)
+  await scenario(t, 'a policy signed in Business decides prices alone', businessDecidesPrices)
   await scenario(t, 'an agent deals with missed calls as people tell it and suggests how the phones ring, never whose', agentDealsWithMissedCalls)
   await scenario(t, 'an agent always knows whether a revised quote left, from a business that charges GST', t => quotesRevisedAndSentAgain(t, { tax: 'GST', first: 'Total: NZ$230.00 including GST', second: 'Total: NZ$207.00 including GST' }))
   await scenario(t, 'the same month from a business that charges no tax', t => quotesRevisedAndSentAgain(t, { tax: 'FREE', first: 'Total: NZ$200.00', second: 'Total: NZ$180.00' }))

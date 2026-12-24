@@ -1,8 +1,12 @@
 import { useRef, useState } from 'react'
-import { roleName, when, type Glove, type Rec } from './api'
+import { byId, roleName, when, type Glove, type Rec } from './api'
+import { standingRule } from '../glove/standing-rule'
 import { Badge, Empty } from './controls'
 
-// Everything recorded, newest first, and every human decision on prepared work.
+/** The standing rule that decided, if no person or agent did: its approval is on the invoice revision itself. */
+const ruleOf = (s: Glove, a: Rec) => a.subjectKind === 'invoice' ? standingRule(byId(s.invoices, a.subjectId)?.revisions.find((r: Rec) => r.n === a.revision)?.approval) : undefined
+
+// Everything recorded, newest first, and every decision on prepared work.
 export function Activity({ s }: { s: Glove }) {
   const scope = `${s.actor.id}:${s.version}`, current = useRef(scope); current.current = scope
   const [cache, setCache] = useState<{ scope: string; rows: Rec[]; next: number | null }>({ scope: '', rows: [], next: null })
@@ -31,9 +35,9 @@ export function Activity({ s }: { s: Glove }) {
         {error && <p className="problem" role="alert">{error}</p>}
       </section>
       <section className="panel"><h2>Approvals</h2>
-        {!s.approvals.length ? <Empty title="No approvals yet">Quote prices, invoices and agent proposals appear here once a person decides them.</Empty> :
+        {!s.approvals.length ? <Empty title="No approvals yet">Quote prices, invoices and agent proposals appear here once they are decided.</Empty> :
           <table className="table"><thead><tr><th>What</th><th>Prepared by</th><th>Decided by</th><th>When</th></tr></thead><tbody>
-            {[...s.approvals].reverse().map(a => <tr key={a.id}><td>{a.subjectLabel}</td><td>{a.preparedBy.name} ({roleName(a.preparedBy.role, s.roles)})</td><td><Badge tone={a.decision === 'approved' ? 'green' : 'red'}>{a.decision}</Badge> {a.approvedBy.name}{a.note ? ` — ${a.note}` : ''}</td><td>{when(a.createdAt, zone)}</td></tr>)}
+            {[...s.approvals].reverse().map(a => <tr key={a.id}><td>{a.subjectLabel}</td><td>{a.preparedBy.name} ({roleName(a.preparedBy.role, s.roles)})</td><td><Badge tone={a.decision === 'approved' ? 'green' : 'red'}>{a.decision}</Badge> {ruleOf(s, a) ? `Automatically, under ${ruleOf(s, a)}` : a.approvedBy.name}{a.note ? ` — ${a.note}` : ''}</td><td>{when(a.createdAt, zone)}</td></tr>)}
           </tbody></table>}
       </section>
     </div>

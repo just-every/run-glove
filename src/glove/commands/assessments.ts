@@ -1,6 +1,6 @@
 import { branchIdOf } from '../branches'
-import { fail, text, find, put, bump, event, newId, nextNumber, type Row } from '../model'
-import { autoAssign, book, slot, who } from './dispatch'
+import { fail, text, find, put, bump, event, newId, nextNumber, who, type Row } from '../model'
+import { autoAssign, book, slot } from './dispatch'
 import type { Handler } from './types'
 
 // Assessment visits on a request (BOOK-006). An assessment is a job of kind

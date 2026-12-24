@@ -3,7 +3,8 @@ import { branchZone } from './branches'
 import { gstRate } from './currency'
 import { addCalendarDays, calendarDate } from './receivables'
 import { lines, type Line } from './money'
-import { bump, event, expectVersion, fail, find, newId, oneOf, Problem, put, text, type Context, type Row, type State } from './model'
+import { automatically, bump, event, expectVersion, fail, find, newId, oneOf, Problem, put, text, type Context, type Row, type State } from './model'
+import { ruleSetter } from './standing-rule'
 import { localParts } from './time'
 import { billableCaptures, invoices, prepareRecurringInvoice, suggested } from './commands/invoices'
 import { expenseLines } from './commands/expenses'
@@ -13,7 +14,10 @@ import type { Handler } from './commands/types'
 // retries and concurrent command/cron passes; storage's version guard commits
 // that identity and its invoice/reminder together. This module never sends or charges.
 export const billingModes = ['per-visit', 'fixed-monthly', 'fixed-after-visit', 'on-close', 'as-needed'] as const
-const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
+/** Who sets a rule. The id is the owner's in either case: the scheduled pass checks that owner before it uses the rule. */
+const setter = ({ actor }: Context) => actor.agentDoor
+  ? { id: actor.id, name: actor.name, role: 'agent', agent: { id: actor.agentDoor.agentId, name: actor.agentDoor.agentName }, yes: actor.agentDoor.approvers.map(({ id, name }) => ({ id, name })) }
+  : { id: actor.id, name: actor.name, role: actor.role }
 const day = (c: Context, job: Row) => localParts(c.now, branchZone(c.s, job)).date
 const monthStart = (date: string) => `${date.slice(0, 7)}-01`
 const nextMonth = (date: string) => { const d = new Date(`${monthStart(date)}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10) }
@@ -34,9 +38,9 @@ export function configureBilling(c: Context, job: Row, input: any, from: string,
   const sourceLines = input.lines ?? job.lines
   const priceLines = mode === 'as-needed' || (!fixed && Array.isArray(sourceLines) && !sourceLines.length) ? [] : lines(sourceLines, 'billing.lines', gstRate(c.s.business[0]?.currency))
   if (priceLines.some(l => l.discount)) fail('INPUT', 'Use non-negative recurring price lines.', null, 400)
-  const rule = { n: (revisions(job).at(-1)?.n ?? 0) + 1, from, mode, lines: priceLines, discount: fixed ? null : structuredClone(job.discount ?? null), paused: input.paused === true, autoApprove: input.autoApprove === true, by: who(c), at: c.now }
+  const rule = { n: (revisions(job).at(-1)?.n ?? 0) + 1, from, mode, lines: priceLines, discount: fixed ? null : structuredClone(job.discount ?? null), paused: input.paused === true, autoApprove: input.autoApprove === true, by: setter(c), at: c.now }
   const row = bump(c.s, 'jobs', job, { series: { ...job.series, billing: { ...job.series.billing, revisions: [...revisions(job), rule], missed: job.series.billing?.missed ?? [] } } })
-  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.billingChanged', summary: `${c.actor.name} set ${job.number} billing to ${mode} from ${from}${rule.paused ? ', paused' : ''}${rule.autoApprove ? ', with owner auto-approval of fixed invoices' : ', drafts require approval'}${reason ? `: ${reason}` : ''}`, data: { ruleRevision: rule.n, from, mode, paused: rule.paused, autoApprove: rule.autoApprove, reason } })
+  event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.billingChanged', summary: `${c.actor.name} set ${job.number} billing to ${mode} from ${from}${rule.paused ? ', paused' : ''}${rule.autoApprove ? ', with automatic approval of its fixed invoices' : ', drafts require approval'}${reason ? `: ${reason}` : ''}`, data: { ruleRevision: rule.n, from, mode, paused: rule.paused, autoApprove: rule.autoApprove, reason } })
   return row
 }
 
@@ -161,15 +165,22 @@ export function recurringBillingDue(s: State, at: string) {
 }
 
 async function autoApprove(c: Context, invoice: Row, rule: Row) {
-  // An agent works as its sponsor, who may be this very owner. Its call only drafts: the owner's rule approves in the
-  // scheduled pass, on the owner's own standing, so no approval is ever recorded as part of what an agent did.
+  // An agent works as its sponsor, who may be this very owner. Its call only drafts: the rule approves in the
+  // scheduled pass, while the owner it is bound to still is one, so no approval is ever recorded as part of what an agent did.
   if (c.actor.agentDoor) return
   if (!rule.autoApprove || !invoice.recurring?.mode.startsWith('fixed-') || invoice.recurring.ruleRevision !== rule.n || c.actor.role !== 'owner' || c.actor.token || c.actor.id !== rule.by.id || invoice.status !== 'draft' || invoice.revisions.length !== 1) return
+  // Nobody decides about this one invoice, so it does not carry a person's name as its approver: Glove follows the
+  // standing rule, and the approval names that rule and who set it.
+  const follow = () => followRule(c, invoice, rule)
+  await (c.automatic ? follow() : automatically(c, follow))
+}
+
+async function followRule(c: Context, invoice: Row, rule: Row) {
   try {
     const approved = await invoices(c, 'invoice.approve', { invoiceId: invoice.id, version: invoice.version, revision: 1 }, undefined as never) as Row
     const approval = { ...approved.revisions.at(-1).approval, autoRule: { jobId: invoice.jobId, revision: rule.n, grantedBy: rule.by, grantedAt: rule.at } }
     bump(c.s, 'invoices', approved, { approvalAt: approval, autoApprovalRefused: null, revisions: [{ ...approved.revisions[0], approval }] })
-    event(c, { jobId: invoice.jobId, subjectKind: 'invoice', subjectId: approved.id, kind: 'invoice.autoApproved', summary: `${approved.number} approved under ${rule.by.name}'s fixed billing rule ${rule.n}`, data: { key: invoice.recurring.key, ruleRevision: rule.n } })
+    event(c, { jobId: invoice.jobId, subjectKind: 'invoice', subjectId: approved.id, kind: 'invoice.autoApproved', summary: `${approved.number} approved automatically under billing rule ${rule.n}, set by ${ruleSetter(rule.by)}`, data: { key: invoice.recurring.key, ruleRevision: rule.n, grantedBy: rule.by, grantedAt: rule.at } })
   } catch (error) {
     if (!(error instanceof Problem)) throw error
     if (invoice.autoApprovalRefused?.code === error.code) return

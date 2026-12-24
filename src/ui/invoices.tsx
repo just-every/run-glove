@@ -14,6 +14,7 @@ import { byId, roleName, when, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
 import { shownTotal, shownUnit, subtotalLabel, unitLabel } from '../glove/currency'
 import { BillLines, draftedLines, needsLines } from './bill-lines'
+import { approvedBy } from '../glove/standing-rule'
 import { ApproveInvoice } from './invoice-approve'
 import { LinesEditor, lineDraft, payloadLines, type LineDraft } from './lines'
 import { DiscountFields, DiscountRows, discountDraft, discountPayload } from './discount'
@@ -110,7 +111,7 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
     {invoice.progress && <p>Stage {invoice.progress.sequence} · {invoice.progress.name}{invoice.progress.final ? ' · final' : ''} · contract {money(invoice.progress.sourceTotal)}</p>}
     <h2 id="invoice-title">{invoice.number} · {byId(s.customers, invoice.customerId)?.name}</h2>
     {invoice.dates?.approvedAfterPeriodEnd && <p>Approved after period end on {invoice.dates.approvedOn}; payment terms start on that approval date.</p>}
-    <p className="muted">Job {invoice.importedJobIds?.length ? invoice.importedJobIds.map((id: string) => byId(s.jobs, id)?.number).join(', ') : byId(s.jobs, invoice.jobId)?.number} · revision {rev.n} prepared by {rev.preparedBy.name} ({roleName(rev.preparedBy.role, s.roles)}){rev.approval ? ` · approved by ${rev.approval.name}` : ''}</p>
+    <p className="muted">Job {invoice.importedJobIds?.length ? invoice.importedJobIds.map((id: string) => byId(s.jobs, id)?.number).join(', ') : byId(s.jobs, invoice.jobId)?.number} · revision {rev.n} prepared by {rev.preparedBy.name} ({roleName(rev.preparedBy.role, s.roles)}){rev.approval ? ` · ${approvedBy(rev.approval)}` : ''}</p>
     {invoice.dates && <p className="muted">Issued {invoice.dates.issuedOn} · Due {invoice.dates.dueOn} · {invoice.dates.termsDays} days ({invoice.dates.basis})</p>}
     {invoice.poNumber && <p className="muted">Purchase order {invoice.poNumber}</p>}
     {rev.corrects && <p><Badge tone="gold">Correction</Badge> Corrects revision {rev.corrects.revision} ({money(rev.corrects.total)}) exported in {rev.corrects.exportNumber}: {rev.reason}</p>}
@@ -128,7 +129,7 @@ function InvoiceDetail({ s, invoice, run }: { s: Glove; invoice: Rec; run: Run }
     <SourceNotes row={invoice} />
     <InvoicePayments s={s} invoice={invoice} run={run} />
     <h3>Correction trail</h3>
-    <ol className="timeline-list plain">{invoice.revisions.map((r: Rec) => <li key={r.n}>Revision {r.n}: {money(r.totals.total)}{r.reason ? ` — ${r.reason}` : ''}{r.approval ? ` · approved by ${r.approval.name}` : ' · not approved'}{r.export ? ` · exported in ${r.export.number}` : ''}</li>)}</ol>
+    <ol className="timeline-list plain">{invoice.revisions.map((r: Rec) => <li key={r.n}>Revision {r.n}: {money(r.totals.total)}{r.reason ? ` — ${r.reason}` : ''}{r.approval ? ` · ${approvedBy(r.approval)}` : ' · not approved'}{r.export ? ` · exported in ${r.export.number}` : ''}</li>)}</ol>
     <ApproveInvoice s={s} invoice={invoice} customer={customer} run={run} />
     <Problem error={error} />
     <div className="actions">

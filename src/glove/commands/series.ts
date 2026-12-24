@@ -1,9 +1,9 @@
 import { branchZone } from '../branches'
-import { Problem, fail, text, find, expectVersion, put, bump, event, newId, business, type Context, type Row } from '../model'
+import { Problem, fail, text, find, expectVersion, put, bump, event, newId, business, automatically, who, type Context, type Row } from '../model'
 import { dayLabel, localParts } from '../time'
 import { rule as parseRule, occurrences, addDays, endedReason, endingVisits, replacedReason, ruleLabel } from '../recurrence'
 import { openSlotOnly } from './grants'
-import { conflicts, reviewed, slot, who } from './dispatch'
+import { conflicts, reviewed, slot } from './dispatch'
 import type { Handler } from './types'
 import { configureBilling } from '../recurring-billing'
 
@@ -50,13 +50,14 @@ function generate(c: Context, job: Row, review: { acknowledge: unknown } | null)
   })
   const found = planned.flatMap(x => x.found)
   if (review) { openSlotOnly(c, found); reviewed(found, review.acknowledge) }
-  for (const x of planned) put(c.s, 'visits', { id: newId(), version: 1, createdAt: c.now, jobId: job.id, ...x.next, status: 'booked', series: { rev: x.rev.n, occurrence: x.occurrence }, assignments: [{ ...x.next, by: who(c), at: c.now, reason: `Series ${ruleLabel(x.rev.rule, x.rev.from)}`, reviewedConflicts: review ? x.found : [], unreviewedConflicts: review ? [] : x.found, proposalId: null, grantId: c.grant?.id ?? null }], arrival: null, completion: null, lateEvidence: [] })
+  for (const x of planned) put(c.s, 'visits', { id: newId(), version: 1, createdAt: c.now, jobId: job.id, ...x.next, status: 'booked', series: { rev: x.rev.n, occurrence: x.occurrence }, assignments: [{ ...x.next, by: who(c), at: c.now, reason: `Series ${ruleLabel(x.rev.rule, x.rev.from)}`, reviewedConflicts: review ? x.found : [], unreviewedConflicts: review ? [] : x.found, proposalId: null, grantId: c.automatic ? null : c.grant?.id ?? null }], arrival: null, completion: null, lateEvidence: [] })
   const current = c.s.jobs.find(j => j.id === job.id)!
-  // The job changes only when the series booked, missed or rolled to a new date.
-  if (!planned.length && !missed.length && series.through === to) return current
+  // The job changes only when the series booked or missed a date or reached its end. A new day with nothing to book is
+  // no change to somebody's round, whoever's command came first that day.
+  if (!planned.length && !missed.length && (series.through === to || c.automatic && to !== series.until)) return current
   const row = bump(c.s, 'jobs', current, { series: { ...series, through: to, missed: [...series.missed, ...missed] } })
   const flagged = planned.filter(x => !review && x.found.length)
-  if (planned.length || missed.length) event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.generated', summary: `${job.number}'s series booked ${planned.length} visit${planned.length === 1 ? '' : 's'}${planned.length ? ` (${planned.map(x => dayLabel(x.occurrence)).join(', ')})` : ''} through ${to}${found.length && review ? ` after reviewing ${found.length} conflict${found.length === 1 ? '' : 's'}` : ''}${flagged.length ? `; to review on Dispatch: ${flagged.flatMap(x => x.found.map(f => f.message)).join(' ')}` : ''}${missed.length ? `; could not book ${missed.map(m => `${m.occurrence} (${m.reason})`).join(', ')}` : ''}`, data: { visits: planned.length } })
+  if (planned.length || missed.length || c.automatic) event(c, { jobId: job.id, subjectKind: 'job', subjectId: job.id, kind: 'series.generated', summary: `${job.number}'s series booked ${planned.length} visit${planned.length === 1 ? '' : 's'}${planned.length ? ` (${planned.map(x => dayLabel(x.occurrence)).join(', ')})` : ''} through ${to}${found.length && review ? ` after reviewing ${found.length} conflict${found.length === 1 ? '' : 's'}` : ''}${flagged.length ? `; to review on Dispatch: ${flagged.flatMap(x => x.found.map(f => f.message)).join(' ')}` : ''}${missed.length ? `; could not book ${missed.map(m => `${m.occurrence} (${m.reason})`).join(', ')}` : ''}`, data: { visits: planned.length } })
   return row
 }
 
@@ -76,9 +77,9 @@ function closeEnded(c: Context, job: Row) {
   return row
 }
 
-/** After every command: open recurring jobs book their next occurrences as the horizon rolls forward. */
+/** After every command: open recurring jobs book their next occurrences as the horizon rolls forward. That is Glove's own work. */
 export function extendSeries(c: Context) {
-  for (const job of c.s.jobs.filter(j => j.series && j.status === 'open')) closeEnded(c, generate(c, job, null))
+  automatically(c, () => { for (const job of c.s.jobs.filter(j => j.series && j.status === 'open')) closeEnded(c, generate(c, job, null)) })
 }
 
 export const series: Handler = async (c, type, p) => {

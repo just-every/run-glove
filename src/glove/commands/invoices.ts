@@ -4,7 +4,7 @@ import { checkProgress, progressStage } from '../progress-invoices'
 import { configureFieldInvoices, fieldInvoiceVisit } from '../field-invoices'
 import { addCalendarDays, invoiceDates } from '../receivables'
 import { branchIdOf, branchZone } from '../branches'
-import { Problem, fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, type Context, type Row } from '../model'
+import { Problem, fail, text, find, expectVersion, put, bump, event, newId, nextNumber, business, who, type Context, type Row } from '../model'
 import { lines, cents, dollars, signedCents, documentDiscount, priceOf, type DocumentDiscount, type Line } from '../money'
 import { checkDiscount, givenCents } from '../discounts'
 import { priceTax } from '../sales-tax'
@@ -21,7 +21,6 @@ import type { Handler } from './types'
 // export is a correction revision that names what it corrects, never an edit
 // of the exported one.
 
-const who = (c: Context) => ({ id: c.actor.id, name: c.actor.name, role: c.actor.role })
 const current = (inv: Row) => inv.revisions[inv.revisions.length - 1]
 
 /** Field captures (added lines and materials) not yet claimed by an invoice, optionally scoped to one visit. */
@@ -216,7 +215,7 @@ export const invoices: Handler = async (c, type, p) => {
       const dates = invoiceDates(c.s, inv) ?? { issuedOn: proposed, dueOn: addCalendarDays(issuedOn > proposed ? issuedOn : proposed, business(c.s).paymentTermsDays), termsDays: business(c.s).paymentTermsDays, basis: monthly ? `fixed monthly period end; terms frozen at first approval${issuedOn > proposed ? '; approved after period end, due from approval date' : ''}` : 'terms frozen at first approval', ...(monthly ? { approvedOn: issuedOn, approvedAfterPeriodEnd: issuedOn > proposed } : {}) }
       const row = bump(c.s, 'invoices', inv, { status: 'approved', dates, ...(inv.recurring && !inv.approvalAt ? { approvalAt } : {}), ...(poNumber ? { poNumber } : {}), revisions: [...inv.revisions.slice(0, -1), { ...rev, approval: approvalAt }] })
       approval(c, 'invoice', row, `${inv.number} revision ${rev.n} · ${dollarSymbol(c.s.business[0]?.currency)}${rev.totals.total} incl. tax`, rev.n, rev.preparedBy, 'approved')
-      event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: 'invoice.approved', summary: `${inv.number} revision ${rev.n} approved by ${c.actor.name}${rev.preparedBy.role === 'agent' ? ` (prepared by agent ${rev.preparedBy.name})` : ''}`, data: null })
+      event(c, { jobId: inv.jobId, subjectKind: 'invoice', subjectId: inv.id, kind: 'invoice.approved', summary: `${inv.number} revision ${rev.n} approved ${c.automatic ? 'automatically' : `by ${c.actor.name}`}${rev.preparedBy.role === 'agent' ? ` (prepared by agent ${rev.preparedBy.name})` : ''}`, data: null })
       return row
     }
     case 'invoice.export': {

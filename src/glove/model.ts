@@ -44,6 +44,10 @@ export type Context = {
   sql: { sql: string; params: unknown[] }[]
   /** The owner's grant an agent is acting under (AGENT-009). */
   grant?: Row
+  /** Set while Glove does its own work after a command: `automatically` below. */
+  automatic?: boolean
+  /** Each record that work changed, by kind and id, as it stood before; undefined where that work made it. */
+  automaticFrom?: Map<string, Row | undefined>
   /** A local installation served from this computer (FIELD-004, FIELD-009, FIELD-010 accepts its loopback push service). */
   local?: boolean
   /** Shown once in this command's response and never stored with its outcome (API-002, API-006, API-007 tokens). */
@@ -109,7 +113,34 @@ export function bump(s: State, kind: Collection, row: Row, changes: Record<strin
   return put(s, kind, { ...row, ...changes, version: row.version + 1 })
 }
 
+/** Glove itself, for work nobody asked for in the command it follows. */
+export const itself = { id: 'system:Glove', name: 'Glove', role: 'system' } as const
+/** Who does this step: Glove in its own work, otherwise whose command it is. */
+export const who = (c: Context) => c.automatic ? itself : { id: c.actor.id, name: c.actor.name, role: c.actor.role }
+
+/**
+ * Work Glove does by itself after any command, for every customer it is due for: a round's next dates, a bill its rule
+ * asks for, a warning. The command only happened to come first, so its person or agent is not named on this work.
+ */
+export function automatically(c: Context, work: () => void): void
+export function automatically(c: Context, work: () => Promise<unknown>): Promise<void>
+export function automatically(c: Context, work: () => unknown): void | Promise<void> {
+  const was = c.automatic, from = c.automaticFrom ??= new Map(), rows = collections.map(kind => [kind, new Map(c.s[kind].map(r => [r.id, r]))] as const)
+  const done = () => {
+    c.automatic = was
+    for (const [kind, old] of rows) for (const row of c.s[kind]) {
+      const before = old.get(row.id), key = `${kind}:${row.id}`
+      if (row !== before && !from.has(key) && JSON.stringify(row) !== JSON.stringify(before)) from.set(key, before)
+    }
+  }
+  c.automatic = true
+  const working = work()
+  if (working instanceof Promise) return working.then(done)
+  done()
+}
+
 export function event(c: Context, e: Omit<TimelineEvent, 'id' | 'actor'>) {
+  if (c.automatic) { c.events.push({ id: newId(), actor: itself, ...e }); return }
   const agent = c.actor.agentDoor
   const role = c.actor.agreementRenewalRun ? 'system' : agent ? 'agent' : c.actor.role
   c.events.push({ id: newId(), actor: { id: c.actor.id, name: c.actor.name, role }, ...e, ...(agent ? { data: { ...(e.data && typeof e.data === 'object' ? e.data : {}), preparedBy: { agent: { id: agent.agentId, name: agent.agentName }, for: { id: c.actor.id, name: agent.sponsorName }, label: c.actor.name }, approvers: agent.approvers } } : {}) })

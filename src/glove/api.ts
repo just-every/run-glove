@@ -61,7 +61,7 @@ import { activityPage, eventColumns, visibleChanges } from './activity'
 import { runtimeBindings, type Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { customerPreviewAuthorityMessage, allow, authority, currentActor, fieldRole, grantable, grants, mayRead, mayTakeCalls, type Door } from './access'
-import { Problem, fail, type Actor, type Context, type State } from './model'
+import { Problem, automatically, fail, type Actor, type Context, type State } from './model'
 import { eraseAgentWork } from './agent-door/erasure'
 import { load, saved, commit } from './storage'
 import { visible, visibleJobIds, visibleOutcome, visibleCosts } from './view'
@@ -706,11 +706,12 @@ export async function runCommand(env: Bindings, actor: Actor, { commandId, type,
     if (c.grant) recordUse(c, (result as { id: string }).id)
     // API-005: rules on the events this command raised, each as its creator.
     await runRules(c, env.DB, async (as, t, p) => { for (const family of families) { const r = await family(as, t, p, env.DB); if (r !== undefined) return r } })
+    // The rest is Glove's own work for every customer it is due for, and is recorded as Glove's, not as this actor's.
     // PLAN-001, PLAN-006: every change rolls recurring jobs' horizons forward.
     extendSeries(c)
-    await generateRecurringBilling(c)
+    await automatically(c, () => generateRecurringBilling(c))
     // COST-005: every change re-checks open jobs' costs against the owner's thresholds.
-    watchMargins(c)
+    automatically(c, () => watchMargins(c))
     return result
     })
     await refuseUndoing(env.DB, before, c)
