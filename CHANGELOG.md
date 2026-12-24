@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.1.18 (24 Dec 2026)
+
+Glove now says who really did something: you, your agent, or Glove by itself under a rule somebody set.
+
+**Know this first**
+
+- **The first agent policy you save can let your agents approve prices.** Until you save one, Glove holds prices for you. But the form shows *Allow* for Commitments and saves that along with whatever you change. This version does not change the form. To keep prices with you, set **Commitments** to **Ask first** in the same save.
+- **If you already saved a policy, check three things once.** They are under “After you update”. Glove cannot know whether you meant a saved *Allow*, so it changes nothing for you.
+- If you run Glove with a Business, your policy is kept there and decides as before.
+
+**Who did what**
+
+- After any change, Glove books the next dates of every round, drafts the invoices your rules have due and warns about margins. Until now the history named whoever made that change, also on the records of other customers. Now it names **Glove**.
+- Whoever made the change is named for their own work, such as the visit your agent finished and the draft that came with it.
+- The history of one customer no longer lists the records of another beside your agent’s work.
+- **A round can approve its own fixed invoices.** Until now such an invoice said you approved it, even when an agent had turned that on. Now it says that it was approved automatically, under which rule, and who set the rule. If you said yes to the agent’s call, that is named too.
+- Each repeating job shows who set its billing rules. Your agent sees the same.
+
+**For whoever runs your agent**
+
+- The guide shows a whole call, and the answers for done, waiting and refused. It says how to fetch what you approved, also when the agent only wanted to read.
+- It also says that Everyday work includes reading. With Ask first, your agent waits for you before it looks at the day’s work.
+
+**Limits**
+
+- The first policy form still shows *Allow* for Commitments, as described above.
+- Setting Commitments to Ask first does not turn off a round that already approves its own invoices. Neither does pausing your agents. You untick it on the job.
+- Bookings recorded before this update keep the name they have. Invoices a rule approved earlier keep their record too, but the invoice and the list of approvals now show the rule.
+- One answer covers everything under Commitments. To let some of it run and hold the rest, set an amount in the policy document. There is no answer for prices alone.
+- Nothing about calls has changed. They were tested with a stand-in for Twilio, never with a real provider or a real call.
+
+**After you update**
+
+If you ever saved a policy on the Agents page:
+
+- **Commitments.** *Allow* means your agents approve prices without you. If you want that, leave it. If not, the guide for agents has the rule to put in its place, under “If a policy was already saved”.
+- **Prices already approved.** Look in Activity, under Approvals, at those an agent decided. A new answer takes nothing back.
+- **Every repeating job.** Under Recurring billing, look for *fixed invoices are approved automatically*, and who set it. If you do not want it, untick **Authorize automatic approval of these fixed invoices**, give a reason and save. A visit booked for an earlier day still follows the old rule.
+
+If your policy is kept in a Business, check Commitments there and the other two here.
+
+There is no migration. The update itself changes no record, and it calls, texts and mails nobody.
+
+**Returning to v0.1.17.** Make a backup. Then use the v0.1.17 source on the same stores. No record is lost, and your saved policy and billing rules stay as they are. New bookings after somebody’s change then carry that person’s or agent’s name again, and an invoice a rule approves carries yours.
+
 ## 0.1.17 (24 Dec 2026)
 
 Your agent can now finish one visit that was reported done, draft its invoice, and leave the rest of the round alone.
