@@ -134,9 +134,14 @@ would then name somebody who did not do it.
 - `note` is what was reported and by whom. The history shows it with your name, your sponsor and
   the visit. Glove adds that no arrival, time or sign-off was recorded. Do not put in what nobody
   told you.
-- `record` in the answer is the visit, `job` says how many visits are left and which is next,
-  `invoice` is the draft, `waiting` what a person still has to do, and `alsoHappened` what else
-  the finish set going.
+- `record` in the answer is the visit. Its `completedAt` is when Glove was told, not when the work
+  ended.
+- `job` says how many visits are left (`visitsLeft`), which comes next (`nextVisit`), and which
+  earlier dates nobody finished (`earlierNotFinished`). Ask about those. Do not finish them because
+  a later one was reported.
+- `invoice` is the draft, `waiting` what still needs a person, and `alsoHappened` what else the
+  finish set going, such as the round's next dates that Glove booked.
+- If two of the customer's jobs could be meant, or the report names no day, ask before you call.
 
 `billing.state` says how this visit is billed. The round's own invoicing rule comes first:
 
@@ -150,8 +155,10 @@ would then name somebody who did not do it.
 | `with the job` | The job does not repeat. It is billed once, when you finish the whole job. |
 
 Leave out `lines`, `discount` and `invoice` on a round that has a rule: they are refused as
-`billing_rule`. Where no rule was ever set, `lines` replaces the job's own price and `invoice`
-false drafts nothing.
+`billing_rule`. `glove.jobs.read` shows the rule as `round.billing`; null means that none was
+ever set. Then the call drafts this visit's invoice from the job's own price, `lines` replaces that
+price and `invoice` false drafts nothing. If you are not sure that the visit is billed by itself,
+use `invoice` false and ask. `glove.rounds.billing` sets a rule for later visits.
 
 Every refusal leaves the records as they were and says in `next` what to do:
 

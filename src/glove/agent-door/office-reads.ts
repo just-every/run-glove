@@ -53,7 +53,7 @@ const movedIn = (row: Row) => {
 }
 /** One visit marked done as somebody reported it: their words, what nobody recorded, and the agent and sponsor if one did it. A whole job marked done keeps its words on the job. */
 const reported = ({ office, deviceTime, summary, unrecorded, reason }: Row) => office && deviceTime === null
-  ? { reported: { note: summary, ...(office.agent ? { agent: office.agent.name, sponsor: office.for.name } : {}), ...(unrecorded ? { checklistNotRecorded: unrecorded, reason } : {}), notRecorded: 'This finish recorded no arrival, time or sign-off.' } } : {}
+  ? { reported: { note: summary, ...(office.agent ? { agent: office.agent.name, sponsor: office.for.name } : {}), ...(unrecorded ? { checklistNotRecorded: unrecorded, reason } : {}), notRecorded: 'This finish recorded no arrival, time or sign-off. completedAt is when Glove was told.' } } : {}
 /** When a visit ended, or that the old tool or the office closed it: neither of those has a technician's own finish. */
 const finishedOn = ({ completion }: Row) => completion?.receivedAt ? { completedAt: completion.receivedAt, ...(completion.office ? { markedDoneAtOfficeBy: completion.office.name } : {}), ...reported(completion) } : completion?.note ? { completion: completion.note } : {}
 /** What the technician recorded on the visit: the parts, and once finished what was done, found and advised. The office's own words stand apart, on the job or in reported. */

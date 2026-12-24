@@ -128,8 +128,10 @@ async function finishVisit(c: Context, p: any) {
   }
   const { invoice, ...billing }: VisitBill = job.series ? await billVisit(c, job.id, visit.id, p)
     : { state: 'with the job', reason: job.status === 'open' ? `${job.number} does not repeat, so it is billed once, when the whole job is marked done.` : `${job.number} was already ${job.status}. This visit adds nothing to its bill.`, invoice: null }
-  const next = others[0]
-  return { id: visit.id, status: 'completed', job: { id: job.id, number: job.number, status: find(c.s, 'jobs', job.id).status, visitsLeft: others.length, ...(next ? { nextVisit: { id: next.id, date: next.local.date, start: next.local.start } } : {}) }, billing, invoice }
+  // An earlier visit nobody finished is not the next one: somebody has to say whether it took place.
+  const today = localParts(c.now, branchZone(c.s, job)).date, brief = (v: Row) => ({ id: v.id, date: v.local.date, start: v.local.start })
+  const earlier = others.filter(v => v.local.date < today), next = others.find(v => v.local.date >= today)
+  return { id: visit.id, status: 'completed', job: { id: job.id, number: job.number, status: find(c.s, 'jobs', job.id).status, visitsLeft: others.length, ...(next ? { nextVisit: brief(next) } : {}), ...(earlier.length ? { earlierNotFinished: earlier.map(brief) } : {}) }, billing, invoice }
 }
 
 export const finish: Handler = async (c, type, p) => {

@@ -57,10 +57,12 @@ export async function agentFinishesReportedVisits(t) {
   // Three visits are reported done. Each call finishes the one it names.
   const lawnKey = randomUUID(), told = 'Tom rang at 4 pm: lawns mown and edged, clippings taken away'
   const first = await call('glove.visits.finish', { visitId: mown.id, date: '2026-11-12', note: told }, { key: lawnKey })
-  assert.deepEqual([first.record.id, first.record.status, first.record.reported, first.record.recorded], [mown.id, 'completed', { note: told, agent: 'Office agent', sponsor: 'Olivia Owner', notRecorded: 'This finish recorded no arrival, time or sign-off.' }, undefined])
-  assert.deepEqual([first.job.status, first.job.nextVisit.date, first.billing.state, first.billing.by, first.invoice.status, first.invoice.totals.total, first.invoice.round.visitId], ['open', '2026-11-05', 'drafted', 'this call', 'draft', '132.00', mown.id])
+  assert.deepEqual([first.record.id, first.record.status, first.record.reported, first.record.recorded], [mown.id, 'completed', { note: told, agent: 'Office agent', sponsor: 'Olivia Owner', notRecorded: 'This finish recorded no arrival, time or sign-off. completedAt is when Glove was told.' }, undefined])
+  assert.deepEqual([first.job.status, first.job.nextVisit.date, first.job.earlierNotFinished.map(row => row.date).join(), first.billing.state, first.billing.by, first.invoice.status, first.invoice.totals.total, first.invoice.round.visitId], ['open', '2026-11-19', '2026-11-05', 'drafted', 'this call', 'draft', '132.00', mown.id])
   assert.match(first.waiting.join(), new RegExp(`${first.invoice.number} is a draft.*approve`))
-  assert.deepEqual(first.alsoHappened, ['Glove told the customer nothing and made no service report.'], 'no review tool is connected here')
+  assert.match(first.waiting[0], /Still not finished on J-\d+, from before today: 2026-11-05\. Ask whether/)
+  assert.equal(first.job.visitsLeft, (await h.state()).visits.filter(v => v.jobId === lawns.id && v.status === 'booked').length)
+  assert.deepEqual([first.alsoHappened.length, first.alsoHappened[0], /^Glove booked the round’s next dates.*: 2026-12-/.test(first.alsoHappened[1])], [2, 'Glove told the customer nothing and made no service report.', true], 'no review tool is connected here')
   const second = await call('glove.visits.finish', { visitId: trimmed.id, date: '2026-11-12', note: 'Tom said on the same call that the hedges are done' })
   assert.deepEqual([second.billing.by, second.billing.mode, second.invoice.status, second.invoice.totals.total, second.job.status], ['the invoicing rule', 'per-visit', 'draft', '88.00', 'open'])
   const third = await call('glove.visits.finish', { visitId: today.id, date: '2026-11-12', note: 'Priya texted the office: first day done, branches still to chip on Monday' })
