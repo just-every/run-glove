@@ -35,8 +35,9 @@ function numberStep(line: Line, found: Provider): Step {
   if (number.voice_application_sid) return { id, state: 'todo', text: 'Twilio sends this number’s calls to a TwiML app, not to Glove.', next: paste }
   if (number.voice_url !== wanted) return { id, state: 'todo', text: number.voice_url ? 'Twilio sends this number’s calls to another address.' : 'Twilio does not know yet where to send this number’s calls.', next: paste }
   if (number.voice_method && number.voice_method !== 'POST') return { id, state: 'todo', text: 'Twilio sends this number’s calls with GET.', next: 'On the same line in Twilio, choose HTTP POST and save.' }
-  return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.${number.voice_fallback_url ? '' : ' Nothing is set at “Primary handler fails” there: while Glove cannot be reached, callers hear an error and nobody is told that they rang.'}` }
+  return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.` }
 }
+const outageStep: Step = { id: 'outage', state: 'todo', text: 'Nothing is set at Twilio for the time Glove cannot be reached. Callers then hear an error, and nobody is told that they rang.', next: 'On the same page in Twilio, at “Primary handler fails”, set something that does not depend on Glove, such as a TwiML Bin that rings one of your phones.' }
 
 /** What happened to the latest call to this number, also one from before its key was entered again. */
 function lastCall(s: State, line: Line, now: string) {
@@ -61,7 +62,8 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
     else {
       if (found.status && found.status !== 'active') steps.push({ id: 'active', state: 'todo', text: `Twilio says this account is ${found.status}.`, next: 'Open the Twilio console and follow what it asks for, usually a payment.' })
       if (found.trial) steps.push({ id: 'trial', state: 'todo', text: 'This is a Twilio trial account. It plays a trial notice and rings only phones you have verified there.', next: 'Upgrade the account in Twilio before customers call this number.' })
-      steps.push(numberStep(line, found))
+      const address = numberStep(line, found)
+      steps.push(address, ...(address.state === 'done' && !found.number?.voice_fallback_url ? [outageStep] : []))
     }
   }
   const approved = !!voice?.enabled && !!line && voice.connectionId === line.connectionId, current = approved && await currentStatusOwner(db, voice)

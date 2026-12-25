@@ -22,7 +22,7 @@ export type CallSetup = {
 }
 
 /** What only the provider can tell; a reading without the check does not have it. */
-const fromTwilio = ['key', 'active', 'trial', 'address']
+const fromTwilio = ['key', 'active', 'trial', 'address', 'outage']
 
 /** The page's reading, taken again every few seconds so a call being tried shows up by itself. */
 export function useCallSetup(version: number) {
@@ -49,7 +49,8 @@ export function useCallSetup(version: number) {
   const asked = useRef(false)
   useEffect(() => { if (setup?.line?.connected && !asked.current) { asked.current = true; void check() } }, [setup])
   const readable = (text: string) => unbroken(text.replace(/\+1\d{10}/g, shownNumber))
-  const steps = (setup?.steps ?? []).flatMap(step => step.id === 'address' && found ? found : [step]).map(step => ({ ...step, text: readable(step.text), ...(step.next ? { next: readable(step.next) } : {}) }))
+  const all = setup?.steps ?? [], first = all.findIndex(step => fromTwilio.includes(step.id))
+  const steps = (found ? all.flatMap((step, i) => !fromTwilio.includes(step.id) ? [step] : i === first ? found : []) : all).map(step => ({ ...step, text: readable(step.text), ...(step.next ? { next: readable(step.next) } : {}) }))
   return { setup, error, steps, check, checking, checkedAt, forget: () => { setFound(null); setCheckedAt(null); asked.current = false } }
 }
 
