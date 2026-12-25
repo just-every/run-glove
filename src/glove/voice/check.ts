@@ -66,7 +66,7 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
   }
   const approved = !!voice?.enabled && !!line && voice.connectionId === line.connectionId, current = approved && await currentStatusOwner(db, voice)
   const rung = current ? voice.phones.length + (voice.forward ? 1 : 0) : 0
-  steps.push(current ? { id: 'phones', state: 'done', text: `Ringing is on, for ${rung} phone${rung === 1 ? '' : 's'}.` }
+  steps.push(current ? { id: 'phones', state: 'done', text: `Ringing is on, for ${rung} phone${rung === 1 ? '' : 's'}${voice.hours?.length ? ' in your hours' : ', at every hour of the day and night'}.${voice.screen ? '' : ' Whoever picks up has the call. A mobile’s own voicemail can take one that way, and that caller is not under Missed calls.'}` }
     : approved ? { id: 'phones', state: 'todo', text: 'The owner who turned calls on has changed their account since, so no phone rings. Callers hear that nobody can answer, and stand under Missed calls.', next: 'Save the phones once more to turn ringing back on.' }
       : { id: 'phones', state: 'todo', text: voice ? 'Ringing is off. Glove hangs up on whoever calls this number.' : 'No phones are chosen, so Glove hangs up on whoever calls this number.', next: 'Choose whose phones ring, then save.' })
   const last = line && lastCall(s, line, now)
