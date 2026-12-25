@@ -19,8 +19,9 @@ type Option = { id: string; title: string; detail: string; technicianId: string;
 const DAY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const first = (name = '') => name.split(/\s+/)[0]
 
-/** The technician's working spans on a date, or 8:00–17:00 on a weekday when no hours are set. */
+/** The technician's working spans on a date, or 8:00–17:00 on a weekday when no hours are set. None on a day off. */
 function spans(t: Rec, date: string): [number, number][] {
+  if (t.timeOff?.some((off: Rec) => off.from <= date && date <= off.to)) return []
   const day = DAY[new Date(`${date}T00:00:00Z`).getUTCDay()]
   if (t.hours?.length) return t.hours.filter((h: Rec) => h.day === day).map((h: Rec) => [minutes(h.start), minutes(h.end)])
   return day === 'sun' || day === 'sat' ? [] : [[8 * 60, 17 * 60]]
