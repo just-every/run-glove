@@ -10,9 +10,9 @@ import { standing } from './policy'
 /** Settled calls stay in view this long, so one closed by mistake can be put back. */
 const shownFor = 7 * 24 * 3_600_000, mostSettled = 50
 
-const isCall = (call: Row) => call.provider === 'twilio' && call.direction === 'inbound' && !!call.desk
+export const isCall = (call: Row) => call.provider === 'twilio' && call.direction === 'inbound' && !!call.desk
 /** What makes calls one caller's: their number. On a number several customers share, each call stands alone. */
-const callerKey = (call: Row, book: PhoneBook): string => call.caller && !book.shared(call.caller) ? call.caller : call.id
+export const callerKey = (call: Row, book: PhoneBook): string => call.caller && !book.shared(call.caller) ? call.caller : call.id
 const newest = (a: Row, b: Row) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
 
 /** The customer a call is linked to, following merges; null for a stranger. */

@@ -94,7 +94,8 @@ another tool are listed apart under `movedIn`: only a person knows who answered 
 
 Missed calls (`COMM-009`) are in `calls.ts` and `office-calls.ts`. `missedCalls` in
 `glove.work.read` and `glove.calls.read` show the desk's own lines, only to a sponsor who may
-note or close calls and only for the branches they see. `glove.calls.note`, `link`, `customer`,
+note or close calls and only for the branches they see. With `from` or `to`, `glove.calls.read` counts a
+period's calls instead (`voice/counts.ts`). `glove.calls.note`, `link`, `customer`,
 `close` and `reopen` run `call.note`, `call.link`, `call.customer`, `call.close` and
 `call.reopen`. `glove.jobs.create` with a `callId` makes the job for a call already linked to
 its customer and closes the call. There is no tool for `call.block`, `call.unblock` or `voice.textBack`; blocking

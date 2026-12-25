@@ -166,7 +166,7 @@ and a message the door cannot read (**400**) come with `error` in place of `resu
 | `glove.customers.read`, `glove.jobs.read`, `glove.visits.read`, `glove.quotes.read`, `glove.invoices.read` | `office:read` | Find records, balances, email delivery and what is overdue. A visit's `recorded` holds the technician's work done, findings and parts; `reported` holds what the office was told about a visit marked done for them. `movedInFrom` shows what an old system said: its notes, its status, and a price or repeat that did not move in. |
 | `glove.customers.update`, `glove.sites.update`, `glove.customers.permission` | `office:write` | Customers, addresses, and a permission with where the customer gave it. |
 | `glove.requests.record`, `glove.requests.contacted`, `glove.requests.close` | `office:write` | A customer's request: asked for by phone, answered by somebody, or come to nothing. |
-| `glove.calls.read` | `office:read` | Calls to your business number that nobody took: who rang, how often, and how long they have waited. |
+| `glove.calls.read` | `office:read` | Calls to your business number that nobody took: who rang, how often, and how long they have waited. With `from` and `to`, how the calls of those days went. |
 | `glove.calls.note`, `glove.calls.link`, `glove.calls.customer`, `glove.calls.close`, `glove.calls.reopen` | `office:write` | Write down what was said, say who rang, and close a call or put it back. |
 | `glove.phone.read`, `glove.phone.propose` | `office:read`, `office:write` | Only for the owner's agent: read how your phones ring, and suggest another way. |
 | `glove.jobs.create`, `glove.visits.book`, `glove.visits.change`, `glove.visits.cancel` | `office:write` | Jobs and visits. |
@@ -324,6 +324,12 @@ the same person before you close it. When work comes of it, link the call
 first, then make the job with `glove.jobs.create` and its `callId`: that closes the call. Close
 any other with `glove.calls.close`: `calledBack` only after a person spoke with the caller. The sponsor must
 be somebody who deals with missed calls. An agent never blocks a caller.
+
+For "how did the phone do this week?" call `glove.calls.read` with `from` and `to`, two dates in the
+firm's own time. It counts every call of those days: taken, missed and why, what became of the callers
+nobody reached, the jobs made from missed calls, and the hours people rang in vain. Read `means` and
+`notCounted` with the numbers. A call that was taken is not a caller who was helped, and Glove does not
+know what a call was worth.
 
 **How the phones ring.** The owner's agent reads the call setup with `glove.phone.read`: the
 business number, how many phones ring, the hours, the limits and what is still to do. It never

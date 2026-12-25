@@ -2,7 +2,9 @@ import type { Bindings } from '../../auth.server'
 import { allow, mayTakeCalls } from '../access'
 import { Problem, type Actor, type Row, type State } from '../model'
 import { load } from '../storage'
+import { localParts } from '../time'
 import { missedCalls, voiceSetup } from '../voice'
+import { callCounts } from '../voice/counts'
 import { native, refusal } from './refusals'
 
 // COMM-009 as an agent reads it: the calls nobody took, for sponsors who deal
@@ -26,6 +28,14 @@ export function listCalls(s: State, actor: Actor, args: Record<string, any>, at:
   const lines = [...waiting.map(line => waited(line, at)), ...settled].filter(line => (args.id === undefined || line.id === args.id) && (args.status === undefined || line.state === args.status)
     && (!wanted || JSON.stringify(line).toLocaleLowerCase('en-US').includes(wanted)))
   return { total: lines.length, calls: lines.slice(offset, offset + limit), ...(lines.length > offset + limit ? { nextOffset: offset + limit } : {}) }
+}
+
+/** How a period of calls went, with what the numbers cannot say. */
+export function countCalls(s: State, actor: Actor, args: Record<string, any>, at: string, firm: State) {
+  if (!mayTakeCalls(actor)) throw refusal('forbidden')
+  const to = args.to ?? localParts(at, s.business[0]?.timezone ?? 'UTC').date, counts = callCounts(s, args.from ?? to, to, at, firm)
+  return { ...counts, notCounted: `Calls while Glove could not be reached or ringing was off, calls from blocked numbers and calls erased with a customer. ${counts.firstCallOn ? `The first call on record is of ${counts.firstCallOn}.` : 'No call is on record.'}`,
+    means: `answered says that one of the firm’s phones took the call, not that the caller was helped: ask who took it.${counts.answeredWithoutPressing1 ? ' answeredWithoutPressing1 may have reached a mobile’s own voicemail.' : ''} missedCallers counts people, one for each number: gotThroughLater got through on a later call, calledBack is what a person recorded. Glove does not know what a call was worth or who went to another firm.` }
 }
 
 export const suggestion = (business: Row | undefined) => {

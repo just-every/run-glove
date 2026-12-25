@@ -88,6 +88,16 @@ export async function agentDealsWithMissedCalls(t) {
   assert.deepEqual([answered.state, answered.settled.how, answered.job.id], ['settled', 'job', job.id])
   await refused('glove.jobs.create', leak, 'duplicate')
 
+  // How the day went, in the firm's own dates: every call, and what became of the people nobody reached.
+  const helped = caller(send, h.origin, account, { from: '+13125550796', id: 'agent-helped' })
+  await helped.arrive(); await helped.pickUp(); await helped.stepEnds('completed', { seconds: 60 })
+  const day = await done('glove.calls.read', { from: '2036-03-10' })
+  assert.deepEqual([day.from, day.to, day.firstCallOn, day.calls, day.answered, day.missed], ['2036-03-10', '2036-03-10', '2036-03-10', 5, 1, 4])
+  assert.deepEqual([day.missedBecause, day.missedCallers, day.jobsFromMissedCalls, day.byDay], [{ unanswered: 4 }, { total: 3, stillWaiting: 2, job: 1 }, [job.number], [{ date: '2036-03-10', calls: 5, missed: 4 }]])
+  assert.match(day.means, /took the call, not that the caller was helped.*does not know what a call was worth/)
+  assert.equal((await done('glove.calls.read', { from: '2036-03-01', to: '2036-03-09' })).calls, 0)
+  await refused('glove.calls.read', { from: 'last week' }, 'invalid_arguments')
+
   // The owner's agent reads the setup without the phones, and suggests another. Nothing rings differently.
   const read = await done('glove.phone.read')
   assert.deepEqual([read.number, read.settings.phones, read.settings.onCallPhone, read.settings.mode, read.settings.outside, read.suggestion], [account.number, 2, true, 'order', 'onCall', null])
