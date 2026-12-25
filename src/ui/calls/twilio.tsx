@@ -16,7 +16,8 @@ function ToCopy({ label, text }: { label: string; text: string }) {
 
 /** 5. What is set at Twilio, and what still stands between a caller and the phones. */
 export function AtTwilio({ setup, steps, check, checking, checkedAt, zone }: { setup: CallSetup; steps: Step[]; check: () => Promise<void>; checking: boolean; checkedAt: string | null; zone: string }) {
-  const phone = setup.voice?.phones[0]
+  // The on-call phone is the one somebody has with them when the others may be left behind.
+  const { voice } = setup, onCall = voice?.hours.length && voice.outside === 'onCall' ? voice.onCall : null, phone = onCall ?? voice?.phones[0]
   return <section className="panel call-step" aria-label="At Twilio"><h2>At Twilio</h2>
     <p>Tell Twilio to send the calls here. In the Twilio console:</p>
     <ol className="plain-steps">
@@ -29,7 +30,7 @@ export function AtTwilio({ setup, steps, check, checking, checkedAt, zone }: { s
     <p>Callers then hear an error, and Glove never learns that they rang. Twilio can ring one of your phones by itself instead. It needs a short text for that, which Twilio keeps as a “TwiML Bin”.</p>
     {phone ? <>
       <ol className="plain-steps">
-        <li>In the Twilio console, search for <strong>TwiML Bins</strong> and make a new one with the text below. It rings {shownNumber(phone)}, the first phone on your list.</li>
+        <li>In the Twilio console, search for <strong>TwiML Bins</strong> and make a new one with the text below. It rings {shownNumber(phone)}, {onCall ? 'your on-call phone' : 'the first phone on your list'}, at any hour. If nobody carries that phone all day and night, put another of your numbers in its place.</li>
         <li>Go back to your number. Just below “A call comes in”, at <strong>Primary handler fails</strong>, choose <strong>TwiML Bin</strong>, then the one you made, and save.</li>
       </ol>
       <ToCopy label="Text for the TwiML Bin" text={`<Response><Dial>${phone}</Dial></Response>`} />

@@ -38,6 +38,7 @@ function numberStep(line: Line, found: Provider): Step {
   if (number.voice_method && number.voice_method !== 'POST') return { id, state: 'todo', text: 'Twilio sends this number’s calls with GET.', next: 'On the same line in Twilio, choose HTTP POST and save.' }
   return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.` }
 }
+const outageDone: Step = { id: 'outage', state: 'done', text: 'Something is set at Twilio for the time Glove cannot be reached. Glove cannot tell whom it rings.' }
 const outageStep: Step = { id: 'outage', state: 'todo', text: 'Nothing is set at Twilio for the time Glove cannot be reached. Callers then hear an error, and nobody is told that they rang.', next: 'On the same page in Twilio, at “Primary handler fails”, set something that does not depend on Glove, such as a TwiML Bin that rings one of your phones. The Calls page has the text for one.' }
 
 /** What happened to the latest call to this number, also one from before its key was entered again. */
@@ -64,7 +65,7 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
       if (found.status && found.status !== 'active') steps.push({ id: 'active', state: 'todo', text: `Twilio says this account is ${found.status}.`, next: 'Open the Twilio console and follow what it asks for, usually a payment.' })
       if (found.trial) steps.push({ id: 'trial', state: 'todo', text: 'This is a Twilio trial account. It plays a trial notice and rings only phones you have verified there.', next: 'Upgrade the account in Twilio before customers call this number.' })
       const address = numberStep(line, found)
-      steps.push(address, ...(address.state === 'done' && !found.number?.voice_fallback_url ? [outageStep] : []))
+      steps.push(address, ...(address.state === 'done' ? [found.number?.voice_fallback_url ? outageDone : outageStep] : []))
     }
   }
   const approved = !!voice?.enabled && !!line && voice.connectionId === line.connectionId, current = approved && await currentStatusOwner(db, voice)

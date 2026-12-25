@@ -84,6 +84,9 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await expect(twilio.getByRole('listitem').filter({ hasText: 'Nothing is set at Twilio for the time Glove cannot be reached.' })).toContainText('To do')
     await expect(twilio.getByLabel('Text for the TwiML Bin', { exact: true })).toHaveValue(`<Response><Dial>${(await h.state()).business[0].voice.phones[0]}</Dial></Response>`)
     await expect(twilio.getByRole('status', { name: 'Last check', exact: true })).toContainText(/^Checked /)
+    account.line.voice_fallback_url = 'https://handler.example.test/rings-the-owner'
+    await button(twilio, 'Check the setup').click()
+    await expect(twilio.getByRole('listitem').filter({ hasText: 'Something is set at Twilio for the time Glove cannot be reached.' })).toContainText('Done')
     await expect(page.getByText('Your phones ring', { exact: true })).toBeVisible()
     const last = region(page, 'Try it first').getByRole('status', { name: 'Last call', exact: true })
     await expect(last).toContainText('None yet.')

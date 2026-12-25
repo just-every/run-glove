@@ -51,7 +51,7 @@ export async function phoneSetup(t) {
   // Nothing in Glove can answer or list a call while Glove is down, so the check says what Twilio then does.
   const outage = step(await setup(true), 'outage')
   assert.equal(outage.state, 'todo'); assert.match(outage.text, /Callers then hear an error/); assert.match(outage.next, /Primary handler fails/)
-  account.line.voice_fallback_url = 'https://handler.example.test/rings-the-owner'; assert.equal(step(await setup(true), 'outage'), undefined)
+  account.line.voice_fallback_url = 'https://handler.example.test/rings-the-owner'; assert.equal(step(await setup(true), 'outage').state, 'done')
   account.account.type = 'Trial'; assert.equal(step(await setup(true), 'trial').state, 'todo'); account.account.type = 'Full'
   account.unavailable = true; assert.equal(step(await setup(true), 'address').state, 'unknown'); account.unavailable = false
   await connect({ authToken: 'f'.repeat(32) }); assert.equal(step(await setup(true), 'key').state, 'todo', 'a key the provider refuses is named')
