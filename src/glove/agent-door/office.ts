@@ -63,7 +63,7 @@ export const office: Office[] = [
     command: (args, s) => ({ type: 'customer.save', payload: { ...(args.id ? { id: args.id, version: version(s, 'customers', args.id) } : {}), ...merged(args.id && row(s, 'customers', args.id), args, contactFields), ...given(args, 'contacts') } }),
     effect: args => ({ classes: [standard()], summary: { target: { ...given(args, 'id', 'name', 'email') }, items: [args.id ? `Change ${Object.keys(args).filter(key => key !== 'id').join(', ')}` : 'New customer'] } }) },
   { name: 'glove.sites.update', title: 'Create or change a customer’s site', clauses: ['GLOVE-02', 'CUST-002'], classes: ['standard'],
-    description: 'The address where work is done, with access notes and site contact. Without id, adds a site to customerId; with id, changes only the fields given.',
+    description: 'The address where work is done, with access notes and site contact. Without id, adds a site to customerId; with id, changes only the fields given. The answer is the customer: use the id under its sites, not the customer’s own, as siteId.',
     schema: object({ id: string(), customerId: string(), address: string(500), zip: free(20), accessNotes: free(2000), contact: free(), contactPhone: free(40), contactEmail: free() }, ['customerId']),
     record: args => args.id ? ['sites', args.id] : ['customers', args.customerId],
     command: (args, s) => ({ type: 'site.save', payload: { customerId: args.customerId, ...(args.id ? { id: args.id, version: version(s, 'sites', args.id) } : {}), ...merged(args.id && row(s, 'sites', args.id), args, siteFields) } }),
