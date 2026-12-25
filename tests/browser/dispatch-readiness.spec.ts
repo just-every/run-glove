@@ -71,6 +71,15 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await gotoHarness(page, `${origin}/app#dispatch`)
       await expect(day).toHaveValue('2026-11-02')
       await expect(page.locator('.day-title')).toContainText('Today')
+
+      // A visit left over from Monday is offered from Thursday on, never on a day that has gone.
+      await page.clock.setFixedTime(new Date('2026-11-05T14:00:00.000Z'))
+      await gotoHarness(page, `${origin}/app#jobs`)
+      await gotoHarness(page, `${origin}/app#dispatch`)
+      await day.fill('2026-11-02')
+      await page.getByRole('button', { name: new RegExp(`${f.booked[0].job.title}.*Nov 2`) }).first().click()
+      await expect(page.getByRole('radio', { name: /^Rebook for Thu Nov 5/ })).toBeVisible()
+      await expect(page.getByRole('radio', { name: /^Move to/ })).toHaveCount(0)
     } finally {
       await closeHarnessContext(context)
     }

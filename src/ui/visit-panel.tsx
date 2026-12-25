@@ -35,20 +35,22 @@ function freeAt(s: Glove, t: Rec, date: string, length: number, from: number, sk
   return null
 }
 
-export function options(s: Glove, visit: Rec, now: number | null): Option[] {
-  const length = minutes(visit.local.end) - minutes(visit.local.start), date = visit.local.date, out: Option[] = []
-  const from = Math.max(minutes(visit.local.start), now ?? 0)
-  const others = s.technicians.filter(t => t.active && t.id !== visit.technicianId).map(t => ({ t, at: freeAt(s, t, date, length, from, visit.id) })).filter(x => x.at !== null).sort((a, b) => a.at! - b.at!)
+type Now = { date: string; minute: number }
+export function options(s: Glove, visit: Rec, now: Now): Option[] {
+  const length = minutes(visit.local.end) - minutes(visit.local.start), date = visit.local.date, past = date < now.date, out: Option[] = []
+  const after = (d: string) => d === now.date ? now.minute : 0, from = Math.max(minutes(visit.local.start), after(date))
+  // Nothing is offered in the past: a visit left over from an earlier day looks from today on.
+  const others = past ? [] : s.technicians.filter(t => t.active && t.id !== visit.technicianId).map(t => ({ t, at: freeAt(s, t, date, length, from, visit.id) })).filter(x => x.at !== null).sort((a, b) => a.at! - b.at!)
   if (others[0]) { const { t, at } = others[0]; out.push({ id: 'move', title: `Move to ${first(t.name)} at ${ampm(hhmm(at!))}`, detail: `Same day · ${first(t.name)} is free until ${ampm(hhmm(at! + length))}`, technicianId: t.id, date, start: hhmm(at!), end: hhmm(at! + length) }) }
   const tech = byId(s.technicians, visit.technicianId)
-  if (tech) for (let d = shiftDate(date, 1), i = 0; i < 14; d = shiftDate(d, 1), i++) {
-    const at = freeAt(s, tech, d, length, 0, visit.id)
+  if (tech) for (let d = past ? now.date : shiftDate(date, 1), i = 0; i < 14; d = shiftDate(d, 1), i++) {
+    const at = freeAt(s, tech, d, length, after(d), visit.id)
     if (at !== null) { out.push({ id: 'rebook', title: `Rebook for ${dateLabel(d, 'short')} at ${ampm(hhmm(at))}`, detail: `${first(tech.name)}'s first free slot · same technician`, technicianId: tech.id, date: d, start: hhmm(at), end: hhmm(at + length) }); break }
   }
   return out
 }
 
-export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Glove; visit: Rec; run: Run; attempt: Attempt; close: () => void; tone: [string, Tone]; now: number | null }) {
+export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Glove; visit: Rec; run: Run; attempt: Attempt; close: () => void; tone: [string, Tone]; now: Now }) {
   const zone = visit.local.timezone ?? s.business[0]?.timezone
   const job = byId(s.jobs, visit.jobId), site = byId(s.sites, job?.siteId), customer = byId(s.customers, job?.customerId), tech = byId(s.technicians, visit.technicianId)
   const choices = options(s, visit, now)

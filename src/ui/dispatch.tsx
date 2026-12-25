@@ -227,7 +227,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
         </section>}
         {booking !== null && canBook && <BookForm s={s} jobId={booking} date={date} attempt={attempt} close={() => setBooking(null)} />}
         {view === 'day' && routeTech && <Stops s={s} tech={routeTech} date={date} select={id => { setSelected(id); setBooking(null) }} />}
-        {visit && <VisitPanel key={visit.id + visit.version} s={s} visit={visit} run={run} attempt={attempt} close={() => setSelected(null)} tone={tone(visit)} now={visit.local.date === today(zone) ? clock : null} />}
+        {visit && <VisitPanel key={visit.id + visit.version} s={s} visit={visit} run={run} attempt={attempt} close={() => setSelected(null)} tone={tone(visit)} now={{ date: today(zone), minute: clock }} />}
         {proposals.map(p => <Proposal key={p.id} s={s} p={p} run={run} attempt={attempt} focused={focusProposal === p.id} />)}
       </aside>
     </div>
