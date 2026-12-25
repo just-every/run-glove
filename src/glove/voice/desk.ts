@@ -48,7 +48,7 @@ export const waitingWith = (s: State, call: Row, now: string, book = bookOf(s)) 
 export const reasons: Record<string, string> = { unanswered: 'Nobody answered', notTaken: 'Picked up, but nobody pressed 1', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
 
 /** One line on the desk. `calls` are one caller's, newest first. From a number several customers share, `since` says when one of them got through. */
-function shown(s: State, calls: Row[], book: PhoneBook, shared: boolean, since: string | null): Row {
+export function shown(s: State, calls: Row[], book: PhoneBook, shared: boolean, since: string | null): Row {
   const [call] = calls, customer = callCustomer(s, call), job = s.jobs.find(j => j.id === call.jobId)
   return {
     id: call.id, version: call.version, at: call.createdAt, firstAt: calls.at(-1)!.createdAt, count: calls.length, caller: call.caller, ...(call.passedOn ? { passedOn: true } : {}), reason: call.reason ?? 'unanswered', why: reasons[call.reason ?? 'unanswered'],
