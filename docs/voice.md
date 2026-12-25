@@ -51,7 +51,7 @@ Save your main number as **Phone** under Manage → Team and settings → **Busi
 | --- | --- | --- |
 | Somebody takes the call | The person | Nothing to do |
 | Nobody takes it | "Sorry, nobody at (your business) can take your call right now, but we have noted that you rang." | Waits |
-| A phone picks up, but nobody presses 1 | The same "Sorry" sentence, after the other phones have had their turn | Waits, as "Picked up, but nobody pressed 1" |
+| A phone picks up, but nobody presses 1 | The same "Sorry" sentence, after the other phones have had their turn | Waits, as "Picked up, perhaps by a voicemail, but nobody pressed 1" |
 | They hang up first | | Waits |
 | Outside your hours, if you chose the closed message | "(Your business) is closed right now, but we have noted that you rang." | Waits |
 | Too many calls at once, or in 24 hours | A busy tone | Waits |

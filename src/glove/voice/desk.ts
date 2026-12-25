@@ -45,7 +45,7 @@ export const readCall = ({ initialResponse: _response, initialFingerprint: _fing
 /** Every call this one stands for on the desk, newest first. */
 export const waitingWith = (s: State, call: Row, now: string, book = bookOf(s)) => waitingCalls(s.conversations.filter(other => callerKey(other, book) === callerKey(call, book)), now, book)
 
-export const reasons: Record<string, string> = { unanswered: 'Nobody answered', notTaken: 'Picked up, but nobody pressed 1', hungUp: 'Hung up before anybody answered', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
+export const reasons: Record<string, string> = { unanswered: 'Nobody answered', notTaken: 'Picked up, perhaps by a voicemail, but nobody pressed 1', hungUp: 'Hung up before anybody took the call', closed: 'Outside your hours', busy: 'Every line was in use', limit: 'The day’s call limit was reached', setup: 'The call settings need the owner' }
 
 /** One line on the desk. `calls` are one caller's, newest first. From a number several customers share, `since` says when one of them got through. */
 export function shown(s: State, calls: Row[], book: PhoneBook, shared: boolean, since: string | null): Row {

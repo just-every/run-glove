@@ -152,7 +152,7 @@ export async function strangersRing(t) {
   assert.equal(heard.said, 'Sorry, nobody at Lakeside Plumbing & Heat can take your call right now, but we have noted that you rang.')
   assert.ok(heard.hungUp)
   let [line] = (await desk()).waiting
-  assert.deepEqual([line.caller, line.at, line.customer, line.count, line.why], [stranger, '2030-03-11T15:00:00.000Z', null, 1, 'Picked up, but nobody pressed 1'])
+  assert.deepEqual([line.caller, line.at, line.customer, line.count, line.why], [stranger, '2030-03-11T15:00:00.000Z', null, 1, 'Picked up, perhaps by a voicemail, but nobody pressed 1'])
   assert.equal((await h.state()).customers.length, customers, 'nobody becomes a customer by calling')
 
   await clock('2030-03-11T15:05:00.000Z')
