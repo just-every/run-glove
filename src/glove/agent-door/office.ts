@@ -102,7 +102,7 @@ export const office: Office[] = [
     },
     effect: (args, { before }) => ({ classes: [standard()], summary: { target: customer(before, known(before, 'enquiries', args.enquiryId).customerId), items: ['Close the request', args.reason] } }) },
   { name: 'glove.jobs.create', title: 'Create a job', clauses: ['GLOVE-05', 'BOOK-002'], classes: ['standard'],
-    description: 'From an accepted quote (quoteId alone, with the accepted price), or a service call for a customer and site with its own title and price lines. enquiryId names the request it answers. callId names the missed call it comes from, already linked to its customer: the job then closes that call, so no glove.calls.close is needed. Book its visit next, or make it a round.',
+    description: 'From an accepted quote (quoteId alone, with the accepted price), or a service call for a customer and site with its own title and price lines. The customer reads the title on the invoice and it cannot be changed later, so it names the work only: a note for the firm’s own people does not belong in it. enquiryId names the request it answers. callId names the missed call it comes from, already linked to its customer: the job then closes that call, so no glove.calls.close is needed. Book its visit next, or make it a round.',
     schema: object({ quoteId: string(), customerId: string(), siteId: string(), title: string(), lines: many(line), discount, enquiryId: string(), callId: string(), agreementId: string() }),
     record: args => args.quoteId ? ['quotes', args.quoteId] : args.callId ? ['conversations', args.callId] : args.customerId ? ['customers', args.customerId] : null,
     // The sponsor has to see the call, as with every tool for missed calls.

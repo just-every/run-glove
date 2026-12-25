@@ -30,7 +30,7 @@ export function ServiceCallForm({ s, run, customerId, enquiry, call, done }: { s
     <p className="muted">A job without a quote: book it on Dispatch; its prices are approved on the invoice.</p>
     <div className="form-grid two">
       <Field label="Service call site">{p => <select {...p} value={form.siteId} onChange={e => setForm({ ...form, siteId: e.target.value })} required><option value="">Choose the site</option>{sites.map(x => <option key={x.id} value={x.id}>{x.address}</option>)}</select>}</Field>
-      <Field label="What the call is for">{p => <input {...p} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={200} required />}</Field>
+      <Field label="What the call is for" hint="The customer reads this on the invoice, and it cannot be changed later. Leave out notes for your own people.">{p => <input {...p} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={200} required />}</Field>
     </div>
     {lines.length > 0 ? <LinesEditor s={s} lines={lines} setLines={setLines} /> : <button type="button" onClick={() => setLines([blankLine(s.business[0]?.currency)])}>Add a fee line</button>}
     <Problem error={error} />

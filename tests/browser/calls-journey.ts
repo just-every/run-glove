@@ -158,6 +158,8 @@ async function officeCallsBack(browser: Browser, h: any, b: any, miss: (from: st
     await stranger.getByLabel('Address of the work', { exact: true }).fill('9 Elm St, Chicago, IL 60601')
     await action(page, button(stranger, 'Save address'))
     await expect(stranger.getByLabel('What the call is for', { exact: true })).toHaveValue('No answer when I rang, try after four.')
+    // The latest note is only a start: the customer reads this line on the invoice, and the form says so.
+    await expect(stranger.getByLabel('What the call is for', { exact: true })).toHaveAccessibleDescription(/^The customer reads this on the invoice/)
     await stranger.getByLabel('What the call is for', { exact: true }).fill('Leak under the sink')
     await phoneScreen(page, 1440, 'missed-call-job', stranger)
     const job = await action(page, stranger.getByRole('button', { name: 'Create service call', exact: true }))
