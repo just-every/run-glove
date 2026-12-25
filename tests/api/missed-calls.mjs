@@ -173,6 +173,8 @@ export async function strangersRing(t) {
   // The owner sees whose phone had it, and that nothing has come into Glove for that caller.
   const takenNow = async () => (await (await h.request('/api/glove/voice/setup')).json()).taken.map(({ caller, minutes, phone, customers, jobsSince }) => ({ caller, minutes, phone, customers, jobsSince }))
   assert.deepEqual(await takenNow(), [{ caller: '+13125550781', minutes: .7, phone: phones[0], customers: [], jobsSince: [] }])
+  assert.equal((await h.state()).takenWithoutJob, 1)
+  assert.equal((await b.office.state()).takenWithoutJob, undefined, 'who took a call is for the owner')
 
   // The caller rings again and gets through: nobody has to call back.
   const again = call(); await again.arrive(); await again.pickUp(); await again.stepEnds('completed', { seconds: 30, bridged: true })

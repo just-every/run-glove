@@ -22,7 +22,10 @@ export function takenCalls(s: State, now: string, wanted: (call: Row) => boolean
 }
 
 const shownFor = 7 * 24 * 3_600_000, most = 50
-export const takenThisWeek = (s: State, now: string) => {
+const ofTheWeek = (s: State, now: string) => {
   const since = new Date(Date.parse(now) - shownFor).toISOString()
-  return takenCalls(s, now, call => call.createdAt > since).slice(0, most)
+  return takenCalls(s, now, call => call.createdAt > since)
 }
+export const takenThisWeek = (s: State, now: string) => ofTheWeek(s, now).slice(0, most)
+/** How many of them have no job since, for the owner's Today. */
+export const takenWithoutJob = (s: State, now: string) => ofTheWeek(s, now).filter(call => !call.jobsSince.length).length

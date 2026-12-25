@@ -24,13 +24,14 @@ export function MissedCalls({ s, run }: { s: Glove; run: Run }) {
   const [gone, setGone] = useState<{ key: string; message: string } | null>(null)
   // The button that dealt with a call goes away with its line, so the list's heading takes the keyboard's place.
   const heading = useRef<HTMLHeadingElement>(null), moved = () => heading.current?.focus({ preventScroll: true })
-  const calls = s.missedCalls, zone = s.business[0]?.timezone ?? 'UTC'
-  if (!calls || !calls.waiting.length && !calls.settled.length && !gone) return null
+  const calls = s.missedCalls, zone = s.business[0]?.timezone ?? 'UTC', taken = s.takenWithoutJob ?? 0
+  if (!calls || !calls.waiting.length && !calls.settled.length && !gone && !taken) return null
   const { waiting, settled } = calls
   return <section className="panel missed-calls" aria-label="Missed calls">
     <h2 ref={heading} tabIndex={-1}>Missed calls{waiting.length > 0 && <span className="count">{waiting.length}</span>}</h2>
     {gone && !waiting.some(line => callerKey(line) === gone.key) && <p role="status">{gone.message}</p>}
     {waiting.length > 0 ? <ul className="calls">{waiting.map(line => <WaitingCall key={callerKey(line)} s={s} run={run} line={line} zone={zone} gone={message => setGone(message ? { key: callerKey(line), message } : null)} moved={moved} />)}</ul> : <p className="muted">Nobody is waiting to be called back.</p>}
+    {taken > 0 && <p>{taken === 1 ? '1 call was taken this week with no job since.' : `${taken} calls were taken this week with no job since.`} <a href="#calls">See who took {taken === 1 ? 'it' : 'them'}</a> and ask what they promised.</p>}
     {settled.length > 0 && <details className="today-settled"><summary>Dealt with this week ({settled.length})</summary>
       <TodayRows label="calls dealt with">{settled.map(line => <SettledCall key={line.id} run={run} line={line} zone={zone} mayReopen={can(s.actor, 'call.reopen')} moved={moved} />)}</TodayRows>
     </details>}

@@ -90,7 +90,7 @@ The owner can also answer a customer's missed call with one booking text, if tha
 
 ## See who took a call
 
-The owner sees **Calls taken this week** on the Calls page: who rang, how long they talked, whose phone it was, and the jobs made for them since. A phone that is a technician's own shows their name; any other shows its number. Glove does not hear what was said. Where nothing has come of a call, ask whoever took it what they promised. Without the press-1 question it may have been that mobile's voicemail.
+The owner sees **Calls taken this week** on the Calls page: who rang, how long they talked, whose phone it was, and the jobs made for them since. A phone that is a technician's own shows their name; any other shows its number. Glove does not hear what was said. Where nothing has come of a call, ask whoever took it what they promised; the owner's Today says how many such calls there are this week. Without the press-1 question it may have been that mobile's voicemail.
 
 Calls taken before this list existed say only "one of your phones".
 
