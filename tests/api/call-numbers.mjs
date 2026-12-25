@@ -20,6 +20,19 @@ export async function whoseNumber(t) {
   const luisRings = call(shared); await luisRings.arrive(); await luisRings.pickUp(); await luisRings.stepEnds('completed', { seconds: 60, bridged: true })
   let [first, ...others] = await lines(shared)
   assert.deepEqual([first.count, first.sharedNumber, first.gotThroughSince, others.length], [1, true, '2030-03-11T16:00:00.000Z', 0])
+  // The call somebody took may have been either's: a job for Luis does not take it off the owner's list, one for each does.
+  const page = async () => (await h.request('/api/glove/voice/setup')).json(), today = async () => (await h.state()).takenWithoutJob
+  const jobFor = async (customer, title) => { const site = await h.command('site.save', { customerId: customer.id, address: `${title} St 1, Chicago, IL 60601` }); return h.command('job.create', { customerId: customer.id, siteId: site.id, title }) }
+  await clock('2030-03-11T16:10:00.000Z')
+  const forLuis = await jobFor(luis, 'Tap'); let [talked] = (await page()).taken
+  assert.deepEqual([talked.open, talked.jobsSince, await today()], [true, [{ id: forLuis.id, number: forLuis.number, customer: 'Luis Ortega' }], 1])
+  await jobFor(ana, 'Drain'); [talked] = (await page()).taken
+  assert.deepEqual([talked.open, talked.jobsSince.length, await today()], [false, 2, 0])
+  // Whose phone it was: one technician's own by name, nobody's while two share it, and whoever works here before somebody who left.
+  const [priya, tom] = await Promise.all([b.priya, b.tom].map(async ({ id }) => (await h.state()).technicians.find(t => t.id === id))), whose = async () => (await page()).taken[0].takenBy
+  const left = await h.command('technician.save', { ...priya, phone: '+13125550201' }); assert.equal(await whose(), 'Priya N.')
+  await h.command('technician.save', { ...tom, phone: '(312) 555-0201' }); assert.equal(await whose(), null)
+  await h.command('technician.save', { ...left, active: false }); assert.equal(await whose(), 'Tom B.')
 
   // Each call is its own line: saying it was Ana says nothing about the next one, and dealing with one leaves the other.
   await clock('2030-03-11T17:00:00.000Z'); await miss(shared)
@@ -44,7 +57,7 @@ export async function whoseNumber(t) {
 
 /** One of a business customer's people rings from their own number: the desk is shown the customer, and still chooses. */
 export async function contactRings(t) {
-  const { h, b, connect, save, call, desk } = await firm(t, '2030-03-11T15:00:00.000Z')
+  const { h, b, connect, save, call, clock, desk } = await firm(t, '2030-03-11T15:00:00.000Z')
   await connect(); await save()
   const harbor = await h.command('customer.save', { name: 'Harbor Property', phone: '+13125550860', contacts: [{ name: 'Nina Park', role: 'Caretaker', phone: '(312) 555-0861' }, { name: 'No phone' }] })
   const ringing = call(contact); await ringing.arrive(); await ringing.nobodyAnswers()
@@ -53,4 +66,15 @@ export async function contactRings(t) {
   const refused = await b.office.run('call.customer', { callId: line.id, version: line.version, name: 'Nina Park' }, { error: 'DUPLICATE' })
   assert.equal(refused.details.customerId, harbor.id)
   assert.equal((await b.office.run('call.link', { callId: line.id, version: line.version, customerId: harbor.id })).customer.name, 'Harbor Property')
+
+  // A busy week with one good customer does not push the stranger nobody wrote down off the owner's list.
+  await save({ limits: { atOnce: 5, minutes: 60, perDay: 2000 } })
+  const take = async from => { const c = call(from); await c.arrive(); await c.pickUp(); await c.stepEnds('completed', { seconds: 60, bridged: true }) }
+  await take('+13125550870'); await clock('2030-03-11T16:00:00.000Z')
+  for (let i = 0; i < 51; i++) await take('+13125550860')
+  await clock('2030-03-11T17:00:00.000Z')
+  const site = await h.command('site.save', { customerId: harbor.id, address: '2 Pier Rd, Chicago, IL 60601' })
+  await h.command('job.create', { customerId: harbor.id, siteId: site.id, title: 'Boiler' })
+  const { taken, takenOpen } = await (await h.request('/api/glove/voice/setup')).json()
+  assert.deepEqual([taken[0].caller, takenOpen, (await h.state()).takenWithoutJob, taken.length], ['+13125550870', 1, 1, 51])
 }

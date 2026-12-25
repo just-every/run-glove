@@ -333,8 +333,10 @@ nobody reached, the jobs made from missed calls, and the hours people rang in va
 know what a call was worth. `whoWasMissed` names each caller nobody reached and what became of them, also
 when the call has long left the list: one closed as "no need" was not helped by that. The owner's
 agent also gets `taken`: each call somebody took, the technician whose phone it was or the on-call
-phone, the customer with that number, and the jobs made for them since. Where no job came of a call,
-ask whoever took it what they promised.
+phone, the customer with that number, and the jobs made for them since. A call is `open` while no job is known to have come of it: ask
+whoever took it what they promised. When several customers have the number, it stays open until each
+of them has a job. The agent of somebody limited to a branch counts that branch's calls only, and
+`notCounted` says so.
 
 **How the phones ring.** The owner's agent reads the call setup with `glove.phone.read`: the
 business number, how many phones ring, the hours, the limits and what is still to do. It never

@@ -116,11 +116,11 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     // What is typed stays while the owner looks at another page.
     await page.evaluate(() => { location.hash = '#today' })
     await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
-    await expect(region(page, 'Missed calls')).toContainText('1 call was taken this week with no job since. See which phone took it and ask what was promised.')
+    await expect(region(page, 'Missed calls')).toContainText('1 call taken this week may have no job yet. See which phone took it and ask what was promised.')
     await phoneScreen(page, 390, 'today-taken', region(page, 'Missed calls'))
     await page.getByRole('link', { name: 'See which phone took it' }).click()
     // The link leads to the list itself, below the settings on a phone, and not to the top of the page.
-    await expect(taken.getByRole('list', { name: 'No job since (1)', exact: true }).getByRole('listitem')).toBeInViewport()
+    await expect(taken.getByRole('list', { name: 'Still to ask about (1)', exact: true }).getByRole('listitem')).toBeInViewport()
     await expect(rung.getByRole('radio', { name: /All together/ })).toBeChecked()
     await expect(save).toContainText('Your changes are not saved yet.')
     // It stays when somebody else saves meanwhile, until this owner asks for the saved settings.

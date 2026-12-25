@@ -98,8 +98,10 @@ export async function agentDealsWithMissedCalls(t) {
     [stranger, 2, 'Rosa Lind', 'stillWaiting', null, 'Olu spoke with Rosa.'], ['+13125550790', 1, 'Ana Ortega', 'stillWaiting', null, null], ['+13125550795', 1, 'Rosa Lind', 'job', job.number, null]])
   assert.match(day.means, /took the call, not that the caller was helped.*Closed is not helped either.*does not know what a call was worth/)
   // Who took it, and that nothing was written down for that caller since, without the phone it rang on.
-  assert.deepEqual(day.taken.map(({ at: _at, ...line }) => line), [{ caller: '+13125550796', minutes: 1, takenBy: 'another of the firm’s phones', customers: [], jobsSince: [] }])
-  assert.match(day.takenMeans, /nobody has written down what was promised: ask whoever took it/)
+  assert.deepEqual(day.taken.map(({ at: _at, ...line }) => line), [{ caller: '+13125550796', minutes: 1, takenBy: 'another of the firm’s phones', customers: [], jobsSince: [], open: true }])
+  assert.match(day.takenMeans, /nobody has written down what was promised: ask whoever took it.*a job for one says nothing about the others/)
+  assert.doesNotMatch(day.notCounted, /branch/)
+  assert.equal((await refused('glove.calls.read', { from: '2036-03-10', to: '2036-03-01' }, 'input')).message, 'from (2036-03-10) is after to (2036-03-01). Without to, the period ends today.')
   assert.equal((await done('glove.calls.read', { from: '2036-03-01', to: '2036-03-09' })).calls, 0)
   // The day after is outside the hours: the on-call phone took it, and the agent hears that much.
   await at('2036-03-11T09:00:00.000Z')
@@ -143,6 +145,7 @@ export async function agentDealsWithMissedCalls(t) {
   const branch = await h.command('branch.save', { name: 'North Shore', prefix: 'NTH', zips: [], timezone: 'America/Chicago' })
   await h.command('branch.limit', { operatorId: b.office.id, branchId: branch.id })
   assert.equal((await done('glove.calls.read', {}, office)).total, 0, 'another branch’s calls stay out of sight')
+  assert.match((await done('glove.calls.read', { from: '2036-03-10' }, office)).notCounted, /sponsor’s branch only: a stranger’s call/)
   await refused('glove.calls.note', { callId, note: 'No' }, 'not_found', office)
 
   // No tool blocks a caller, and no other way an agent works does: only a signed-in person.

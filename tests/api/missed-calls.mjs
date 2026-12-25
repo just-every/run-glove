@@ -51,6 +51,8 @@ export async function phoneSetup(t) {
   // Nothing in Glove can answer or list a call while Glove is down, so the check says what Twilio then does.
   const outage = step(await setup(true), 'outage')
   assert.equal(outage.state, 'todo'); assert.match(outage.text, /Callers then hear an error/); assert.match(outage.next, /Primary handler fails/)
+  account.line.voice_fallback_url = page.address
+  const circle = step(await setup(true), 'outage'); assert.equal(circle.state, 'todo'); assert.match(circle.text, /leads back to Glove itself.*Callers then hear an error/)
   account.line.voice_fallback_url = 'https://handler.example.test/rings-the-owner'; assert.equal(step(await setup(true), 'outage').state, 'done')
   account.account.type = 'Trial'; assert.equal(step(await setup(true), 'trial').state, 'todo'); account.account.type = 'Full'
   account.unavailable = true; assert.equal(step(await setup(true), 'address').state, 'unknown'); account.unavailable = false
@@ -93,6 +95,7 @@ export async function phoneSetup(t) {
   assert.equal((await setup()).ringsNow, false)
   await save({ hours: weekdays, outside: 'onCall', onCall: '+13125550209' })
   assert.deepEqual((await call().arrive()).rings.map(r => r.number), ['+13125550209'])
+  assert.equal(step(await setup(), 'phones').text, 'Ringing is on, for 2 phones in your hours, and for the on-call phone outside them.')
   // The on-call phone stays saved while something else is chosen, and rings only when it is chosen again.
   await save({ hours: weekdays, outside: 'message' })
   assert.equal((await setup()).voice.onCall, '+13125550209')
@@ -104,6 +107,7 @@ export async function phoneSetup(t) {
   await save({ hours: weekdays, outside: 'message', onCall: null }); assert.equal((await setup()).voice.onCall, null)
   await save({ hours: weekdays, outside: 'ring' })
   assert.deepEqual((await call().arrive()).rings.map(r => r.number), [phones[0]])
+  assert.equal(step(await setup(), 'phones').text, 'Ringing is on, for 2 phones, at every hour of the day and night.')
 
   // An agent may suggest how calls ring; the numbers, the key and turning calls on stay with the owner.
   await h.command('voice.propose', { mode: 'together', phones }, { error: 'FORBIDDEN' })

@@ -23,7 +23,7 @@ Only the owner, signed in and without a branch limit, can do this. Open Manage �
 5. **Tick your approval of the phones named there**, and choose **Save and start ringing**.
 6. **Tell Twilio where to send calls.** Copy the address Glove shows. In Twilio, open Phone Numbers → Manage → Active numbers → your number. Under Voice, "A call comes in", choose Webhook, paste the address, choose HTTP POST and save.
 7. **Press "Check the setup".** Glove reads the number's settings at Twilio, changes nothing there, and names anything that is still wrong. It does the same whenever you open the page.
-8. **Decide what happens while Glove cannot be reached.** In Twilio, "Primary handler fails" stands just below "A call comes in". Set something there that does not depend on Glove, such as a TwiML Bin: a short text Twilio keeps, which rings one of your phones. The Calls page has the text to copy, for your on-call phone, or for the first phone on your list if you have none. Choose a phone somebody carries at every hour. Change it at Twilio too when you change your phones. Glove never learns of those calls, so the phone's own list of calls is the only record. Without it, callers hear an error.
+8. **Decide what happens while Glove cannot be reached.** In Twilio, "Primary handler fails" stands just below "A call comes in". Set something there that does not depend on Glove, such as a TwiML Bin: a short text Twilio keeps, which rings one of your phones. The Calls page has the text to copy, for the on-call phone if one rings outside your hours, else for the first phone on your list. An address of Glove itself is no help there, and the check says so. Choose a phone somebody carries at every hour. Change it at Twilio too when you change your phones. Glove never learns of those calls, so the phone's own list of calls is the only record. Without it, callers hear an error.
 
 Your own agent can suggest the hours, the order and the limits. Nothing changes until you save, and it can never choose the phones, the number or the key.
 
@@ -90,7 +90,7 @@ The owner can also answer a customer's missed call with one booking text, if tha
 
 ## See who took a call
 
-The owner sees **Calls taken this week** on the Calls page: who rang, how long they talked, whose phone it was, and the jobs made for them since. Calls without a job since stand first. A phone that is a technician's own shows their name; any other shows its number. Glove does not hear what was said. Where nothing has come of a call, ask whoever took it what they promised; the owner's Today says how many such calls there are this week. Without the press-1 question it may have been that mobile's voicemail.
+The owner sees **Calls taken this week** on the Calls page: who rang, how long they talked, whose phone it was, and the jobs made for them since. Calls you still have to ask about stand first: those of callers without a job since. When several customers have the number, a job for one of them says nothing about the others, so the call stays there until each has one, and the line names whose job it was. A phone that is one technician's own shows their name; any other shows its number. Glove does not hear what was said. Where nothing has come of a call, ask whoever took it what they promised; the owner's Today says how many such calls there are this week. You cannot tick one off: it leaves the list after seven days. Without the press-1 question it may have been that mobile's voicemail.
 
 Calls taken before this list existed say only "one of your phones".
 

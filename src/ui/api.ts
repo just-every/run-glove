@@ -11,7 +11,7 @@ export type MissedCall = {
 }
 export type Glove = {
   missedCalls?: { waiting: MissedCall[]; settled: MissedCall[] }
-  /** For the owner: calls somebody took this week whose caller has no job since. */
+  /** For the owner: calls somebody took this week that no job is known to have come of. */
   takenWithoutJob?: number
   customerHubLinks?: { customerId: string; id: string; expiresAt: string }[]
   reviewJobs?: { id: string; workReady: boolean; reason: string | null }[]; privacyFences?: string[]; version: number; mailCallbacks?: { verifiedAt: string | null; previousUntil: string | null; warning: string | null }; companycamConfigured: boolean; mailConnected?: boolean; smsConnected?: boolean; messages?: Rec[]; crewNotes?: Record<string, { visitId: string; date: string; notes: string[] }[]>; messageStates?: Record<string, { status: string; text: string; next: string | null; at: string }>; emailWarnings?: Record<string, { to: string; status: string; text: string; next: string | null }>; actor: { branch?: { id: string | null; version: number }; id: string; name: string; role: string; roleName: string | null; commands: string[]; reads: string[] }

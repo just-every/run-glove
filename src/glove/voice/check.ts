@@ -38,8 +38,15 @@ function numberStep(line: Line, found: Provider): Step {
   if (number.voice_method && number.voice_method !== 'POST') return { id, state: 'todo', text: 'Twilio sends this number’s calls with GET.', next: 'On the same line in Twilio, choose HTTP POST and save.' }
   return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.` }
 }
-const outageDone: Step = { id: 'outage', state: 'done', text: 'Something is set at Twilio for the time Glove cannot be reached. Glove cannot tell whom it rings.' }
-const outageStep: Step = { id: 'outage', state: 'todo', text: 'Nothing is set at Twilio for the time Glove cannot be reached. Callers then hear an error, and nobody is told that they rang.', next: 'On the same page in Twilio, at “Primary handler fails”, set something that does not depend on Glove, such as a TwiML Bin that rings one of your phones. The Calls page has the text for one.' }
+/** What Twilio does while Glove cannot be reached. Glove's own address there would fail with it. */
+function outageStep(line: Line, found: Provider): Step {
+  const set: string | undefined = found.number?.voice_fallback_url, own = !!set && URL.canParse(set) && new URL(set).host === new URL(line.origin).host, id = 'outage'
+  if (set && !own) return { id, state: 'done', text: 'Something is set at Twilio for the time Glove cannot be reached. Glove cannot tell whom it rings.' }
+  return { id, state: 'todo', text: `${own ? '“Primary handler fails” at Twilio leads back to Glove itself, which is no help while Glove cannot be reached.' : 'Nothing is set at Twilio for the time Glove cannot be reached.'} Callers then hear an error, and nobody is told that they rang.`,
+    next: 'On the same page in Twilio, at “Primary handler fails”, set something that does not depend on Glove, such as a TwiML Bin that rings one of your phones. The Calls page has the text for one.' }
+}
+/** When the phones ring, as the owner chose it. */
+const ringingWords = ({ hours, outside }: Row) => !hours?.length || outside === 'ring' ? ', at every hour of the day and night' : outside === 'onCall' ? ' in your hours, and for the on-call phone outside them' : ' in your hours'
 
 /** What happened to the latest call to this number, also one from before its key was entered again. */
 function lastCall(s: State, line: Line, now: string) {
@@ -65,12 +72,12 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
       if (found.status && found.status !== 'active') steps.push({ id: 'active', state: 'todo', text: `Twilio says this account is ${found.status}.`, next: 'Open the Twilio console and follow what it asks for, usually a payment.' })
       if (found.trial) steps.push({ id: 'trial', state: 'todo', text: 'This is a Twilio trial account. It plays a trial notice and rings only phones you have verified there.', next: 'Upgrade the account in Twilio before customers call this number.' })
       const address = numberStep(line, found)
-      steps.push(address, ...(address.state === 'done' ? [found.number?.voice_fallback_url ? outageDone : outageStep] : []))
+      steps.push(address, ...(address.state === 'done' ? [outageStep(line, found)] : []))
     }
   }
   const approved = !!voice?.enabled && !!line && voice.connectionId === line.connectionId, current = approved && await currentStatusOwner(db, voice)
   const rung = current ? voice.phones.length + (voice.forward ? 1 : 0) : 0
-  steps.push(current ? { id: 'phones', state: 'done', text: `Ringing is on, for ${rung} phone${rung === 1 ? '' : 's'}${voice.hours?.length ? ' in your hours' : ', at every hour of the day and night'}.${voice.screen ? '' : ' Whoever picks up has the call. A mobile’s own voicemail can take one that way, and that caller is not under Missed calls.'}` }
+  steps.push(current ? { id: 'phones', state: 'done', text: `Ringing is on, for ${rung} phone${rung === 1 ? '' : 's'}${ringingWords(voice)}.${voice.screen ? '' : ' Whoever picks up has the call. A mobile’s own voicemail can take one that way, and that caller is not under Missed calls.'}` }
     : approved ? { id: 'phones', state: 'todo', text: 'The owner who turned calls on has changed their account since, so no phone rings. Callers hear that nobody can answer, and stand under Missed calls.', next: 'Save the phones once more to turn ringing back on.' }
       : { id: 'phones', state: 'todo', text: voice ? 'Ringing is off. Glove hangs up on whoever calls this number.' : 'No phones are chosen, so Glove hangs up on whoever calls this number.', next: 'Choose whose phones ring, then save.' })
   const last = line && lastCall(s, line, now)
@@ -79,6 +86,6 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
     version: b?.version ?? null, line: line ? { number: line.number, accountSid: line.accountSid, forTexts: line.forTexts, connected: !!key } : null, textsNumber: b?.sms?.fromNumber ?? null,
     voice: voice ? { enabled: !!voice.enabled, phones: [...voice.phones ?? [], ...(voice.forward ? [voice.forward] : [])], mode: voice.mode ?? defaults.mode, screen: !!voice.screen, hours: voice.hours ?? [], outside: voice.outside ?? defaults.outside, onCall: voice.onCall ?? null, limits: limitsOf(voice) } : null,
     proposal: b?.voiceProposal ?? null, blocked: (b?.blockedCallers ?? []).filter((entry: Row) => entry.number.startsWith('+')).map((entry: Row) => ({ number: entry.number, at: entry.at, by: entry.by.name })),
-    ringsNow: current && isOpen(voice, b.timezone, now), address: inboundAddress(line?.origin ?? origin), bounds, defaults, steps, ready: steps.every(step => step.state === 'done'), checked: asked, lastCall: last, taken: takenThisWeek(s, now),
+    ringsNow: current && isOpen(voice, b.timezone, now), address: inboundAddress(line?.origin ?? origin), bounds, defaults, steps, ready: steps.every(step => step.state === 'done'), checked: asked, lastCall: last, ...takenThisWeek(s, now),
   }
 }
