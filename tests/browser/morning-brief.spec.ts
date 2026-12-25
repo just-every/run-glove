@@ -50,7 +50,7 @@ test('AGENT-008 points 1–2 and 4: owner reads the fixed-date Today brief and f
       await expect(row(f.noInvoice.job.number)).toContainText('No invoice yet')
       await expect(row(f.draftInvoice.job.number)).toContainText('Invoice waits for approval')
       await expect(tile.getByRole('listitem').filter({ hasText: 'Invoice approved, not exported' })).toHaveCount(1)
-      await expect(tile).toContainText('1 approved. A job stays here until its invoice is exported.')
+      await expect(tile).toContainText('1 has an approved invoice and only waits here until you export it under Invoices.')
       await screens(page, 'today', brief)
       for (const [section, action, hash, content] of [
         ['Unbilled work', 'Prepare invoice', '#invoices', 'Completed jobs to invoice'],

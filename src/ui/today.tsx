@@ -76,7 +76,7 @@ export function Today({ s, run }: { s: Glove; run: Run }) {
         {d.jobs.list.length ? <TodayRows label="today’s jobs">{d.jobs.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}<br /><span className="muted">{j.visits.map(v => `${timeRange(v.start, v.end)} ${v.technician}`).join(', ')}</span></span><Badge tone={tone[j.status as keyof typeof tone] ?? 'grey'}>{j.status}</Badge></li>)}</TodayRows> : <Empty title="No visits today" glyph="calendar" />}
       </Tile>
       <Tile id="tile-unbilled" title="Completed, not invoiced" figure={plural(d.unbilled.count, 'job')} href="#invoices">
-        {onlyExport > 0 && <p className="muted">{onlyExport} approved. A job stays here until its invoice is exported.</p>}
+        {onlyExport > 0 && <p className="muted">{onlyExport} {onlyExport === 1 ? 'has' : 'have'} an approved invoice and only {onlyExport === 1 ? 'waits' : 'wait'} here until you export it under Invoices.</p>}
         {d.unbilled.list.length > 0 && <TodayRows label="completed jobs">{d.unbilled.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}</span><span className="muted">{j.visits ? `${plural(j.visits, 'visit')} to invoice` : invoiceWords(s, j.id)}</span></li>)}</TodayRows>}
       </Tile>
       <Tile id="tile-clock" title="On the clock" figure={plural(d.onClock.count, 'technician')} href="#jobs">
