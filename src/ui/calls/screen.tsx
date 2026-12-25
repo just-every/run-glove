@@ -6,6 +6,7 @@ import { BlockedNumbers, Suggestion, TurnOff, TwilioCharges } from './beside'
 import { YourNumber } from './number'
 import { Ringing } from './ringing'
 import { draftOf, standing, suggested, useCallSetup, type CallSetup, type Draft, type Step } from './setup'
+import { TakenThisWeek } from './taken'
 import { AtTwilio, TryIt } from './twilio'
 
 // COMM-009, the owner's one page for calls: the number, whose phones ring,
@@ -59,7 +60,7 @@ function Settings({ s, run, setup, steps, check, checking, checkedAt, forget }: 
         <AtTwilio setup={setup} steps={steps} check={check} checking={checking} checkedAt={checkedAt} zone={zone} />
         <TryIt setup={setup} zone={zone} />
       </div>
-      <div><TwilioCharges /><BlockedNumbers setup={setup} run={run} zone={zone} /><TurnOff setup={setup} version={version} run={run} /></div>
+      <div>{setup.line && <TakenThisWeek taken={setup.taken} zone={zone} />}<TwilioCharges /><BlockedNumbers setup={setup} run={run} zone={zone} /><TurnOff setup={setup} version={version} run={run} /></div>
     </div>
   </>
 }

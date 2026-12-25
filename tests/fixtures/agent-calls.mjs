@@ -95,6 +95,9 @@ export async function agentDealsWithMissedCalls(t) {
   assert.deepEqual([day.from, day.to, day.firstCallOn, day.calls, day.answered, day.missed], ['2036-03-10', '2036-03-10', '2036-03-10', 5, 1, 4])
   assert.deepEqual([day.missedBecause, day.missedCallers, day.jobsFromMissedCalls, day.byDay], [{ unanswered: 4 }, { total: 3, stillWaiting: 2, job: 1 }, [job.number], [{ date: '2036-03-10', calls: 5, missed: 4 }]])
   assert.match(day.means, /took the call, not that the caller was helped.*does not know what a call was worth/)
+  // Who took it, and that nothing was written down for that caller since, without the phone it rang on.
+  assert.deepEqual(day.taken.map(({ at: _at, ...line }) => line), [{ caller: '+13125550796', minutes: 1, takenBy: null, customers: [], jobsSince: [] }])
+  assert.match(day.takenMeans, /nobody has written down what was promised: ask whoever took it/)
   assert.equal((await done('glove.calls.read', { from: '2036-03-01', to: '2036-03-09' })).calls, 0)
   await refused('glove.calls.read', { from: 'last week' }, 'invalid_arguments')
 

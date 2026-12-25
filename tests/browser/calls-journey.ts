@@ -22,7 +22,7 @@ export async function callsBrowser(browser: Browser) {
     let calls = 0
     const miss = async (from: string) => { const call = caller(send, h.origin, account, { from, id: `desk-${++calls}` }); await call.arrive(); await call.nobodyAnswers() }
     const getThrough = async (from: string) => { const call = caller(send, h.origin, account, { from, id: `desk-${++calls}` }); await call.arrive(); await call.pickUp(); await call.stepEnds('completed', { seconds: 60 }) }
-    await ownerSetsUp(browser, h, account, miss)
+    await ownerSetsUp(browser, h, account, miss, getThrough)
     await h.request('/__test/clock', { method: 'POST', body: { at: '2030-03-11T15:20:00.000Z' } })
     await miss('+13125550777'); await miss('+13125550778'); await miss('anonymous')
     await officeCallsBack(browser, h, b, miss, getThrough)
@@ -30,7 +30,7 @@ export async function callsBrowser(browser: Browser) {
   } finally { await h.close() }
 }
 
-async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: string) => Promise<void>) {
+async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: string) => Promise<void>, getThrough: (from: string) => Promise<void>) {
   const { context, page } = await deskPage(browser, h, 1440)
   try {
     await gotoHarness(page, `${origin}/app#team`)
@@ -88,6 +88,13 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await expect(last).toContainText('None yet.')
     await miss('+13125550779')
     await expect(last).toContainText('+1 312 555 0779, Mar 11, 10:00 AM: not taken. Nobody answered.', { timeout: 15_000 })
+    const taken = region(page, 'Calls taken this week')
+    await expect(taken).toContainText('None yet. Calls nobody took are on Today.')
+    // Somebody took this one: the owner sees whose phone it was, and that nobody has written the caller down.
+    await getThrough('+13125550788')
+    const line = taken.getByRole('listitem').filter({ hasText: '+1 312 555 0788' })
+    await expect(line).toContainText(`Mar 11, 10:00 AM, 1 min. Taken by ${phones[0]}`, { timeout: 15_000 })
+    await expect(line).toContainText('Not a customer in Glove yet.')
     // An agent suggests; the owner looks at the difference and decides.
     await h.command('voice.propose', { mode: 'together', screen: true, hours: [], outside: 'message', note: 'Two of you are often free at once.' })
     const suggestion = region(page, 'Suggested call settings')
@@ -95,7 +102,7 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await expect(suggestion).toContainText('Monday to Thursday 8:00 AM – 5:00 PM, Friday 8:00 AM until midnight')
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1050 })
-      for (const [name, part] of [['suggestion', suggestion], ['number', number], ['phones', rung], ['hours', when], ['approval', save], ['twilio', twilio], ['last-call', last]] as const) await phoneScreen(page, width, `calls-${name}`, part)
+      for (const [name, part] of [['suggestion', suggestion], ['number', number], ['phones', rung], ['hours', when], ['approval', save], ['twilio', twilio], ['last-call', last], ['taken', taken]] as const) await phoneScreen(page, width, `calls-${name}`, part)
     }
     await button(suggestion, 'Use these settings').click()
     await expect(rung.getByRole('radio', { name: /All together/ })).toBeChecked()

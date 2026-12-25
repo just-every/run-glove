@@ -19,7 +19,10 @@ export type CallSetup = {
   blocked: { number: string; at: string; by: string }[]; ringsNow: boolean; address: string
   bounds: Record<Limit, [number, number]>; defaults: { mode: 'order'; outside: 'message'; limits: Record<Limit, number> }
   steps: Step[]; ready: boolean; lastCall: { at: string; caller: string | null; passedOn: boolean; state: 'ringing' | 'talking' | 'answered' | 'missed'; why: string | null; durationSeconds: number } | null
+  taken: Taken[]
 }
+/** A call somebody took this week, and what has come into Glove for that caller since. */
+export type Taken = { id: string; at: string; caller: string | null; passedOn?: boolean; minutes: number; takenBy: string | null; phone: string | null; customers: { id: string; name: string; contact?: string }[]; jobsSince: { id: string; number: string }[] }
 
 /** What only the provider can tell; a reading without the check does not have it. */
 const fromTwilio = ['key', 'active', 'trial', 'address', 'outage']

@@ -5,6 +5,7 @@ import { load } from '../storage'
 import { localParts } from '../time'
 import { missedCalls, voiceSetup } from '../voice'
 import { callCounts } from '../voice/counts'
+import { takenCalls } from '../voice/taken'
 import { native, refusal } from './refusals'
 
 // COMM-009 as an agent reads it: the calls nobody took, for sponsors who deal
@@ -34,7 +35,10 @@ export function listCalls(s: State, actor: Actor, args: Record<string, any>, at:
 export function countCalls(s: State, actor: Actor, args: Record<string, any>, at: string, firm: State) {
   if (!mayTakeCalls(actor)) throw refusal('forbidden')
   const to = args.to ?? localParts(at, s.business[0]?.timezone ?? 'UTC').date, counts = callCounts(s, args.from ?? to, to, at, firm)
-  return { ...counts, notCounted: `Calls while Glove could not be reached or ringing was off, calls from blocked numbers and calls erased with a customer. ${counts.firstCallOn ? `The first call on record is of ${counts.firstCallOn}.` : 'No call is on record.'}`,
+  // Every call to the number is the owner's to read, and so is their agent's; the phones themselves stay unnamed.
+  const zone = s.business[0]?.timezone ?? 'UTC', inside = (call: Row) => { const { date } = localParts(call.createdAt, zone); return date >= counts.from && date <= counts.to }
+  const taken = actor.role === 'owner' && !actor.branch ? takenCalls(s, at, inside).slice(0, 100).map(({ phone: _phone, id: _id, ...line }) => line) : null
+  return { ...counts, ...(taken ? { taken, takenMeans: 'The calls somebody took, newest first, at most 100. takenBy is the technician whose phone it was; null is another of the firm’s phones. customers are those with that number, and jobsSince the jobs made for them after the call. With no customer or no job, nobody has written down what was promised: ask whoever took it.' } : {}), notCounted: `Calls while Glove could not be reached or ringing was off, calls from blocked numbers and calls erased with a customer. ${counts.firstCallOn ? `The first call on record is of ${counts.firstCallOn}.` : 'No call is on record.'}`,
     means: `answered says that one of the firm’s phones took the call, not that the caller was helped: ask who took it.${counts.answeredWithoutPressing1 ? ' answeredWithoutPressing1 may have reached a mobile’s own voicemail.' : ''} missedCallers counts people, one for each number: gotThroughLater got through on a later call, calledBack is what a person recorded. Glove does not know what a call was worth or who went to another firm.` }
 }
 

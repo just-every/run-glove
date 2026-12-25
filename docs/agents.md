@@ -330,7 +330,9 @@ For "how did the phone do this week?" call `glove.calls.read` with `from` and `t
 firm's own time. It counts every call of those days: taken, missed and why, what became of the callers
 nobody reached, the jobs made from missed calls, and the hours people rang in vain. Read `means` and
 `notCounted` with the numbers. A call that was taken is not a caller who was helped, and Glove does not
-know what a call was worth.
+know what a call was worth. The owner's agent also gets `taken`: each call somebody took, the technician
+whose phone it was, the customer with that number, and the jobs made for them since. Where no job came of
+a call, ask whoever took it what they promised.
 
 **How the phones ring.** The owner's agent reads the call setup with `glove.phone.read`: the
 business number, how many phones ring, the hours, the limits and what is still to do. It never

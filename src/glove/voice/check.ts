@@ -2,6 +2,7 @@ import type { Row, State } from '../model'
 import { currentStatusOwner } from '../visit-status-policy'
 import { reasons } from './desk'
 import { bounds, defaults, isOpen, limitsOf, lineKey, lineOf, standing, type Line } from './policy'
+import { takenThisWeek } from './taken'
 
 // COMM-009: what still stands between a caller and the firm's phones. Glove
 // reads the number's settings at the provider with the owner's key; it changes
@@ -77,6 +78,6 @@ export async function voiceSetup(db: D1Database, s: State, now: string, origin: 
     version: b?.version ?? null, line: line ? { number: line.number, accountSid: line.accountSid, forTexts: line.forTexts, connected: !!key } : null, textsNumber: b?.sms?.fromNumber ?? null,
     voice: voice ? { enabled: !!voice.enabled, phones: [...voice.phones ?? [], ...(voice.forward ? [voice.forward] : [])], mode: voice.mode ?? defaults.mode, screen: !!voice.screen, hours: voice.hours ?? [], outside: voice.outside ?? defaults.outside, onCall: voice.onCall ?? null, limits: limitsOf(voice) } : null,
     proposal: b?.voiceProposal ?? null, blocked: (b?.blockedCallers ?? []).filter((entry: Row) => entry.number.startsWith('+')).map((entry: Row) => ({ number: entry.number, at: entry.at, by: entry.by.name })),
-    ringsNow: current && isOpen(voice, b.timezone, now), address: inboundAddress(line?.origin ?? origin), bounds, defaults, steps, ready: steps.every(step => step.state === 'done'), checked: asked, lastCall: last,
+    ringsNow: current && isOpen(voice, b.timezone, now), address: inboundAddress(line?.origin ?? origin), bounds, defaults, steps, ready: steps.every(step => step.state === 'done'), checked: asked, lastCall: last, taken: takenThisWeek(s, now),
   }
 }

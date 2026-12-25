@@ -88,6 +88,12 @@ Calls missed before you updated to 0.1.16 are not on this list. They are in the 
 
 The owner can also answer a customer's missed call with one booking text, if that customer agreed to such texts. A text may not arrive, so the line stays, marked "booking text asked for", until somebody closes it. There is no button for it; the [command API](https://github.com/just-every/run-glove/blob/main/API.md) has the details.
 
+## See who took a call
+
+The owner sees **Calls taken this week** on the Calls page: who rang, how long they talked, whose phone it was, and the jobs made for them since. A phone that is a technician's own shows their name; any other shows its number. Glove does not hear what was said. Where nothing has come of a call, ask whoever took it what they promised. Without the press-1 question it may have been that mobile's voicemail.
+
+Calls taken before this list existed say only "one of your phones".
+
 ## What Twilio charges for
 
 Twilio bills your account, not Glove. Expect to pay for the number each month, for the minutes of each incoming call, and for the minutes of the second call that Twilio makes to your phone. When several phones pick up and wait for the 1, each may count. A busy tone should cost nothing. Twilio's price list has the amounts.

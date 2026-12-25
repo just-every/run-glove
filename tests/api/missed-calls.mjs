@@ -170,6 +170,9 @@ export async function strangersRing(t) {
   const taken = call('+13125550781'); await taken.arrive(); await taken.pickUp(); await taken.hangUp(0, 42)
   assert.ok(!(await desk()).waiting.some(c => c.caller === '+13125550781'))
   assert.equal((await h.state()).conversations.find(c => c.providerCallId === taken.sid).durationSeconds, 42)
+  // The owner sees whose phone had it, and that nothing has come into Glove for that caller.
+  const takenNow = async () => (await (await h.request('/api/glove/voice/setup')).json()).taken.map(({ caller, minutes, phone, customers, jobsSince }) => ({ caller, minutes, phone, customers, jobsSince }))
+  assert.deepEqual(await takenNow(), [{ caller: '+13125550781', minutes: .7, phone: phones[0], customers: [], jobsSince: [] }])
 
   // The caller rings again and gets through: nobody has to call back.
   const again = call(); await again.arrive(); await again.pickUp(); await again.stepEnds('completed', { seconds: 30, bridged: true })

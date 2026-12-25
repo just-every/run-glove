@@ -173,7 +173,9 @@ async function onLeg(known: Known): Promise<Answer> {
   if (!old || old.connectionId !== line.connectionId || step >= old.routeCount) return xml(hangup)
   const current = old.outcome === 'ringing' && old.nextStep === step && !old.takenAt && await stillTheirs(known, old)
   if (kind === 'screen') return xml(current && old.screen ? screenPrompt(line, b, { callId: id, step, phone }) : hangup)
-  const taken = (): Change => ({ old, row: { ...old, version: old.version + 1, takenAt: now, takenBy: { step, phone, providerCallId: leg } }, response: '', rings: false, event: { kind: 'voice.taken', receipt: `taken:${step}:${phone}`, summary: `One of the firm's phones took call ${parent}`, data: { dialCallId: leg, status: 'in-progress' } } })
+  // Which phone it is, by the settings the call began with: the owner may have saved others while it rang.
+  const number = old.configId === b.voice?.configId ? routeOf(b.voice, old.plan ?? 'open')[step]?.[phone] ?? null : null
+  const taken = (): Change => ({ old, row: { ...old, version: old.version + 1, takenAt: now, takenBy: { step, phone, number, providerCallId: leg } }, response: '', rings: false, event: { kind: 'voice.taken', receipt: `taken:${step}:${phone}`, summary: `One of the firm's phones took call ${parent}`, data: { dialCallId: leg, status: 'in-progress' } } })
   const holds = old.takenBy?.providerCallId === leg
   if (kind === 'accept') return holds ? xml() : current && old.screen && form.get('Digits') === '1' ? taken() : xml(hangup)
   const callStatus = form.get('CallStatus')
