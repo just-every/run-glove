@@ -7,10 +7,16 @@ import { talked, type CallSetup, type Step } from './setup'
 const tones: Record<Step['state'], Tone> = { done: 'green', todo: 'gold', unknown: 'grey' }
 const words = { done: 'Done', todo: 'To do', unknown: 'Not checked' }
 
-/** 5. The one setting made at Twilio, and what still stands between a caller and the phones. */
+/** Text the owner takes over to Twilio as it stands. */
+function ToCopy({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState('')
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(text) } catch { setCopied('') } }
+  return <div className="inline-form"><Field label={label}>{p => <input {...p} value={text} readOnly onFocus={e => e.currentTarget.select()} />}</Field><button type="button" onClick={() => void copy()}>{copied === text ? 'Copied' : 'Copy'}</button></div>
+}
+
+/** 5. What is set at Twilio, and what still stands between a caller and the phones. */
 export function AtTwilio({ setup, steps, check, checking, checkedAt, zone }: { setup: CallSetup; steps: Step[]; check: () => Promise<void>; checking: boolean; checkedAt: string | null; zone: string }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => { try { await navigator.clipboard.writeText(setup.address); setCopied(true) } catch { setCopied(false) } }
+  const phone = setup.voice?.phones[0]
   return <section className="panel call-step" aria-label="At Twilio"><h2>At Twilio</h2>
     <p>Tell Twilio to send the calls here. In the Twilio console:</p>
     <ol className="plain-steps">
@@ -18,8 +24,17 @@ export function AtTwilio({ setup, steps, check, checking, checkedAt, zone }: { s
       <li>Under <strong>Voice</strong>, at <strong>A call comes in</strong>, choose <strong>Webhook</strong>.</li>
       <li>Paste this address, choose <strong>HTTP POST</strong> and save.</li>
     </ol>
-    <div className="inline-form"><Field label="Address for Twilio">{p => <input {...p} value={setup.address} readOnly onFocus={e => e.currentTarget.select()} />}</Field><button type="button" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</button></div>
-    <p>Calls need Glove to be reachable. For the time it is not, Twilio has <strong>Primary handler fails</strong> just below: something that does not depend on Glove, such as a TwiML Bin that rings one of your phones. Without it, callers then hear an error, and Glove never learns that they rang.</p>
+    <ToCopy label="Address for Twilio" text={setup.address} />
+    <h3>When Glove cannot be reached</h3>
+    <p>Callers then hear an error, and Glove never learns that they rang. Twilio can ring one of your phones by itself instead. It needs a short text for that, which Twilio keeps as a “TwiML Bin”.</p>
+    {phone ? <>
+      <ol className="plain-steps">
+        <li>In the Twilio console, search for <strong>TwiML Bins</strong> and make a new one with the text below. It rings {shownNumber(phone)}, the first phone on your list.</li>
+        <li>Go back to your number. Just below “A call comes in”, at <strong>Primary handler fails</strong>, choose <strong>TwiML Bin</strong>, then the one you made, and save.</li>
+      </ol>
+      <ToCopy label="Text for the TwiML Bin" text={`<Response><Dial>${phone}</Dial></Response>`} />
+      <p className="muted">Those calls stand only in that phone’s own list of calls, and its voicemail can take them. When you change your phones here, change the text at Twilio too.</p>
+    </> : <p className="muted">Save your phones first. The text to copy then stands here.</p>}
     <h3>Is everything ready?</h3>
     <ul className="rows call-checks">{steps.map(step => <li key={step.id}><div><p>{step.text}</p>{step.state !== 'done' && step.next && <p className="muted">{step.next}</p>}</div><Badge tone={tones[step.state]} check={step.state === 'done'}>{words[step.state]}</Badge></li>)}</ul>
     <div className="actions"><button type="button" disabled={checking} onClick={() => void check()}>{checking ? 'Asking Twilio…' : 'Check the setup'}</button><span className="muted" role="status" aria-label="Last check">{checkedAt && !checking && `Checked ${when(checkedAt, zone)}`}</span></div>

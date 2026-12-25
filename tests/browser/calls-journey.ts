@@ -82,6 +82,7 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await button(twilio, 'Check the setup').click()
     await expect(twilio).toContainText('Twilio sends calls to +1 312 555 0300 to Glove.')
     await expect(twilio.getByRole('listitem').filter({ hasText: 'Nothing is set at Twilio for the time Glove cannot be reached.' })).toContainText('To do')
+    await expect(twilio.getByLabel('Text for the TwiML Bin', { exact: true })).toHaveValue(`<Response><Dial>${(await h.state()).business[0].voice.phones[0]}</Dial></Response>`)
     await expect(twilio.getByRole('status', { name: 'Last check', exact: true })).toContainText(/^Checked /)
     await expect(page.getByText('Your phones ring', { exact: true })).toBeVisible()
     const last = region(page, 'Try it first').getByRole('status', { name: 'Last call', exact: true })
