@@ -4,7 +4,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { byId, dateLabel, shiftDate, timeRange, today, type Failure, type Glove, type Rec, type Run } from './api'
 import { BranchChoice } from './branches'
 import { Empty, Problem, type Tone } from './controls'
-import { can } from './roles'
+import { can, canBookJob } from './roles'
 import { Glyph } from './glyphs'
 import { DayBoard, WeekBoard, MonthBoard, jobTypes, minutes, hhmm, moved, monthDays, shiftMonth, weekStart, type BoardProps, type Drag, type DropTarget, type Slot, type View } from './dispatch-board'
 import { AgentStrip, BackorderWatch, BookForm, MoveCard, Proposal, Stops, Waiting, type Proposed } from './dispatch-cards'
@@ -76,7 +76,9 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   const waitingQuotes = s.quotes.filter(q => q.status === 'accepted' && !q.jobId)
   const unbooked = s.jobs.filter(j => j.status === 'open' && !s.visits.some(v => v.jobId === j.id && ['booked', 'arrived'].includes(v.status)))
   const visit = byId(s.visits, selected)
-  const canBook = can(s.actor, 'visit.book'), canMove = can(s.actor, 'visit.change')
+  // Somebody who may book none of the open jobs is offered no form that would be refused at its end.
+  const bookable = unbooked.filter(j => canBookJob(s, j)), canBook = can(s.actor, 'visit.book') && (!s.jobs.some(j => j.status === 'open') || s.jobs.some(j => j.status === 'open' && canBookJob(s, j)))
+  const canMove = can(s.actor, 'visit.change')
   const routeTech = byId(s.technicians, visit?.technicianId) ?? technicians.find(t => day.some(v => v.technicianId === t.id))
   const tone = (v: Rec) => status(s, v, clashes.has(v.id))
 
@@ -111,7 +113,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
   }
   function drop(drag: Drag, at: DropTarget) {
     if (drag.kind === 'job') {
-      const job = byId(unbooked, drag.id)
+      const job = byId(bookable, drag.id)
       if (!canBook || !job) return
       const assignee = crewView ? byId(s.crews ?? [], at.rowId)
         : at.rowId ? byId(s.technicians, at.rowId) : s.technicians.find(t => t.active)
@@ -177,7 +179,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
       </div>
       <div className="date-actions">
         <div className="view-switch" role="group" aria-label="Board view">{(['day', 'week', 'month'] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => { setView(v); setKeyed(null); setDropError(null) }}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
-        {canBook && <button className="primary" onClick={() => { setBooking(unbooked[0]?.id ?? ''); setSelected(null) }}><Glyph name="plus" />Book visit</button>}
+        {canBook && <button className="primary" onClick={() => { setBooking(bookable[0]?.id ?? ''); setSelected(null) }}><Glyph name="plus" />Book visit</button>}
       </div>
     </section>
     <AgentStrip s={s} proposals={proposals} open={openProposal} />

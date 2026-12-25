@@ -2,7 +2,7 @@ import { IconButton } from './icon-button'
 import { useEffect, useState } from 'react'
 import { ampm, byId, dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
 import { Badge, Empty, Field, Problem, useMoney, useAction } from './controls'
-import { can } from './roles'
+import { can, canBookJob } from './roles'
 import { Glyph } from './glyphs'
 import { jobDrag, type Slot } from './dispatch-board'
 import type { Risk } from '../glove/delays'
@@ -80,15 +80,16 @@ function BackorderOption({ s, run, risk, open, pending }: { s: Glove; run: Run; 
 /** Accepted quotes and open jobs with no visit yet; jobs drag onto a technician. */
 export function Waiting({ s, run, quotes, jobs, book }: { s: Glove; run: Run; quotes: Rec[]; jobs: Rec[]; book: (jobId: string) => void }) {
   const money = useMoney()
-  const canBook = can(s.actor, 'visit.book')
+  const canBook = (job: Rec) => can(s.actor, 'visit.book') && canBookJob(s, job)
   return <section className="waiting" aria-labelledby="waiting-title">
     <h2 id="waiting-title">Waiting to book <span className="count">{quotes.length + jobs.length}</span></h2>
     <p className="muted">Accepted quotes and open jobs without a visit</p>
+    {can(s.actor, 'visit.book') && jobs.some(j => !canBook(j)) && <p>Your role books only visits a customer’s agreement includes. Ask a dispatcher or the owner to book the other jobs.</p>}
     {!quotes.length && !jobs.length && <Empty title="Nothing waiting" glyph="calendar">Accepted quotes appear here until they are booked.</Empty>}
     <ul className="queue">
       {quotes.map(q => <WaitingQuote key={q.id} s={s} quote={q} run={run} />)}
       {jobs.map(j => { const c = byId(s.customers, j.customerId), site = byId(s.sites, j.siteId), kind = j.kind === 'assessment' ? ['Assessment', 'blue'] : j.serviceCall ? ['Service call', 'red'] : j.quoteId ? ['From quote', 'green'] : ['Moved in', 'grey']
-        return <li key={j.id} className={`tone-${kind[1]}`} {...(canBook ? jobDrag(j.id) : {})} aria-label={`${j.number} ${j.title}, unscheduled`}>
+        return <li key={j.id} className={`tone-${kind[1]}`} {...(canBook(j) ? jobDrag(j.id) : {})} aria-label={`${j.number} ${j.title}, unscheduled`}>
           <span className="queue-icon" aria-hidden="true"><Glyph name={j.serviceCall ? 'alert' : j.kind === 'assessment' ? 'calendar' : 'doc'} /></span>
           <div className="queue-body">
             <strong>{j.title}</strong>
@@ -96,7 +97,7 @@ export function Waiting({ s, run, quotes, jobs, book }: { s: Glove; run: Run; qu
             <span className="muted">{town(site?.address)}{j.totals && Number(j.totals.total) > 0 ? <> · <span className="num">{money(j.totals.total)}</span></> : null}</span>
             <span className="queue-meta"><span className="num">{j.number}</span><span className={`tag tag-${kind[1]}`}>{kind[0]}</span></span>
           </div>
-          {canBook && <IconButton className="icon-button queue-go" aria-label="Book a visit" tooltip="Book a visit" onClick={() => book(j.id)}><Glyph name="chevronRight" /></IconButton>}
+          {canBook(j) && <IconButton className="icon-button queue-go" aria-label="Book a visit" tooltip="Book a visit" onClick={() => book(j.id)}><Glyph name="chevronRight" /></IconButton>}
         </li> })}
     </ul>
   </section>
@@ -178,7 +179,7 @@ export function Proposal({ s, p, run, attempt, focused }: { s: Glove; p: Rec; ru
 }
 
 export function BookForm({ s, jobId, date, attempt, close }: { s: Glove; jobId: string; date: string; attempt: Attempt; close: () => void }) {
-  const open = s.jobs.filter(j => j.status === 'open')
+  const open = s.jobs.filter(j => j.status === 'open' && canBookJob(s, j))
   const [form, setForm] = useState({ jobId: jobId || open[0]?.id || '', technicianId: s.technicians.find(t => t.active)?.id ?? '', date, start: '09:00', end: '10:30', windowStart: '', windowEnd: '', reason: '' })
   const [error, setError] = useState<any>(null)
   const set = (key: string) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })

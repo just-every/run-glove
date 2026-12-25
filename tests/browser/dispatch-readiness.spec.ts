@@ -83,5 +83,22 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
     } finally {
       await closeHarnessContext(context)
     }
+
+    // The office makes a job but may not book it: it is told so before it fills in a booking, and the dispatcher is offered it.
+    const { customerId, siteId } = f.booked[0].job
+    await f.office.run('job.create', { customerId, siteId, title: 'Leaking valve', lines: [] })
+    for (const [person, offered] of [[f.office, 0], [f.dispatcher, 1]] as const) {
+      const desk = await deskPage(browser, h, 390, person.cookie)
+      try {
+        await gotoHarness(desk.page, `${origin}/app#dispatch`)
+        const waiting = desk.page.getByRole('region', { name: /^Waiting to book/ })
+        await expect(waiting.getByRole('listitem', { name: /Leaking valve/ })).toBeVisible()
+        await expect(waiting.getByRole('button', { name: 'Book a visit', exact: true })).toHaveCount(offered)
+        await expect(desk.page.getByRole('button', { name: 'Book visit', exact: true })).toHaveCount(offered)
+        await expect(waiting.getByText('Ask a dispatcher or the owner to book the other jobs.')).toHaveCount(1 - offered)
+      } finally {
+        await closeHarnessContext(desk.context)
+      }
+    }
   } finally { await h.close() }
 })
