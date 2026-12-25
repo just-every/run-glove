@@ -13,17 +13,17 @@ import { AtTwilio, TryIt } from './twilio'
 // when, the limits, what is left to do at Twilio, and a trial call before the
 // main number moves. Glove answers nothing itself and records nothing.
 
-export function Calls({ s, run }: { s: Glove; run: Run }) {
-  return can(s.actor, 'voice.configure') ? <CallSettings s={s} run={run} /> : <div className="page"><section className="titlebar"><div><h1>Calls</h1></div></section><Empty title="The owner sets up calls" glyph="phone">Calls to ring back are on Today.</Empty></div>
+export function Calls({ s, run, focus }: { s: Glove; run: Run; focus: string }) {
+  return can(s.actor, 'voice.configure') ? <CallSettings s={s} run={run} focus={focus} /> : <div className="page"><section className="titlebar"><div><h1>Calls</h1></div></section><Empty title="The owner sets up calls" glyph="phone">Calls to ring back are on Today.</Empty></div>
 }
 
-function CallSettings({ s, run }: { s: Glove; run: Run }) {
+function CallSettings({ s, run, focus }: { s: Glove; run: Run; focus: string }) {
   const { setup, error, steps, check, checking, checkedAt, forget } = useCallSetup(s.version)
   return <div className="page calls-page">
     <section className="titlebar"><div><h1>Calls</h1><p className="subtitle">Customers call your business number, and your own phones ring</p></div>{setup && <Standing setup={setup} steps={steps} />}</section>
     {error && <div className="problem" role="alert"><strong>{error}</strong></div>}
     {!setup && !error && <p role="status">Loading your call settings…</p>}
-    {setup && <Settings s={s} run={run} setup={setup} steps={steps} check={check} checking={checking} checkedAt={checkedAt} forget={forget} />}
+    {setup && <Settings s={s} run={run} setup={setup} steps={steps} check={check} checking={checking} checkedAt={checkedAt} forget={forget} focus={focus} />}
   </div>
 }
 
@@ -37,7 +37,7 @@ function Standing({ setup, steps }: { setup: CallSetup; steps: Step[] }) {
 /** What the owner typed and has not saved is still there when they come back from another page. It is never stored. */
 let unsaved: { by: string; from: string; draft: Draft } | null = null
 
-function Settings({ s, run, setup, steps, check, checking, checkedAt, forget }: { s: Glove; run: Run; setup: CallSetup } & Pick<ReturnType<typeof useCallSetup>, 'steps' | 'check' | 'checking' | 'checkedAt' | 'forget'>) {
+function Settings({ s, run, setup, steps, check, checking, checkedAt, forget, focus }: { s: Glove; run: Run; setup: CallSetup; focus: string } & Pick<ReturnType<typeof useCallSetup>, 'steps' | 'check' | 'checking' | 'checkedAt' | 'forget'>) {
   const [kept] = useState(() => unsaved?.by === s.actor.id ? unsaved : null)
   const [draft, setDraft] = useState<Draft>(() => kept?.draft ?? draftOf(setup))
   // This page reads more often than the rest of the app, and the app reads right after a command.
@@ -60,7 +60,7 @@ function Settings({ s, run, setup, steps, check, checking, checkedAt, forget }: 
         <AtTwilio setup={setup} steps={steps} check={check} checking={checking} checkedAt={checkedAt} zone={zone} />
         <TryIt setup={setup} zone={zone} />
       </div>
-      <div>{setup.line && <TakenThisWeek taken={setup.taken} zone={zone} />}<TwilioCharges /><BlockedNumbers setup={setup} run={run} zone={zone} /><TurnOff setup={setup} version={version} run={run} /></div>
+      <div>{setup.line && <TakenThisWeek taken={setup.taken} zone={zone} focus={focus === 'taken'} />}<TwilioCharges /><BlockedNumbers setup={setup} run={run} zone={zone} /><TurnOff setup={setup} version={version} run={run} /></div>
     </div>
   </>
 }

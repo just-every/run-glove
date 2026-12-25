@@ -111,7 +111,7 @@ export function GloveApp() {
       {view === 'stock' && <Stock s={s} run={run} />}
       {view === 'move-in' && <MoveIn s={s} run={run} />}
       {view === 'activity' && <Activity s={s} />}
-      {view === 'calls' && (setup ? <div className="page"><section className="titlebar"><div><h1>Calls</h1></div></section><Empty title="Set up the business first" glyph="phone">Calls ring in your business’s name and hours. Save the business in Team, then come back here.</Empty></div> : <Calls s={s} run={run} />)}
+      {view === 'calls' && (setup ? <div className="page"><section className="titlebar"><div><h1>Calls</h1></div></section><Empty title="Set up the business first" glyph="phone">Calls ring in your business’s name and hours. Save the business in Team, then come back here.</Empty></div> : <Calls s={s} run={run} focus={focus} />)}
       {view === 'team' && <Team s={s} run={run} refresh={refresh} />}
     </main>
   </div></PendingCommandContext.Provider></CurrencyContext.Provider>

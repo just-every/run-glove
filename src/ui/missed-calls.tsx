@@ -31,7 +31,7 @@ export function MissedCalls({ s, run }: { s: Glove; run: Run }) {
     <h2 ref={heading} tabIndex={-1}>Missed calls{waiting.length > 0 && <span className="count">{waiting.length}</span>}</h2>
     {gone && !waiting.some(line => callerKey(line) === gone.key) && <p role="status">{gone.message}</p>}
     {waiting.length > 0 ? <ul className="calls">{waiting.map(line => <WaitingCall key={callerKey(line)} s={s} run={run} line={line} zone={zone} gone={message => setGone(message ? { key: callerKey(line), message } : null)} moved={moved} />)}</ul> : <p className="muted">Nobody is waiting to be called back.</p>}
-    {taken > 0 && <p>{taken === 1 ? '1 call was taken this week with no job since.' : `${taken} calls were taken this week with no job since.`} <a href="#calls">See who took {taken === 1 ? 'it' : 'them'}</a> and ask what they promised.</p>}
+    {taken > 0 && <p>{taken === 1 ? '1 call was taken this week with no job since.' : `${taken} calls were taken this week with no job since.`} <a href="#calls/taken">See which phone took {taken === 1 ? 'it' : 'them'}</a> and ask what was promised.</p>}
     {settled.length > 0 && <details className="today-settled"><summary>Dealt with this week ({settled.length})</summary>
       <TodayRows label="calls dealt with">{settled.map(line => <SettledCall key={line.id} run={run} line={line} zone={zone} mayReopen={can(s.actor, 'call.reopen')} moved={moved} />)}</TodayRows>
     </details>}
