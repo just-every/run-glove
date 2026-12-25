@@ -43,7 +43,7 @@ export function options(s: Glove, visit: Rec, now: Now): Option[] {
   const others = past ? [] : s.technicians.filter(t => t.active && t.id !== visit.technicianId).map(t => ({ t, at: freeAt(s, t, date, length, from, visit.id) })).filter(x => x.at !== null).sort((a, b) => a.at! - b.at!)
   if (others[0]) { const { t, at } = others[0]; out.push({ id: 'move', title: `Move to ${first(t.name)} at ${ampm(hhmm(at!))}`, detail: `Same day · ${first(t.name)} is free until ${ampm(hhmm(at! + length))}`, technicianId: t.id, date, start: hhmm(at!), end: hhmm(at! + length) }) }
   const tech = byId(s.technicians, visit.technicianId)
-  if (tech) for (let d = past ? now.date : shiftDate(date, 1), i = 0; i < 14; d = shiftDate(d, 1), i++) {
+  if (tech?.active) for (let d = past ? now.date : shiftDate(date, 1), i = 0; i < 14; d = shiftDate(d, 1), i++) {
     const at = freeAt(s, tech, d, length, after(d), visit.id)
     if (at !== null) { out.push({ id: 'rebook', title: `Rebook for ${dateLabel(d, 'short')} at ${ampm(hhmm(at))}`, detail: `${first(tech.name)}'s first free slot · same technician`, technicianId: tech.id, date: d, start: hhmm(at), end: hhmm(at + length) }); break }
   }
@@ -55,7 +55,7 @@ export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Gl
   const job = byId(s.jobs, visit.jobId), site = byId(s.sites, job?.siteId), customer = byId(s.customers, job?.customerId), tech = byId(s.technicians, visit.technicianId)
   const choices = options(s, visit, now)
   const [pick, setPick] = useState(choices[0]?.id ?? 'custom')
-  const [form, setForm] = useState({ technicianId: visit.technicianId, date: visit.local.date, start: visit.local.start, end: visit.local.end, windowStart: visit.arrivalWindow?.start ?? '', windowEnd: visit.arrivalWindow?.end ?? '', reason: '' })
+  const [form, setForm] = useState({ technicianId: tech?.active ? visit.technicianId : '', date: visit.local.date, start: visit.local.start, end: visit.local.end, windowStart: visit.arrivalWindow?.start ?? '', windowEnd: visit.arrivalWindow?.end ?? '', reason: '' })
   const [error, setError] = useState<any>(null)
   const late = visit.lateEvidence.filter((x: Rec) => !x.reviewed)
   const captures = s.captures.filter(x => x.visitId === visit.id)
@@ -92,7 +92,7 @@ export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Gl
         <label className={`option${pick === 'custom' ? ' chosen' : ''}`}><input type="radio" name="option" checked={pick === 'custom'} onChange={() => setPick('custom')} /><span><strong>Pick another time</strong><span className="muted">Any technician, day and hours</span></span></label>
       </fieldset>
       {pick === 'custom' && <div className="form-grid">
-        <Field label="Technician">{p => <select {...p} value={form.technicianId} onChange={set('technicianId')}>{s.technicians.filter(t => t.active).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
+        <Field label="Technician">{p => <select {...p} value={form.technicianId} onChange={set('technicianId')} required>{!tech?.active && <option value="">Choose somebody</option>}{s.technicians.filter(t => t.active).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
         <Field label="Date">{p => <input {...p} type="date" value={form.date} onChange={set('date')} />}</Field>
         <Field label="Starts">{p => <input {...p} type="time" value={form.start} onChange={set('start')} />}</Field>
         <Field label="Ends">{p => <input {...p} type="time" value={form.end} onChange={set('end')} />}</Field>

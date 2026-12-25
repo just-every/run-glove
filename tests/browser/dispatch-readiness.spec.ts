@@ -82,6 +82,16 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await page.getByRole('button', { name: new RegExp(`${f.booked[0].job.title}.*Nov 2`) }).first().click()
       await expect(page.getByRole('radio', { name: /^Rebook for Thu Nov 5/ })).toBeVisible()
       await expect(page.getByRole('radio', { name: /^Move to/ })).toHaveCount(0)
+
+      // Their technician has left: no day of theirs is offered, and somebody else has to be chosen by name.
+      const [{ technicianId }] = (await h.state()).visits.filter((visit: any) => visit.id === f.booked[0].visit.id)
+      await h.command('technician.save', { ...(await h.state()).technicians.find((t: any) => t.id === technicianId), active: false })
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.getByRole('button', { name: 'Close visit', exact: true }).click()
+      await page.getByRole('button', { name: new RegExp(`${f.booked[0].job.title}.*Nov 2`) }).first().click()
+      await expect(page.getByRole('radio', { name: /^Rebook for/ })).toHaveCount(0)
+      await expect(page.getByRole('radio', { name: /^Pick another time/ })).toBeChecked()
+      await expect(page.getByLabel('Technician', { exact: true }).last()).toHaveValue('')
     } finally {
       await closeHarnessContext(context)
     }
