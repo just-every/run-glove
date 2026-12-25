@@ -86,6 +86,7 @@ export async function phoneSetup(t) {
   await clock('2030-03-12T01:00:00.000Z') // Monday, 20:00 in Chicago
   heard = await call('+13125550778').arrive()
   assert.equal(heard.said, 'Lakeside Plumbing & Heat is closed right now, but we have noted that you rang.')
+  assert.equal((await call('anonymous').arrive()).said, 'Lakeside Plumbing & Heat is closed right now. We cannot see your number, so please call us again.')
   assert.equal(heard.rings.length, 0)
   assert.equal((await desk()).waiting.find(c => c.caller === '+13125550778').reason, 'closed')
   assert.equal((await setup()).ringsNow, false)
@@ -154,7 +155,8 @@ export async function strangersRing(t) {
   assert.equal((await h.state()).customers.length, customers, 'nobody becomes a customer by calling')
 
   await clock('2030-03-11T15:05:00.000Z')
-  const withheld = call('anonymous'); assert.equal((await withheld.arrive()).rings.length, 1); await withheld.nobodyAnswers()
+  const withheld = call('anonymous'); assert.equal((await withheld.arrive()).rings.length, 1)
+  assert.equal((await withheld.nobodyAnswers()).said, 'Sorry, nobody at Lakeside Plumbing & Heat can take your call right now. We cannot see your number, so please call us again.', 'nobody is told to wait for a call back that cannot come')
   assert.deepEqual((await desk()).waiting.filter(c => c.caller === null).map(c => [c.count, c.why]), [[1, 'Nobody answered']], 'a withheld number is listed without one')
   // The caller gives up first: the provider may report that, or nothing at all.
   const gaveUp = call('+13125550779'); await gaveUp.arrive(); await gaveUp.stepEnds('canceled', { parent: 'completed' })

@@ -16,8 +16,10 @@ export const busy = '<Reject reason="busy"/>'
 
 /** A name can be pasted with a control character, which XML does not allow. */
 const firm = (b: Row | null) => esc(String(b?.name ?? '').replace(/\p{Cc}+/gu, ' ').trim() || 'this business')
-export const sorry = (b: Row | null) => `<Say>Sorry, nobody at ${firm(b)} can take your call right now, but we have noted that you rang.</Say>${hangup}`
-export const closed = (b: Row | null) => `<Say>${firm(b)} is closed right now, but we have noted that you rang.</Say>${hangup}`
+/** Nobody can call back a caller whose number Glove does not know, so that one is not left waiting for it. */
+const andThen = (caller: string | null) => caller ? ', but we have noted that you rang.' : '. We cannot see your number, so please call us again.'
+export const sorry = (b: Row | null, caller: string | null) => `<Say>Sorry, nobody at ${firm(b)} can take your call right now${andThen(caller)}</Say>${hangup}`
+export const closed = (b: Row | null, caller: string | null) => `<Say>${firm(b)} is closed right now${andThen(caller)}</Say>${hangup}`
 
 const address = (line: Line, path: string, params: Record<string, string | number>) => {
   const url = new URL(`/api/glove/voice/${path}`, line.origin)

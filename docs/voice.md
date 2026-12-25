@@ -59,6 +59,8 @@ Save your main number as **Phone** under Manage → Team and settings → **Busi
 | Ringing is off | The call ends at once | **Not listed** |
 | Glove cannot be reached | An error, or whatever you set at Twilio for this | **Not listed** |
 
+When Glove does not know the caller's number, because it is withheld or your phone company passed on your main number, both sentences end differently: "We cannot see your number, so please call us again." Nobody can call that person back.
+
 Your phones show the business number, not the caller's. The caller's number is in Glove.
 
 The limits protect you from a flood of calls and its cost. They start at 5 calls at once, 60 minutes a call and 100 calls in 24 hours, and you can change them. A call that reaches its minutes ends. Calls that only heard that you are closed are counted apart, so a busy night leaves the day free. One number can use at most a quarter of the day's calls, or ten if that is more. Callers who hear a busy tone are listed, up to 200 calls a day and 10 from one number. Callers who withhold their number count together as one.

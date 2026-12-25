@@ -128,7 +128,7 @@ async function arrive(known: Known): Promise<Answer> {
   if ((reason === 'limit' || reason === 'busy') && (turnedAway.length >= listedBusy || !passedOn && turnedAway.filter(call => !call.passedOn && call.caller === caller).length >= listedBusyEach)) return xml(busy)
   // Nobody becomes a customer by calling.
   const whose = caller ? await callerCustomer(known, caller) : { customerId: null }
-  const response = !reason ? dial(line, id, 0, route[0], { screen: !!voice.screen, minutes: limits.minutes }) : reason === 'closed' ? closed(b) : reason === 'setup' ? sorry(b) : busy
+  const response = !reason ? dial(line, id, 0, route[0], { screen: !!voice.screen, minutes: limits.minutes }) : reason === 'closed' ? closed(b, caller) : reason === 'setup' ? sorry(b, caller) : busy
   const row: Row = {
     id, version: 1, createdAt: now, ...whose, jobId: null, kind: 'call', provider: 'twilio', providerCallId: sid, connectionId: line.connectionId, configId: voice.configId,
     called: line.number, caller, ...(passedOn ? { passedOn } : {}), direction: 'inbound', outcome: reason ? 'missed' : 'ringing', ...(reason ? { reason } : {}), desk: { state: 'waiting' }, durationSeconds: 0, minutes: 0, recording: null, recordingNotice: 'Not recorded', text: 'Call to the business number',
@@ -156,7 +156,7 @@ async function stepOver(known: Known): Promise<Answer> {
   const route = permitted ? routeOf(voice, old.plan ?? 'open') : [], nextStep = stepAfter(route, step, dialled === 'completed')
   const gone = !!form.get('CallStatus') && form.get('CallStatus') !== 'in-progress' && form.get('CallStatus') !== 'ringing'
   const missed = !answered && (gone || !permitted || nextStep >= old.routeCount || !route[nextStep]), rings = !answered && !missed
-  const response = answered ? hangup : missed ? sorry(b) : dial(line, id, nextStep, route[nextStep], { screen: !!old.screen, minutes: old.maxMinutes ?? limitsOf(voice).minutes })
+  const response = answered ? hangup : missed ? sorry(b, old.caller) : dial(line, id, nextStep, route[nextStep], { screen: !!old.screen, minutes: old.maxMinutes ?? limitsOf(voice).minutes })
   const outcome = answered ? 'answered' : missed ? 'missed' : 'ringing', durationSeconds = answered ? Number(seconds) : 0
   // Somebody, or a mobile's voicemail, picked up at this step or an earlier one and never pressed 1.
   const notTaken = !!old.screen && !old.takenAt && dialled === 'completed', reason = gone ? 'hungUp' : notTaken || Object.values<Row>(old.receipts).some(receipt => receipt.notTaken) ? 'notTaken' : 'unanswered'
