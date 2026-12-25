@@ -101,6 +101,9 @@ export async function agentDealsWithMissedCalls(t) {
   // The owner's agent reads the setup without the phones, and suggests another. Nothing rings differently.
   const read = await done('glove.phone.read')
   assert.deepEqual([read.number, read.settings.phones, read.settings.onCallPhone, read.settings.mode, read.settings.outside, read.suggestion], [account.number, 2, true, 'order', 'onCall', null])
+  const atTwilio = read.steps.find(step => step.id === 'address')
+  assert.deepEqual([read.ready, atTwilio.state, atTwilio.next], [true, 'unknown', undefined], 'nothing is left to do, and the owner is not sent to check again')
+  assert.match(atTwilio.text, /not shown to you.*owner’s Calls page asks Twilio each time it is opened/)
   for (const extra of [{ phones: ['+13125550666'] }, { onCall: '+13125550666' }, { authToken: '7'.repeat(32) }, { number: '+13125550666' }, { enabled: true }, { approved: true }]) await refused('glove.phone.propose', { ...suggested, ...extra }, 'undeclared_arguments')
   await refused('glove.phone.propose', { ...suggested, hours: [] }, 'input')
   const { record: suggestion } = await write('glove.phone.propose', suggested)

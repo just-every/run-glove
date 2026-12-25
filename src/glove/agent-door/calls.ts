@@ -46,7 +46,9 @@ export const suggestion = (business: Row | undefined) => {
 /** The owner's own setup page without the phones that ring, the provider account or its key. */
 export async function callSetup(env: Bindings, actor: Actor, at: string) {
   try { allow(actor, 'voice.propose') } catch (cause) { throw cause instanceof Problem ? native(cause) : cause }
-  const s = await load(env.DB), { line, voice, steps, ready, ringsNow } = await voiceSetup(env.DB, s, at, new URL(env.AUTH_ORIGIN).origin, false)
+  const s = await load(env.DB), { line, voice, steps: read, ringsNow } = await voiceSetup(env.DB, s, at, new URL(env.AUTH_ORIGIN).origin, false)
+  // Only the owner's page asks Twilio, and what it found is not kept. That it is not known here says nothing about the owner.
+  const steps = read.map(step => step.state === 'unknown' ? { id: step.id, state: step.state, text: 'Whether Twilio sends the calls here is not shown to you. The owner’s Calls page asks Twilio each time it is opened, and only that page shows the answer.' } : step), ready = !steps.some(step => step.state === 'todo')
   return {
     number: line?.number ?? null, timezone: s.business[0]?.timezone ?? null,
     settings: voice ? { enabled: voice.enabled, phones: voice.phones.length, onCallPhone: !!voice.onCall, mode: voice.mode, screen: voice.screen, hours: voice.hours, outside: voice.outside, limits: voice.limits } : null,
