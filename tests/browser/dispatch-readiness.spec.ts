@@ -59,6 +59,18 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await expect(row(4)).toContainText('Customer asked to reschedule.')
       await row(4).getByRole('button', { name: 'Open visit' }).click()
       await expect(page.getByRole('heading', { name: f.booked[4].job.title, exact: true })).toBeFocused()
+
+      // A page left open overnight: the day chosen yesterday holds until then, and the new day opens on itself.
+      const day = page.getByLabel('Day', { exact: true }), chosen = new Date(Date.parse(readinessAt) - 3 * 86_400_000).toISOString().slice(0, 10)
+      await day.fill(chosen)
+      await gotoHarness(page, `${origin}/app#jobs`)
+      await gotoHarness(page, `${origin}/app#dispatch`)
+      await expect(day).toHaveValue(chosen)
+      await page.clock.setFixedTime(new Date(Date.parse(readinessAt) + 86_400_000))
+      await gotoHarness(page, `${origin}/app#jobs`)
+      await gotoHarness(page, `${origin}/app#dispatch`)
+      await expect(day).toHaveValue('2026-11-02')
+      await expect(page.locator('.day-title')).toContainText('Today')
     } finally {
       await closeHarnessContext(context)
     }

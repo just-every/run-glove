@@ -49,14 +49,15 @@ async function signOut() {
 export function GloveApp() {
   const { state: s, loadError, busy, notice, setNotice, run, refresh, unconfirmed, retry, keptAt } = useGlove()
   const [hashView, setView] = useState(''), [focus, setFocus] = useState('')
-  const [date, setDate] = useState(''), [menu, setMenu] = useState(false)
+  const [picked, setPicked] = useState({ date: '', on: '' }), [menu, setMenu] = useState(false)
   useEffect(() => {
     const read = () => { const [name, id = ''] = window.location.hash.slice(1).split('/'); setView(views.includes(name) ? name : ''); setFocus(id) }
     read(); window.addEventListener('hashchange', read); return () => window.removeEventListener('hashchange', read)
   }, [])
   // The saved toast leaves after a few seconds.
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 4000); return () => window.clearTimeout(timer) }, [notice])
-  useEffect(() => { if (s && !date) setDate(today(s.business[0]?.timezone ?? 'America/Chicago')) }, [s, date])
+  // The day chosen on Dispatch holds for the day it was chosen: a page left open overnight opens on the new day.
+  const dayNow = today(s?.business[0]?.timezone ?? 'America/Chicago'), date = picked.on === dayNow ? picked.date : dayNow
   if (!s) return <main className="glove-app loading" aria-busy="true"><p role="status">{loadError || 'Loading your work…'}</p>{loadError && <button onClick={() => void refresh()}>Try again</button>}</main>
   if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} /></CurrencyContext.Provider>
   const onSite = s.actor.role === 'owner' && s.technicians.some(t => t.active && t.operatorId === s.actor.id)
@@ -98,7 +99,7 @@ export function GloveApp() {
         <li><span><a href="#customers">Add a customer and site</a>, or <a href="#move-in">move in from your old system</a></span></li>
         <li><span>{s.actor.role === 'owner' ? <><a href="#team">Say how customers pay you</a>: a bank account or payment link on your invoices, and in how many days</> : 'The owner says how customers pay: a bank account or payment link on the invoices'}</span></li>
       </ol></section>}
-      {view === 'dispatch' && date && (s.technicians.length || !setup ? <Dispatch s={s} run={run} date={date} setDate={setDate} /> : <div className="page"><section className="titlebar"><div><h1>Dispatch</h1></div></section><Empty title="No technicians yet" glyph="calendar"><a href="#team">Add them in Team</a>, then book their visits here.</Empty></div>)}
+      {view === 'dispatch' && (s.technicians.length || !setup ? <Dispatch s={s} run={run} date={date} setDate={day => setPicked({ date: day, on: dayNow })} /> : <div className="page"><section className="titlebar"><div><h1>Dispatch</h1></div></section><Empty title="No technicians yet" glyph="calendar"><a href="#team">Add them in Team</a>, then book their visits here.</Empty></div>)}
       {view === 'today' && (reports && !setup ? <Today s={s} run={run} /> : setup ? <Empty title="Nothing to show yet">Today fills in once the business is set up.</Empty> : s.missedCalls ? <MissedCallsPage s={s} run={run} /> : <Empty title="Today is the owner's dashboard">Your role does not read the business's figures.</Empty>)}
       {view === 'quotes' && <Quotes s={s} run={run} />}
       {view === 'jobs' && <Jobs key={focus} s={s} run={run} focus={focus} />}
