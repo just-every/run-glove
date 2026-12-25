@@ -240,8 +240,9 @@ globalThis.fetch = async (input, options) => {
     /** Run the Worker's cron handler as Cloudflare would at this instant (ms or ISO). */
     const scheduled = async at => { const worker = await mf.getWorker('app'); const run = await worker.scheduled({ scheduledTime: new Date(at) }); assert.equal(run.outcome, 'ok'); return run }
     // Shut down the actual Worker, retaining its installation and D1 on disk.
-    const restart = async ({ rebuild = false } = {}) => {
+    const restart = async ({ rebuild = false, without = [] } = {}) => {
       await mf.dispose()
+      for (const worker of options.workers) for (const name of without) delete worker.config.env[name]
       if (rebuild) {
         const upgraded = await bundle()
         for (const worker of options.workers) {

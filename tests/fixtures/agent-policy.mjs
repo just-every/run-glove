@@ -183,7 +183,7 @@ export async function standingRuleIsNamed(t) {
   assert.deepEqual(drafts.map(draft => decided.find(i => i.id === draft.id).revisions[0].approval).map(approval => [approval.name, approval.autoRule]), [['Olivia Owner', undefined], ['Own work for Olivia Owner', undefined]])
 }
 
-/** A policy signed in Business decides prices alone. */
+/** A policy signed in Business decides prices alone while Glove is linked to it. After that Glove's own policy counts, and its own agents work on. */
 export async function businessDecidesPrices(t) {
   const start = '2036-12-23T06:00:00.000Z', signed = await agentCompany(), h = await installation({ at: start, bindings: signed.bindings }); t.after(() => h.close())
   const b = await business(h, { name: 'Fernhill Grounds' }), { tool, company } = await signed.connect(h, start)
@@ -195,4 +195,18 @@ export async function businessDecidesPrices(t) {
   const page = await (await h.request('/agents')).text()
   assert.match(page, /Managed in Business/)
   assert.match(page, /<dt>Commitments<\/dt><dd>Allow<\/dd>/)
+
+  // Unlinked, the last signed policy is still stored. It allowed prices, and lapses after at most 15 minutes.
+  await h.restart({ without: Object.keys(signed.bindings) }); await h.signIn()
+  const { key } = await (await h.request('/agents/api/keys', { method: 'POST', body: { name: 'Own work', access: 'work', days: 30 } })).json(), own = officeCalls(h, key.token)
+  const goesOn = async () => {
+    const { record } = await own.call('glove.quotes.prepare', { customerId: b.customer.id, siteId: b.site.id, title: 'Hedge', lines: [line('Hedge', '80.00')] })
+    return own.call('glove.quotes.approve', { quoteId: record.id, revision: 1 }, { outcome: 'pending' })
+  }
+  const { approval } = await goesOn()
+  // SQL compares the policy's end with the real time, so it is put into the past there as well.
+  await h.setTime('2036-12-23T06:20:00.000Z')
+  await h.db.prepare("UPDATE agent_door_state SET envelope=json_set(envelope,'$.exp',1) WHERE id=1 AND envelope IS NOT NULL").run()
+  await goesOn()
+  assert.equal((await decide(h, approval.id)).state, 'executed')
 }

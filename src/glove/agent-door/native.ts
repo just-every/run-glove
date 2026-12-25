@@ -1,4 +1,5 @@
 import { authConfig, type Bindings } from '../../auth.server'
+import { businessPolicy, businessTrust } from '../../business-trust'
 import type { ResourceContext, ToolContext } from '../../modules/agent-door/index.ts'
 import { isActiveOperator, type Operator } from '../../modules/operator-auth/index.mjs'
 import { allow, authority, mayRead, roleSql, withRole } from '../access'
@@ -12,7 +13,8 @@ import { collections, Problem, type Actor, type Context } from '../model'
 import { glovePeople } from './people'
 import { native, refusal } from './refusals'
 
-export type DoorAdmission = { agentId: string; agentName: string; sponsorName: string; sponsorEmail: string; consent?: string; businessId: string | null; businessRevision: number | null; envelope: string | null; localDocument: string | null; localRevision: number; approvers: readonly { id: string; name: string }[] }
+/** `envelope` is the stored row, to notice a change before the commit. It holds the company's policy only while `linked`. */
+export type DoorAdmission = { agentId: string; agentName: string; sponsorName: string; sponsorEmail: string; consent?: string; businessId: string | null; businessRevision: number | null; linked: boolean; envelope: string | null; localDocument: string | null; localRevision: number; approvers: readonly { id: string; name: string }[] }
 export type PricebookAdmission = { version: number; authority: string }
 
 export async function nativeActor(env: Bindings, ctx: Pick<ToolContext, 'person' | 'agent'> & Partial<Pick<ToolContext, 'consent' | 'approvers'>>): Promise<Actor> {
@@ -23,7 +25,7 @@ export async function nativeActor(env: Bindings, ctx: Pick<ToolContext, 'person'
   const limit = await env.DB.prepare("SELECT version,data FROM glove_records WHERE kind='branchAccess' AND id=?").bind(current.id).first<{ version: number; data: string }>()
   const access = limit && JSON.parse(limit.data)
   const state = await env.DB.prepare('SELECT envelope,local_document,local_revision,local_paused FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_revision: number; local_paused: number }>()
-  const policy = state?.envelope && JSON.parse(state.envelope)
+  const policy = businessPolicy(env, state?.envelope)
   if (state?.local_paused || policy?.paused || (await load(env.DB)).business[0]?.agentsPaused) throw refusal('agents_paused')
   if (policy && policy.exp * 1000 <= Date.now()) throw refusal('policy_unavailable')
   if (policy?.revoked?.agents?.includes(ctx.agent.id)) throw refusal('unauthenticated')
@@ -34,7 +36,7 @@ export async function nativeActor(env: Bindings, ctx: Pick<ToolContext, 'person'
   return withRole(env.DB, { id: current.id, name: `${ctx.agent.name} for ${ctx.person.name}`, sessionId: '', operatorVersion: current.version,
     branchRevision: limit?.version ?? 0, branch: access && access.limited !== false ? { id: access.branchId, version: limit!.version } : undefined,
     agentDoor: { agentId: ctx.agent.id, agentName: ctx.agent.name, sponsorName: ctx.person.name, sponsorEmail: current.email, consent: ctx.consent, businessId: member?.id ?? null, businessRevision: business?.rev ?? null,
-      envelope: state?.envelope ?? null, localDocument: state?.local_document ?? null, localRevision: state?.local_revision ?? 0, approvers: ctx.approvers ?? [] },
+      linked: !!businessTrust(env), envelope: state?.envelope ?? null, localDocument: state?.local_document ?? null, localRevision: state?.local_revision ?? 0, approvers: ctx.approvers ?? [] },
   }, role?.role)
 }
 

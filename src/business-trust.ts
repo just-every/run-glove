@@ -9,3 +9,9 @@ export function businessTrust(env: PairingBindings): Trust | null {
   if (!issuer || !installationId || !keys) throw new Error('Incomplete owner-claim trust')
   return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: JSON.parse(keys) }
 }
+
+/**
+ * The policy the linked Business signed last, from its stored envelope. Unlinking can leave that envelope in the
+ * database. It decides nothing then: not a price, a pause or an end date.
+ */
+export const businessPolicy = (env: PairingBindings, envelope: string | null | undefined) => envelope && businessTrust(env) ? JSON.parse(envelope) : null

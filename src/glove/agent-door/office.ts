@@ -1,4 +1,5 @@
 import type { Bindings } from '../../auth.server'
+import { businessPolicy } from '../../business-trust'
 import { ToolRefusal, type ClassAndFacts, type CompanyPolicyContext, type CompanyPolicyDecision, type CompanyPolicyInput, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { runCommand, type Proposed } from '../api'
@@ -343,14 +344,14 @@ const ownPrices = new Set(['glove.quotes.approve', 'glove.invoices.approve', 'gl
  * That stands unless a rule the owner wrote for commitments decides this very call: a rule that
  * does not reach it, by amount or by counterparty, leaves the default for everything else, which
  * is not a decision about prices. A policy the company signs in Business has no such default,
- * so that policy alone decides.
+ * so that policy alone decides while the Business is linked.
  */
-export async function pricePolicy({ tool, classes, policy }: CompanyPolicyInput, ctx: CompanyPolicyContext): Promise<CompanyPolicyDecision> {
+export const pricePolicy = (env: Bindings) => async ({ tool, classes, policy }: CompanyPolicyInput, ctx: CompanyPolicyContext): Promise<CompanyPolicyDecision> => {
   const allow = { decision: 'allow' as const, rule: 'company-policy', revision: '1' }
   if (!ownPrices.has(tool) || !classes.some(item => item.class === 'commitment')) return allow
   const state = await ctx.db.prepare('SELECT envelope,local_document FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null }>()
   const document: { rules: { id: string; class: string }[] } | null = state?.local_document ? JSON.parse(state.local_document) : null
   const deciding = policy.classes.find(item => item.class === 'commitment')?.rule
-  if (state?.envelope || document?.rules.some(rule => rule.id === deciding && rule.class === 'commitment')) return allow
+  if (businessPolicy(env, state?.envelope) || document?.rules.some(rule => rule.id === deciding && rule.class === 'commitment')) return allow
   return { decision: 'hold', rule: 'agent-price-approval', revision: '1', approvers: ['role:owner'], wait: 'P7D' }
 }

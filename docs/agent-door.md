@@ -65,8 +65,10 @@ match that summary or the call is refused as `revision_conflict`.
 Glove's default is that an agent does not approve prices. `pricePolicy` holds those
 calls for the owner unless a `commitment` rule in the installation's own policy
 decides that very call; a rule that does not reach it, by amount or by counterparty,
-leaves it waiting. A policy signed in Business always decides alone, including one
-that allows everything. A payment waits under the shared default money rule.
+leaves it waiting. While a Business is linked, the policy signed there decides alone, including one
+that allows everything. Unlinking can leave its last envelope in `agent_door_state`; `businessPolicy`
+(`src/business-trust.ts`) then ignores it, for prices, Pause and its end date alike. A payment waits under the shared
+default money rule.
 
 The first form at `/agents` does not know of that hold: it shows Allow for Commitments, and the
 first save stores it with whatever else was changed. Until the shared pages can say so, the owner

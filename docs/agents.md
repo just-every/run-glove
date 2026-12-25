@@ -366,7 +366,7 @@ same call once it is decided. Everything else runs at once.
 although Glove holds prices until a policy is saved. Whatever you came to change, the first save
 stores every answer the form shows. To keep prices with you, set **Commitments** to *Ask first* in
 that same save. This is about a Glove on its own; a Glove linked to a Business follows the policy
-kept there.
+kept there, [until it is unlinked](#after-a-business-is-unlinked).
 
 Two answers reach further than their names say:
 
@@ -388,8 +388,8 @@ The owner can let the agent do more, up to an amount, by adding rules above the 
 ```
 
 Amounts are in the smallest unit of the currency. Without the second rule, a larger
-price still waits for the owner. A policy signed in Business decides alone: if it lets
-agents do everything, an agent may approve its own prices. To keep prices with a person,
+price still waits for the owner. While Glove is linked to a Business, the policy signed there decides
+alone: if it lets agents do everything, an agent may approve its own prices. To keep prices with a person,
 add a rule for `commitment` there. A signed-in person manages policy,
 Pause, approvals and audit at `/agents`. Only a technician records their own arrival,
 checklist and sign-off.
@@ -401,9 +401,10 @@ answer. The saved policy cannot tell which, so Glove neither guesses nor changes
 three things once:
 
 1. **The policy.** Open `/agents` and read **Commitments** under **Agent policy**. If a form with
-   **Save policy** is there instead, nothing was ever saved, and prices wait. *Ask first* or *Block*:
-   agents approve no price alone. *Allow*: they do. If that is what you want, leave it. If not, open
-   **Edit policy document**, replace the rule with `"class": "commitment"` with this one, and save:
+   **Save policy** is there instead, nothing was ever saved in Glove, and prices wait, also after a
+   Business was unlinked. *Ask first* or *Block*: agents approve no price alone. *Allow*: they do. If that
+   is what you want, leave it. If not, open **Edit policy document**, replace the rule with
+   `"class": "commitment"` with this one, and save:
 
    ```json
    { "id": "commitment", "class": "commitment", "do": "approval", "approver": ["role:owner"], "wait": "P30D" }
@@ -417,6 +418,25 @@ three things once:
 
 In a Glove linked to a Business, the policy is kept in Business. Check the first point there; the other
 two are checked here in the same way.
+
+### After a Business is unlinked
+
+The policy signed in the Business ends with the link, and so does a Pause set there. From then on:
+
+- Glove follows its own policy again: the one saved at `/agents`, also if it was saved before linking. If none
+  was ever saved, prices wait for the owner and other work goes on.
+- Agents with a key made in Glove keep working. Agents of the Business are no longer let in. An agent the
+  installer let in works on only while the installer's key is still in Glove's settings.
+- A request that was waiting stays open, and your yes still runs it.
+- A round that approves its own invoices goes on doing so: see the next section.
+
+A saved *Allow* for **Commitments** therefore counts again at once. To be sure of what your agents may do, pause
+them in Glove before you unlink, set **Commitments** to *Ask first* afterwards, and only then let them work again.
+
+**If you unlinked before Glove 0.1.18**, your own agents could approve prices for up to 15 minutes, unless
+a plain *Ask first* was saved in Glove. After that every call was refused as `policy_unavailable`. With 0.1.18
+they work again by themselves. Check the prices they approved in those minutes, under **Approvals** in
+**Activity**, and every repeating job. If `/agents` still says *Managed in Business*, Glove is still linked.
 
 ### Rounds that approve their own invoices
 

@@ -1,4 +1,5 @@
 import type { Bindings } from '../../auth.server'
+import { businessPolicy } from '../../business-trust'
 import { ToolRefusal, type ClassAndFacts, type JsonSchemaObject, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import { allow, authority, mayRead } from '../access'
 import { Problem } from '../model'
@@ -31,7 +32,7 @@ async function bookkeeper(env: Bindings, ctx: ToolContext) {
   if (!(await env.DB.prepare(`SELECT (${live.sql}) AS ok`).bind(...live.params).first<{ ok: number }>())?.ok) throw refusal('unauthenticated')
   const door = actor.agentDoor!
   // A renewed policy keeps its revision. A changed one needs a new decision.
-  return JSON.stringify([actor.id, actor.role, actor.custom?.version ?? 0, door.localRevision, door.envelope && JSON.parse(door.envelope).revision])
+  return JSON.stringify([actor.id, actor.role, actor.custom?.version ?? 0, door.localRevision, businessPolicy(env, door.envelope)?.revision ?? null])
 }
 const forbidden = () => new ToolRefusal('forbidden', 'The sponsor may not export invoices and payments.', { next: 'Ask an owner or office person to sponsor this agent.' })
 
