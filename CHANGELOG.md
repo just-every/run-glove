@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.18 (24 Dec 2026)
+## 0.1.18 (25 Dec 2026)
 
 Glove now says who really did something: you, your agent, or Glove by itself under a rule somebody set.
 
@@ -9,6 +9,15 @@ Glove now says who really did something: you, your agent, or Glove by itself und
 - **The first agent policy you save can let your agents approve prices.** Until you save one, Glove holds prices for you. But the form shows *Allow* for Commitments and saves that along with whatever you change. This version does not change the form. To keep prices with you, set **Commitments** to **Ask first** in the same save.
 - **If you already saved a policy, check three things once.** They are under “After you update”. Glove cannot know whether you meant a saved *Allow*, so it changes nothing for you.
 - If you run Glove with a Business, your policy is kept there and decides as before.
+- **If you ever unlinked Glove from a Business, your own agents start working again with this update.** Decide first what they may do: see “After a Business is unlinked” below.
+
+**After a Business is unlinked**
+
+- Until now the Business’s last policy went on counting after you unlinked. For up to 15 minutes your own agents could approve prices without you, even if the Business said Ask first or a price was above the amount you had set in Glove. Only a plain Ask first saved in Glove held. After that every call they made was refused, until you linked Glove again.
+- Now Glove follows its own policy from the moment you unlink. If you never saved one in Glove, prices wait for you. Your own agents go on with their other work, and a request that was waiting can still be answered.
+- What you saved in Glove before linking counts again, also a saved *Allow* for Commitments.
+- A Pause set in the Business ends with the link. To keep your agents paused, pause them in Glove.
+- This also mends a Glove that was unlinked earlier, if the settings of the link are gone from its Worker. If the Agents page still says *Managed in Business*, Glove is still linked and follows the Business as before.
 
 **Who did what**
 
@@ -28,6 +37,7 @@ Glove now says who really did something: you, your agent, or Glove by itself und
 - The first policy form still shows *Allow* for Commitments, as described above.
 - Setting Commitments to Ask first does not turn off a round that already approves its own invoices. Neither does pausing your agents. You untick it on the job.
 - Bookings recorded before this update keep the name they have. Invoices a rule approved earlier keep their record too, but the invoice and the list of approvals now show the rule.
+- Before you unlink a Business, pause your agents in Glove. Then unlink, set Commitments to Ask first and let them work again. So nothing depends on what was saved before.
 - One answer covers everything under Commitments. To let some of it run and hold the rest, set an amount in the policy document. There is no answer for prices alone.
 - Nothing about calls has changed. They were tested with a stand-in for Twilio, never with a real provider or a real call.
 
@@ -41,9 +51,11 @@ If you ever saved a policy on the Agents page:
 
 If your policy is kept in a Business, check Commitments there and the other two here.
 
+If you unlinked a Business before this update, check Commitments before you update, or pause your agents until you have. Then look at the prices agents approved in the first 15 minutes after unlinking, and at every repeating job: an agent could turn on automatic approval in those minutes, and that goes on. A visit booked for an earlier day than your change still follows the old rule.
+
 There is no migration. The update itself changes no record, and it calls, texts and mails nobody.
 
-**Returning to v0.1.17.** Make a backup. Then use the v0.1.17 source on the same stores. No record is lost, and your saved policy and billing rules stay as they are. New bookings after somebody’s change then carry that person’s or agent’s name again, and an invoice a rule approves carries yours.
+**Returning to v0.1.17.** Make a backup. Then use the v0.1.17 source on the same stores. No record is lost, and your saved policy and billing rules stay as they are. New bookings after somebody’s change then carry that person’s or agent’s name again, and an invoice a rule approves carries yours. In a Glove unlinked from a Business the old fault comes back too: pause your agents before you return.
 
 ## 0.1.17 (24 Dec 2026)
 
