@@ -60,7 +60,7 @@ function Settings({ s, run, setup, steps, check, checking, checkedAt, forget }: 
         <AtTwilio setup={setup} steps={steps} check={check} checking={checking} checkedAt={checkedAt} zone={zone} />
         <TryIt setup={setup} zone={zone} />
       </div>
-      <div>{setup.line && <TakenThisWeek taken={setup.taken} zone={zone} />}<TwilioCharges /><BlockedNumbers setup={setup} run={run} zone={zone} /><TurnOff setup={setup} version={version} run={run} /></div>
+      <div>{setup.line && <TakenThisWeek setup={setup} zone={zone} />}<TwilioCharges /><BlockedNumbers setup={setup} run={run} zone={zone} /><TurnOff setup={setup} version={version} run={run} /></div>
     </div>
   </>
 }
