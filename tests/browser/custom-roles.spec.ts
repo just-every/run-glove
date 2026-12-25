@@ -1,4 +1,4 @@
-import { closeHarnessContext, gotoHarness, reloadHarness, restartHarness, unrouteHarness } from './harness-route'
+import { closeHarnessContext, gotoHarness, harnessRoute, reloadHarness, restartHarness, unrouteHarness } from './harness-route'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 // @ts-expect-error Production Worker doors, native sessions and persistent D1.
 import { installation } from '../api/harness.mjs'
@@ -156,6 +156,27 @@ test('TEAM-001 Owner builds and assigns a narrow CSR role, then withdraws its ex
       expect(exported.timeline.find((e: any) => e.id === event.id)).toMatchObject({ kind: wanted.kind, subject_id: wanted.subjectId, at: wanted.at,
         actor_id: wanted.actorId, actor_name: wanted.actorName, actor_role: wanted.actorRole, command_id: event.commandId })
     }
+    // The person leaves: their open session ends with the change, and the owner can let them in again.
+    await harnessRoute(page, `${origin}/auth/operator/status`, async route => {
+      const response = await h.request('/auth/operator/status', { method: 'POST', body: route.request().postDataJSON() })
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) })
+    })
+    await reloadHarness(page)
+    const row = page.locator('tr').filter({ hasText: person.name })
+    const changed = () => page.waitForResponse(r => r.url() === `${origin}/auth/operator/status` && r.request().method() === 'POST')
+    await row.getByRole('button', { name: /^End .+'s sign-in$/ }).click()
+    await expect(row.getByRole('button', { name: 'Keep it', exact: true })).toBeFocused()
+    let answer = changed()
+    await row.getByRole('button', { name: 'End sign-in', exact: true }).click()
+    expect((await answer).status()).toBe(200)
+    await expect(row).toContainText('Cannot sign in')
+    expect(await csr.evaluate(async () => (await fetch('/api/glove/state')).status)).toBe(401)
+    await screens(page, 'left', row)
+    answer = changed()
+    await row.getByRole('button', { name: /^Let .+ sign in again$/ }).click()
+    expect((await answer).status()).toBe(200)
+    await expect(row).not.toContainText('Cannot sign in')
+    expect(await csr.evaluate(async () => (await fetch('/api/glove/state')).status)).toBe(401)
     expect(h.mails).toHaveLength(fixtureMailCount)
   } finally {
     for (const { page, context } of contexts) { await unrouteHarness(page); await closeHarnessContext(context) }

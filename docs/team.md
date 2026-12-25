@@ -29,6 +29,11 @@ Invite someone with their name, email and role. Each person holds exactly one ro
 
 A role change applies to that person's very next action.
 
+When somebody leaves, the owner presses **End (name)'s sign-in**. That signs them out everywhere at once and they cannot sign in again; their records stay, and you can let them in again later. If your team is kept in a Business, remove them there, or its next update lets them in again. Then:
+
+- Take their phone off **Manage → Calls**, or it keeps ringing for your callers.
+- Mark them off under **Availability** and move their open visits to somebody else.
+
 ## Your own agent
 
 Under **Your own agent**, the owner makes a key for an agent they run, such as Claude
