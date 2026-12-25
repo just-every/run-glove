@@ -67,6 +67,8 @@ test('AGENT-002 dispatcher sees five visits and can follow each readiness action
       await gotoHarness(page, `${origin}/app#dispatch`)
       await expect(day).toHaveValue(chosen)
       await page.clock.setFixedTime(new Date(Date.parse(readinessAt) + 86_400_000))
+      await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      await expect(day).toHaveValue('2026-11-02')
       await gotoHarness(page, `${origin}/app#jobs`)
       await gotoHarness(page, `${origin}/app#dispatch`)
       await expect(day).toHaveValue('2026-11-02')
