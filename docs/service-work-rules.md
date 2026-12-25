@@ -2421,6 +2421,8 @@ Glove prepares the brief itself from its records (no model), for the owner only,
 
 At risk today: visits on that local date, not cancelled or completed, with no technician, not arrived 15 minutes after their start, or arrived and still open at or after their planned end (action: Dispatch).
 
+Earlier visits not reported: visits of open jobs on one of the 14 local dates before, neither completed nor cancelled, newest first, saying whether the technician arrived (action: open the job).
+
 Unbilled: completed jobs whose invoice is missing (Prepare invoice) or still a draft (Approve invoice).
 
 Over estimate: open jobs whose actual cost exceeds a non-zero estimated cost as `COST-004` computes them (Review job costs); `COST-005` margin warnings stay the live watch.

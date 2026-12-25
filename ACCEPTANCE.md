@@ -3835,7 +3835,7 @@ Core · push-further · **done** · From AGENT-008
 2. A fixture opens Glove and reads the brief.
 3. `COMM-001, COMM-010, COMM-011, COMM-012, COMM-013, COMM-014, COMM-015, COMM-016, COMM-017, COMM-018` inherits morning email delivery with a provider-outcome assertion.
 4. Glove prepares the brief itself from its records (no model), for the owner only, at the owner brief and on the owner's Today screen, for the business's local date at the moment it is read (at= reads it as of another UTC moment); it writes nothing.
-5. At risk today: visits on that local date, not cancelled or completed, with no technician, not arrived 15 minutes after their start, or arrived and still open at or after their planned end (action: Dispatch).
+5. At risk today: visits on that local date, not cancelled or completed, with no technician, not arrived 15 minutes after their start, or arrived and still open at or after their planned end (action: Dispatch). Earlier visits not reported: visits of open jobs on one of the 14 local dates before, neither completed nor cancelled (action: open the job).
 6. Unbilled: completed jobs whose invoice is missing (Prepare invoice) or still a draft (Approve invoice).
 7. Over estimate: open jobs whose actual cost exceeds a non-zero estimated cost as `COST-004` computes them (Review job costs); `COST-005` margin warnings stay the live watch.
 8. Leads waiting: requests still new or contacted 24 hours or more after entering that stage (Contact the customer / Quote the request).

@@ -19,6 +19,7 @@ const expected = f => ({
     item('atRisk', f.arrived.visit.id, `${f.arrived.job.number} at 6:00 AM for Still Open: Tom Brooks is still on site after the planned end`, 'Open dispatch', '#dispatch'),
     item('atRisk', f.late.visit.id, `${f.late.job.number} at 7:00 AM for Late Arrival: Priya Nair has not arrived 15 minutes after the start`, 'Open dispatch', '#dispatch'),
   ],
+  unreported: [item('unreported', f.yesterday.visit.id, `${f.yesterday.job.number} on 2026-11-08 for Yesterday: Priya Nair has not said whether it was done`, 'Open job', `#jobs/${f.yesterday.job.id}`)],
   unbilled: [
     item('unbilled', f.noInvoice.job.id, `${f.noInvoice.job.number} for No Invoice is complete with no invoice`, 'Prepare invoice', '#invoices'),
     item('unbilled', f.draftInvoice.job.id, `${f.draftInvoice.job.number} for Draft Invoice is complete and ${f.draft.number} awaits approval`, 'Approve invoice', '#invoices'),
@@ -56,7 +57,7 @@ async function recordsJourney() {
       if (restarted) await h.restart()
       const brief = await read(h)
       assert.deepEqual([brief.date, brief.timezone, brief.at, brief.preparedBy, brief.notTracked], ['2026-11-09', 'America/Chicago', morningBriefAt, 'Glove, from your records', []])
-      for (const section of ['atRisk', 'unbilled', 'overEstimate', 'leads', 'agreements', 'overdue']) assert.deepEqual(ordered(brief.sections[section]), ordered(want[section]), `point ${ { atRisk: 5, unbilled: 6, overEstimate: 7, leads: 8 }[section] ?? 1}: complete ${section} identities, text and links`)
+      for (const section of ['atRisk', 'unreported', 'unbilled', 'overEstimate', 'leads', 'agreements', 'overdue']) assert.deepEqual(ordered(brief.sections[section]), ordered(want[section]), `point ${ { atRisk: 5, unbilled: 6, overEstimate: 7, leads: 8 }[section] ?? 1}: complete ${section} identities, text and links`)
       const early = await read(h, '2026-11-09T13:14:00.000Z')
       assert.deepEqual(early.sections.atRisk, [want.atRisk[2]], 'one minute before both thresholds only the unassigned visit is at risk')
       assert.deepEqual(early.sections.leads, [], 'new and contacted leads just before 24 hours are absent')
@@ -105,6 +106,9 @@ async function authorityJourney() {
     assert.deepEqual([prior.date, next.date], ['2026-11-08', '2026-11-09'])
     assert.deepEqual(prior.sections.atRisk.map(x => x.id), [f.yesterday.visit.id])
     assert.deepEqual(next.sections.atRisk, [], 'at midnight today no assigned visit is late')
+    assert.deepEqual([prior, next].map(brief => brief.sections.unreported.map(x => x.id)), [[], [f.yesterday.visit.id]], 'a visit nobody reported stays in sight after midnight')
+    const [after14, after15] = [await read(h, '2026-11-22T18:00:00.000Z'), await read(h, '2026-11-23T18:00:00.000Z')].map(brief => brief.sections.unreported.map(x => x.id).includes(f.yesterday.visit.id))
+    assert.deepEqual([after14, after15], [true, false], 'for 14 days')
     assert.equal((await h.request('/api/glove/brief?at=tomorrow')).status, 400)
     assert.deepEqual(await snapshot(h), before)
     assert.equal(h.outbound.attempts, outbound)
@@ -133,7 +137,7 @@ async function deliveryJourney() {
     assert.equal(h.email.sent.length, 0)
     await Promise.all([h.scheduled(morningBriefAt), h.scheduled(morningBriefAt)])
     assert.equal(h.email.sent.length, 1)
-    const sent = h.email.sent[0], titles = [['overdue', 'Overdue invoices'], ['atRisk', 'At risk today'], ['unbilled', 'Unbilled work'], ['overEstimate', 'Over their cost estimate'], ['leads', 'Leads waiting'], ['agreements', 'Agreement visits due']]
+    const sent = h.email.sent[0], titles = [['overdue', 'Overdue invoices'], ['atRisk', 'At risk today'], ['unreported', 'Earlier visits not reported'], ['unbilled', 'Unbilled work'], ['overEstimate', 'Over their cost estimate'], ['leads', 'Leads waiting'], ['agreements', 'Agreement visits due']]
     const text = `Pacheco Plumbing & HVAC morning brief for 2026-11-09, prepared by Glove, from your records. It is read only; open Glove to act on any item.\n\n${titles.map(([key, title]) => `${title}\n${brief.sections[key].map(x => `- ${x.text} (${x.action.label})`).join('\n') || 'Nothing here.'}`).join('\n\n')}\n\n`
     assert.equal(sent.body.content[0].value, text, 'complete email text equals the independently checked public brief at this instant')
     assert.deepEqual([sent.provider, sent.body.custom_args.rer_delivery_id, sent.body.subject], ['sendgrid', 'brief:2026-11-09', 'Morning brief for 2026-11-09 from Pacheco Plumbing & HVAC'])

@@ -50,6 +50,7 @@ test('AGENT-008 points 1–2 and 4: owner reads the fixed-date Today brief and f
         ['Unbilled work', 'Prepare invoice', '#invoices', 'Completed jobs to invoice'],
         ['Unbilled work', 'Approve invoice', '#invoices', f.draft.number],
         ['At risk today', 'Open dispatch', '#dispatch', f.late.job.number],
+        ['Earlier visits not reported', 'Open job', `#jobs/${f.yesterday.job.id}`, f.yesterday.job.number],
         ['Over their cost estimate', 'Review job costs', '#jobs', f.late.job.number],
         ['Leads waiting', 'Contact the customer', '#quotes', 'Waiting Lead'],
         ['Leads waiting', 'Quote the request', '#quotes', 'Contacted Lead'],
@@ -58,7 +59,7 @@ test('AGENT-008 points 1–2 and 4: owner reads the fixed-date Today brief and f
         await gotoHarness(page, `${origin}/app#today`)
         await brief.getByRole('region', { name: section, exact: true }).getByRole('link', { name: action, exact: true }).first().click()
         await page.waitForURL(u => u.hash === hash)
-        await expect(page.getByRole('heading', { name: { '#invoices': 'Invoices', '#dispatch': 'Dispatch', '#jobs': 'Jobs', '#quotes': 'Quotes' }[hash], level: 1, exact: true })).toBeVisible()
+        await expect(page.getByRole('heading', { name: { '#invoices': 'Invoices', '#dispatch': 'Dispatch', '#jobs': 'Jobs', '#quotes': 'Quotes' }[hash.split('/')[0]], level: 1, exact: true })).toBeVisible()
         await expect(page.getByRole('main')).toContainText(content)
         if (['Prepare invoice', 'Open dispatch', 'Review job costs', 'Contact the customer'].includes(action)) await screens(page, hash.slice(1))
       }
