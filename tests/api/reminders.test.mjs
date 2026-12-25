@@ -767,7 +767,7 @@ import { voiceFlow } from './voice-flow.mjs'
 import { deskCallsBack, phoneSetup, strangersRing } from './missed-calls.mjs'
 import { awkwardCalls, numbersAsWritten } from './call-edges.mjs'
 import { whoseCall } from './call-people.mjs'
-import { whoseNumber } from './call-numbers.mjs'
+import { contactRings, whoseNumber } from './call-numbers.mjs'
 test('COMM-009, COMM-028 every caller rings the firm’s phones and a missed call waits at the desk; Owner explicitly texts one consented booking reply', async t => {
   await scenario(t, 'a known customer’s calls route in order and keep their outcomes', voiceFlow)
   await scenario(t, 'the owner sets up the number, phones and hours', phoneSetup)
@@ -777,4 +777,5 @@ test('COMM-009, COMM-028 every caller rings the firm’s phones and a missed cal
   await scenario(t, 'busy nights, insistent callers and awkward endings', awkwardCalls)
   await scenario(t, 'whose a call is, for the desk and at erasure', whoseCall)
   await scenario(t, 'several customers share a number', whoseNumber)
+  await scenario(t, 'a business customer’s person rings from their own number', contactRings)
 })

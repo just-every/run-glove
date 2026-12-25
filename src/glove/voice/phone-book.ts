@@ -11,8 +11,9 @@ export type Reached = { id: string; name: string; contact?: string }
 export function phoneBook(b: Row | undefined, customers: Row[]) {
   const ending = new Map<string, { customer: Row; phone: string; contact?: string }[]>(), last = (value: unknown) => mainNumber(value).replace(/\D/g, '').slice(-8)
   for (const customer of customers) if (!customer.erasedAt && !customer.mergedInto) {
-    const { phone } = customer
-    if (last(phone).length === 8) ending.set(last(phone), [...ending.get(last(phone)) ?? [], { customer, phone }])
+    for (const { phone, contact } of [{ phone: customer.phone }, ...(customer.contacts ?? []).map((c: Row) => ({ phone: c.phone, contact: c.name }))]) {
+      if (last(phone).length === 8) ending.set(last(phone), [...ending.get(last(phone)) ?? [], { customer, phone, contact }])
+    }
   }
   const entries = (caller: string | null) => ending.get(last(caller)) ?? []
   return {

@@ -71,7 +71,7 @@ Tap the number to call back from your own phone. Then:
 
 - **Called back** closes the line.
 - **Note** keeps what you learned, for whoever picks it up next.
-- **Link to customer** says who rang. Glove does this itself only when exactly one customer has that number. When several share it, or a customer's number has no area code, you choose. If they ring again while the line waits, the new call is linked the same way, except on a shared number.
+- **Link to customer** says who rang. Glove does this itself only when exactly one customer has that number. When several share it, when it is saved for one of a customer's contacts, or when a customer's number has no area code, you choose. If they ring again while the line waits, the new call is linked the same way, except on a shared number.
 - **New customer** adds the caller. A stranger never becomes a customer just by calling.
 - **New job** makes a service call for the linked customer, named after your latest note unless you change it, and closes the line.
 - **Close** is for a call that needs no call back, or an unwanted one. **Block this number** is there too, and only a person without a branch limit can do it. The owner sees **Blocked numbers** on the Calls page and can let one ring again.

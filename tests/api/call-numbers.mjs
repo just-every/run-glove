@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { firm } from './missed-calls.mjs'
 
-// COMM-009: what a number says about who rang: several customers can share one.
+// COMM-009: what a number says about who rang. Several customers can share one,
+// and a business customer's people ring from their own.
 
-const shared = '+13125550820'
+const shared = '+13125550820', contact = '+13125550861'
 
 export async function whoseNumber(t) {
   const { h, b, connect, save, call, clock, desk } = await firm(t, '2030-03-11T15:00:00.000Z')
@@ -39,4 +40,17 @@ export async function whoseNumber(t) {
   await clock('2030-03-11T19:00:00.000Z')
   const home = call('+13125550850'); await home.arrive(); await home.pickUp(); await home.stepEnds('completed', { seconds: 60, bridged: true })
   for (const person of [b.office, nora]) assert.equal((await lines('+13125550850', person)).length, 1)
+}
+
+/** One of a business customer's people rings from their own number: the desk is shown the customer, and still chooses. */
+export async function contactRings(t) {
+  const { h, b, connect, save, call, desk } = await firm(t, '2030-03-11T15:00:00.000Z')
+  await connect(); await save()
+  const harbor = await h.command('customer.save', { name: 'Harbor Property', phone: '+13125550860', contacts: [{ name: 'Nina Park', role: 'Caretaker', phone: '(312) 555-0861' }, { name: 'No phone' }] })
+  const ringing = call(contact); await ringing.arrive(); await ringing.nobodyAnswers()
+  const [line] = (await desk()).waiting
+  assert.deepEqual([line.customer, line.candidates], [null, [{ id: harbor.id, name: 'Harbor Property', contact: 'Nina Park' }]])
+  const refused = await b.office.run('call.customer', { callId: line.id, version: line.version, name: 'Nina Park' }, { error: 'DUPLICATE' })
+  assert.equal(refused.details.customerId, harbor.id)
+  assert.equal((await b.office.run('call.link', { callId: line.id, version: line.version, customerId: harbor.id })).customer.name, 'Harbor Property')
 }
