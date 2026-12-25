@@ -704,6 +704,22 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
         const worker = await pushContext.newCDPSession(pushPhone)
         const cdp = await pushContext.newCDPSession(pushPhone)
         const backgroundWorker = () => pushContext.serviceWorkers().find(w => w.url() === `${origin}/glove-sw.js`)
+        // Chromium forgets a notice when a page asks for the list while that notice is still being shown.
+        // So each delivery waits until Glove's own worker has shown it, and only then is the list read.
+        const deliver = async (data: string) => {
+          const background = backgroundWorker() ?? await pushContext.waitForEvent('serviceworker', { predicate: w => w.url() === `${origin}/glove-sw.js` })
+          const count = () => background.evaluate(() => (globalThis as any).noticesShown as number)
+          await background.evaluate(() => {
+            const scope = globalThis as any
+            if (scope.noticesShown !== undefined) return
+            const show = scope.registration.showNotification.bind(scope.registration)
+            scope.noticesShown = 0
+            scope.registration.showNotification = async (...notice: unknown[]) => { await show(...notice); scope.noticesShown++ }
+          })
+          const before = await count()
+          await worker.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data })
+          await expect.poll(count).toBe(before + 1)
+        }
         const shown = () => pushPhone.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => [n.title, n.body, n.data?.jobId]))
 
         await test.step('FIELD-004 point 1: the phone reads the manifest with no installability errors, turns on notifications, and the dispatcher\'s move shows as exactly that notification', async () => {
@@ -746,7 +762,7 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
           await worker.send('ServiceWorker.enable')
           registrationId = await registration
           const payload = await decrypt(pushed[1].body, device)
-          await worker.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: payload })
+          await deliver(payload)
           await expect.poll(() => background.evaluate(() => (globalThis as any).syntheticGlovePush)).toBe(payload)
           await expect.poll(shown).toEqual([['Glove', 'Visit moved', pushJob.id]])
           await reloadHarness(pushPhone)
@@ -798,7 +814,7 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
           // The open app is on the visit list; a fresh delivery replaces the notification the job's tag holds, then it is tapped.
           await gotoHarness(pushPhone, `${origin}/app`)
           await expect(notifications.getByRole('status')).toHaveText('On for this phone: new, moved and canceled visits.')
-          await worker.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: await decrypt(pushed[1].body, device) })
+          await deliver(await decrypt(pushed[1].body, device))
           await expect.poll(shown).toEqual([['Glove', 'Visit moved', pushJob.id]])
           expect(backgroundWorker(), 'the phone\'s service worker').toBeTruthy()
           // Chromium has no way to press a notification without a person, so the event is built for the real Notification and dispatched in the worker.
@@ -821,7 +837,7 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
           const beforeMove = pushed.length
           await dispatch('visit.change', { visitId: secondVisit.id, version: secondVisit.version, start: '09:30', end: '10:30', reason: 'Later arrival' })
           expect(pushed).toHaveLength(beforeMove + 1)
-          await worker.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: await decrypt(pushed[beforeMove].body, device) })
+          await deliver(await decrypt(pushed[beforeMove].body, device))
           await expect.poll(shown).toEqual([['Glove', 'Visit moved', plusJob.id]])
           // Chromium cannot supply a person's tap to openWindow. Record its outcome.
           const closedApp = await pushContext.newPage()
