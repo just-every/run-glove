@@ -41,7 +41,7 @@ There are two ways, and both are arranged outside Glove:
 Two things to check if you forward:
 
 - **No phone on your list may forward to the business number, and your forwarded main line must not be on the list.** Such a call would come straight back, and that phone never rings. Glove gives the call a busy tone when it can tell. When it cannot, your limit on calls at once ends the circle.
-- **Look at the number on the first forwarded call.** It should be the caller's. Some phone companies pass on your main number instead, and then the desk cannot tell who rang. Ask them to pass on the caller's number.
+- **Look at the number on the first forwarded call.** It should be the caller's. Some phone companies pass on your main number instead, sometimes only for some calls, and then the desk cannot tell who rang. Ask them to pass on the caller's number.
 
 Save your main number as **Phone** under Manage → Team and settings → **Business**. When a call then shows that number, Glove lists it as "Came through your main number", each call on its own line. Without it, Glove takes all those callers for one: when one of them gets through, the others leave the list, and they share the limits for one number.
 
