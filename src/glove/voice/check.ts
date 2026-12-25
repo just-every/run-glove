@@ -35,7 +35,7 @@ function numberStep(line: Line, found: Provider): Step {
   if (number.voice_application_sid) return { id, state: 'todo', text: 'Twilio sends this number’s calls to a TwiML app, not to Glove.', next: paste }
   if (number.voice_url !== wanted) return { id, state: 'todo', text: number.voice_url ? 'Twilio sends this number’s calls to another address.' : 'Twilio does not know yet where to send this number’s calls.', next: paste }
   if (number.voice_method && number.voice_method !== 'POST') return { id, state: 'todo', text: 'Twilio sends this number’s calls with GET.', next: 'On the same line in Twilio, choose HTTP POST and save.' }
-  return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.` }
+  return { id, state: 'done', text: `Twilio sends calls to ${line.number} to Glove.${number.voice_fallback_url ? '' : ' Nothing is set at “Primary handler fails” there: while Glove cannot be reached, callers hear an error and nobody is told that they rang.'}` }
 }
 
 /** What happened to the latest call to this number, also one from before its key was entered again. */

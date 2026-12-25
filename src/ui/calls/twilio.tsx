@@ -19,6 +19,7 @@ export function AtTwilio({ setup, steps, check, checking }: { setup: CallSetup; 
       <li>Paste this address, choose <strong>HTTP POST</strong> and save.</li>
     </ol>
     <div className="inline-form"><Field label="Address for Twilio">{p => <input {...p} value={setup.address} readOnly onFocus={e => e.currentTarget.select()} />}</Field><button type="button" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</button></div>
+    <p>Calls need Glove to be reachable. For the time it is not, Twilio has <strong>Primary handler fails</strong> just below: something that does not depend on Glove, such as a TwiML Bin that rings one of your phones. Without it, callers then hear an error, and Glove never learns that they rang.</p>
     <h3>Is everything ready?</h3>
     <ul className="rows call-checks">{steps.map(step => <li key={step.id}><div><p>{step.text}</p>{step.state !== 'done' && step.next && <p className="muted">{step.next}</p>}</div><Badge tone={tones[step.state]} check={step.state === 'done'}>{words[step.state]}</Badge></li>)}</ul>
     <div className="actions"><button type="button" disabled={checking} onClick={() => void check()}>{checking ? 'Asking Twilio…' : 'Check the setup'}</button></div>

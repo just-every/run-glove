@@ -23,6 +23,7 @@ Only the owner, signed in and without a branch limit, can do this. Open Manage �
 5. **Tick your approval of the phones named there**, and choose **Save and start ringing**.
 6. **Tell Twilio where to send calls.** Copy the address Glove shows. In Twilio, open Phone Numbers → Manage → Active numbers → your number. Under Voice, "A call comes in", choose Webhook, paste the address, choose HTTP POST and save.
 7. **Press "Check the setup".** Glove reads the number's settings at Twilio, changes nothing there, and names anything that is still wrong. It does the same whenever you open the page.
+8. **Decide what happens while Glove cannot be reached.** In Twilio, "Primary handler fails" stands just below "A call comes in". Set something there that does not depend on Glove, such as a TwiML Bin that rings one of your phones. Glove never learns of those calls, so the phone's own list of calls is the only record. Without it, callers hear an error.
 
 Your own agent can suggest the hours, the order and the limits. Nothing changes until you save, and it can never choose the phones, the number or the key.
 
@@ -56,6 +57,7 @@ Save your main number as **Phone** under Manage → Team and settings → **Busi
 | Too many calls at once, or in 24 hours | A busy tone | Waits |
 | You blocked the number | A busy tone | Not listed |
 | Ringing is off | The call ends at once | **Not listed** |
+| Glove cannot be reached | An error, or whatever you set at Twilio for this | **Not listed** |
 
 Your phones show the business number, not the caller's. The caller's number is in Glove.
 

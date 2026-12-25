@@ -80,7 +80,7 @@ async function ownerSetsUp(browser: Browser, h: any, account: any, miss: (from: 
     await expect(twilio).toContainText('Twilio does not know yet where to send this number’s calls.')
     account.line.voice_url = await twilio.getByLabel('Address for Twilio', { exact: true }).inputValue()
     await button(twilio, 'Check the setup').click()
-    await expect(twilio).toContainText('Twilio sends calls to +1 312 555 0300 to Glove.')
+    await expect(twilio).toContainText('Twilio sends calls to +1 312 555 0300 to Glove. Nothing is set at “Primary handler fails” there')
     await expect(page.getByText('Your phones ring', { exact: true })).toBeVisible()
     const last = region(page, 'Try it first').getByRole('status', { name: 'Last call', exact: true })
     await expect(last).toContainText('None yet.')
