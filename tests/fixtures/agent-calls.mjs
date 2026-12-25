@@ -100,7 +100,7 @@ export async function agentDealsWithMissedCalls(t) {
   // Who took it, and that nothing was written down for that caller since, without the phone it rang on.
   assert.deepEqual(day.taken.map(({ at: _at, ...line }) => line), [{ caller: '+13125550796', minutes: 1, takenBy: 'another of the firm’s phones', customers: [], jobsSince: [], open: true }])
   assert.match(day.takenMeans, /nobody has written down what was promised: ask whoever took it.*a job for one says nothing about the others/)
-  assert.doesNotMatch(day.notCounted, /branch/)
+  assert.doesNotMatch(day.notCounted, /branch/); assert.match(day.notCounted, /busy tone are recorded only up to 10 calls from one number/)
   assert.equal((await refused('glove.calls.read', { from: '2036-03-10', to: '2036-03-01' }, 'input')).message, 'from (2036-03-10) is after to (2036-03-01). Without to, the period ends today.')
   assert.equal((await done('glove.calls.read', { from: '2036-03-01', to: '2036-03-09' })).calls, 0)
   // The day after is outside the hours: the on-call phone took it, and the agent hears that much.
@@ -115,7 +115,7 @@ export async function agentDealsWithMissedCalls(t) {
   assert.deepEqual([read.number, read.settings.phones, read.settings.onCallPhone, read.settings.mode, read.settings.outside, read.suggestion], [account.number, 2, true, 'order', 'onCall', null])
   const atTwilio = read.steps.find(step => step.id === 'address')
   assert.deepEqual([read.ready, atTwilio.state, atTwilio.next], [true, 'unknown', undefined], 'nothing is left to do, and the owner is not sent to check again')
-  assert.match(atTwilio.text, /not shown to you.*owner’s Calls page asks Twilio each time it is opened/)
+  assert.match(atTwilio.text, /rings anybody while Glove cannot be reached, is not shown to you, and ready does not count either.*owner’s Calls page asks Twilio each time it is opened/)
   for (const extra of [{ phones: ['+13125550666'] }, { onCall: '+13125550666' }, { authToken: '7'.repeat(32) }, { number: '+13125550666' }, { enabled: true }, { approved: true }]) await refused('glove.phone.propose', { ...suggested, ...extra }, 'undeclared_arguments')
   await refused('glove.phone.propose', { ...suggested, hours: [] }, 'input')
   const { record: suggestion } = await write('glove.phone.propose', suggested)

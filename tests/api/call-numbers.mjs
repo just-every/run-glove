@@ -53,6 +53,28 @@ export async function whoseNumber(t) {
   await clock('2030-03-11T19:00:00.000Z')
   const home = call('+13125550850'); await home.arrive(); await home.pickUp(); await home.stepEnds('completed', { seconds: 60, bridged: true })
   for (const person of [b.office, nora]) assert.equal((await lines('+13125550850', person)).length, 1)
+  // With two calls on their list, dealing with one leaves the other, just as for everybody else.
+  await clock('2030-03-11T19:30:00.000Z'); await miss('+13125550850'); await b.office.run('call.link', use((await lines('+13125550850'))[1], { customerId: bakery.id }))
+  const [older, newer] = await lines('+13125550850', nora), done = await nora.run('call.close', use(newer, { how: 'calledBack' }))
+  assert.deepEqual([done.count, done.sharedNumber, (await lines('+13125550850', nora)).map(row => row.id)], [1, true, [older.id]])
+
+  // Also when somebody outside the branch gets the number only after both calls came.
+  const mill = await nora.run('customer.save', { name: 'North Mill', phone: '+13125550853' })
+  await miss(mill.phone); await clock('2030-03-11T19:40:00.000Z'); await miss(mill.phone)
+  assert.deepEqual((await lines(mill.phone, nora)).map(row => row.count), [2])
+  await h.command('customer.save', { name: 'The miller at home', phone: mill.phone })
+  const [early, late] = await lines(mill.phone, nora); await nora.run('call.close', use(late, { how: 'calledBack' }))
+  assert.deepEqual((await lines(mill.phone, nora)).map(row => row.id), [early.id])
+
+  // The number is one customer's alone from now on. Who got through while it was shared may still have been the other.
+  await h.command('customer.save', { ...(await h.state()).customers.find(c => c.id === luis.id), phone: '+13125550829' })
+  assert.deepEqual((await lines(shared)).map(row => [row.at, row.count]), [['2030-03-11T15:00:00.000Z', 1], ['2030-03-11T17:00:00.000Z', 1], ['2030-03-11T18:00:00.000Z', 1]])
+  // And a caller who got through before anybody else had their number is not called back when somebody else gets it.
+  const alone = '+13125550855'; await h.command('customer.save', { name: 'Kit Moss', phone: alone })
+  await miss(alone); await clock('2030-03-11T20:00:00.000Z')
+  const kit = call(alone); await kit.arrive(); await kit.pickUp(); await kit.stepEnds('completed', { seconds: 60, bridged: true })
+  assert.deepEqual(await lines(alone), [])
+  await h.command('customer.save', { name: 'Kit’s partner', phone: alone }); assert.deepEqual(await lines(alone), [])
 }
 
 /** One of a business customer's people rings from their own number: the desk is shown the customer, and still chooses. */

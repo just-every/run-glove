@@ -69,7 +69,9 @@ If the owner who saved the phones loses that role, no phone rings: callers hear 
 
 ## Deal with missed calls
 
-The owner, dispatchers and the office see **Missed calls** on **Today**, longest waiting first. One caller is one line, however often they rang. If they get through later, the line goes away. On a number that several of your customers share, each call is its own line and stays until you deal with it: somebody else may have got through. The line then says so.
+Glove tells nobody at the moment a call is missed. A call at night waits until somebody opens Glove, so look at Today first thing in the morning.
+
+The owner, dispatchers and the office see **Missed calls** on **Today**, longest waiting first. One caller is one line, however often they rang. If they get through later, the line goes away. On a number that several of your customers share, each call is its own line and stays until you deal with it: somebody else may have got through. The line then says so. That holds for calls that came while the number was shared, also after you have corrected a customer's phone.
 
 Tap the number to call back from your own phone. Then:
 
@@ -82,7 +84,7 @@ Tap the number to call back from your own phone. Then:
 
 Closed calls stay for seven days under **Dealt with this week**. **Put back** makes one wait again, unless the caller has got through since. It does not unblock a number.
 
-A caller who withheld their number is listed without one. Somebody limited to a branch sees a call only once it is linked to a customer or job of that branch, so a person without that limit has to look after strangers' calls.
+A caller who withheld their number is listed without one. Nobody can ring them back, so unless you know who it was you can only close the line. Somebody limited to a branch sees a call only once it is linked to a customer or job of that branch, so a person without that limit has to look after strangers' calls.
 
 Calls missed before you updated to 0.1.16 are not on this list. They are in the customer's conversation, for the owner.
 

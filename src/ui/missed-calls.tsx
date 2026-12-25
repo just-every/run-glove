@@ -65,7 +65,7 @@ function WaitingCall({ s, run, line, zone, gone, moved }: { s: Glove; run: Run; 
       {line.customer ? <p><a href={`#customers/${line.customer.id}`}><strong>{line.customer.name}</strong></a>{may('call.link') && <> <button type="button" className="link-button change" aria-expanded={panel === 'link'} onClick={() => show('link')}>Change</button></>}</p>
         : !candidates.length && <p><strong>{line.caller ? 'Not a customer yet' : 'Unknown caller'}</strong></p>}
       <p className="muted">{line.why} · {when(line.at, zone)}{line.count > 1 && <> · called {line.count} times, first {when(line.firstAt, zone)}</>}{line.texted && ' · booking text asked for'}</p>
-      {line.gotThroughSince && <p>Somebody got through from this number {when(line.gotThroughSince, zone)}. Several customers have it, so this call waits until you know it was the same person.</p>}
+      {line.gotThroughSince && <p>Somebody got through from this number {when(line.gotThroughSince, zone)}. Several customers have or had it, so this call waits until you know it was the same person.</p>}
       {candidates.length > 0 && <div className="candidates"><p>{candidates.length === 1 ? 'A customer’s number matches. Was it them?' : 'More than one customer’s number matches. Who called?'}</p>{may('call.link') ? <div className="actions">{candidates.map(c => <button type="button" key={c.id} onClick={() => void send('call.link', { customerId: c.id })}>{candidates.length === 1 ? `It was ${reachedAs(c)}` : reachedAs(c)}</button>)}</div> : <p>{candidates.map(reachedAs).join(', ')}</p>}</div>}
       {line.notes.length > 0 && <ul className="call-notes">{line.notes.map(n => <li key={n.at + n.text}>{n.text} <span className="muted">{n.by.name}, {when(n.at, zone)}</span></li>)}</ul>}
     </div>

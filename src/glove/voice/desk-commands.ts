@@ -2,7 +2,7 @@ import { setup } from '../commands/setup'
 import type { Handler } from '../commands/types'
 import { bump, business, event, fail, find, oneOf, text, type Context, type Row } from '../model'
 import { actorRef } from '../sms-shared'
-import { bookOf, callerWords, gotThrough, shownCall, waitingWith } from './desk'
+import { bookOf, callerWords, gotThrough, shownCall, standsAlone, waitingWith } from './desk'
 import { standing } from './policy'
 
 // COMM-009: what a person at the desk, or an agent for them, does with a call
@@ -12,28 +12,31 @@ const types = ['call.note', 'call.link', 'call.customer', 'call.close', 'call.re
 /** Settled as `calledBack` when somebody spoke with the caller; the others say why nobody needs to. */
 export const settledAs = ['calledBack', 'noNeed', 'unwanted'] as const
 
+/** The whole firm's customers and calls: whether a number is shared, and who got through, is judged from all of them. */
+const firm = ({ s, outside }: Context) => outside ? { ...s, customers: [...outside.customers, ...s.customers], conversations: [...outside.conversations, ...s.conversations] } : s
+
 /** The desk never reads the raw call record, so a stale answer shows the desk's own view of it. */
 function missedCall(c: Context, p: any) {
   const call = find(c.s, 'conversations', p.callId)
   if (call.provider !== 'twilio' || !call.desk) fail('NOT_FOUND', 'Choose a missed call.', null, 404)
-  if (call.version !== p.version) fail('STALE', 'This call changed since you opened it. Look at it again and try once more.', { id: call.id, expected: p.version, current: call.version, record: shownCall(c.s, call, c.now) })
+  if (call.version !== p.version) fail('STALE', 'This call changed since you opened it. Look at it again and try once more.', { id: call.id, expected: p.version, current: call.version, record: shownCall(c.s, call, c.now, firm(c)) })
   if (standing(call, c.now) !== 'missed') fail('CALL_STATE', 'That call was answered.')
   return call
 }
 /** A person says who this caller is: for every call of theirs that waits, and one they are ringing or talking on right now. On a number several customers share it is said of this call alone. */
 function link(c: Context, call: Row, customerId: string) {
-  const calls = waitingWith(c.s, call, c.now), live = bookOf(c.s).shared(call.caller) ? [] : c.s.conversations.filter(row => !!call.caller && row.caller === call.caller && !!row.desk && ['ringing', 'talking'].includes(standing(row, c.now)))
+  const whole = firm(c), calls = waitingWith(c.s, call, c.now, whole), live = standsAlone(call, bookOf(whole)) ? [] : c.s.conversations.filter(row => !!call.caller && row.caller === call.caller && !!row.desk && ['ringing', 'talking'].includes(standing(row, c.now)))
   for (const row of [...calls.some(r => r.id === call.id) ? calls : [call], ...live]) bump(c.s, 'conversations', row, { customerId, chosen: true })
 }
 const who = callerWords
 const record = (c: Context, call: Row, kind: string, summary: string, data: Record<string, unknown> = {}) => event(c, { jobId: null, subjectKind: 'conversation', subjectId: call.id, kind, summary, data: { customerId: call.customerId, ...data } })
-const answer = (c: Context, call: Row) => shownCall(c.s, find(c.s, 'conversations', call.id), c.now)
+const answer = (c: Context, call: Row) => shownCall(c.s, find(c.s, 'conversations', call.id), c.now, firm(c))
 const addNote = (c: Context, call: Row, note: string) => { const row = find(c.s, 'conversations', call.id); bump(c.s, 'conversations', row, { desk: { ...row.desk, notes: [...row.desk.notes ?? [], { at: c.now, by: actorRef(c), text: note }] } }) }
 
 /** A missed call settles once somebody has called back, made a job of it, or found there is no need. */
 export function settleCall(c: Context, call: Row, how: string) {
   // A call that came in after the one the person looked at is still to be seen.
-  const calls = waitingWith(c.s, call, c.now).filter(r => r.createdAt <= call.createdAt)
+  const calls = waitingWith(c.s, call, c.now, firm(c)).filter(r => r.createdAt <= call.createdAt)
   for (const row of calls.some(r => r.id === call.id) ? calls : [call]) bump(c.s, 'conversations', row, { desk: { ...row.desk, state: 'settled', how, at: c.now, by: actorRef(c) } })
 }
 
@@ -85,7 +88,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
   }
   if (type === 'call.reopen') {
     if (call.desk.state !== 'settled') fail('CALL_STATE', 'This call is still waiting.')
-    if (gotThrough(c.s, call, c.now)) fail('CALL_STATE', 'This caller has got through since, so nobody waits to be called back.')
+    if (gotThrough(firm(c), call, c.now)) fail('CALL_STATE', 'This caller has got through since, so nobody waits to be called back.')
     // The caller's calls that were settled together come back together.
     const together = c.s.conversations.filter(row => row.id === call.id || !!call.caller && row.caller === call.caller && row.desk?.state === 'settled' && row.desk.at === call.desk.at)
     for (const row of together) {

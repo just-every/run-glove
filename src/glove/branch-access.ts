@@ -36,7 +36,9 @@ export function branchState(s: State, actor: Actor): State {
 export async function inBranch<T>(c: Context, perform: () => Promise<T>): Promise<T> {
   if (!c.actor.branch) return perform()
   const full = c.s, scoped = branchState(full, c.actor)
+  const hidden = (kind: Collection) => { const own = new Set(scoped[kind].map(r => r.id)); return full[kind].filter(r => !own.has(r.id)) }
   c.s = structuredClone(scoped)
+  c.outside = { customers: hidden('customers'), conversations: hidden('conversations') }
   try {
     const result = await perform()
     for (const kind of collections) {
@@ -69,7 +71,7 @@ export async function inBranch<T>(c: Context, perform: () => Promise<T>): Promis
     stamp(result)
     c.s = { ...full, ...Object.fromEntries(collections.map(k => [k, [...full[k].filter(r => !scoped[k].some(x => x.id === r.id)), ...c.s[k]]])) }
     return result
-  } catch (error) { c.s = full; throw error }
+  } catch (error) { c.s = full; throw error } finally { delete c.outside }
 }
 
 export function branchEvent(s: State, actor: Actor, e: { jobId: string | null; subjectId: string; subjectKind: string }) {

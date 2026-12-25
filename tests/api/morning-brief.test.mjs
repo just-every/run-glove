@@ -82,6 +82,10 @@ async function authorityJourney() {
     const own = await f.job('North Only', f.labor, branch.id)
     const tech = await h.command('technician.save', { name: 'North Technician', branchId: branch.id })
     await h.command('visit.book', { jobId: own.job.id, technicianId: tech.id, date: '2026-11-09', start: '06:00', end: '07:00' })
+    // A late visit two hours west: it begins before midnight here and ends after it.
+    const west = await h.command('branch.save', { name: 'West', prefix: 'WST', timezone: 'America/Los_Angeles', zips: [] })
+    const evening = await f.job('West Evening', f.labor, west.id), westTech = await h.command('technician.save', { name: 'West Technician', branchId: west.id })
+    const overnight = await h.command('visit.book', { jobId: evening.job.id, technicianId: westTech.id, date: '2026-11-08', start: '21:50', end: '22:50' })
     await h.command('expense.record', { jobId: own.job.id, category: 'permit', vendor: 'North permit', amount: '175.00', billable: false })
     await h.command('branch.limit', { operatorId: scoped.id, branchId: branch.id })
     // Prime the shared integration-token usage timestamp before comparing domain reads.
@@ -106,7 +110,8 @@ async function authorityJourney() {
     assert.deepEqual([prior.date, next.date], ['2026-11-08', '2026-11-09'])
     assert.deepEqual(prior.sections.atRisk.map(x => x.id), [f.yesterday.visit.id])
     assert.deepEqual(next.sections.atRisk, [], 'at midnight today no assigned visit is late')
-    assert.deepEqual([prior, next].map(brief => brief.sections.unreported.map(x => x.id)), [[], [f.yesterday.visit.id]], 'a visit nobody reported stays in sight after midnight')
+    assert.deepEqual([prior, next].map(brief => brief.sections.unreported.map(x => x.id)), [[], [f.yesterday.visit.id]], 'a visit nobody reported stays in sight after midnight, and one still under way is not listed yet')
+    assert.deepEqual((await read(h, '2026-11-09T07:00:00.000Z')).sections.unreported.map(x => x.id), [overnight.id, f.yesterday.visit.id])
     const [after14, after15] = [await read(h, '2026-11-22T18:00:00.000Z'), await read(h, '2026-11-23T18:00:00.000Z')].map(brief => brief.sections.unreported.map(x => x.id).includes(f.yesterday.visit.id))
     assert.deepEqual([after14, after15], [true, false], 'for 14 days')
     assert.equal((await h.request('/api/glove/brief?at=tomorrow')).status, 400)

@@ -1,6 +1,6 @@
 import type { Row, State } from '../model'
 import { localParts } from '../time'
-import { bookOf, callerKey, isCall, shown, waitingCalls } from './desk'
+import { bookOf, callerKey, isCall, shown, standsAlone, waitingCalls } from './desk'
 import { standing } from './policy'
 
 // COMM-009: how a period of calls went, counted from every call that reached
@@ -16,7 +16,7 @@ export function callCounts(s: State, from: string, to: string, now: string, firm
   const zone = s.business[0]?.timezone ?? 'UTC', book = bookOf(firm)
   const all = s.conversations.filter(isCall).map(call => ({ call, stands: standing(call, now), ...localParts(call.createdAt, zone) }))
   const calls = all.filter(({ date }) => date >= from && date <= to), missed = calls.filter(row => row.stands === 'missed'), answered = calls.filter(row => row.stands === 'answered')
-  const waiting = new Set(waitingCalls(s.conversations, now, book, firm.conversations).map(call => call.id)), callers = new Map<string, Row[]>()
+  const waiting = new Set(waitingCalls(s.conversations, now, firm.conversations).map(call => call.id)), callers = new Map<string, Row[]>()
   for (const { call } of missed) { const key = callerKey(call, book); callers.set(key, [...callers.get(key) ?? [], call]) }
   /** One caller nobody reached: still waiting, closed by a person, or off the list because they got through. */
   const closing = (theirs: Row[]): Row | undefined => theirs.filter(call => call.desk.state === 'settled').sort((a, b) => b.desk.at.localeCompare(a.desk.at))[0]?.desk
@@ -32,7 +32,7 @@ export function callCounts(s: State, from: string, to: string, now: string, firm
     missedCallers: { total: callers.size, ...tally([...callers.values()].map(became)) },
     /** The same callers one by one, the first who rang first, with what was last written down about them. */
     whoWasMissed: [...callers.values()].map(theirs => theirs.sort((a, b) => b.createdAt.localeCompare(a.createdAt))).sort((a, b) => a.at(-1)!.createdAt.localeCompare(b.at(-1)!.createdAt)).slice(0, mostNamed).map(theirs => {
-      const { id, firstAt, count, caller, passedOn, customer, candidates, job, notes } = shown(s, theirs, seen, book.shared(theirs[0].caller), null), by = closing(theirs)?.by.name
+      const { id, firstAt, count, caller, passedOn, customer, candidates, job, notes } = shown(s, theirs, seen, standsAlone(theirs[0], book), null), by = closing(theirs)?.by.name
       return { id, firstAt, count, caller, ...(passedOn ? { passedOn } : {}), customer, ...(candidates?.length ? { candidates } : {}), became: became(theirs), ...(by ? { closedBy: by } : {}), job, lastNote: notes.at(-1)?.text ?? null }
     }),
     jobsFromMissedCalls: [...new Set(missed.flatMap(({ call }) => s.jobs.find(job => job.id === call.jobId)?.number ?? []))],

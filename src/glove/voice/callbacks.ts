@@ -92,11 +92,12 @@ async function stillTheirs({ db, b }: Known, call: Row) {
   return !!customer && !customer.erasedAt && (!!call.chosen || !customer.mergedInto && isCallers(b, call.caller, customer.phone))
 }
 /** Whose call this is: whom a person said on a call of this caller's that still waits, or the only customer whose own phone it is. Nobody can be told from a number several customers share. */
-async function callerCustomer({ db, b, now }: Known, caller: string): Promise<{ customerId: string | null; chosen?: true }> {
+async function callerCustomer({ db, b, now }: Known, caller: string): Promise<{ customerId: string | null; chosen?: true; sharedNumber?: true }> {
   const customers = (await db.prepare("SELECT data FROM glove_records WHERE kind='customers'").all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row), book = phoneBook(b, customers)
-  if (book.shared(caller)) return { customerId: null }
+  // Kept on the call: whoever has the number later, this one may have been any of them.
+  if (book.shared(caller)) return { customerId: null, sharedNumber: true }
   const calls = (await db.prepare("SELECT data FROM glove_records WHERE kind='conversations' AND json_extract(data,'$.provider')='twilio' AND json_extract(data,'$.caller')=?").bind(caller).all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row)
-  const said = waitingCalls(calls, now, book).find(call => call.chosen && call.customerId)?.customerId as string | undefined
+  const said = waitingCalls(calls, now).find(call => call.chosen && call.customerId)?.customerId as string | undefined
   return said ? { customerId: said, chosen: true } : { customerId: customers.find(c => !c.erasedAt && !c.mergedInto && isCallers(b, caller, c.phone))?.id ?? null }
 }
 

@@ -38,7 +38,7 @@ export function morningBrief(s: State, at: string) {
     return why ? [{ kind: 'atRisk', id: v.id, text: `${label} for ${customer(j?.customerId)}: ${why}`, action: { label: 'Open dispatch', href: '#dispatch' } }] : []
   })
   const oldest = localParts(new Date(now - unreportedFor).toISOString(), zone).date
-  const unreported: Item[] = s.visits.map(v => ({ v, day: localParts(v.startAt, zone).date, j: job(v.jobId) })).filter(({ v, day, j }) => !['cancelled', 'completed'].includes(v.status) && day < date && day >= oldest && j?.status === 'open').sort((a, b) => b.v.startAt.localeCompare(a.v.startAt)).map(({ v, day, j }) => ({
+  const unreported: Item[] = s.visits.map(v => ({ v, day: localParts(v.startAt, zone).date, j: job(v.jobId) })).filter(({ v, day, j }) => !['cancelled', 'completed'].includes(v.status) && day < date && day >= oldest && Date.parse(v.endAt) <= now && j?.status === 'open').sort((a, b) => b.v.startAt.localeCompare(a.v.startAt)).map(({ v, day, j }) => ({
     kind: 'unreported', id: v.id, text: `${j!.number} on ${day} for ${customer(j!.customerId)}: ${!v.technicianId ? 'no technician was assigned' : v.status === 'arrived' ? `${technician(v.technicianId)} arrived and has not finished it` : `${technician(v.technicianId)} has not said whether it was done`}`, action: { label: 'Open job', href: `#jobs/${j!.id}` },
   }))
   const visitsToBill = unbilledVisitList(s, at)

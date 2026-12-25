@@ -36,6 +36,8 @@ export type Context = {
   refundId?: string
   refundRefresh?: boolean
   s: State; actor: Actor; commandId: string; now: string
+  /** The firm's records outside a branch-limited person's branch, only to judge their own by. Never shown and never written. */
+  outside?: Pick<State, 'customers' | 'conversations'>
   events: TimelineEvent[]
   /** Photo or signature bytes stored with this command's commit. */
   files: { id: string; sha256: string; mediaType: string; size: number; bytes: Uint8Array; captureId: string }[]
