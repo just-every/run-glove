@@ -45,6 +45,12 @@ test('AGENT-008 points 1–2 and 4: owner reads the fixed-date Today brief and f
       await expect(brief.getByRole('region', { name: 'Leads waiting', exact: true })).toContainText("Waiting Lead's google request has been new for 24 hours")
       await expect(brief.getByRole('heading', { name: 'Overdue invoices', exact: true })).toBeVisible()
       await expect(brief.getByRole('status')).toContainText('not yet sent')
+      // The tile below names what each job still needs, in step with the brief.
+      const tile = page.getByRole('region', { name: 'Completed, not invoiced', exact: true }), row = (number: string) => tile.getByRole('listitem').filter({ hasText: number })
+      await expect(row(f.noInvoice.job.number)).toContainText('No invoice yet')
+      await expect(row(f.draftInvoice.job.number)).toContainText('Invoice waits for approval')
+      await expect(tile.getByRole('listitem').filter({ hasText: 'Invoice approved, not exported' })).toHaveCount(1)
+      await expect(tile).toContainText('1 approved. A job stays here until its invoice is exported.')
       await screens(page, 'today', brief)
       for (const [section, action, hash, content] of [
         ['Unbilled work', 'Prepare invoice', '#invoices', 'Completed jobs to invoice'],

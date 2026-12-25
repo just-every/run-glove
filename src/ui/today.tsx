@@ -27,6 +27,13 @@ type Dashboard = {
 const tone = { open: 'gold', completed: 'green', invoiced: 'grey' } as const
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
+const approvedOnly = 'Invoice approved, not exported'
+/** What a completed job still needs: an invoice, the owner's approval of it, or its export. */
+function invoiceWords(s: Glove, jobId: string) {
+  const states = s.invoices.filter(i => i.jobId === jobId).map(i => i.status)
+  return states.includes('draft') ? 'Invoice waits for approval' : states.includes('approved') ? approvedOnly : states.length ? 'Invoice prepared' : 'No invoice yet'
+}
+
 function Tile({ id, title, figure, href, children }: { id: string; title: string; figure: string; href: string; children?: ReactNode }) {
   return <section className="panel tile" aria-labelledby={id}>
     <h2 id={id}>{title}</h2>
@@ -46,7 +53,7 @@ export function Today({ s, run }: { s: Glove; run: Run }) {
       .then(data => { if (live) setBoard({ data, error: '' }) }, (error: Error) => { if (live) setBoard(b => ({ ...b, error: error.message })) })
     return () => { live = false }
   }, [s.version])
-  const d = board.data
+  const d = board.data, onlyExport = d?.unbilled.list.filter(j => !j.visits && invoiceWords(s, j.id) === approvedOnly).length ?? 0
   return <div className="page">
     <section className="titlebar"><div><h1>Today</h1><p className="subtitle">{d ? dateLabel(d.date) : 'Your business today'}</p></div></section>
     <MissedCalls s={s} run={run} />
@@ -69,7 +76,8 @@ export function Today({ s, run }: { s: Glove; run: Run }) {
         {d.jobs.list.length ? <TodayRows label="today’s jobs">{d.jobs.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}<br /><span className="muted">{j.visits.map(v => `${timeRange(v.start, v.end)} ${v.technician}`).join(', ')}</span></span><Badge tone={tone[j.status as keyof typeof tone] ?? 'grey'}>{j.status}</Badge></li>)}</TodayRows> : <Empty title="No visits today" glyph="calendar" />}
       </Tile>
       <Tile id="tile-unbilled" title="Completed, not invoiced" figure={plural(d.unbilled.count, 'job')} href="#invoices">
-        {d.unbilled.list.length > 0 && <TodayRows label="completed jobs">{d.unbilled.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}</span><span className="muted">{j.visits ? `${plural(j.visits, 'visit')} to invoice` : j.invoiceId ? 'Invoice prepared' : 'No invoice yet'}</span></li>)}</TodayRows>}
+        {onlyExport > 0 && <p className="muted">{onlyExport} approved. A job stays here until its invoice is exported.</p>}
+        {d.unbilled.list.length > 0 && <TodayRows label="completed jobs">{d.unbilled.list.map(j => <li key={j.id}><span><a href={`#jobs/${j.id}`}>{j.number}</a> · {j.customer}</span><span className="muted">{j.visits ? `${plural(j.visits, 'visit')} to invoice` : invoiceWords(s, j.id)}</span></li>)}</TodayRows>}
       </Tile>
       <Tile id="tile-clock" title="On the clock" figure={plural(d.onClock.count, 'technician')} href="#jobs">
         {d.onClock.list.length > 0 && <TodayRows label="technicians">{d.onClock.list.map(t => <li key={t.technicianId}><span><strong>{t.technician}</strong><br /><span className="muted">since {clockTime(t.since, zone)}</span></span><span className="muted">{t.timer ? `${t.timer.kind === 'travel' ? 'Travel' : 'On the job'} · ${t.timer.job}` : 'No timer'}</span></li>)}</TodayRows>}
