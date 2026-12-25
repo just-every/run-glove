@@ -27,7 +27,7 @@ const fromTwilio = ['key', 'active', 'trial', 'address']
 /** The page's reading, taken again every few seconds so a call being tried shows up by itself. */
 export function useCallSetup(version: number) {
   const [setup, setSetup] = useState<CallSetup | null>(null), [error, setError] = useState('')
-  const [found, setFound] = useState<Step[] | null>(null), [checking, setChecking] = useState(false)
+  const [found, setFound] = useState<Step[] | null>(null), [checking, setChecking] = useState(false), [checkedAt, setCheckedAt] = useState<string | null>(null)
   const latest = useRef(0)
   const read = useCallback(async (check: boolean) => {
     const turn = ++latest.current
@@ -44,13 +44,13 @@ export function useCallSetup(version: number) {
     const timer = window.setInterval(again, 5000)
     return () => window.clearInterval(timer)
   }, [version, read])
-  const check = async () => { setChecking(true); try { await read(true) } catch (e) { setError((e as Error).message) } finally { setChecking(false) } }
+  const check = async () => { setChecking(true); try { await read(true); setCheckedAt(new Date().toISOString()) } catch (e) { setError((e as Error).message) } finally { setChecking(false) } }
   // The first look at a connected number, or at one just connected, asks Twilio by itself.
   const asked = useRef(false)
   useEffect(() => { if (setup?.line?.connected && !asked.current) { asked.current = true; void check() } }, [setup])
   const readable = (text: string) => unbroken(text.replace(/\+1\d{10}/g, shownNumber))
   const steps = (setup?.steps ?? []).flatMap(step => step.id === 'address' && found ? found : [step]).map(step => ({ ...step, text: readable(step.text), ...(step.next ? { next: readable(step.next) } : {}) }))
-  return { setup, error, steps, check, checking, forget: () => { setFound(null); asked.current = false } }
+  return { setup, error, steps, check, checking, checkedAt, forget: () => { setFound(null); setCheckedAt(null); asked.current = false } }
 }
 
 /** What keeps every call from the phones; a trial account or a number nobody has tried does not. */

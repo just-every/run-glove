@@ -8,7 +8,7 @@ const tones: Record<Step['state'], Tone> = { done: 'green', todo: 'gold', unknow
 const words = { done: 'Done', todo: 'To do', unknown: 'Not checked' }
 
 /** 5. The one setting made at Twilio, and what still stands between a caller and the phones. */
-export function AtTwilio({ setup, steps, check, checking }: { setup: CallSetup; steps: Step[]; check: () => Promise<void>; checking: boolean }) {
+export function AtTwilio({ setup, steps, check, checking, checkedAt, zone }: { setup: CallSetup; steps: Step[]; check: () => Promise<void>; checking: boolean; checkedAt: string | null; zone: string }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => { try { await navigator.clipboard.writeText(setup.address); setCopied(true) } catch { setCopied(false) } }
   return <section className="panel call-step" aria-label="At Twilio"><h2>At Twilio</h2>
@@ -22,7 +22,7 @@ export function AtTwilio({ setup, steps, check, checking }: { setup: CallSetup; 
     <p>Calls need Glove to be reachable. For the time it is not, Twilio has <strong>Primary handler fails</strong> just below: something that does not depend on Glove, such as a TwiML Bin that rings one of your phones. Without it, callers then hear an error, and Glove never learns that they rang.</p>
     <h3>Is everything ready?</h3>
     <ul className="rows call-checks">{steps.map(step => <li key={step.id}><div><p>{step.text}</p>{step.state !== 'done' && step.next && <p className="muted">{step.next}</p>}</div><Badge tone={tones[step.state]} check={step.state === 'done'}>{words[step.state]}</Badge></li>)}</ul>
-    <div className="actions"><button type="button" disabled={checking} onClick={() => void check()}>{checking ? 'Asking Twilio…' : 'Check the setup'}</button></div>
+    <div className="actions"><button type="button" disabled={checking} onClick={() => void check()}>{checking ? 'Asking Twilio…' : 'Check the setup'}</button><span className="muted" role="status" aria-label="Last check">{checkedAt && !checking && `Checked ${when(checkedAt, zone)}`}</span></div>
     <p className="muted">The check only reads your settings at Twilio, and also runs when you open this page. It changes nothing there and calls nobody.</p>
   </section>
 }
