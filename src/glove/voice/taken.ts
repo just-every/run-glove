@@ -7,7 +7,7 @@ import { standing } from './policy'
 // was said, so it shows whose phone had the call and what has come into Glove
 // for that caller since: with nothing there, whoever took it has to be asked.
 
-/** Taken calls, newest first, of those `wanted`. `phone` is for the owner's own eyes. */
+/** Taken calls, newest first, of those `wanted`. `phone` is for the owner's own eyes; `onCall` says that it is the one that rings outside the hours. */
 export function takenCalls(s: State, now: string, wanted: (call: Row) => boolean) {
   const book = bookOf(s), business = s.business[0]
   return s.conversations.filter(call => isCall(call) && standing(call, now) === 'answered' && wanted(call)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(call => {
@@ -15,7 +15,7 @@ export function takenCalls(s: State, now: string, wanted: (call: Row) => boolean
     const phone: string | null = call.takenBy?.number ?? null, technician = s.technicians.find(t => isCallers(business, phone, t.phone))
     return {
       id: call.id, at: call.createdAt, caller: call.caller, ...(call.passedOn ? { passedOn: true } : {}), minutes: Math.round(call.durationSeconds / 6) / 10,
-      takenBy: technician?.name ?? null, phone, customers,
+      takenBy: technician?.name ?? null, phone, onCall: phone !== null && phone === business?.voice?.onCall && !business.voice.phones.includes(phone), customers,
       jobsSince: s.jobs.filter(job => job.createdAt > call.createdAt && customers.some(c => c.id === job.customerId)).map(job => ({ id: job.id, number: job.number })),
     }
   })

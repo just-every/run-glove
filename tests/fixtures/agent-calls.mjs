@@ -101,6 +101,11 @@ export async function agentDealsWithMissedCalls(t) {
   assert.deepEqual(day.taken.map(({ at: _at, ...line }) => line), [{ caller: '+13125550796', minutes: 1, takenBy: 'another of the firm’s phones', customers: [], jobsSince: [] }])
   assert.match(day.takenMeans, /nobody has written down what was promised: ask whoever took it/)
   assert.equal((await done('glove.calls.read', { from: '2036-03-01', to: '2036-03-09' })).calls, 0)
+  // The day after is outside the hours: the on-call phone took it, and the agent hears that much.
+  await at('2036-03-11T09:00:00.000Z')
+  const night = caller(send, h.origin, account, { from: '+13125550797', id: 'agent-night' })
+  await night.arrive(); await night.pickUp(); await night.stepEnds('completed', { seconds: 60 })
+  assert.deepEqual((await done('glove.calls.read', { from: '2036-03-11' })).taken.map(line => [line.caller, line.takenBy]), [['+13125550797', 'the on-call phone']])
   await refused('glove.calls.read', { from: 'last week' }, 'invalid_arguments')
 
   // The owner's agent reads the setup without the phones, and suggests another. Nothing rings differently.
