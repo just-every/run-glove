@@ -1,7 +1,7 @@
 {
   "id": "glove",
   "name": "Glove",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "maturity": "first-release-local",
   "category": "field-service",
   "spine": {

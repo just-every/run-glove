@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.1.19 (25 Dec 2026)
+
+Callers are harder to lose without noticing: a missed call stays until somebody has dealt with it, and you see which calls were taken but may have no job yet.
+
+**Know this first**
+
+- **Set a backup phone at Twilio.** While Glove cannot be reached, callers hear an error and Glove never learns that they rang. In Twilio, under “Primary handler fails”, set something that rings a phone by itself. You can do this before you update. The Calls page now has the steps and the text to copy.
+- **Nobody is told at the moment a call is missed.** A call at night waits until somebody opens Glove. Look at Today first thing in the morning.
+- After the update, Today may show more than before: taken calls that may have no job yet, and earlier visits nobody reported. They are not new; they were out of sight.
+
+**Missed calls**
+
+- **Two customers on one number.** When one of them got through, the other’s missed call left the list. Now each call from a shared number is its own line and stays until you deal with it. The line says when somebody got through since.
+- Correcting a customer’s phone later neither loses such a call nor brings back one whose caller had got through.
+- A call from a number saved for one of a customer’s contacts now shows that customer and the contact’s name. You still choose who it was.
+- A caller whose number Glove cannot see is now asked to call again. Until now they heard that you had noted their call, though nobody could ring them back.
+- The reason on a missed call no longer says more than Glove knows: a phone that picked up may have been a voicemail.
+
+**Calls somebody took**
+
+- The Calls page lists the calls taken in the last seven days: who rang, how long they talked, whose phone it was, and the jobs made since. Those without a job stand first. Only the owner without a branch limit sees this list.
+- Today tells that owner how many there are. Ask whoever took the call what they promised.
+- When several customers share the number, the call stays open until each has a job.
+
+**The Calls page**
+
+- “Is everything ready?” says when nothing is set at Twilio for an outage, or when what is set only leads back to Glove. It also says at which hours your phones ring, and when a mobile’s voicemail can take a call.
+- “Check the setup” shows when it last looked.
+- If you forward your main number, the page asks for one test call to it. Some phone companies pass on your own number instead of the caller’s.
+
+**Your team and your days**
+
+- **End somebody’s sign-in** under Team when they leave. It signs them out everywhere and keeps their records. It warns you if they approved the ringing, because then no phone rings until an owner saves the phones again.
+- Dispatch opens on today after a page was left open overnight. It no longer offers a time that has gone, a technician on a day off, or one who has left.
+- Visits of the last 14 days that nobody reported now stay on Today and in the morning email, under “Earlier visits not reported”.
+- The office is told before filling in a booking when somebody else has to book it.
+- When you name a job, Glove says that the customer reads the name on the invoice.
+- Today says what a completed job still needs, and that an approved invoice only waits for its export.
+
+**For whoever runs your agent**
+
+- It can answer “how did the phone do this week?”: calls taken and missed, who was missed and what became of them. It is also told what the numbers leave out.
+- The owner’s agent also reads the taken calls, with a technician’s name but never the phone’s number.
+- It no longer reports your call setup as unchecked for ever. It is told that only your own Calls page can see what is set at Twilio.
+
+**Limits**
+
+- A call while Glove cannot be reached, or while ringing is off, stands on no list.
+- A taken call cannot be ticked off. It leaves the list after seven days, helped or not.
+- A job made by mistake cannot be taken back.
+- A caller without a number cannot be rung back. Unless you know who it was, you can only close the call.
+- The first agent policy form still shows *Allow* for Commitments. Choose **Ask first** if prices should wait for a person.
+- We played a fortnight of one invented plumbing firm with 102 invented callers and a stand-in for the phone company. With Glove 18 were never helped, with a plain mobile 20. That is no proof that Glove loses fewer callers than a phone. A larger gap was 21 people who agreed something on a call that was taken and that nobody wrote down. The list of taken calls shows such calls; writing them down is still up to people.
+- None of this was tried with a real phone provider, real calls, real mail or real payments.
+
+**After you update**
+
+- Open the Calls page as the owner. Set the backup at Twilio if “Is everything ready?” asks for it.
+- Look at the taken calls and the earlier visits on Today, and ask about each.
+- Calls taken before the update say only “one of your phones”.
+- A missed call that had already left the list because somebody got through does not come back.
+
+There is no migration. The update itself changes no record, and it calls, texts and mails nobody. If you get the morning email, the next one also lists the earlier visits.
+
+**Returning to v0.1.18.** Make a backup. Then use the v0.1.18 source on the same stores. No record is lost, and your phones, hours and number stay as they are. The old faults come back too: on a shared number one customer’s call takes the other’s off the list, and the list of taken calls is gone. A backup set at Twilio goes on working.
+
 ## 0.1.18 (25 Dec 2026)
 
 Glove now says who really did something: you, your agent, or Glove by itself under a rule somebody set.
