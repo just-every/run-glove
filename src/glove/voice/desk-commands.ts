@@ -2,8 +2,7 @@ import { setup } from '../commands/setup'
 import type { Handler } from '../commands/types'
 import { bump, business, event, fail, find, oneOf, text, type Context, type Row } from '../model'
 import { actorRef } from '../sms-shared'
-import { callerWords, gotThrough, shownCall, waitingWith } from './desk'
-import { mayBeCallers } from './numbers'
+import { bookOf, callerWords, gotThrough, shownCall, waitingWith } from './desk'
 import { standing } from './policy'
 
 // COMM-009: what a person at the desk, or an agent for them, does with a call
@@ -21,9 +20,9 @@ function missedCall(c: Context, p: any) {
   if (standing(call, c.now) !== 'missed') fail('CALL_STATE', 'That call was answered.')
   return call
 }
-/** A person says who this caller is: for every call of theirs that waits, and one they are ringing or talking on right now. */
+/** A person says who this caller is: for every call of theirs that waits, and one they are ringing or talking on right now. On a number several customers share it is said of this call alone. */
 function link(c: Context, call: Row, customerId: string) {
-  const calls = waitingWith(c.s, call, c.now), live = c.s.conversations.filter(row => !!call.caller && row.caller === call.caller && !!row.desk && ['ringing', 'talking'].includes(standing(row, c.now)))
+  const calls = waitingWith(c.s, call, c.now), live = bookOf(c.s).shared(call.caller) ? [] : c.s.conversations.filter(row => !!call.caller && row.caller === call.caller && !!row.desk && ['ringing', 'talking'].includes(standing(row, c.now)))
   for (const row of [...calls.some(r => r.id === call.id) ? calls : [call], ...live]) bump(c.s, 'conversations', row, { customerId, chosen: true })
 }
 const who = callerWords
@@ -76,7 +75,7 @@ export const callDesk: Handler = async (c, type, p, db) => {
   }
   if (type === 'call.customer') {
     if (call.customerId) fail('DUPLICATE', 'This call is already linked to a customer.', { customerId: call.customerId })
-    const known = c.s.customers.find(x => !x.erasedAt && !x.mergedInto && mayBeCallers(call.caller, x.phone))
+    const [known] = bookOf(c.s).reached(call.caller)
     if (known && p.another !== true) fail('DUPLICATE', `The number of ${known.name} matches this caller’s. Link the call to them, or add another customer all the same.`, { customerId: known.id, name: known.name })
     const customer = await setup(c, 'customer.save', { name: p.name, kind: p.kind, email: p.email, phone: call.caller ?? p.phone }, db) as Row
     if (p.address) await setup(c, 'site.save', { customerId: customer.id, address: p.address }, db)

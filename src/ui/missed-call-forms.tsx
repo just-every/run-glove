@@ -3,6 +3,7 @@ import type { Failure, Glove, MissedCall, Outcome, Run } from './api'
 import { fieldError } from './calls/setup'
 import { Confirm } from './confirm'
 import { Field, Problem, useAction } from './controls'
+import { reachedAs } from './phone-number'
 import { can } from './roles'
 import { ServiceCallForm } from './service-call'
 
@@ -24,7 +25,7 @@ export function CallLink({ s, line, send }: { s: Glove; line: MissedCall; send: 
   const others = s.customers.filter(c => !c.mergedInto && !c.erasedAt && !c.archived && !same.has(c.id) && c.id !== line.customer?.id).sort((a, b) => a.name.localeCompare(b.name))
   return <form className="call-panel" aria-label="Link to customer" onSubmit={e => { e.preventDefault(); void send('call.link', { customerId }) }}>
     <Field label="Who called">{p => <select {...p} value={customerId} onChange={e => setCustomerId(e.target.value)} required><option value="">Choose the customer</option>
-      {same.size > 0 && <optgroup label="Have this number">{line.candidates!.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>}
+      {same.size > 0 && <optgroup label="Have this number">{line.candidates!.map(c => <option key={c.id} value={c.id}>{reachedAs(c)}</option>)}</optgroup>}
       <optgroup label={same.size ? 'Other customers' : 'Customers'}>{others.map(c => <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ''}</option>)}</optgroup>
     </select>}</Field>
     <div className="actions"><button type="submit">Link this call</button></div>

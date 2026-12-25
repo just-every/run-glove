@@ -12,17 +12,17 @@ import { native, refusal } from './refusals'
 const MOST = 25
 const waited = (line: Row, at: string): Row => ({ ...line, waitingHours: Math.max(0, Math.floor((Date.parse(at) - Date.parse(line.firstAt)) / 3_600_000)) })
 
-/** Calls to return, longest waiting first. `all` are the firm's calls, also those outside this sponsor's branch. */
-export function callsToReturn(s: State, at: string, all: Row[]) {
-  const { waiting } = missedCalls(s, at, all)
+/** Calls to return, longest waiting first. `firm` are the whole firm's records, also those outside this sponsor's branch. */
+export function callsToReturn(s: State, at: string, firm: State) {
+  const { waiting } = missedCalls(s, at, firm)
   return { total: waiting.length, waiting: waiting.slice(0, MOST).map(line => waited(line, at)),
     ...(waiting.length ? { next: 'You cannot call or text these people: ask an office person to call back, longest waiting first. Write what they learn with glove.calls.note. When it is known who rang, use glove.calls.link for a customer already here or glove.calls.customer for a new one; never guess from the number. When work comes of it, glove.jobs.create with its callId makes the job and closes the call. Once somebody has spoken with the caller, or no call back is needed, use glove.calls.close.' } : {}) }
 }
 
 /** Every missed call the desk sees: those waiting, and those closed in the last seven days. */
-export function listCalls(s: State, actor: Actor, args: Record<string, any>, at: string, all: Row[]) {
+export function listCalls(s: State, actor: Actor, args: Record<string, any>, at: string, firm: State) {
   if (!mayTakeCalls(actor)) throw refusal('forbidden')
-  const { waiting, settled } = missedCalls(s, at, all), wanted = String(args.search ?? '').toLocaleLowerCase('en-US'), offset = args.offset ?? 0, limit = args.limit ?? 25
+  const { waiting, settled } = missedCalls(s, at, firm), wanted = String(args.search ?? '').toLocaleLowerCase('en-US'), offset = args.offset ?? 0, limit = args.limit ?? 25
   const lines = [...waiting.map(line => waited(line, at)), ...settled].filter(line => (args.id === undefined || line.id === args.id) && (args.status === undefined || line.state === args.status)
     && (!wanted || JSON.stringify(line).toLocaleLowerCase('en-US').includes(wanted)))
   return { total: lines.length, calls: lines.slice(offset, offset + limit), ...(lines.length > offset + limit ? { nextOffset: offset + limit } : {}) }

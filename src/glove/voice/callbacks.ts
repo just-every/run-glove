@@ -5,6 +5,7 @@ import { providerEvent } from '../timeline'
 import { currentStatusOwner, statusOwnerAuthority } from '../visit-status-policy'
 import { waitingCalls } from './desk'
 import { callerOf, isCallers } from './numbers'
+import { phoneBook } from './phone-book'
 import { keySql, limitsOf, lineKey, lineOf, planOf, routeOf, standing, stepAfter, type Line } from './policy'
 import { busy, closed, dial, hangup, reject, screenPrompt, sorry, status, xml } from './twiml'
 
@@ -84,17 +85,19 @@ const connected = (b: Row, line: Line) => b.voice?.enabled && b.voice.connection
 /** The settings still name this number, and the owner who approved them still holds that authority. */
 const routing = async ({ db, b, line }: Known) => !!connected(b, line) && await currentStatusOwner(db, b.voice)
 
-const liveCustomers = async (db: D1Database, b: Row, caller: string) => (await db.prepare("SELECT data FROM glove_records WHERE kind='customers'").all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row).filter(c => !c.erasedAt && !c.mergedInto && isCallers(b, caller, c.phone))
 /** A call already on a customer keeps ringing only while it is still theirs: by their number, or because a person said so. */
 async function stillTheirs({ db, b }: Known, call: Row) {
   if (!call.customerId) return true
   const customer = await record(db, 'customers', call.customerId)
   return !!customer && !customer.erasedAt && (!!call.chosen || !customer.mergedInto && isCallers(b, call.caller, customer.phone))
 }
-/** Who a person said this caller is, on a call of theirs that still waits. */
-async function chosenBefore({ db, now }: Known, caller: string) {
+/** Whose call this is: whom a person said on a call of this caller's that still waits, or the only customer whose own phone it is. Nobody can be told from a number several customers share. */
+async function callerCustomer({ db, b, now }: Known, caller: string): Promise<{ customerId: string | null; chosen?: true }> {
+  const customers = (await db.prepare("SELECT data FROM glove_records WHERE kind='customers'").all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row), book = phoneBook(b, customers)
+  if (book.shared(caller)) return { customerId: null }
   const calls = (await db.prepare("SELECT data FROM glove_records WHERE kind='conversations' AND json_extract(data,'$.provider')='twilio' AND json_extract(data,'$.caller')=?").bind(caller).all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Row)
-  return waitingCalls(calls, now).find(call => call.chosen && call.customerId)?.customerId as string | undefined
+  const said = waitingCalls(calls, now, book).find(call => call.chosen && call.customerId)?.customerId as string | undefined
+  return said ? { customerId: said, chosen: true } : { customerId: customers.find(c => !c.erasedAt && !c.mergedInto && isCallers(b, caller, c.phone))?.id ?? null }
 }
 
 async function arrive(known: Known): Promise<Answer> {
@@ -123,11 +126,11 @@ async function arrive(known: Known): Promise<Answer> {
   const reason = today.length >= limits.perDay || caller && today.filter(call => call.caller === caller).length >= perCaller(limits.perDay) ? 'limit'
     : silent ?? (rang.filter(call => ['ringing', 'talking'].includes(standing(call, now))).length >= limits.atOnce ? 'busy' : null)
   if ((reason === 'limit' || reason === 'busy') && (turnedAway.length >= listedBusy || !passedOn && turnedAway.filter(call => !call.passedOn && call.caller === caller).length >= listedBusyEach)) return xml(busy)
-  // A customer is linked only when a person said so while the caller still waits, or when the number is theirs alone. Nobody becomes a customer by calling.
-  const chosen = caller ? await chosenBefore(known, caller) : undefined, matches = caller && !chosen ? await liveCustomers(db, b, caller) : []
+  // Nobody becomes a customer by calling.
+  const whose = caller ? await callerCustomer(known, caller) : { customerId: null }
   const response = !reason ? dial(line, id, 0, route[0], { screen: !!voice.screen, minutes: limits.minutes }) : reason === 'closed' ? closed(b) : reason === 'setup' ? sorry(b) : busy
   const row: Row = {
-    id, version: 1, createdAt: now, customerId: chosen ?? (matches.length === 1 ? matches[0].id : null), ...(chosen ? { chosen: true } : {}), jobId: null, kind: 'call', provider: 'twilio', providerCallId: sid, connectionId: line.connectionId, configId: voice.configId,
+    id, version: 1, createdAt: now, ...whose, jobId: null, kind: 'call', provider: 'twilio', providerCallId: sid, connectionId: line.connectionId, configId: voice.configId,
     called: line.number, caller, ...(passedOn ? { passedOn } : {}), direction: 'inbound', outcome: reason ? 'missed' : 'ringing', ...(reason ? { reason } : {}), desk: { state: 'waiting' }, durationSeconds: 0, minutes: 0, recording: null, recordingNotice: 'Not recorded', text: 'Call to the business number',
     by: { id: 'provider:Twilio', name: 'Twilio', role: 'provider' }, plan, screen: !!voice.screen, maxMinutes: limits.minutes, nextStep: 0, initialFingerprint: fingerprint, initialResponse: response, routeCount: route.length, receipts: {},
   }

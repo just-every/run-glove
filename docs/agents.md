@@ -318,7 +318,9 @@ waiting first; `glove.calls.read` also shows those closed in the last seven days
 is one line. You cannot call or text anybody: ask an office person to call back, then write
 down what they learned with `glove.calls.note`. Say who rang with `glove.calls.link`, or
 `glove.calls.customer` for somebody new, and never guess from the number: `candidates` are
-customers who have it, and several people can share one. When work comes of it, link the call
+customers who have it, and several people can share one. With `sharedNumber` each call is its own
+line: `gotThroughSince` says that somebody got through from that number later, so ask whether it was
+the same person before you close it. When work comes of it, link the call
 first, then make the job with `glove.jobs.create` and its `callId`: that closes the call. Close
 any other with `glove.calls.close`: `calledBack` only after a person spoke with the caller. The sponsor must
 be somebody who deals with missed calls. An agent never blocks a caller.
