@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.21 (27 Dec 2026)
+
+This is a maintenance update. Glove moves to newer versions of six libraries it is built with. Screens, settings, records and agent tools stay the same.
+
+**What changes**
+
+Hono goes from 4.13.7 to 4.13.16, Undici from 7.29.1 to 7.30.1, Seroval and its plugins from 1.6.7 to 1.6.11, Zod from 4.6.3 to 4.6.6 and ws from 8.21.0 to 8.23.0. No other package version moves.
+
+**Update from 0.1.20**
+
+Back up first, then install and build 0.1.21 on the same stores. There is no new migration. If you come from 0.1.19 or older, apply every missing migration before the new Worker serves requests, including `0077_missed_call_alerts.sql`. Afterwards, check that online booking, waiting calls, the phone settings and each person’s notification choices are as you left them.
+
+**Limits**
+
+We tested on a local database with invented records, simulated calls and a simulated push service. We did not test a hosted installation, a real call or a real notification. Missed-call alerts work as in 0.1.20 and can still be late or missed, so keep checking **Today**.
+
+**Return to 0.1.20**
+
+Back up again and use the 0.1.20 code with its own lock file on the same stores. Leave migration 0077 in place. No data needs to change, and you can move forward to 0.1.21 again on the same stores.
+
 ## 0.1.20 (27 Dec 2026)
 
 Glove can tell you when a call goes unanswered. Tap the alert to open the missed calls on **Today**. The alert leaves out the caller’s name and number, the time and the call count. A new alert replaces the last one.
