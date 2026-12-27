@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { byId, dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
 import { Field, Problem, useAction } from './controls'
 import type { FormEdits, Queued, QueueFn } from './outbox'
+import { bookingRevision, forBooking, RecordedBooking } from './visit-booking'
 import { shrink } from './photos'
 
 // Custom forms and inspections (FIELD-002): the owner's builder, the phone's
@@ -79,8 +80,8 @@ const visibleQuestions = (form: Rec, answers: Record<string, any>) => {
   return form.questions.filter((q: Rec) => { const ok = !q.showIf || (shown.has(q.showIf.questionId) && answers[q.showIf.questionId] === q.showIf.equals); if (ok) shown.add(q.id); return ok })
 }
 
-function Fill({ form, unit, initial, save, cancel }: { form: Rec; unit: string; initial?: Record<string, any>; save: (answers: Record<string, any>) => void; cancel?: () => void }) {
-  const [answers, setAnswers] = useState<Record<string, any>>(initial ?? {})
+function Fill({ form, unit, initial, save, cancel }: { form: Rec; unit: string; initial?: { answers: Record<string, any>; booking: string }; save: (answers: Record<string, any>) => void; cancel?: () => void }) {
+  const [answers, setAnswers] = useState<Record<string, any>>(initial?.answers ?? {})
   const set = (id: string, v: any) => setAnswers(a => ({ ...a, [id]: v }))
   const files = useRef(new Map<string, File>())
   const [photos, setPhotos] = useState<Record<string, 'reading' | 'error' | undefined>>({})
@@ -127,8 +128,10 @@ function Fill({ form, unit, initial, save, cancel }: { form: Rec; unit: string; 
         </>
         : <div><p className="muted">{q.label}</p><Pad onChange={b => set(q.id, b ? { mediaType: 'image/png', base64: b } : '')} /></div>}
     </div>)}
-    <button type="submit" disabled={blocked}>{initial ? 'Save changes to' : 'Save'} {form.name}{unit ? ` for ${unit}` : ''}</button>
-    {cancel && <button type="button" onClick={cancel}>Cancel changes</button>}
+    <div className="actions">
+      <button type="submit" disabled={blocked}>{initial ? 'Save changes to' : 'Save'} {form.name}{unit ? ` for ${unit}` : ''}{initial && ` · ${initial.booking}`}</button>
+      {cancel && <button type="button" onClick={cancel}>Cancel changes</button>}
+    </div>
   </form>
 }
 
@@ -142,7 +145,8 @@ function WaitingForm({ form, unit, item, here, edits }: { form: Rec; unit: strin
   const changing = editing && here && editable
   useEffect(() => changing ? edits.hold(item.commandId) : undefined, [changing, item.commandId, edits.hold])
   const answers = item.payload.answers
-  if (changing) return <Fill form={form} unit={unit} initial={answers} cancel={() => setEditing(false)}
+  const booking = `booking revision ${item.payload.bookedFor?.revision ?? 'unknown'}`
+  if (changing) return <Fill form={form} unit={unit} initial={{ answers, booking }} cancel={() => setEditing(false)}
     save={next => { if (edits.revise(item, next)) setEditing(false) }} />
   return <>
     <p className="waiting-text">{item.editableForm ? 'Filled on this phone — waiting to send' : 'Saved on this phone — awaiting confirmation'}</p>
@@ -151,7 +155,7 @@ function WaitingForm({ form, unit, item, here, edits }: { form: Rec; unit: strin
       if (value == null || value === '') return null
       return <li key={q.id}>{q.label}: {q.type === 'photo' ? <FormPhoto photo={value} label={q.label} /> : shownValue({ ...q, value }) ?? 'Recorded'}</li>
     })}</ul>
-    {editable ? here ? <button onClick={() => setEditing(true)}>Edit {form.name}</button> : <p>Open the original visit to edit this form.</p>
+    {editable ? here ? <button onClick={() => setEditing(true)}>Edit {form.name} · {booking}</button> : <p>Open the original visit to edit this form.</p>
       : <p>This copy is read-only. Glove keeps these answers unchanged when it sends them.</p>}
   </>
 }
@@ -167,11 +171,15 @@ export function PhoneForms({ s, job, visit, queue, queued, edits }: { s: Glove; 
     const unit = unitLabel(f.equipmentId)
     const item = done ?? pending?.payload
     const origin = item ? byId(s.visits, item.visitId) : visit
-    const slot = item?.bookedFor ?? origin?.local
+    const otherVisit = item && item.visitId !== visit.id
+    const earlier = item && !otherVisit && !forBooking(item.bookedFor, visit)
     const late = done?.late && origin?.lateEvidence?.find((x: Rec) => x.captureId === done.id)
     return <section key={f.id} className="card form-card" aria-label={`${f.name}${unit ? ` · ${unit}` : ''}`}>
       <h2 className="section-title">{f.name}{unit ? ` · ${unit}` : ''}</h2>
-      <p className="muted">{job.number}{slot && <> · {item && !item.bookedFor && 'Current booking '}{dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}</>}</p>
+      <p className="muted">{job.number} · {item
+        ? <>{otherVisit && 'Other visit · '}<RecordedBooking slot={item.bookedFor} visit={origin} /></>
+        : <>{bookingRevision(visit)}<br />{dateLabel(visit.local.date, 'short')}, {timeRange(visit.local.start, visit.local.end)}</>}</p>
+      {earlier && <p>{visit.assignments?.length > 0 && `This visit is now on revision ${visit.assignments.length}. `}This form stays with the earlier booking.</p>}
       {done?.late && <p>Late evidence{late && (late.reviewed ? ' · reviewed by dispatch' : ' · awaiting dispatch review')}</p>}
       {done ? <FilledForm capture={done} /> : pending ? <WaitingForm key={pending.commandId} form={f} unit={unit} item={pending} here={pending.payload.visitId === visit.id} edits={edits} />
         : <Fill form={f} unit={unit} save={answers => queue('visit.capture', { visitId: visit.id, kind: 'form', formId: f.id, answers }, f.name)} />}

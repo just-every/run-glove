@@ -5,6 +5,7 @@ import { can } from './roles'
 import { IconButton } from './icon-button'
 import { Glyph } from './glyphs'
 import { Evidence } from './jobs'
+import { bookingRevision } from './visit-booking'
 import { hhmm, minutes } from './dispatch-board'
 import type { Attempt } from './dispatch-cards'
 import { AgreedAmount } from './subcontract'
@@ -64,7 +65,7 @@ function LateItems({ s, visit, items, reviewed = false }: { s: Glove; visit: Rec
   </details>
   return <>
     <strong>{items.length} field item{items.length === 1 ? '' : 's'} arrived after this visit changed.</strong>
-    <p>{job?.number} · Job {job?.status} · Current visit {visit.status}</p>
+    <p>{job?.number} · Job {job?.status} · Current visit {visit.status} · {bookingRevision(visit)}</p>
     {list}
     <p>Marking these items reviewed does not complete the visit or the job.</p>
   </>
@@ -99,7 +100,7 @@ export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Gl
     <p className="visit-place"><strong>{customer?.name}</strong><br />{site?.address}</p>
     <p className="visit-meta"><span><Glyph name="calendar" />{dateLabel(visit.local.date, 'short')}, {ampm(visit.local.start)}</span><span><Glyph name="clock" />{+hours.toFixed(2)} h</span><span><Glyph name="people" />{tech?.name}</span>{visit.arrivalWindow && <span>Arrival window {timeRange(visit.arrivalWindow.start, visit.arrivalWindow.end)}</span>}</p>
     <p className="muted">{visit.arrival ? `Arrival recorded by ${byId(s.technicians, visit.arrival.technicianId)?.name} (phone time ${new Date(visit.arrival.deviceTime).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })})` : 'Arrival not recorded for the current booking'} · {captures.length} evidence record{captures.length === 1 ? '' : 's'} in total{visit.assignments.length > 1 ? ` · changed ${visit.assignments.length - 1} time${visit.assignments.length > 2 ? 's' : ''}` : ''}</p>
-    {!late.length && reviewed.length > 0 && <p>Current visit {visit.status} · Job {job?.status}</p>}
+    {!late.length && reviewed.length > 0 && <p>Current visit {visit.status} · {bookingRevision(visit)} · Job {job?.status}</p>}
     {orders.map(o => <div key={o.id} className="part-notice"><span className="part-icon" aria-hidden="true"><Glyph name="box" /></span><div>
       <h3>Part on order</h3>
       <p>{o.number} to {o.supplier}: {o.lines.map((l: Rec) => `${l.description} × ${l.quantity}`).join(', ')}</p>

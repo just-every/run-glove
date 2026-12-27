@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/dispatch.md": {
-      "sha256": "d1a80e4029f49fb6d899b342fa63ee0dd6cfe14fb57f0bb3e3d75be628c26932",
+      "sha256": "c4ad210331100782ad4647aada6198e7a1f5e00c637f3be3b23c162b2575816b",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/on-site.md": {
-      "sha256": "459600fce4f9e24b8117c69e68fb32f1a1617fa4148ce4467c88f9f400451be1",
+      "sha256": "634cb173feaee5ac1fb037265fe4a70f298d80e5f470e4280c8b8815513fbace",
       "executable": false
     },
     "docs/overview.md": {
@@ -6128,7 +6128,7 @@
       "executable": false
     },
     "src/ui/forms.tsx": {
-      "sha256": "4f6278f7eb65efcb705e73fcf4587d44add892a36255a3aa9791ff430d6e35a9",
+      "sha256": "3f92765bf38ac05daf802e2fc930bc475dbb35317e507026ee534b88d6463b3e",
       "executable": false
     },
     "src/ui/glyphs.tsx": {
@@ -6172,7 +6172,7 @@
       "executable": false
     },
     "src/ui/jobs.tsx": {
-      "sha256": "68b9a5a92d3a73745a6b4284891f4f7478019c51a971907af0eab8b2bf66cd14",
+      "sha256": "c0c2f9e5ae44df10ea5835375efd2c13c549df496639940dd1c571757b8265ff",
       "executable": false
     },
     "src/ui/lead-connections.tsx": {
@@ -6396,7 +6396,7 @@
       "executable": false
     },
     "src/ui/style/technician.css": {
-      "sha256": "c4fecf6a9e2de9fe6f9c596f16bd7621ba6c64e40a5b87b0c27d5155a8e67af2",
+      "sha256": "ca1e3ea3cbbe6db7d33b86d13874d4db82f44f11891ea355bc82a9a48d92807e",
       "executable": false
     },
     "src/ui/subcontract.tsx": {
@@ -6432,7 +6432,7 @@
       "executable": false
     },
     "src/ui/technician.tsx": {
-      "sha256": "2bb72f49677363bbbf17b0f7857e54acad283c039af07a3eed8156d10f6a4f08",
+      "sha256": "d7c46c51a004affaacef19aeff4ccace5bb1aa537cba97e3852db97ccc140434",
       "executable": false
     },
     "src/ui/timesheets.tsx": {
@@ -6447,8 +6447,12 @@
       "sha256": "e6cb2ab9f67cf348bb07fe99d28934d1c0dc3744460933c744dc1c91dd339d2c",
       "executable": false
     },
+    "src/ui/visit-booking.tsx": {
+      "sha256": "61a93dc0055dc61dddcafcf2087f32d506032df64c7b489604d344f6e414b620",
+      "executable": false
+    },
     "src/ui/visit-panel.tsx": {
-      "sha256": "2fc715320ce9e7b7000ce489c373a39875e26e3f61607387153ae1bc1fd1b50a",
+      "sha256": "e29dffdf7af52d58349989204db1745cb2953b2834d819bbc470cc84d1e9f964",
       "executable": false
     },
     "src/ui/visit-response.tsx": {
@@ -7052,7 +7056,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "b176138e93fdfcb94541f9d8f976471cbe58566ae8a7233c7642ffdc9a23b870",
+      "sha256": "b5d1cd2024ebd751aef4b696343d7d15e6cf864d6833b7e45ccb63fdeaa4da44",
       "executable": false
     },
     "tests/browser/juniper-legal.spec.ts": {

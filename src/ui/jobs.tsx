@@ -10,6 +10,7 @@ import { JobExpenses } from './expenses'
 import { JobTime } from './clock'
 import { JobDone } from './job-done'
 import { FilledForm } from './forms'
+import { RecordedBooking } from './visit-booking'
 import { JobCosting, CostingReport } from './costing'
 import { JobSeries } from './series'
 import { CustomValues } from './custom-fields'
@@ -42,12 +43,14 @@ export function Jobs({ s, run, focus }: { s: Glove; run: Run; focus: string }) {
 
 export function Evidence({ s, capture }: { s: Glove; capture: Rec }) {
   const visit = byId(s.visits, capture.visitId), zone = recordZone(s, visit), imported = capture.source?.system
-  const slot = capture.bookedFor ?? visit?.local
+  const slot = visit?.local
   const late = visit?.lateEvidence?.find((item: Rec) => item.captureId === capture.id)
   const who = capture.origin?.system === 'CompanyCam' ? 'CompanyCam' : imported ? capture.importedAuthor || `Imported from ${imported}` : byId(s.technicians, capture.technicianId)?.name ?? 'Unknown'
   const sourceTime = imported && capture.deviceTime && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(capture.deviceTime) ? `${capture.deviceTime} (zone not supplied)` : capture.deviceTime ? when(capture.deviceTime, zone) : ''
   const stamp = <span className="muted">
-    {slot?.date && slot.start && slot.end && <>{capture.bookedFor ? 'Recorded for' : capture.late ? 'Current booking' : 'Visit'} {dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}<br /></>}
+    {capture.bookedFor || capture.late || capture.kind === 'form'
+      ? <><RecordedBooking slot={capture.bookedFor} visit={visit} /><br /></>
+      : slot?.date && slot.start && slot.end && <>Visit {dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}<br /></>}
     {who} · {imported ? capture.deviceTime ? 'source time' : 'source time not supplied' : capture.origin?.system === 'CompanyCam' ? 'provider capture time' : 'phone time'} {sourceTime}
     {capture.receivedAt && (capture.late || capture.deviceTime && Date.parse(capture.receivedAt) - Date.parse(capture.deviceTime) > 120000) ? ` · received ${when(capture.receivedAt, zone)}` : ''}
     {capture.late && <> · arrived after the visit changed{late && (late.reviewed ? ' · reviewed by dispatch' : ' · awaiting review')}</>}

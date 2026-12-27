@@ -20,7 +20,11 @@ Select a visit on the board to open it. Change the technician, date or time with
 
 If a technician's phone sends evidence after the visit moved on, open **Late evidence to review** above the board. It lists the affected jobs even if the office moved them to another day. Choose the job to open its current booking.
 
-Compare the job number, booking times and technician with the actual notes, form answers and photos. An arrival for an earlier time does not start the replacement visit. **Mark reviewed** acknowledges the waiting items. It does not complete the visit or the job. You can reopen **Reviewed field items** on the visit. Anything that arrives later needs a separate review.
+Compare the job number, booking revision, time and technician with the notes, form answers and photos. The hours can match even when the booking revision has changed. An arrival marked as earlier does not start the replacement visit.
+
+Older phones may have saved work without the original booking or revision. Glove may then accept a completion without flagging a move. Check with the technician which booking they finished before relying on the status.
+
+**Mark reviewed** acknowledges the waiting items. It does not complete the visit or the job. You can reopen **Reviewed field items** on the visit. Anything that arrives later needs a separate review.
 
 ## Agent proposals
 

@@ -2,11 +2,11 @@ Technicians use the same Glove on their phone. A phone can reach it only when Gl
 
 ## On a visit
 
-Open a visit to see the address, time, customer and the site's access notes. Then:
+Open a visit to see the address, time, customer and the site's access notes. Use **‹ Your visits** to switch visits. If you reload the app, it opens **Your visits**. Choose the visit again to check work saved on this phone.
 
 - **Record arrival** when you get there. Glove records the phone's time.
 - **Checklist**: tick each item done, or mark it **N/A** with a reason.
-- **Forms** show the job number and visit time. Save each form, then check its answers and any photos on the phone. When **Edit** is available on the original visit, you can correct the answers and save the changes in the same waiting item. If you reconnect while editing, save or cancel to let it send.
+- **Forms** show the job number, booking revision and visit time. Save each form, then check its answers and any photos on the phone. When **Edit** is available, check the revision on the button. Corrections stay with that booking. If you reconnect while editing, save or cancel to let it send.
 - **Notes**: anything about the job or access.
 - **Photos** are shrunk on the phone to at most 1600 px before they are sent. If a photo cannot be saved, keep the visit open. Use **Try saving photo again** when there is space. Leaving the visit loses the unsaved image.
 - **Materials used**: from the price book, or described, with a quantity.
@@ -21,9 +21,11 @@ Open the job on the phone once while you have a signal; it then opens without on
 
 Keep using the same phone and browser until everything has sent: the items are stored in that browser, and clearing its data loses what has not been sent. If the phone runs out of space, Glove says so and cannot keep more until you reconnect. An item Glove turns down stays on the screen with the reason.
 
-Open **Waiting items by visit** to compare the job numbers, original booking times and items still on this phone. **Send interrupted** means the phone did not get confirmation. Leave the items on the phone. Glove retries automatically, or you can use **Send now**. Once sending has started, the office might already have the form, so you can read the answers but cannot edit that copy. Forms queued by an older version are also read-only.
+Open **Waiting items by visit** to compare each item's job number, booking revision and time with the visit. A move changes the revision even if the office moves the visit back to the same hours. For example, a form saved for revision 1 still belongs to that booking when the visit shows revision 3. If the original booking or revision is unknown, check with dispatch before relying on a time match.
 
-If the office moved a visit, compare the booking time with the time on your form. Items from the earlier booking may need [dispatch review](/docs/dispatch). If Glove declines the completion, check the job number and work summary before dismissing it. The summary stays on the phone until you dismiss it. Tell the dispatcher what still needs doing.
+**Send interrupted** means the phone did not get confirmation. Leave the items on the phone. Glove retries automatically, or you can use **Send now**. Once sending has started, the office might already have the form, so you can read the answers but cannot edit that copy. Older forms are also read-only if the phone cannot tell whether sending has started.
+
+Items from an earlier booking may need [dispatch review](/docs/dispatch). Reviewing them does not complete the replacement visit. If you see **booking unconfirmed**, check with dispatch which visit still needs work, even if the completion sends successfully. If Glove declines the completion, check the job number and work summary before dismissing it. The summary stays on the phone until you dismiss it.
 
 ## Complete the visit
 

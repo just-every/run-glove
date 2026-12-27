@@ -11,6 +11,7 @@ import { shrink } from './photos'
 import { PhoneExpenses } from './expenses'
 import { ClockCard, VisitTimers } from './clock'
 import { PhoneForms } from './forms'
+import { bookingRevision, forBooking, RecordedBooking, type Booking } from './visit-booking'
 import { keepShell } from './offline-day'
 import { PhoneVan } from './stock'
 import { PhoneAddedWork } from './service-call'
@@ -42,8 +43,23 @@ export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove;
   }).sort((a, b) => a.startAt.localeCompare(b.startAt))
   const visit = byId(s.visits, open)
   const waiting = box.items.filter(i => !i.refused)
+  // A tap near the end of a long list otherwise opens the visit halfway
+  // down the page. Only move focus on navigation, never on a refresh.
+  function showVisit(id: string | null) {
+    setOpen(id)
+    requestAnimationFrame(() => {
+      const heading = document.getElementById(id ? 'visit-title' : 'visits-title')
+      heading?.scrollIntoView({ block: 'start' })
+      heading?.focus({ preventScroll: true })
+    })
+  }
   // A finished visit can stay in the list, for its quote or invoice, or until the phone has a signal: say that nobody has to go there.
-  const stage = (v: Rec) => waiting.some(i => i.type === 'visit.complete' && i.payload.visitId === v.id && forBooking(i.payload, v)) ? ' · finished, waiting to send' : v.completion?.office ? ' · marked done at the office' : v.status === 'completed' ? ' · finished' : v.arrival ? ' · arrived' : ''
+  const stage = (v: Rec) => {
+    const completion = waitingCompletion(waiting, v)
+    if (completion === 'matched') return ' · finished, waiting to send'
+    if (completion === 'unknown') return ' · completion waiting to send, booking unconfirmed'
+    return v.completion?.office ? ' · marked done at the office' : v.status === 'completed' ? ' · finished' : v.arrival ? ' · arrived' : ''
+  }
   // FIELD-004, FIELD-009, FIELD-010: a tapped notification opens /app?job=<id> on that job's visit.
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get('job')
@@ -62,10 +78,11 @@ export function TechnicianApp({ s, refresh, signOut, keptAt, desk }: { s: Glove;
       <OutboxStatus s={s} box={box} />
       {!me && <Empty title="Your sign-in is not linked to a technician yet">Ask the dispatcher to link it on the Team page.</Empty>}
       {s.actor.role === 'technician' && <><PhoneLocation s={s} queued={box.items} online={box.online} /><PhonePortrait s={s} refresh={refresh} online={box.online} /></>}
-      {visit ? <Visit key={visit.id} s={s} visit={visit} online={box.online && !keptAt} queue={box.queue} edits={box.edits} queued={box.items.filter(i => i.payload.visitId === visit.id)} all={box.items} keptAt={keptAt} back={() => setOpen(null)} refresh={refresh} /> : me && <>{can(s.actor, 'clock.in') && <ClockCard s={s} techId={me.id} queue={box.queue} queued={box.items} />}{s.actor.role === 'technician' && <><PhoneVan s={s} online={box.online && !keptAt} /><PhonePush s={s} /></>}<section className="card">
-        <h1 className="tech-title">Your visits</h1>
-        {!mine.length ? <Empty title="No visits booked for you">New bookings appear here.</Empty> : <ul className="visit-list">{mine.map(v => { const job = byId(s.jobs, v.jobId), site = byId(s.sites, job?.siteId); return <li key={v.id}><button onClick={() => setOpen(v.id)}>
-          <strong>{job?.number} · {job?.title}</strong><span>{site?.address}</span><span>{v.local.date === today(recordZone(s, v)) ? 'Today' : dateLabel(v.local.date, 'short')} {timeRange(v.local.start, v.local.end)}{stage(v)}</span>{reviewStatus(v) && <span>{reviewStatus(v)}</span>}
+      {visit ? <Visit key={visit.id} s={s} visit={visit} online={box.online && !keptAt} queue={box.queue} edits={box.edits} queued={box.items.filter(i => i.payload.visitId === visit.id)} all={box.items} keptAt={keptAt} back={() => showVisit(null)} refresh={refresh} /> : me && <>{can(s.actor, 'clock.in') && <ClockCard s={s} techId={me.id} queue={box.queue} queued={box.items} />}{s.actor.role === 'technician' && <><PhoneVan s={s} online={box.online && !keptAt} /><PhonePush s={s} /></>}<section className="card">
+        <h1 className="tech-title" id="visits-title" tabIndex={-1}>Your visits</h1>
+        {!mine.length ? <Empty title="No visits booked for you">New bookings appear here.</Empty> : <ul className="visit-list">{mine.map(v => { const job = byId(s.jobs, v.jobId), site = byId(s.sites, job?.siteId); return <li key={v.id}><button onClick={() => showVisit(v.id)}>
+          <strong>{job?.number} · {job?.title}</strong><span>{site?.address}</span><span>{bookingRevision(v)}</span>
+          <span>{v.local.date === today(recordZone(s, v)) ? 'Today' : dateLabel(v.local.date, 'short')} {timeRange(v.local.start, v.local.end)}{stage(v)}</span>{reviewStatus(v) && <span>{reviewStatus(v)}</span>}
         </button></li> })}</ul>}
       </section></>}
     </main>
@@ -83,22 +100,24 @@ export function VisitsWaiting({ actorId, refresh }: { actorId: string; refresh: 
   </div>
 }
 
+const isVisitItem = (item: Queued) => ['visit.arrive', 'visit.capture', 'visit.complete'].includes(item.type)
+
 function WaitingVisits({ s, waiting }: { s: Glove; waiting: Queued[] }) {
-  const groups = new Map<string, { number?: string; slot?: Rec; labels: string[] }>()
+  const groups = new Map<string, { number?: string; visit?: Rec; slot?: Booking; labels: string[] }>()
   for (const item of waiting) {
-    if (!['visit.arrive', 'visit.capture', 'visit.complete'].includes(item.type)) continue
+    if (!isVisitItem(item)) continue
     const { visitId, bookedFor } = item.payload
     const visit = byId(s.visits, visitId)
     const id = JSON.stringify([visitId, bookedFor?.date, bookedFor?.start, bookedFor?.end, bookedFor?.revision])
-    const group = groups.get(id) ?? { number: item.jobNumber ?? byId(s.jobs, visit?.jobId)?.number, slot: bookedFor, labels: [] as string[] }
+    const group = groups.get(id) ?? { number: item.jobNumber ?? byId(s.jobs, visit?.jobId)?.number, visit, slot: bookedFor, labels: [] as string[] }
     group.labels.push(item.type === 'visit.complete' && group.number ? 'Completion' : item.label)
     groups.set(id, group)
   }
   if (!groups.size) return null
   return <details className="waiting-visits">
     <summary>Waiting items by visit</summary>
-    <ul>{Array.from(groups, ([id, { number, slot, labels }]) => <li key={id}>
-      <strong>{number ?? 'Earlier visit'}</strong>{slot && <> · {dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}</>}
+    <ul>{Array.from(groups, ([id, { number, visit, slot, labels }]) => <li key={id}>
+      <strong>{number ?? 'Job unknown'}</strong> · <RecordedBooking slot={slot} visit={visit} />
       <br />{labels.join(', ')}
     </li>)}</ul>
   </details>
@@ -123,10 +142,12 @@ function OutboxStatus({ s, box }: { s: Glove; box: ReturnType<typeof useOutbox> 
     </div></aside>}
     {box.storageError && <p className="problem" role="alert">{box.storageError}</p>}
     {box.items.filter(i => i.refused).map(i => {
-      const visit = byId(s.visits, i.payload.visitId), job = byId(s.jobs, visit?.jobId), slot = i.payload.bookedFor ?? visit?.local
+      const visit = byId(s.visits, i.payload.visitId), job = byId(s.jobs, visit?.jobId), slot = visit?.local
+      const booking = isVisitItem(i) ? <RecordedBooking slot={i.payload.bookedFor} visit={visit} />
+        : slot && <>{dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}</>
       return <div key={i.commandId} className="problem" role="alert">
         <strong>Not accepted: {i.label}</strong>
-        {slot && <p>{job ? `${job.number} · ${job.title} · ` : i.jobNumber && `${i.jobNumber} · `}{dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}</p>}
+        {booking && <p>{job ? `${job.number} · ${job.title} · ` : i.jobNumber && `${i.jobNumber} · `}{booking}</p>}
         <p>{i.refused!.message}</p>
         {i.type === 'visit.complete' && <p>“{i.payload.summary}”<br />This work summary stays on this phone until you dismiss it.</p>}
         <button onClick={() => box.dismiss(i.commandId)}>Dismiss</button>
@@ -135,10 +156,11 @@ function OutboxStatus({ s, box }: { s: Glove; box: ReturnType<typeof useOutbox> 
   </>
 }
 
-function forBooking(item: Queued['payload'], visit: Rec) {
-  const slot = item.bookedFor
-  if (slot?.revision !== undefined && visit.assignments?.length && slot.revision !== visit.assignments.length) return false
-  return !slot || (slot.date === visit.local.date && slot.start === visit.local.start && slot.end === visit.local.end)
+// An older phone can be waiting to send a completion without having
+// retained enough to say this particular booking is finished.
+function waitingCompletion(waiting: Queued[], visit: Rec) {
+  const item = waiting.find(i => i.type === 'visit.complete' && i.payload.visitId === visit.id && forBooking(i.payload.bookedFor, visit))
+  if (item) return item.payload.bookedFor?.revision && visit.assignments?.length ? 'matched' : 'unknown'
 }
 
 function reviewStatus(visit: Rec) {
@@ -151,7 +173,7 @@ function visitEvidence(s: Glove, visit: Rec, queued: Queued[], queue: QueueFn) {
   const captures = s.captures.filter(x => x.jobId === visit.jobId)
   // A fresh read can already include a capture whose reply was lost.
   const waiting = queued.filter(q => !q.refused && !captures.some(x => x.id === q.commandId))
-  const waitingArrival = waiting.some(q => q.type === 'visit.arrive' && forBooking(q.payload, visit))
+  const waitingArrival = waiting.some(q => q.type === 'visit.arrive' && forBooking(q.payload.bookedFor, visit))
   const { date, start, end } = visit.local
   const revision = visit.assignments?.length
   const bookedFor = { date, start, end, ...(revision ? { revision } : {}) }
@@ -172,6 +194,7 @@ function Visit({ s, visit, online, queue, edits, queued, all, keptAt, back, refr
   const job = byId(s.jobs, visit.jobId), site = byId(s.sites, job?.siteId), customer = byId(s.customers, job?.customerId)
   const me = s.technicians.find(t => t.operatorId === s.actor.id)
   const { captures, waiting, waitingArrival, record, capture } = visitEvidence(s, visit, queued, queue)
+  const completion = waitingCompletion(waiting, visit)
   const [material, setMaterial] = useState({ serviceId: '', description: '', quantity: '1', unit: '' })
   const [completing, setCompleting] = useState(false)
   const [photoPending, setPhotoPending] = useState(false)
@@ -180,10 +203,10 @@ function Visit({ s, visit, online, queue, edits, queued, all, keptAt, back, refr
   return <>
     <button className="back" onClick={back}>‹ Your visits</button>
     <section className="card job" aria-labelledby="visit-title">
-      <h1 id="visit-title">{job?.number} · {job?.title}</h1>
+      <h1 id="visit-title" tabIndex={-1}>{job?.number} · {job?.title}</h1>
       <div className="details">
         <p className="detail"><Glyph name="pin" /><span>{site?.address}</span></p>
-        <p className="detail"><Glyph name="calendar" /><span>{visit.local.date === today(zone) ? 'Today' : dateLabel(visit.local.date, 'short')} {timeRange(visit.local.start, visit.local.end)} · {zone}{visit.arrivalWindow ? ` · arrival window ${timeRange(visit.arrivalWindow.start, visit.arrivalWindow.end)}` : ''}</span></p>
+        <p className="detail"><Glyph name="calendar" /><span>{bookingRevision(visit)}<br />{visit.local.date === today(zone) ? 'Today' : dateLabel(visit.local.date, 'short')} {timeRange(visit.local.start, visit.local.end)} · {zone}{visit.arrivalWindow ? ` · arrival window ${timeRange(visit.arrivalWindow.start, visit.arrivalWindow.end)}` : ''}</span></p>
         <p className="detail"><Glyph name="building" /><span>{customer?.name}{customer?.phone && <> · <span className="nowrap">{customer.phone}</span></>}</span></p>
         {site?.accessNotes && <p className="detail"><Glyph name="note" /><span>{site.accessNotes}</span></p>}
       </div>
@@ -238,7 +261,7 @@ function Visit({ s, visit, online, queue, edits, queued, all, keptAt, back, refr
     {s.actor.role === 'technician' && <PhoneInvoice s={s} visit={visit} queued={queued} queue={queue} keptAt={keptAt} />}
     {visit.completion?.office && <p role="status">The office marked this {job?.markedDone ? 'job' : 'visit'} done. You can still record your visit here.</p>}
     {visit.status === 'completed' && !visit.completion?.office ? <p role="status">Visit completed</p>
-      : waiting.some(q => q.type === 'visit.complete' && forBooking(q.payload, visit)) ? <p role="status">Completion recorded on this phone — waiting to send</p>
+      : completion ? <p role="status">{completion === 'matched' ? 'Completion recorded on this phone — waiting to send' : 'Completion waiting to send — original booking unconfirmed. Check with dispatch.'}</p>
       : completing ? <Completion visit={visit} job={job!} queue={record} photoPending={photoPending} close={() => setCompleting(false)} />
       : <button className="complete" disabled={photoPending || (!visit.arrival && !waitingArrival)} onClick={() => setCompleting(true)}>Complete visit</button>}
     {!visit.arrival && !waitingArrival && <p className="muted center">Record your arrival first; completion needs it.</p>}
@@ -267,7 +290,7 @@ function Observations({ s, visit, captures, waiting, capture, photoPending, setP
   // A job can have more than one visit. Keep the job history, but name
   // the earlier stop beside its observations.
   const origin = (x: Queued['payload']) => {
-    if (x.visitId === visit.id && !x.late && forBooking(x, visit)) return ''
+    if (x.visitId === visit.id && !x.late && forBooking(x.bookedFor, visit)) return ''
     const at = byId(s.visits, x.visitId)
     const slot = x.bookedFor ?? (!x.late && at?.local)
     const late = x.late && at?.lateEvidence?.find((item: Rec) => item.captureId === x.id)

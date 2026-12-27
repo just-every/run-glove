@@ -661,6 +661,7 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
           await phone.getByRole('button', { name: / 4:00 PM – 4:45 PM/ }).click()
         }
         await offlineForm.getByRole('button', { name: `Edit ${formName}` }).click()
+        await expect(offlineForm).toContainText('Booking revision 1')
         const reading = offlineForm.getByLabel('Suction pressure (psi)', { exact: true })
         await expect(reading).toHaveValue(from)
         await reading.fill(to)
@@ -698,6 +699,7 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
       await expect(stops).toHaveCount(2)
       await expect(stops.filter({ hasText: two.number })).toContainText('Arrival, Note, Completion')
       await expect(stops.filter({ hasText: one.number })).toContainText(formName)
+      await expect(stops.filter({ hasText: one.number })).toContainText('Booking revision 1')
       await phoneContext.setOffline(false)
       await expect(phone.getByText('Offline — 4 items waiting to send.')).toBeVisible()
       expect(formAttempts).toHaveLength(1)
@@ -705,6 +707,12 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
       expect(interrupted.captures.filter((x: any) => x.id === formAttempts[0])).toMatchObject([{ jobId: one.id, visitId: v1.id, kind: 'form' }])
       await reloadHarness(phone)
       await expect(phone.getByText('Offline — 4 items waiting to send.')).toBeVisible()
+      // Reload opens the kept list. Reopen the interrupted visit to check
+      // the saved answers before reconnecting, then return from it below.
+      await expect(phone.getByRole('heading', { name: 'Your visits', exact: true })).toBeVisible()
+      await finished.click()
+      await expect(offlineForm.getByText('Suction pressure: 124 psi')).toBeVisible()
+      await expect(offlineForm.getByRole('button', { name: /^Edit / })).toHaveCount(0)
       await phoneContext.setOffline(false)
       await sent()
       await unrouteHarness(phone, `${origin}/api/glove/commands`, interruptForm)
@@ -965,7 +973,9 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
     if (width === 390) {
       // Back to the 1 pm visit, whose job timer is still running.
       await phone.getByRole('button', { name: '‹ Your visits' }).click()
+      await expect(phone.getByRole('heading', { name: 'Your visits', exact: true })).toBeInViewport()
       await phone.getByRole('button', { name: / 1:00 PM – 2:00 PM/ }).click()
+      await expect(phone.getByRole('button', { name: '‹ Your visits' })).toBeInViewport()
     }
     expect(await checkToday(page, null)).toContain(techName)
     await phone.getByRole('button', { name: 'Stop timer' }).click()
