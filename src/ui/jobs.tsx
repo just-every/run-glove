@@ -10,6 +10,7 @@ import { JobExpenses } from './expenses'
 import { JobTime } from './clock'
 import { JobDone } from './job-done'
 import { FilledForm } from './forms'
+import { RecordedBooking } from './visit-booking'
 import { JobCosting, CostingReport } from './costing'
 import { JobSeries } from './series'
 import { CustomValues } from './custom-fields'
@@ -41,17 +42,26 @@ export function Jobs({ s, run, focus }: { s: Glove; run: Run; focus: string }) {
 }
 
 export function Evidence({ s, capture }: { s: Glove; capture: Rec }) {
-  const zone = recordZone(s, byId(s.visits, capture.visitId)), imported = capture.source?.system
+  const visit = byId(s.visits, capture.visitId), zone = recordZone(s, visit), imported = capture.source?.system
+  const slot = visit?.local
+  const late = visit?.lateEvidence?.find((item: Rec) => item.captureId === capture.id)
   const who = capture.origin?.system === 'CompanyCam' ? 'CompanyCam' : imported ? capture.importedAuthor || `Imported from ${imported}` : byId(s.technicians, capture.technicianId)?.name ?? 'Unknown'
   const sourceTime = imported && capture.deviceTime && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(capture.deviceTime) ? `${capture.deviceTime} (zone not supplied)` : capture.deviceTime ? when(capture.deviceTime, zone) : ''
-  const stamp = <span className="muted">{who} · {imported ? capture.deviceTime ? 'source time' : 'source time not supplied' : capture.origin?.system === 'CompanyCam' ? 'provider capture time' : 'phone time'} {sourceTime}{capture.receivedAt && capture.deviceTime && Date.parse(capture.receivedAt) - Date.parse(capture.deviceTime) > 120000 ? ` · received ${when(capture.receivedAt, zone)}` : ''}{capture.late ? ' · arrived after the visit changed' : ''}</span>
+  const stamp = <span className="muted">
+    {capture.bookedFor || capture.late || capture.kind === 'form'
+      ? <><RecordedBooking slot={capture.bookedFor} visit={visit} /><br /></>
+      : slot?.date && slot.start && slot.end && <>Visit {dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}<br /></>}
+    {who} · {imported ? capture.deviceTime ? 'source time' : 'source time not supplied' : capture.origin?.system === 'CompanyCam' ? 'provider capture time' : 'phone time'} {sourceTime}
+    {capture.receivedAt && (capture.late || capture.deviceTime && Date.parse(capture.receivedAt) - Date.parse(capture.deviceTime) > 120000) ? ` · received ${when(capture.receivedAt, zone)}` : ''}
+    {capture.late && <> · arrived after the visit changed{late && (late.reviewed ? ' · reviewed by dispatch' : ' · awaiting review')}</>}
+  </span>
   switch (capture.kind) {
     case 'photo': return <figure className="evidence-photo"><img src={`/api/glove/files/${capture.file.fileId}`} alt={capture.caption || 'Site photo'} loading="lazy" /><figcaption>{capture.caption || 'Photo'}<br />{stamp}</figcaption></figure>
     case 'note': return <p className="evidence-note">“{capture.text}”<br />{stamp}</p>
     case 'material': return <p>{capture.description} × {capture.quantity} {capture.unit}<br />{stamp}</p>
     case 'checklist': return <p>{capture.label}: <strong>{capture.result}</strong>{capture.note ? ` — ${capture.note}` : ''}<br />{stamp}</p>
     case 'refrigerant': return <p>{capture.refrigerant.type}: {capture.refrigerant.added} lb added, {capture.refrigerant.recovered} lb recovered (EPA 608 {capture.refrigerant.certification})<br />{stamp}</p>
-    case 'arrival': return <p>Arrival recorded<br />{stamp}</p>
+    case 'arrival': return <p>{capture.late ? 'Arrival kept as evidence only' : 'Arrival recorded'}<br />{stamp}</p>
     case 'source-visit': return <p>Unscheduled source visit {capture.importedVisitId}{capture.title ? ` · ${capture.title}` : ''}. {capture.sourceComplete ? 'Completed in the source' : 'Pending in the source'}; no Glove booking or capacity is claimed.{capture.instructions && <><br />{capture.instructions}</>}</p>
     case 'attachment': return <p>{capture.name} · {capture.bytes.status === 'retained' ? 'file kept in the move-in record' : 'file missing: not included in the move-in'}</p>
     case 'completion': return <p>Visit completed: {capture.summary}<br />{stamp}</p>

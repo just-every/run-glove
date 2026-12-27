@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.1.22 (27 Dec 2026)
+
+Work a technician saved with no signal now stays with the booking it was done for. Before, if dispatch moved a visit away and back to the same hours, an older booking’s work could finish the new one and create its service report.
+
+**What changes on the phone**
+
+- Each visit, waiting item and form shows its **booking revision**. A visit moved from 9 to 11 and back to 9 goes from revision 1 to revision 3.
+- **Waiting items by visit** lists what is still on the phone, by job and booking. A saved form can be corrected until sending starts, and the correction stays with its booking.
+- **Send interrupted** means Glove has not confirmed the items. They stay on the phone and are tried again. An item that did arrive is not recorded twice.
+- If Glove declines a completion, its summary stays on the phone until the technician dismisses it.
+
+**What changes for dispatch**
+
+- **Late evidence to review** above the board lists every job with field items from an earlier or unclear booking. Such an arrival does not start the visit, and such a completion is declined.
+- **Mark reviewed** clears the waiting items. It does not complete the visit or the job.
+
+**Update from 0.1.21**
+
+1. Ask technicians to send what is waiting on their phones, if they can, before you move more visits.
+2. Back up, then install and build 0.1.22 on the same stores. There is no new migration. If you come from 0.1.19 or older, apply every missing migration first, including `0077_missed_call_alerts.sql`.
+3. Ask each technician to open Glove online once in the same browser, and not to clear its data.
+4. Open **Late evidence to review**, compare each item with the current booking, then mark it reviewed.
+
+A phone still on 0.1.21 can finish a visit that is on its technician’s first booking. It cannot start or finish one that was changed and is still with, or back with, the same technician. Reload the app first.
+
+**Check earlier completions**
+
+This update does not correct a completion 0.1.21 already accepted. Look at visits that were moved and then completed from a phone. Compare the summary and time with what the technician did, before you invoice or send the report. A completed visit cannot be reopened, so book any outstanding work on a new job.
+
+**Limits**
+
+- Every change to the day, hours, technician or arrival window starts a new revision. Work saved before it needs review, even if the hours stay the same.
+- A subcontractor’s phone does not see revisions. After a move away and back to the same hours, agree a different time or book a separate visit.
+- Work added on site, refrigerant, timers and expenses are not checked against the revision.
+- We tested in a desktop browser with its network switched off, on a local database with invented records. We did not test a real phone, a real loss of signal or a hosted installation.
+
+**Return to 0.1.21**
+
+If only the screens are a problem, put the 0.1.21 screens back and keep the 0.1.22 server. Moved visits then cannot be finished from a phone, and old work still cannot finish them.
+
+For a full return, first pause all field work in Glove and all visit moves. Glove has no switch for this, so agree it with the team. Keep phones offline with their browser data intact, because the 0.1.21 server ignores booking revisions. Back up and use the 0.1.21 code on the same stores. Leave migration 0077 in place. Put the 0.1.22 server back before phones reconnect or visits move again, then check each phone’s waiting items with dispatch.
+
 ## 0.1.21 (27 Dec 2026)
 
 This is a maintenance update. Glove moves to newer versions of six libraries it is built with. Screens, settings, records and agent tools stay the same.

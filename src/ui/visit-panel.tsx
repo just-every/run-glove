@@ -4,6 +4,8 @@ import { Field, Problem, useAction, type Tone } from './controls'
 import { can } from './roles'
 import { IconButton } from './icon-button'
 import { Glyph } from './glyphs'
+import { Evidence } from './jobs'
+import { bookingRevision } from './visit-booking'
 import { hhmm, minutes } from './dispatch-board'
 import type { Attempt } from './dispatch-cards'
 import { AgreedAmount } from './subcontract'
@@ -50,6 +52,25 @@ export function options(s: Glove, visit: Rec, now: Now): Option[] {
   return out
 }
 
+function LateItems({ s, visit, items, reviewed = false }: { s: Glove; visit: Rec; items: Rec[]; reviewed?: boolean }) {
+  const job = byId(s.jobs, visit.jobId)
+  const list = <ul className="late-items">{items.map(item => {
+    const capture = s.captures.find(x => x.id === item.captureId && x.visitId === visit.id && x.jobId === visit.jobId)
+    return <li key={item.captureId}>{capture ? <Evidence s={s} capture={capture} /> :
+      <p>{item.kind} from {byId(s.technicians, item.technicianId)?.name ?? 'the technician'} · Details unavailable for this visit.</p>}</li>
+  })}</ul>
+  if (reviewed) return <details className="reviewed-items">
+    <summary>Reviewed field items ({items.length})</summary>
+    {list}
+  </details>
+  return <>
+    <strong>{items.length} field item{items.length === 1 ? '' : 's'} arrived after this visit changed.</strong>
+    <p>{job?.number} · Job {job?.status} · Current visit {visit.status} · {bookingRevision(visit)}</p>
+    {list}
+    <p>Marking these items reviewed does not complete the visit or the job.</p>
+  </>
+}
+
 export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Glove; visit: Rec; run: Run; attempt: Attempt; close: () => void; tone: [string, Tone]; now: Now }) {
   const zone = visit.local.timezone ?? s.business[0]?.timezone
   const job = byId(s.jobs, visit.jobId), site = byId(s.sites, job?.siteId), customer = byId(s.customers, job?.customerId), tech = byId(s.technicians, visit.technicianId)
@@ -58,7 +79,8 @@ export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Gl
   const [form, setForm] = useState({ technicianId: tech?.active ? visit.technicianId : '', date: visit.local.date, start: visit.local.start, end: visit.local.end, windowStart: visit.arrivalWindow?.start ?? '', windowEnd: visit.arrivalWindow?.end ?? '', reason: '' })
   const [error, setError] = useState<any>(null)
   const late = visit.lateEvidence.filter((x: Rec) => !x.reviewed)
-  const captures = s.captures.filter(x => x.visitId === visit.id)
+  const reviewed = visit.lateEvidence.filter((x: Rec) => x.reviewed)
+  const captures = s.captures.filter(x => x.visitId === visit.id && x.jobId === visit.jobId)
   const orders = s.purchaseOrders.filter(o => o.jobId === visit.jobId && ['sent', 'partly received', 'draft'].includes(o.status))
   const editable = can(s.actor, 'visit.change') && ['booked', 'arrived'].includes(visit.status)
   const set = (key: string) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
@@ -77,14 +99,17 @@ export function VisitPanel({ s, visit, run, attempt, close, tone, now }: { s: Gl
     <h2 id="visit-title" tabIndex={-1}>{job?.title}</h2>
     <p className="visit-place"><strong>{customer?.name}</strong><br />{site?.address}</p>
     <p className="visit-meta"><span><Glyph name="calendar" />{dateLabel(visit.local.date, 'short')}, {ampm(visit.local.start)}</span><span><Glyph name="clock" />{+hours.toFixed(2)} h</span><span><Glyph name="people" />{tech?.name}</span>{visit.arrivalWindow && <span>Arrival window {timeRange(visit.arrivalWindow.start, visit.arrivalWindow.end)}</span>}</p>
-    <p className="muted">{visit.arrival ? `Arrival recorded by ${byId(s.technicians, visit.arrival.technicianId)?.name} (phone time ${new Date(visit.arrival.deviceTime).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })})` : 'Arrival not recorded'} · {captures.filter(x => x.kind !== 'arrival').length} field items{visit.assignments.length > 1 ? ` · changed ${visit.assignments.length - 1} time${visit.assignments.length > 2 ? 's' : ''}` : ''}</p>
+    <p className="muted">{visit.arrival ? `Arrival recorded by ${byId(s.technicians, visit.arrival.technicianId)?.name} (phone time ${new Date(visit.arrival.deviceTime).toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })})` : 'Arrival not recorded for the current booking'} · {captures.length} evidence record{captures.length === 1 ? '' : 's'} in total{visit.assignments.length > 1 ? ` · changed ${visit.assignments.length - 1} time${visit.assignments.length > 2 ? 's' : ''}` : ''}</p>
+    {!late.length && reviewed.length > 0 && <p>Current visit {visit.status} · {bookingRevision(visit)} · Job {job?.status}</p>}
     {orders.map(o => <div key={o.id} className="part-notice"><span className="part-icon" aria-hidden="true"><Glyph name="box" /></span><div>
       <h3>Part on order</h3>
       <p>{o.number} to {o.supplier}: {o.lines.map((l: Rec) => `${l.description} × ${l.quantity}`).join(', ')}</p>
       <p>{o.sent ? `Sent ${new Date(o.sent.at).toLocaleDateString('en-US', { timeZone: zone, month: 'short', day: 'numeric' })} by ${o.sent.method}${o.sent.reference ? ` · ref ${o.sent.reference}` : ''}` : 'Not sent yet'} · {o.status === 'partly received' ? 'partly received' : 'not received'}</p>
     </div></div>)}
-    {late.length > 0 && <div className="problem late"><strong>{late.length} field item{late.length === 1 ? '' : 's'} arrived after this visit changed.</strong><p>{late.map((x: Rec) => `${x.kind} from ${byId(s.technicians, x.technicianId)?.name}`).join(', ')}</p>
+    {late.length > 0 && <div className="problem late">
+      <LateItems s={s} visit={visit} items={late} />
       {can(s.actor, 'visit.reviewLateEvidence') && <button onClick={() => lateReview.act(run('visit.reviewLateEvidence', { visitId: visit.id, version: visit.version, note: 'Reviewed on the dispatch board' }))}>Mark reviewed</button>}<Problem error={lateReview.error} /></div>}
+    {reviewed.length > 0 && <LateItems s={s} visit={visit} items={reviewed} reviewed />}
     <AgreedAmount key={visit.version} s={s} visit={visit} run={run} />
     {editable && <form onSubmit={async e => { e.preventDefault(); const to = byId(s.technicians, slot.technicianId)?.name; const o = await attempt('visit.change', { visitId: visit.id, version: visit.version, ...slot, ...promise, reason: form.reason }, `Moving ${job?.number} to ${to} at ${ampm(slot.start)}`, close); setError(o.ok || o.error.code === 'CONFLICT_REVIEW' ? null : o.error) }}>
       <fieldset className="options"><legend>Options</legend>

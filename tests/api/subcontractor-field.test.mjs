@@ -93,12 +93,19 @@ test('DISP-013 invited subcontractor works only on current visits through every 
     assert.deepEqual(s.sites.map(x => x.id), [b.site.id])
     await b.priyaPerson.run('visit.arrive', { visitId: second.id, deviceTime: at })
     await b.priyaPerson.run('visit.capture', { visitId: second.id, deviceTime: at, kind: 'note', text: 'Private employee handoff' })
-    await b.dispatcher.run('visit.change', { visitId: second.id, version: (await current(second.id)).version, technicianId: tech.id, reason: 'Subcontractor takes over', acknowledge: ['evidence'] })
+    const returned = await b.dispatcher.run('visit.change', { visitId: second.id, version: (await current(second.id)).version, technicianId: tech.id, reason: 'Subcontractor takes over', acknowledge: ['evidence'] })
     s = await sub.state()
     assert.equal(s.visits.find(v => v.id === second.id).arrival, null, 'a previous worker arrival is not this person’s work')
     noPrivate(s)
-    await refuse('visit.complete', { visitId: second.id, deviceTime: at, summary: 'Cannot use previous arrival', signoff: { absentReason: 'Customer away' } }, 'NO_ARRIVAL')
-    const arrival = await permitted('visit.arrive', { visitId: second.id, deviceTime: at })
+    // Same worker and hours twice. Only dispatch can see the assignment
+    // history. Even with the confirmed revision, a new arrival is required.
+    const completion = { visitId: second.id, deviceTime: at, summary: 'Cannot use previous arrival', signoff: { absentReason: 'Customer away' } }
+    await refuse('visit.complete', completion, 'VISIT_MOVED')
+    await refuse('visit.complete', { ...completion, bookedFor: returned.local }, 'VISIT_MOVED')
+    const bookedFor = { ...returned.local, revision: returned.assignments.length }
+    await refuse('visit.complete', { ...completion, bookedFor }, 'NO_ARRIVAL')
+    const arrival = await permitted('visit.arrive', { visitId: second.id, deviceTime: at, bookedFor })
+    assert.equal(arrival.late, false)
     assert.equal(arrival.technicianId, tech.id)
     for (const visitId of [moved.id, cancelled.id]) for (const type of ['visit.arrive', 'visit.capture', 'visit.complete']) await refuse(type, { visitId, deviceTime: at, kind: 'note', text: 'After assignment ends' })
   })

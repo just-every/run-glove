@@ -35,6 +35,20 @@ function status(s: Glove, v: Rec, clash: boolean): [string, Tone] {
   return ['Booked', 'green']
 }
 
+/** A rescheduled visit may no longer be on the day the dispatcher is viewing. */
+function LateVisits({ s, open }: { s: Glove; open: (visit: Rec) => void }) {
+  const lateVisits = s.visits.filter(v => v.lateEvidence?.some((item: Rec) => !item.reviewed))
+  if (!lateVisits.length) return null
+  return <section className="late-visits" aria-label="Late evidence to review">
+    <h2>Late evidence to review</h2>
+    {lateVisits.map(v => {
+      const job = byId(s.jobs, v.jobId)
+      const count = v.lateEvidence.filter((item: Rec) => !item.reviewed).length
+      return <button key={v.id} onClick={() => open(v)}>Review {job?.number} · {job?.title} · {dateLabel(v.local.date, 'short')}, {timeRange(v.local.start, v.local.end)} · {count} item{count === 1 ? '' : 's'}</button>
+    })}
+  </section>
+}
+
 /** Minutes past midnight now in the business's zone, ticking each minute. */
 function useNow(zone: string) {
   const read = () => minutes(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()))
@@ -155,6 +169,10 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     setFocusProposal(id)
     requestAnimationFrame(() => { const card = document.getElementById(`proposal-${id}`); card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); card?.focus({ preventScroll: true }) })
   }
+  function openVisit(id: string, day: string) {
+    setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null); setProposed(null); setPending(null)
+    requestAnimationFrame(() => document.getElementById('visit-title')?.focus())
+  }
   const keyedVisit = keyed && byId(s.visits, keyed.visitId)
   const crewRows = (s.crews ?? []).map(c => ({ id: c.id, version: c.version, name: `Crew ${c.name}`, active: true }))
   const crewView = byCrew && crewRows.length > 0
@@ -184,6 +202,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
     </section>
     <AgentStrip s={s} proposals={proposals} open={openProposal} />
     <BackorderWatch s={s} run={run} proposals={proposals} open={openProposal} clock={clock} />
+    <LateVisits s={s} open={v => openVisit(v.id, v.local.date)} />
     {view === 'day' && <details className="route-tools" open={routesActive}>
       <summary><Glyph name="pin" />Routes and map <span className="route-alert">Needs attention</span></summary>
       <RouteOptimization s={s} run={run} date={date} branchId={branchId} />
@@ -234,8 +253,7 @@ export function Dispatch({ s: full, run, date, setDate }: { s: Glove; run: Run; 
       </aside>
     </div>
     {full.business.length > 0 && full.actor.reads.includes('reports') && <ReadyForTomorrow key={JSON.stringify([full.actor.id, full.actor.role, branchId])} s={full} run={run} branchId={branchId} open={(id, day) => {
-      setDate(day); setView('day'); setSelected(id); setBooking(null); setKeyed(null); setProposed(null); setPending(null)
-      requestAnimationFrame(() => document.getElementById('visit-title')?.focus())
+      openVisit(id, day)
     }} />}
     <DueVisits s={full} run={run} />
   </div>
