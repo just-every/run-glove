@@ -11,7 +11,8 @@ import { shrink } from './photos'
 import { PhoneExpenses } from './expenses'
 import { ClockCard, VisitTimers } from './clock'
 import { PhoneForms } from './forms'
-import { bookingRevision, forBooking, RecordedBooking, type Booking } from './visit-booking'
+import { captureBooking, type Booking } from '../glove/field-booking'
+import { bookingRevision, forBooking, RecordedBooking } from './visit-booking'
 import { keepShell } from './offline-day'
 import { PhoneVan } from './stock'
 import { PhoneAddedWork } from './service-call'
@@ -173,13 +174,12 @@ function visitEvidence(s: Glove, visit: Rec, queued: Queued[], queue: QueueFn) {
   const captures = s.captures.filter(x => x.jobId === visit.jobId)
   // A fresh read can already include a capture whose reply was lost.
   const waiting = queued.filter(q => !q.refused && !captures.some(x => x.id === q.commandId))
-  const waitingArrival = waiting.some(q => q.type === 'visit.arrive' && forBooking(q.payload.bookedFor, visit))
   const { date, start, end } = visit.local
   const revision = visit.assignments?.length
   const bookedFor = { date, start, end, ...(revision ? { revision } : {}) }
   const record: QueueFn = (type, payload, label) => queue(type, { ...payload, bookedFor }, label, byId(s.jobs, visit.jobId)?.number)
   const capture = (payload: Record<string, any>, label: string) => record('visit.capture', { visitId: visit.id, ...payload }, label)
-  return { captures, waiting, waitingArrival, record, capture }
+  return { captures, waiting, record, capture }
 }
 
 function Arrival({ visit, zone, waitingArrival, record }: { visit: Rec; zone: string; waitingArrival: boolean; record: QueueFn }) {
@@ -193,7 +193,14 @@ function Visit({ s, visit, online, queue, edits, queued, all, keptAt, back, refr
   const zone = recordZone(s, visit)
   const job = byId(s.jobs, visit.jobId), site = byId(s.sites, job?.siteId), customer = byId(s.customers, job?.customerId)
   const me = s.technicians.find(t => t.operatorId === s.actor.id)
-  const { captures, waiting, waitingArrival, record, capture } = visitEvidence(s, visit, queued, queue)
+  const { captures, waiting, record, capture } = visitEvidence(s, visit, queued, queue)
+  const arrivals = waiting.filter(q => q.type === 'visit.arrive')
+  const waitingArrival = !!me && me.id === visit.technicianId && arrivals.some(q => captureBooking(visit, me.id, q.payload.bookedFor).current)
+  const needsArrival = !visit.arrival && !waitingArrival
+  // A limited view has no history to compare. Wait for the reply before
+  // offering another arrival or letting this one count toward completion.
+  const confirming = needsArrival && arrivals.length > 0 && !visit.assignments?.length
+  const lateArrival = visit.lateEvidence?.some((x: Rec) => x.technicianId === me?.id && x.kind === 'arrival' && !x.reviewed)
   const completion = waitingCompletion(waiting, visit)
   const [material, setMaterial] = useState({ serviceId: '', description: '', quantity: '1', unit: '' })
   const [completing, setCompleting] = useState(false)
@@ -221,7 +228,11 @@ function Visit({ s, visit, online, queue, edits, queued, all, keptAt, back, refr
         <a className="button" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(site.address)}&travelmode=driving`} target="_blank" rel="noreferrer">Google Maps</a>
         <a className="button" href={`https://waze.com/ul?q=${encodeURIComponent(site.address)}&navigate=yes`} target="_blank" rel="noreferrer">Waze</a>
       </div>}
-      <Arrival visit={visit} zone={zone} waitingArrival={waitingArrival} record={record} />
+      {confirming ? <p role="status">Waiting for Glove to confirm your arrival for this booking.</p>
+        : <Arrival visit={visit} zone={zone} waitingArrival={waitingArrival} record={record} />}
+      {needsArrival && !confirming && (arrivals.length > 0 || lateArrival) && <p role="status">
+        {arrivals.length ? 'The waiting arrival cannot confirm this booking.' : 'Your arrival was saved for review only.'} Check with dispatch before recording a new arrival.
+      </p>}
       {reviewStatus(visit) && <p role="status">{reviewStatus(visit)}</p>}
     </section>
     {me && can(s.actor, 'timer.start') && <VisitTimers s={s} visit={visit} techId={me.id} queue={queue} queued={all} />}
@@ -263,8 +274,8 @@ function Visit({ s, visit, online, queue, edits, queued, all, keptAt, back, refr
     {visit.status === 'completed' && !visit.completion?.office ? <p role="status">Visit completed</p>
       : completion ? <p role="status">{completion === 'matched' ? 'Completion recorded on this phone — waiting to send' : 'Completion waiting to send — original booking unconfirmed. Check with dispatch.'}</p>
       : completing ? <Completion visit={visit} job={job!} queue={record} photoPending={photoPending} close={() => setCompleting(false)} />
-      : <button className="complete" disabled={photoPending || (!visit.arrival && !waitingArrival)} onClick={() => setCompleting(true)}>Complete visit</button>}
-    {!visit.arrival && !waitingArrival && <p className="muted center">Record your arrival first; completion needs it.</p>}
+      : <button className="complete" disabled={photoPending || needsArrival} onClick={() => setCompleting(true)}>Complete visit</button>}
+    {needsArrival && !confirming && <p className="muted center">Record your arrival first; completion needs it.</p>}
   </>
 }
 

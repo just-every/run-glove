@@ -25,7 +25,9 @@ Open **Waiting items by visit** to compare each item's job number, booking revis
 
 **Send interrupted** means the phone did not get confirmation. Leave the items on the phone. Glove retries automatically, or you can use **Send now**. Once sending has started, the office might already have the form, so you can read the answers but cannot edit that copy. Older forms are also read-only if the phone cannot tell whether sending has started.
 
-Items from an earlier booking may need [dispatch review](/docs/dispatch). Reviewing them does not complete the replacement visit. If you see **booking unconfirmed**, check with dispatch which visit still needs work, even if the completion sends successfully. If Glove declines the completion, check the job number and work summary before dismissing it. The summary stays on the phone until you dismiss it.
+Reconnecting starts a send. Check the visit after it refreshes. If an older phone saved too little to distinguish two bookings, Glove keeps the arrival and observations for [dispatch review](/docs/dispatch). That arrival does not start the replacement visit. Glove declines the old completion even if a new arrival is on file.
+
+If you see **booking unconfirmed** or **Not accepted**, keep the item on this phone. Open the updated app online in the same browser with the same sign-in. Check the job number, saved summary and current booking with dispatch before dismissing anything. The declined summary stays on the phone until you dismiss it. For new work, confirm the visit is still yours, record your arrival if needed and complete only the work you did on that booking.
 
 ## Complete the visit
 

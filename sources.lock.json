@@ -180,7 +180,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "21d78bf2e03db36d423f6a4b0cf11bfa2b81e7d55709707a36709d3f30e3df16",
+      "sha256": "a04dfa2677b55710cb4ffeb469a0aaadbdc7afe12bcc16b978734a8c9c4b0d58",
       "executable": false
     },
     "base-copies.json": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/dispatch.md": {
-      "sha256": "c4ad210331100782ad4647aada6198e7a1f5e00c637f3be3b23c162b2575816b",
+      "sha256": "e4e6b0cfdc9e3769e75ed53540bfdce50aec91b758c47ba3079baa8abbd3cb68",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/on-site.md": {
-      "sha256": "634cb173feaee5ac1fb037265fe4a70f298d80e5f470e4280c8b8815513fbace",
+      "sha256": "6d1276d904b7729d20b81bc60c28d1785e99dd1f3a3174eab3a1b276bd1e698a",
       "executable": false
     },
     "docs/overview.md": {
@@ -2168,7 +2168,7 @@
       "executable": false
     },
     "src/glove/commands/field.ts": {
-      "sha256": "93a4b161b2a2ee1cea9f05a49b5d5a1afe8e43dcac57175df4522906fe362237",
+      "sha256": "c1993c23d9c8ffd38263248320fd27bc6ac4860cbe7685db66df41133153ee0c",
       "executable": false
     },
     "src/glove/commands/finish.ts": {
@@ -2385,6 +2385,10 @@
     },
     "src/glove/equipment.ts": {
       "sha256": "f4f1e4996a8e0f4bc88b4c9b80be018628bce761f55be816f0d07ab612b57e47",
+      "executable": false
+    },
+    "src/glove/field-booking.ts": {
+      "sha256": "5a7638903ef39ad9fb001a0481d818c5a2898cb09afbfac292422a5ebd2f44aa",
       "executable": false
     },
     "src/glove/field-invoices.ts": {
@@ -6172,7 +6176,7 @@
       "executable": false
     },
     "src/ui/jobs.tsx": {
-      "sha256": "c0c2f9e5ae44df10ea5835375efd2c13c549df496639940dd1c571757b8265ff",
+      "sha256": "9764027a937275c4da369cb7220c130a01c13cea63476503c21062dc08fbf41b",
       "executable": false
     },
     "src/ui/lead-connections.tsx": {
@@ -6432,7 +6436,7 @@
       "executable": false
     },
     "src/ui/technician.tsx": {
-      "sha256": "d7c46c51a004affaacef19aeff4ccace5bb1aa537cba97e3852db97ccc140434",
+      "sha256": "1a9ed4d92ee49858d9fe825096f48c9251e1b1cdfa49a9632078f93ba110d455",
       "executable": false
     },
     "src/ui/timesheets.tsx": {
@@ -6448,7 +6452,7 @@
       "executable": false
     },
     "src/ui/visit-booking.tsx": {
-      "sha256": "61a93dc0055dc61dddcafcf2087f32d506032df64c7b489604d344f6e414b620",
+      "sha256": "01551785d6ca2b6b7bfbf9dc0b7abea01cde7195f8d5dd1b5fc73ac703749ba5",
       "executable": false
     },
     "src/ui/visit-panel.tsx": {
@@ -6532,7 +6536,7 @@
       "executable": false
     },
     "tests/api/branches.test.mjs": {
-      "sha256": "51f39e7702b8c9cb46286e8c62eded01cce3bfc7d475a7fca67e6d463fbbc43e",
+      "sha256": "020f52393d6be971e39b0cca604105f353e8cc943f32d67cef72adb7fd8e5f41",
       "executable": false
     },
     "tests/api/calendar-delivery.test.mjs": {
@@ -6652,7 +6656,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "149b0162085e5de226b7768cffa27546062825a46fca03834f289f2bad84aec6",
+      "sha256": "d61e46272d37b69134d73c8169567e12becd29de5b8aba4988de180d1945e644",
       "executable": false
     },
     "tests/api/forms.test.mjs": {
@@ -6892,7 +6896,7 @@
       "executable": false
     },
     "tests/api/subcontractor-field.test.mjs": {
-      "sha256": "0ffd8a303fde45465131b363251571db55611f6a2c0a8447f9c72c9bb80326be",
+      "sha256": "ca0e8f2339b9e2c45f5e96ed11eb2a09dde093eb39f487df035daf936d26548e",
       "executable": false
     },
     "tests/api/suggest.test.mjs": {
@@ -7056,7 +7060,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "b5d1cd2024ebd751aef4b696343d7d15e6cf864d6833b7e45ccb63fdeaa4da44",
+      "sha256": "944cca04382c3c46d8f47e51ae5c8ebb6705894bce91e65829cc83f51787a139",
       "executable": false
     },
     "tests/browser/juniper-legal.spec.ts": {

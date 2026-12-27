@@ -294,8 +294,11 @@ test('TEAM-002, TEAM-004, TEAM-005 branches retain independent zones, areas and 
   assert.ok(trail.timeline.some(e => e.kind === 'branch.limited' && e.actor_id && e.command_id && e.at), 'DATA-002 branch-limit changes retain who, when and what')
   await h.command('branch.limit', { operatorId: b.office.id, branchId: null })
   for (const visit of [recurring[0], movedVisit]) {
-    await eastPerson.run('visit.arrive', { visitId: visit.id, deviceTime: visit.startAt })
-    await eastPerson.run('visit.complete', { visitId: visit.id, deviceTime: visit.endAt, summary: 'Recurring diagnostic completed', signoff: { absentReason: 'Customer out' } })
+    // The moved occurrence has a distinct new local date even without a revision.
+    const bookedFor = visit === movedVisit ? visit.local : undefined
+    const arrival = await eastPerson.run('visit.arrive', { visitId: visit.id, bookedFor, deviceTime: visit.startAt })
+    assert.equal(arrival.late, false)
+    await eastPerson.run('visit.complete', { visitId: visit.id, bookedFor, deviceTime: visit.endAt, summary: 'Recurring diagnostic completed', signoff: { absentReason: 'Customer out' } })
   }
   await eastPerson.run('visit.arrive', { visitId: laterVisit.id, deviceTime: laterVisit.startAt })
   await eastPerson.run('visit.complete', { visitId: laterVisit.id, deviceTime: laterVisit.endAt, summary: 'Diagnostic completed', signoff: { absentReason: 'Customer out' } })

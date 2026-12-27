@@ -20,9 +20,9 @@ Select a visit on the board to open it. Change the technician, date or time with
 
 If a technician's phone sends evidence after the visit moved on, open **Late evidence to review** above the board. It lists the affected jobs even if the office moved them to another day. Choose the job to open its current booking.
 
-Compare the job number, booking revision, time and technician with the notes, form answers and photos. The hours can match even when the booking revision has changed. An arrival marked as earlier does not start the replacement visit.
+Compare the job number, booking revision, time and technician with the notes, form answers and photos. Moving a visit from 9 to 11 and back to 9 takes revision 1 to 3. If you see **Arrival kept as evidence only**, check separately for an arrival on the current booking.
 
-Older phones may have saved work without the original booking or revision. Glove may then accept a completion without flagging a move. Check with the technician which booking they finished before relying on the status.
+**Original booking unknown** means the phone supplied no verifiable hours. **Booking revision unknown** means the hours alone were saved. If those details could refer to an earlier assignment for that technician, Glove keeps the evidence for review and declines the completion. A declined summary stays on the phone. Ask the technician to read it back before dismissing it. Check the current visit and job status together, even if the phone is back online. For work still due, confirm the assignment and have the technician reopen the updated visit. If the phone cannot distinguish the bookings, agree a distinct time or book a separate visit for the return trip.
 
 **Mark reviewed** acknowledges the waiting items. It does not complete the visit or the job. You can reopen **Reviewed field items** on the visit. Anything that arrives later needs a separate review.
 

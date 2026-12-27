@@ -61,7 +61,7 @@ export function Evidence({ s, capture }: { s: Glove; capture: Rec }) {
     case 'material': return <p>{capture.description} × {capture.quantity} {capture.unit}<br />{stamp}</p>
     case 'checklist': return <p>{capture.label}: <strong>{capture.result}</strong>{capture.note ? ` — ${capture.note}` : ''}<br />{stamp}</p>
     case 'refrigerant': return <p>{capture.refrigerant.type}: {capture.refrigerant.added} lb added, {capture.refrigerant.recovered} lb recovered (EPA 608 {capture.refrigerant.certification})<br />{stamp}</p>
-    case 'arrival': return <p>{capture.late ? 'Arrival reported for the earlier booking' : 'Arrival recorded'}<br />{stamp}</p>
+    case 'arrival': return <p>{capture.late ? 'Arrival kept as evidence only' : 'Arrival recorded'}<br />{stamp}</p>
     case 'source-visit': return <p>Unscheduled source visit {capture.importedVisitId}{capture.title ? ` · ${capture.title}` : ''}. {capture.sourceComplete ? 'Completed in the source' : 'Pending in the source'}; no Glove booking or capacity is claimed.{capture.instructions && <><br />{capture.instructions}</>}</p>
     case 'attachment': return <p>{capture.name} · {capture.bytes.status === 'retained' ? 'file kept in the move-in record' : 'file missing: not included in the move-in'}</p>
     case 'completion': return <p>Visit completed: {capture.summary}<br />{stamp}</p>

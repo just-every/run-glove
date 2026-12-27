@@ -1,12 +1,11 @@
+import { sameSlot, type Booking } from '../glove/field-booking'
 import { dateLabel, timeRange, type Rec } from './api'
 
-export type Booking = { date: string; start: string; end: string; revision?: number }
-
-// Only booking changes extend the assignment history. The visit version also
-// changes when evidence lands, and a move can restore the exact same hours.
+// A display comparison can rule out a booking even when the phone
+// retained too little to confirm it. Only captureBooking confirms it.
 export function forBooking(slot: Booking | undefined, visit: Rec) {
   if (slot?.revision !== undefined && visit.assignments?.length && slot.revision !== visit.assignments.length) return false
-  return !slot || (slot.date === visit.local.date && slot.start === visit.local.start && slot.end === visit.local.end)
+  return !slot || sameSlot(slot, visit.local)
 }
 
 export function bookingRevision(visit: Rec) {

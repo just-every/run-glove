@@ -7,6 +7,7 @@ import { thousandths, quantity } from '../money'
 import { equipmentAt } from './equipment'
 import { stopTimerOn } from './time'
 import { answer } from '../forms'
+import { captureBooking } from '../field-booking'
 import { move } from './stock'
 import type { Handler } from './types'
 
@@ -57,23 +58,6 @@ export const fromVisit = (c: Context, p: any) => c.actor.role === 'technician' |
 
 const deviceTime = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : fail('INPUT', 'deviceTime is the phone\'s clock time when this was recorded.', null, 400)
 
-// Moves keep the visit ID, even if dispatch moves away and back to the
-// same time. Only booking changes append to the history. Every capture
-// bumps the visit version, so it cannot distinguish these cases.
-type BookingTime = { date: string; start: string; end: string; revision?: number }
-function captureBooking(visit: Row, bookedFor?: BookingTime) {
-  if (!bookedFor) return { moved: false, fields: {} } // earlier phones
-  const matches = (local?: BookingTime) => !!local && local.date === bookedFor.date && local.start === bookedFor.start && local.end === bookedFor.end
-  const history = visit.assignments ?? []
-  const revision = history.length ? bookedFor.revision : undefined
-  const moved = !matches(visit.local) || (revision !== undefined && revision !== history.length)
-  // Only describe times in the visit's own history. A missing old slot
-  // still needs review, but must not be presented as the current booking.
-  const slot = !moved ? visit.local : revision !== undefined ? history[revision - 1]?.local : history.find((entry: Row) => matches(entry.local))?.local
-  if (!matches(slot)) return { moved, fields: {} }
-  return { moved, fields: { bookedFor: { date: slot.date, start: slot.start, end: slot.end, ...(revision !== undefined ? { revision } : {}) } } }
-}
-
 function record(c: Context, visit: Row, tech: Row, current: boolean, kind: string, at: string, fields: Record<string, unknown>, summary: string) {
   const capture = put(c.s, 'captures', { id: c.commandId, version: 1, createdAt: c.now, visitId: visit.id, jobId: visit.jobId, technicianId: tech.id, kind, deviceTime: at, receivedAt: c.now, late: !current, ...fields })
   const lateEvidence = current ? visit.lateEvidence : [...visit.lateEvidence, { captureId: capture.id, kind, technicianId: tech.id, receivedAt: c.now, reviewed: null }]
@@ -86,7 +70,7 @@ export const field: Handler = async (c, type, p, db) => {
   switch (type) {
     case 'visit.arrive': {
       const { visit, tech, current } = assigned(c, p.visitId), at = deviceTime(p.deviceTime)
-      const booking = captureBooking(visit, p.bookedFor), forThisBooking = current && !booking.moved
+      const booking = captureBooking(visit, tech.id, p.bookedFor), forThisBooking = current && booking.current
       if (forThisBooking && visit.arrival) fail('ARRIVED', 'Arrival is already recorded for this visit.', { arrival: visit.arrival })
       const capture = record(c, visit, tech, forThisBooking, 'arrival', at, booking.fields, 'recorded arrival on site')
       if (forThisBooking) {
@@ -112,7 +96,7 @@ export const field: Handler = async (c, type, p, db) => {
         const line = { serviceId: item.id, description: item.name, quantity: quantity(thousandths(p.quantity, 'quantity')), unit: item.unit, approval: approvedBy }
         return record(c, visit, tech, current, kind, at, line, `added ${line.description} × ${line.quantity} ${line.unit} — approved by ${approvedBy.customerName} (${approvedBy.method})`)
       }
-      const booking = captureBooking(visit, p.bookedFor), forThisBooking = current && !booking.moved
+      const booking = captureBooking(visit, tech.id, p.bookedFor), forThisBooking = current && booking.current
       if (kind === 'form') {
         // FIELD-002: one filled copy per form on the job; the unit it is about comes from the copy.
         const form = (job.forms ?? []).find((f: Row) => f.id === p.formId) ?? fail('NOT_FOUND', 'Choose a form on this job.', null, 404)
@@ -158,7 +142,12 @@ export const field: Handler = async (c, type, p, db) => {
     case 'visit.complete': {
       const { visit, tech, current } = assigned(c, p.visitId), at = deviceTime(p.deviceTime), job = find(c.s, 'jobs', visit.jobId)
       if (!current) fail('NOT_ASSIGNED', 'This visit is no longer yours to complete. Your recorded evidence is kept for the dispatcher.')
-      if (captureBooking(visit, p.bookedFor).moved) fail('VISIT_MOVED', 'The office rescheduled this visit. It was not completed. Ask dispatch to review the field items from the earlier booking.')
+      if (!captureBooking(visit, tech.id, p.bookedFor).current) {
+        const reason = !p.bookedFor ? 'The visit changed and this phone did not save the original booking.'
+          : p.bookedFor.revision === undefined ? 'The saved hours alone cannot confirm the current booking.'
+          : 'The saved booking does not match the current visit.'
+        fail('VISIT_MOVED', `${reason} The visit was not completed. Keep this item on your phone and check with dispatch before recording new work.`)
+      }
       if (!visit.arrival) fail('NO_ARRIVAL', 'Record your arrival before completing the visit.')
       // PLAN-001, PLAN-006: a visit completes a recurring job only once its series has ended and no other visit is still booked.
       const jobComplete = p.jobComplete !== false && (!job.series || (!!job.series.until && job.series.through === job.series.until && !c.s.visits.some(v => v.jobId === job.id && v.id !== visit.id && v.status === 'booked')))

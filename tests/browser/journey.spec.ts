@@ -748,6 +748,47 @@ test('MONEY-002 / BOOK-005 owner, dispatcher, technician and office journey at 1
       await expect(page.getByRole('region', { name: 'Late evidence to review' }).getByText(two.number)).toHaveCount(0)
       await page.getByText('Reviewed field items (2)').click()
       await expect(page.getByText(/Gate locked; waited for the tenant/)).toBeVisible()
+
+      await test.step('FIELD-001 a return to the same hours keeps older phone evidence separate from a new arrival', async () => {
+        const returned = await command('visit.change', { visitId: kept.id, version: kept.version, technicianId: techId, reason: 'Original technician available again', acknowledge: ['evidence'] })
+        expect(returned.assignments).toHaveLength(3)
+        expect(returned.local).toEqual(v2.local)
+        // Submit the two older command shapes through the technician's
+        // own session. Inspect the server decisions independently of the UI.
+        const field = async (type: string, payload: object) => phone.request.post(`${origin}/api/glove/commands`, {
+          headers: { origin }, data: { commandId: crypto.randomUUID(), type, payload: { visitId: v2.id, deviceTime: v2.startAt, ...payload } },
+        })
+        const arrival = await field('visit.arrive', {})
+        expect(await arrival.json()).toMatchObject({ ok: true, result: { late: true } })
+        const note = await field('visit.capture', { kind: 'note', text: 'Inspect the side gate', bookedFor: v2.local })
+        expect(await note.json()).toMatchObject({ ok: true, result: { late: true } })
+        await gotoHarness(phone, `${origin}/app?job=${two.id}`)
+        await expect(phone.getByText(/Your arrival was saved for review only. Check with dispatch/)).toBeVisible()
+        await expect(phone.getByRole('button', { name: 'Complete visit' })).toBeDisabled()
+        await reloadHarness(page)
+        await page.getByRole('button', { name: new RegExp(`^${two.number} Offline day two, `) }).click()
+        const pending = page.locator('.visit-panel .problem.late')
+        await expect(pending).toContainText('Current visit booked · Booking revision 3')
+        await expect(pending).toContainText('Arrival kept as evidence only')
+        await expect(pending).toContainText('Original booking unknown')
+        await expect(pending).toContainText('Inspect the side gate')
+        await expect(pending).toContainText('Booking revision unknown')
+        await send(page, pending.getByRole('button', { name: 'Mark reviewed' }))
+        await gotoHarness(phone, `${origin}/app?job=${two.id}`)
+        await expect(phone.getByText('Late evidence reviewed by dispatch')).toBeVisible()
+        await expect(phone.getByText(/Your arrival was saved for review only/)).toHaveCount(0)
+        await expect(phone.getByRole('button', { name: 'Complete visit' })).toBeDisabled()
+        await phone.getByRole('button', { name: 'Record arrival' }).click()
+        await expect(phone.getByText(/Arrival recorded at/)).toBeVisible()
+        const refusal = await field('visit.complete', { summary: 'Earlier stop', jobComplete: false, signoff: { absentReason: 'Gate locked' } })
+        expect(refusal.status()).toBe(409)
+        expect(await refusal.json()).toMatchObject({ ok: false, error: { code: 'VISIT_MOVED' } })
+        const current = await records(page), live = current.visits.find((v: any) => v.id === v2.id)
+        expect(live).toMatchObject({ status: 'arrived', completion: null })
+        expect(current.captures.find((c: any) => c.id === live.arrival.captureId)).toMatchObject({ late: false, bookedFor: { revision: 3 } })
+        expect(live.lateEvidence.filter((x: any) => x.reviewed)).toHaveLength(4)
+        expect(current.jobs.find((j: any) => j.id === two.id).status).toBe('open')
+      })
     }
     // FIELD-004 (1440 and 390): the push service fake on this computer receives what Glove sends and hands it to the phone's service worker.
     {
