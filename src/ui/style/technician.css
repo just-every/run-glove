@@ -12,6 +12,10 @@
 .tech-app .banner p { margin: 0; color: var(--ink); }
 .tech-app .banner .explanation { font-size: 14px; color: var(--body); }
 .tech-app .banner button { margin-top: 8px; min-height: 40px; }
+.tech-app .waiting-visits { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.tech-app .waiting-visits summary { cursor: pointer; font-weight: 600; }
+.tech-app .waiting-visits ul { margin: 0; padding-left: 16px; }
+.tech-app .waiting-visits li { margin-top: 6px; }
 .tech-app .bubble { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
 .tech-app .bubble svg { width: 20px; height: 20px; }
 .tech-app .card { margin-bottom: 16px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
@@ -41,11 +45,15 @@
 .tech-app .na { min-height: 36px; padding: 0 16px; font-size: 14px; font-weight: 500; }
 .tech-app .note { margin: 0 0 8px; padding: 10px 14px; border-radius: 12px; background: var(--paper); }
 .tech-app .waiting-text { background: var(--orange-wash); }
+.tech-app .form-card .answers { overflow-wrap: anywhere; white-space: pre-wrap; }
+.tech-app .photo-preview { display: block; max-width: 100%; max-height: 180px; margin: 8px 0; border-radius: 8px; }
+.tech-app .form-fill button + button, .tech-app .photos .problem button + button { margin-top: 8px; }
 .tech-app .notes textarea { margin: 6px 0 10px; }
 .tech-app .photo-count { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--orange-tint); font-size: 14px; font-weight: 650; }
 .tech-app .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 10px 0 12px; }
-.tech-app .photo { position: relative; margin: 0; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--row); }
-.tech-app .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tech-app .photo { position: relative; align-self: start; margin: 0; border-radius: 12px; overflow: hidden; background: var(--row); }
+.tech-app .photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; display: block; }
+.tech-app .photo-origin { padding: 4px 8px; font-size: 13px; line-height: 18px; color: var(--ink); background: var(--paper); }
 .tech-app .waiting { position: absolute; left: 8px; bottom: 8px; padding: 3px 10px; border-radius: 999px; background: var(--orange-tint); color: var(--ink); font-size: 12px; font-weight: 600; }
 .tech-app .photo-add { cursor: pointer; }
 .tech-app .material-list { margin: 6px 0 14px; }

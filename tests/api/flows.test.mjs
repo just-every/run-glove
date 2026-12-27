@@ -636,6 +636,31 @@ describe('API-001 Glove first release: quote to booked visit to field evidence t
       const data = JSON.parse(kept[0].data)
       assert.deepEqual([data.before, data.after, data.reviewedConflicts], [from, to, conflicts])
     }
+
+    // Tom still has the job, but his offline Sunday stop cannot start or
+    // complete the replacement Monday booking. Replaying keeps one copy.
+    await clock('2026-10-18T02:40:00.000Z')
+    const bookedFor = { date: '2026-10-18', start: '13:15', end: '14:45', revision: 2 }
+    const oldStop = { visitId: booked.id, bookedFor, deviceTime: '2026-10-18T02:20:00Z' }
+    const oldArrival = await b.tomPerson.run('visit.arrive', oldStop)
+    // The office reviews what landed before an interruption. A note
+    // arriving on the second attempt still needs its own review.
+    const beforeNote = (await h.state()).visits.find(v => v.id === booked.id)
+    await b.dispatcher.run('visit.reviewLateEvidence', { visitId: booked.id, version: beforeNote.version, note: 'Checked the Sunday arrival' })
+    const observation = { ...oldStop, kind: 'note', text: 'West bay, blue square' }
+    const observationId = randomUUID()
+    const oldNote = await b.tomPerson.run('visit.capture', observation, { commandId: observationId })
+    assert.deepEqual(await b.tomPerson.run('visit.capture', observation, { commandId: observationId }), oldNote)
+    await b.tomPerson.run('visit.complete', { ...oldStop, summary: 'Checked the west bay', jobComplete: false }, { error: 'VISIT_MOVED' })
+    const recovered = await h.state()
+    const monday = recovered.visits.find(v => v.id === booked.id)
+    assert.deepEqual([monday.status, monday.arrival, monday.completion, monday.local], ['booked', null, null, mondaySlot.local])
+    assert.deepEqual(monday.lateEvidence.filter(x => x.reviewed).map(x => x.captureId), [oldArrival.id])
+    assert.deepEqual(monday.lateEvidence.filter(x => !x.reviewed).map(x => x.captureId), [oldNote.id])
+    const items = recovered.captures.filter(x => x.visitId === booked.id)
+    assert.deepEqual(items.map(x => x.kind).sort(), ['arrival', 'note'])
+    assert.ok(items.every(x => x.jobId === scheduledJob.id && x.late))
+    assert.deepEqual(oldNote.bookedFor, bookedFor)
   })
     await scenario(t, '08 completion needs arrival, the required checklist and the customer sign-off or why it is missing', async () => {
     await b.tomPerson.run('visit.complete', { visitId: visit.id, deviceTime: '2026-10-15T00:30:00Z', summary: 'Serviced', signoff: { customerName: 'Dr Mei Lin', signature: { mediaType: 'image/png', base64: png } } }, { error: 'NO_ARRIVAL' })

@@ -203,6 +203,8 @@ Twilio posts to `/api/glove/voice/inbound`, `dial`, `leg`, `screen` and `accept`
 
 ## Conflicts a dispatcher reviews
 
+The phone includes the original local booking as `bookedFor: {date, start, end, revision?}` on `visit.arrive`, ordinary field captures (`visit.capture` for checklists, forms, notes, photos or materials) and `visit.complete`. When booking history is available, `revision` is its length at capture, so a move away and back to the same time still counts as a change. Observations from the earlier booking are kept as late evidence. The old arrival does not start the new booking and completion against the earlier booking returns `VISIT_MOVED`. Retries keep the original booking and command ID. Earlier commands without `bookedFor` continue to work but cannot identify a time-only move.
+
 `visit.book`, `visit.change`, `series.create`, `series.change` and `proposal.approve` answer `CONFLICT_REVIEW` with `details.conflicts: [{code, message}]` when the booking overlaps another visit for that technician (`overlap:<visitId>`) or the technician has already recorded evidence on the visit (`evidence`), and for each eligibility rule the owner set to warn: a skill the job's services require that the technician lacks (`skill:<names>`), time off (`off:<date>`) or working hours (`hours:<date>`), and a site ZIP outside the technician's service area (`area:<zip>`). A rule set to refuse answers `ELIGIBILITY` with `details.refused` instead. Send the same command again with `acknowledge` listing those exact codes to confirm; the reviewed conflicts are kept on the visit's assignment record.
 
 ## For an agent

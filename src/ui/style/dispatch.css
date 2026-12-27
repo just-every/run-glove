@@ -180,6 +180,14 @@
 .stops .stop .num, .stops .stop .muted { font-size: 13px; line-height: 18px; color: var(--body); }
 
 .glove-app .visit-panel { margin: 0; padding: 12px; }
+.late-visits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.glove-app .late-visits h2 { margin: 0 6px 0 0; font-size: 16px; }
+.glove-app .late-visits button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.visit-panel .late-items { list-style: none; margin: 8px 0; padding: 0; overflow-wrap: anywhere; }
+.visit-panel .late-items li + li { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.visit-panel .late-items p, .visit-panel .late-items figure { margin: 0; }
+.visit-panel .late-items .evidence-photo img { object-fit: contain; }
+.visit-panel .reviewed-items { margin: 12px 0; font-size: 14px; }
 .visit-panel-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; font-weight: 700; }
 .glove-app .visit-panel-top .icon-button { margin-left: auto; width: 34px; min-width: 34px; min-height: 34px; border-color: transparent; background: none; }
 .part-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--row); color: var(--body); }

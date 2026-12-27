@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Glove, Rec, Run } from './api'
+import { byId, dateLabel, timeRange, type Glove, type Rec, type Run } from './api'
 import { Field, Problem, useAction } from './controls'
-import type { Queued } from './outbox'
+import type { FormEdits, Queued, QueueFn } from './outbox'
 import { shrink } from './photos'
 
 // Custom forms and inspections (FIELD-002): the owner's builder, the phone's
@@ -9,7 +9,6 @@ import { shrink } from './photos'
 // a filled form. A question shows only when its condition holds; a reading
 // outside its range is flagged.
 
-type QueueFn = (type: string, payload: Record<string, any>, label: string) => void
 type Draft = { id: string; label: string; type: string; required: boolean; options: string; unit: string; min: string; max: string; on: string; equals: string }
 const types: [string, string][] = [['yesno', 'Yes or no'], ['choice', 'Choice'], ['number', 'Number'], ['reading', 'Reading with range'], ['photo', 'Photo'], ['signature', 'Signature'], ['notes', 'Notes']]
 const blank = (): Draft => ({ id: crypto.randomUUID().slice(0, 8), label: '', type: 'yesno', required: false, options: '', unit: '', min: '', max: '', on: '', equals: '' })
@@ -80,32 +79,102 @@ const visibleQuestions = (form: Rec, answers: Record<string, any>) => {
   return form.questions.filter((q: Rec) => { const ok = !q.showIf || (shown.has(q.showIf.questionId) && answers[q.showIf.questionId] === q.showIf.equals); if (ok) shown.add(q.id); return ok })
 }
 
-function Fill({ form, unit, queue, visitId }: { form: Rec; unit: string; queue: QueueFn; visitId: string }) {
-  const [answers, setAnswers] = useState<Record<string, any>>({})
+function Fill({ form, unit, initial, save, cancel }: { form: Rec; unit: string; initial?: Record<string, any>; save: (answers: Record<string, any>) => void; cancel?: () => void }) {
+  const [answers, setAnswers] = useState<Record<string, any>>(initial ?? {})
   const set = (id: string, v: any) => setAnswers(a => ({ ...a, [id]: v }))
+  const files = useRef(new Map<string, File>())
+  const [photos, setPhotos] = useState<Record<string, 'reading' | 'error' | undefined>>({})
+  const choosePhoto = async (id: string, file: File) => {
+    files.current.set(id, file)
+    setPhotos(current => ({ ...current, [id]: 'reading' }))
+    try {
+      const photo = await shrink(file)
+      if (files.current.get(id) !== file) return
+      set(id, photo)
+      setPhotos(current => ({ ...current, [id]: undefined }))
+    } catch {
+      if (files.current.get(id) === file) setPhotos(current => ({ ...current, [id]: 'error' }))
+    } finally {
+      if (files.current.get(id) === file) files.current.delete(id)
+    }
+  }
   const shown = visibleQuestions(form, answers)
-  return <form className="form-fill" onSubmit={e => { e.preventDefault(); const ids = new Set(shown.map((q: Rec) => q.id)); queue('visit.capture', { visitId, kind: 'form', formId: form.id, answers: Object.fromEntries(Object.entries(answers).filter(([k, v]) => ids.has(k) && v !== '' && v !== undefined)) }, form.name) }}>
+  const blocked = shown.some((q: Rec) => photos[q.id])
+  return <form className="form-fill" onSubmit={e => {
+    e.preventDefault()
+    if (blocked) return
+    const ids = new Set(shown.map((q: Rec) => q.id))
+    save(Object.fromEntries(Object.entries(answers).filter(([k, v]) => ids.has(k) && v !== '' && v !== undefined)))
+  }}>
     {shown.map((q: Rec) => <div key={q.id} className="question">
       {q.type === 'yesno' ? <fieldset><legend>{q.label}{q.required ? ' *' : ''}</legend><label className="check-line"><input type="radio" name={`${form.id}-${q.id}`} checked={answers[q.id] === true} onChange={() => set(q.id, true)} required={q.required} /> Yes</label><label className="check-line"><input type="radio" name={`${form.id}-${q.id}`} checked={answers[q.id] === false} onChange={() => set(q.id, false)} /> No</label></fieldset>
         : q.type === 'choice' ? <Field label={q.label}>{p => <select {...p} value={answers[q.id] ?? ''} onChange={e => set(q.id, e.target.value)} required={q.required}><option value="">Choose</option>{q.options.map((o: string) => <option key={o}>{o}</option>)}</select>}</Field>
         : ['number', 'reading'].includes(q.type) ? <Field label={`${q.label} (${q.unit || 'number'})`} hint={q.type === 'reading' ? `In range ${q.min}–${q.max} ${q.unit}` : undefined}>{p => <input {...p} inputMode="decimal" value={answers[q.id] ?? ''} onChange={e => set(q.id, e.target.value)} required={q.required} />}</Field>
         : q.type === 'notes' ? <Field label={q.label}>{p => <textarea {...p} value={answers[q.id] ?? ''} onChange={e => set(q.id, e.target.value)} required={q.required} />}</Field>
-        : q.type === 'photo' ? <Field label={q.label}>{p => <input {...p} type="file" accept="image/*" capture="environment" required={q.required} onChange={async e => { const f = e.target.files?.[0]; if (f) set(q.id, await shrink(f)) }} />}</Field>
+        : q.type === 'photo' ? <>
+          <Field label={q.label}>{p => <input {...p} type="file" accept="image/*" capture="environment" required={q.required && !answers[q.id]} onChange={e => {
+            const file = e.target.files?.[0]
+            if (file) { e.target.value = ''; void choosePhoto(q.id, file) }
+          }} />}</Field>
+          {photos[q.id] === 'reading' && <p role="status">Preparing photo…</p>}
+          {photos[q.id] === 'error' && <p role="alert">Could not read this photo. Choose another photo or remove it.</p>}
+          {answers[q.id] && !photos[q.id] && <FormPhoto photo={answers[q.id]} label={q.label} />}
+          {(answers[q.id] || photos[q.id]) && <button type="button" onClick={() => {
+            files.current.delete(q.id)
+            setPhotos(current => ({ ...current, [q.id]: undefined }))
+            set(q.id, undefined)
+          }}>Remove photo</button>}
+        </>
         : <div><p className="muted">{q.label}</p><Pad onChange={b => set(q.id, b ? { mediaType: 'image/png', base64: b } : '')} /></div>}
     </div>)}
-    <button type="submit">Save {form.name}{unit ? ` for ${unit}` : ''}</button>
+    <button type="submit" disabled={blocked}>{initial ? 'Save changes to' : 'Save'} {form.name}{unit ? ` for ${unit}` : ''}</button>
+    {cancel && <button type="button" onClick={cancel}>Cancel changes</button>}
   </form>
 }
 
+function FormPhoto({ photo, label }: { photo: { mediaType: string; base64: string }; label: string }) {
+  return <img className="photo-preview" src={`data:${photo.mediaType};base64,${photo.base64}`} alt={label} />
+}
+
+function WaitingForm({ form, unit, item, here, edits }: { form: Rec; unit: string; item: Queued; here: boolean; edits: FormEdits }) {
+  const [editing, setEditing] = useState(false)
+  const editable = item.editableForm && form.questions.every((q: Rec) => ['yesno', 'choice', 'number', 'reading', 'notes', 'photo'].includes(q.type))
+  const changing = editing && here && editable
+  useEffect(() => changing ? edits.hold(item.commandId) : undefined, [changing, item.commandId, edits.hold])
+  const answers = item.payload.answers
+  if (changing) return <Fill form={form} unit={unit} initial={answers} cancel={() => setEditing(false)}
+    save={next => { if (edits.revise(item, next)) setEditing(false) }} />
+  return <>
+    <p className="waiting-text">{item.editableForm ? 'Filled on this phone — waiting to send' : 'Saved on this phone — awaiting confirmation'}</p>
+    <ul className="answers">{visibleQuestions(form, answers).map((q: Rec) => {
+      const value = answers[q.id]
+      if (value == null || value === '') return null
+      return <li key={q.id}>{q.label}: {q.type === 'photo' ? <FormPhoto photo={value} label={q.label} /> : shownValue({ ...q, value }) ?? 'Recorded'}</li>
+    })}</ul>
+    {editable ? here ? <button onClick={() => setEditing(true)}>Edit {form.name}</button> : <p>Open the original visit to edit this form.</p>
+      : <p>This copy is read-only. Glove keeps these answers unchanged when it sends them.</p>}
+  </>
+}
+
 /** The phone's forms on a visit's job: each copy to fill, or how it was filled. */
-export function PhoneForms({ s, job, visit, queue, queued }: { s: Glove; job: Rec; visit: Rec; queue: QueueFn; queued: Queued[] }) {
+export function PhoneForms({ s, job, visit, queue, queued, edits }: { s: Glove; job: Rec; visit: Rec; queue: QueueFn; queued: Queued[]; edits: FormEdits }) {
   if (!job.forms?.length) return null
   const unitLabel = (id: string | null) => { const u = id ? s.equipment.find(e => e.id === id) : null; return u ? [u.type, u.make].filter(Boolean).join(' ') : '' }
   return <>{job.forms.map((f: Rec) => {
-    const done = s.captures.find(x => x.kind === 'form' && x.formId === f.id), pending = queued.find(q => q.payload.kind === 'form' && q.payload.formId === f.id && !q.refused), unit = unitLabel(f.equipmentId)
+    const done = s.captures.find(x => x.kind === 'form' && x.jobId === job.id && x.formId === f.id)
+    const pending = queued.find(q => q.payload.kind === 'form' && q.payload.formId === f.id && !q.refused &&
+      (q.payload.visitId === visit.id || byId(s.visits, q.payload.visitId)?.jobId === job.id))
+    const unit = unitLabel(f.equipmentId)
+    const item = done ?? pending?.payload
+    const origin = item ? byId(s.visits, item.visitId) : visit
+    const slot = item?.bookedFor ?? origin?.local
+    const late = done?.late && origin?.lateEvidence?.find((x: Rec) => x.captureId === done.id)
     return <section key={f.id} className="card form-card" aria-label={`${f.name}${unit ? ` · ${unit}` : ''}`}>
       <h2 className="section-title">{f.name}{unit ? ` · ${unit}` : ''}</h2>
-      {done ? <FilledForm capture={done} /> : pending ? <p className="waiting-text">Filled on this phone — waiting to send</p> : <Fill form={f} unit={unit} queue={queue} visitId={visit.id} />}
+      <p className="muted">{job.number}{slot && <> · {item && !item.bookedFor && 'Current booking '}{dateLabel(slot.date, 'short')}, {timeRange(slot.start, slot.end)}</>}</p>
+      {done?.late && <p>Late evidence{late && (late.reviewed ? ' · reviewed by dispatch' : ' · awaiting dispatch review')}</p>}
+      {done ? <FilledForm capture={done} /> : pending ? <WaitingForm key={pending.commandId} form={f} unit={unit} item={pending} here={pending.payload.visitId === visit.id} edits={edits} />
+        : <Fill form={f} unit={unit} save={answers => queue('visit.capture', { visitId: visit.id, kind: 'form', formId: f.id, answers }, f.name)} />}
     </section>
   })}</>
 }

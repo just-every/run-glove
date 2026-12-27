@@ -57,6 +57,23 @@ export const fromVisit = (c: Context, p: any) => c.actor.role === 'technician' |
 
 const deviceTime = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : fail('INPUT', 'deviceTime is the phone\'s clock time when this was recorded.', null, 400)
 
+// Moves keep the visit ID, even if dispatch moves away and back to the
+// same time. Only booking changes append to the history. Every capture
+// bumps the visit version, so it cannot distinguish these cases.
+type BookingTime = { date: string; start: string; end: string; revision?: number }
+function captureBooking(visit: Row, bookedFor?: BookingTime) {
+  if (!bookedFor) return { moved: false, fields: {} } // earlier phones
+  const matches = (local?: BookingTime) => !!local && local.date === bookedFor.date && local.start === bookedFor.start && local.end === bookedFor.end
+  const history = visit.assignments ?? []
+  const revision = history.length ? bookedFor.revision : undefined
+  const moved = !matches(visit.local) || (revision !== undefined && revision !== history.length)
+  // Only describe times in the visit's own history. A missing old slot
+  // still needs review, but must not be presented as the current booking.
+  const slot = !moved ? visit.local : revision !== undefined ? history[revision - 1]?.local : history.find((entry: Row) => matches(entry.local))?.local
+  if (!matches(slot)) return { moved, fields: {} }
+  return { moved, fields: { bookedFor: { date: slot.date, start: slot.start, end: slot.end, ...(revision !== undefined ? { revision } : {}) } } }
+}
+
 function record(c: Context, visit: Row, tech: Row, current: boolean, kind: string, at: string, fields: Record<string, unknown>, summary: string) {
   const capture = put(c.s, 'captures', { id: c.commandId, version: 1, createdAt: c.now, visitId: visit.id, jobId: visit.jobId, technicianId: tech.id, kind, deviceTime: at, receivedAt: c.now, late: !current, ...fields })
   const lateEvidence = current ? visit.lateEvidence : [...visit.lateEvidence, { captureId: capture.id, kind, technicianId: tech.id, receivedAt: c.now, reviewed: null }]
@@ -69,9 +86,10 @@ export const field: Handler = async (c, type, p, db) => {
   switch (type) {
     case 'visit.arrive': {
       const { visit, tech, current } = assigned(c, p.visitId), at = deviceTime(p.deviceTime)
-      if (current && visit.arrival) fail('ARRIVED', 'Arrival is already recorded for this visit.', { arrival: visit.arrival })
-      const capture = record(c, visit, tech, current, 'arrival', at, {}, 'recorded arrival on site')
-      if (current) {
+      const booking = captureBooking(visit, p.bookedFor), forThisBooking = current && !booking.moved
+      if (forThisBooking && visit.arrival) fail('ARRIVED', 'Arrival is already recorded for this visit.', { arrival: visit.arrival })
+      const capture = record(c, visit, tech, forThisBooking, 'arrival', at, booking.fields, 'recorded arrival on site')
+      if (forThisBooking) {
         const arrived = bump(c.s, 'visits', c.s.visits.find(v => v.id === visit.id)!, { ...(visit.completion?.office ? {} : { status: 'arrived' }), arrival: { technicianId: tech.id, deviceTime: at, receivedAt: c.now, captureId: capture.id } })
         await queueArrivalNotice(c, arrived, db)
       }
@@ -94,6 +112,7 @@ export const field: Handler = async (c, type, p, db) => {
         const line = { serviceId: item.id, description: item.name, quantity: quantity(thousandths(p.quantity, 'quantity')), unit: item.unit, approval: approvedBy }
         return record(c, visit, tech, current, kind, at, line, `added ${line.description} × ${line.quantity} ${line.unit} — approved by ${approvedBy.customerName} (${approvedBy.method})`)
       }
+      const booking = captureBooking(visit, p.bookedFor), forThisBooking = current && !booking.moved
       if (kind === 'form') {
         // FIELD-002: one filled copy per form on the job; the unit it is about comes from the copy.
         const form = (job.forms ?? []).find((f: Row) => f.id === p.formId) ?? fail('NOT_FOUND', 'Choose a form on this job.', null, 404)
@@ -101,7 +120,7 @@ export const field: Handler = async (c, type, p, db) => {
         const filled = await answer(c, form, p.answers)
         const unit = form.equipmentId ? c.s.equipment.find(e => e.id === form.equipmentId) : null
         const about = unit ? ` on ${[unit.type, unit.make, unit.model].filter(Boolean).join(' ')}` : ''
-        return record(c, visit, tech, current, kind, at, { ...(unit ? { equipmentId: unit.id } : {}), formId: form.id, formName: form.name, ...filled }, `form ${form.name}${about}${filled.flagged ? ` — ${filled.flagged} reading${filled.flagged === 1 ? '' : 's'} out of range` : ''}`)
+        return record(c, visit, tech, forThisBooking, kind, at, { ...booking.fields, ...(unit ? { equipmentId: unit.id } : {}), formId: form.id, formName: form.name, ...filled }, `form ${form.name}${about}${filled.flagged ? ` — ${filled.flagged} reading${filled.flagged === 1 ? '' : 's'} out of range` : ''}`)
       }
       // Any field item can name the equipment it was about (CUST-002); refrigerant always does (FIELD-007).
       const unit = p.equipmentId !== undefined || kind === 'refrigerant' ? equipmentAt(c, job, p.equipmentId) : null
@@ -117,20 +136,20 @@ export const field: Handler = async (c, type, p, db) => {
         const item = job.checklist.find((i: Row) => i.id === p.itemId) ?? fail('NOT_FOUND', 'Choose an item on this job\'s checklist.', null, 404)
         const result = oneOf(p.result, ['done', 'not applicable'] as const, 'result')
         const note = text(p.note, 'note', { optional: result === 'done', max: 1000 })
-        return record(c, visit, tech, current, kind, at, { ...on, itemId: item.id, label: item.label, result, note }, `${item.label}${about} — ${result}${note ? ` (${note})` : ''}`)
+        return record(c, visit, tech, forThisBooking, kind, at, { ...booking.fields, ...on, itemId: item.id, label: item.label, result, note }, `${item.label}${about} — ${result}${note ? ` (${note})` : ''}`)
       }
       if (kind === 'note') {
         const note = text(p.text, 'text', { max: 4000 })
-        return record(c, visit, tech, current, kind, at, { ...on, text: note }, `note${about}: ${note.slice(0, 80)}`)
+        return record(c, visit, tech, forThisBooking, kind, at, { ...booking.fields, ...on, text: note }, `note${about}: ${note.slice(0, 80)}`)
       }
       if (kind === 'photo') {
         const file = await image(c, p.photo, c.commandId, 'photo'), caption = text(p.caption, 'caption', { optional: true, max: 300 })
-        return record(c, visit, tech, current, kind, at, { ...on, file, caption }, `photo${about}${caption ? `: ${caption}` : ''}`)
+        return record(c, visit, tech, forThisBooking, kind, at, { ...booking.fields, ...on, file, caption }, `photo${about}${caption ? `: ${caption}` : ''}`)
       }
       const service = p.serviceId ? find(c.s, 'services', p.serviceId) : null
       if (service?.kind === 'discount') fail('INPUT', 'A discount is not a material used on site.', { field: 'serviceId' }, 400)
       const material = { description: text(p.description ?? service?.name, 'description', { max: 300 }), quantity: quantity(thousandths(p.quantity, 'quantity')), unit: text(p.unit, 'unit', { optional: true, max: 20 }) || service?.unit || 'each', serviceId: service?.id ?? null }
-      const used = record(c, visit, tech, current, kind, at, { ...on, ...material }, `material ${material.description} × ${material.quantity} ${material.unit}${about}`)
+      const used = record(c, visit, tech, forThisBooking, kind, at, { ...booking.fields, ...on, ...material }, `material ${material.description} × ${material.quantity} ${material.unit}${about}`)
       // STOCK-001: a price-book material comes off the technician's van.
       const van = service?.kind === 'material' ? c.s.stock.find(l => l.kind === 'van' && l.technicianId === tech.id && !l.archived) : null
       if (van) move(c, van, service!, -thousandths(p.quantity, 'quantity'), 'use', { jobId: visit.jobId, visitId: visit.id, captureId: used.id }, `${tech.name} used ${material.quantity} ${material.unit} ${service!.name} on ${job.number}`)
@@ -139,6 +158,7 @@ export const field: Handler = async (c, type, p, db) => {
     case 'visit.complete': {
       const { visit, tech, current } = assigned(c, p.visitId), at = deviceTime(p.deviceTime), job = find(c.s, 'jobs', visit.jobId)
       if (!current) fail('NOT_ASSIGNED', 'This visit is no longer yours to complete. Your recorded evidence is kept for the dispatcher.')
+      if (captureBooking(visit, p.bookedFor).moved) fail('VISIT_MOVED', 'The office rescheduled this visit. It was not completed. Ask dispatch to review the field items from the earlier booking.')
       if (!visit.arrival) fail('NO_ARRIVAL', 'Record your arrival before completing the visit.')
       // PLAN-001, PLAN-006: a visit completes a recurring job only once its series has ended and no other visit is still booked.
       const jobComplete = p.jobComplete !== false && (!job.series || (!!job.series.until && job.series.through === job.series.until && !c.s.visits.some(v => v.jobId === job.id && v.id !== visit.id && v.status === 'booked')))
