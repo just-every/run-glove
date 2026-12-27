@@ -48,8 +48,8 @@ type Known = Callback & { db: D1Database; b: Row; line: Line; key: string; versi
 type Change = { old: Row | null; row: Row; response: string; event: { kind: string; receipt: string; summary: string; data: Record<string, unknown> }; rings: boolean }
 type Answer = Response | Change
 
-/** Voice callbacks authenticate before reads of caller data or any business effect. */
-export async function voiceEvents(request: Request, db: D1Database): Promise<Response | null> {
+/** Voice callbacks authenticate before reads of caller data or any business effect. `missed` hears of each call once it is saved as missed. */
+export async function voiceEvents(request: Request, db: D1Database, missed: (callId: string) => void): Promise<Response | null> {
   const url = new URL(request.url), kind = paths[url.pathname as keyof typeof paths]
   if (!kind) return null
   if (request.method !== 'POST') return status(405)
@@ -59,14 +59,14 @@ export async function voiceEvents(request: Request, db: D1Database): Promise<Res
   const callback = { kind, url, href: request.url, signature: request.headers.get('x-twilio-signature') ?? '', form }
   // The desk may save something in the same instant. A caller is waiting, so look again rather than drop the call.
   for (let attempt = 0; attempt < 6; attempt++) {
-    const answer = await answerCallback(callback, db)
+    const answer = await answerCallback(callback, db, missed)
     if (answer) return answer
   }
   return status(503)
 }
 
 /** One reading of the records and one guarded write; null when they changed in between. */
-async function answerCallback(callback: Callback, db: D1Database): Promise<Response | null> {
+async function answerCallback(callback: Callback, db: D1Database, missed: (callId: string) => void): Promise<Response | null> {
   const { url, form, kind } = callback
   const version = (await db.prepare('SELECT version FROM glove_meta WHERE id=1').first<{ version: number }>())?.version
   const b = await record(db, 'business'), line = lineOf(b), key = line && await lineKey(db, line)
@@ -76,7 +76,9 @@ async function answerCallback(callback: Callback, db: D1Database): Promise<Respo
   const known: Known = { ...callback, db, b, line, key, version, now: new Date().toISOString() }
   const answer = kind === 'inbound' ? await arrive(known) : kind === 'dial' ? await stepOver(known) : await onLeg(known)
   if (answer instanceof Response) return answer
-  return await save(known, answer) ? xml(answer.response) : null
+  if (!await save(known, answer)) return null
+  if (answer.row.outcome === 'missed') missed(answer.row.id)
+  return xml(answer.response)
 }
 
 const identity = (line: Line, sid: string) => `voice:${digest(`${line.accountSid}:${sid}`)}`

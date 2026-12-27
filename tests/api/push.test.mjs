@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertTrail, installation, business, acceptedQuote } from './harness.mjs'
 import { phoneKeys, vapid, decrypt } from '../fixtures/push-service.mjs'
+import { missedCallAlerts } from './missed-call-alerts.mjs'
 
 test('API-001 / DATA-002, DATA-009, DATA-010 / FIELD-004, FIELD-009, FIELD-010 technicians get a push for new, moved and canceled visits, carrying only a generic line and the job id', async (t) => {
   const h = await installation()
@@ -107,4 +108,6 @@ test('API-001 / DATA-002, DATA-009, DATA-010 / FIELD-004, FIELD-009, FIELD-010 t
     await back.run('push.subscribe', { endpoint: 'https://push.example.test/send/pat', keys: priyaPhone.keys }, { error: 'PUSH' })
     await assertTrail(h, ['push.enabled', 'push.subscribed', 'push.unsubscribed', 'push.outcome', 'push.disabled'])
   })
+
+  await scenario(t, 'COMM-009 whoever deals with missed calls can have a device told of each one once, without who rang', missedCallAlerts)
 })

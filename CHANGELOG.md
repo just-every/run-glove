@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.20 (27 Dec 2026)
+
+Glove can tell you when a call goes unanswered. Tap the alert to open the missed calls on **Today**. The alert leaves out the caller’s name and number, the time and the call count. A new alert replaces the last one.
+
+**Choose which devices get alerts**
+
+1. The owner turns on **Phone notifications** under **Team** if they are off. This is the same switch technicians use for visit notices.
+2. On each phone or computer you want to use, open **Today → Missed-call alerts**, choose **Turn on for this device** and allow notifications. Alerts start off, even if the team already uses visit notices. On an iPhone, add Glove to the Home Screen and open it there first.
+
+Only people who handle missed calls can choose alerts. A branch limit also limits alerts to calls on that person’s list. You can turn off a single device on Today. Alerts also stop when you sign out, your session ends, your role changes or your role can no longer handle missed calls. Signing in again or getting access back does not turn them on. Choose your devices again. Turning off phone notifications on Team removes everyone’s subscriptions, including technicians’ visit notices.
+
+**Keep checking Today**
+
+Glove tries once per missed call on each chosen device, even if the phone company repeats its report. If the final report never comes, Glove checks the last hour every 15 minutes. An alert can come about a quarter of an hour late or be missed if scheduled checks stop. Alerts can come overnight. The push service can accept an alert without your device ever showing it. A failed alert leaves the call waiting on Today. We tested with simulated calls and push delivery only.
+
+**Update from 0.1.19**
+
+Back up first. Apply migration `0077_missed_call_alerts.sql` before the new Worker serves requests. It keeps existing subscriptions for visits. Check the phone settings, waiting calls and visit notices after updating.
+
+**Return to 0.1.19**
+
+Back up again and use the 0.1.19 code on the same stores. Leave migration 0077 in place. Missed calls still wait on Today, but alerts stop. The older version can clear missed-call subscriptions when it checks devices. It does not clear one when you change a role’s permissions, so an old choice can still be on if you took call access away there and gave it back. When you return to 0.1.20, keep the migration and check each device on Today. Turn alerts on or off where needed.
+
 ## 0.1.19 (25 Dec 2026)
 
 Callers are harder to lose without noticing: a missed call stays until somebody has dealt with it, and you see which calls were taken but may have no job yet.

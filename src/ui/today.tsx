@@ -5,6 +5,7 @@ import { Badge, Empty, useMoney } from './controls'
 import { MissedCalls } from './missed-calls'
 import { TodayRows } from './today-rows'
 import { MorningBrief } from './morning-brief'
+import { CallAlerts } from './push'
 import { clockTime } from './clock'
 
 // The owner's home (REPORT-001): calls to ring back (COMM-009), today's jobs and their state, who is on the
@@ -57,6 +58,7 @@ export function Today({ s, run }: { s: Glove; run: Run }) {
   return <div className="page">
     <section className="titlebar"><div><h1>Today</h1><p className="subtitle">{d ? dateLabel(d.date) : 'Your business today'}</p></div></section>
     <MissedCalls s={s} run={run} />
+    <CallAlerts s={s} />
     {board.error && <div className="problem" role="alert"><strong>{board.error}</strong></div>}
     {!d && !board.error && <p role="status">Loading today…</p>}
     {d && <div className="tiles figures">

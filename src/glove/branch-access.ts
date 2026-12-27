@@ -25,7 +25,7 @@ export function recordBranch(s: State, row: Row, seen = new Set<string>()): stri
   return parent ? recordBranch(s, parent, seen) : null
 }
 
-export function branchState(s: State, actor: Actor): State {
+export function branchState(s: State, actor: Pick<Actor, 'id' | 'branch'>): State {
   if (!actor.branch) return s
   const branchId = actor.branch.id
   return { ...s, ...Object.fromEntries(collections.map(k => [k, k === 'branchAccess' ? s[k].filter(r => r.id === actor.id) : shared.has(k) ? s[k] : s[k].filter(r => k === 'branches' ? r.id === branchId : recordBranch(s, r) === branchId)])) }

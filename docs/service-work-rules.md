@@ -1061,6 +1061,8 @@ A call that shows the business's own saved phone number came through a main line
 
 Glove reads no call request before its signature, account and called number are proven. A repeated request keeps one call and one set of outcomes, and nothing sent with a call chooses who rings. Nothing is recorded, there is no voicemail, and a missed call sends no text by itself (`COMM-028`). Moving an existing number stays with `COMM-002`.
 
+A person who sees the missed calls may choose an alert for each of their devices. It starts off and works while the owner has phone notifications on. The call is saved and the caller answered before anything is sent. A person limited to a branch is alerted only to a call on their own list, so not to a stranger's. The call's `call.alerted` event is written first and is what keeps a call from alerting twice; each device's outcome is its own event and is never retried. The provider can leave out the end of a call: the scheduled round, every 15 minutes, alerts for such a call from the last hour. A device's choice ends when its person turns it off, signs out or is signed out, gets another role, or their custom role loses both `call.close` and `call.note`; getting the access back does not turn it on again.
+
 DATA-002 inheritance: before this capability ships, every new command, communication, payment or sync action and provider outcome keeps its actor or provider, time, references and actual effect in Activity and the business export; credentials and secret payloads never enter the trail.
 
 ## FIELD-001 operating rules
@@ -1121,7 +1123,7 @@ Each push is encrypted for the phone (RFC 8291, aes128gcm) and signed with the V
 
 The phone list says "Handed to the push service" (not "delivered", which Glove cannot see), "Not sent: the push service answered HTTP <status>" or "Not sent: the push service could not be reached".
 
-Only a Technician subscribes, and no role, agent included, has a door that sends a push.
+Only a Technician subscribes to visit pushes, and no role, agent included, has a door that sends a push. The missed-call alert uses the same key, encryption, outcomes and rules for the people who deal with missed calls (`COMM-009`).
 
 Tapping a notification opens the signed-in app on that job's visit.
 

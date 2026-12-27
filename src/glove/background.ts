@@ -7,6 +7,7 @@ import { runRoutingJobs } from './routing'
 import { runAgreementRenewals } from './agreements'
 import { runReviewRequests } from './review-requests'
 import { runReviewTool } from './review-link'
+import { alertSilentCalls } from './voice'
 import { expireReplayCalls } from '../modules/agent-door/index.ts'
 import { expireSignInRows } from '../modules/operator-auth/index.mjs'
 
@@ -14,6 +15,8 @@ import { expireSignInRows } from '../modules/operator-auth/index.mjs'
 export async function runBackground(env: Bindings, at: string) {
   env = runtimeBindings(env)
   const db = env.DB
+  // First, because somebody waits to be called back; it never throws, and one push takes at most five seconds.
+  await alertSilentCalls(env, at)
   await runAgreementRenewals(db, at)
   await remindUnbilled(db, at)
   await deliverCalendars(db)

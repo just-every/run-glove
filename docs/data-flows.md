@@ -18,6 +18,8 @@ When the owner or office pushes a segment, each member's name, email and tag nam
 
 When the owner turns on phone notifications (Manage → Team → **Phone notifications**) and a technician turns them on for a phone, the phone's browser gives Glove the address of its push service (Apple, Google or Mozilla, chosen by the phone) and the phone's encryption keys. Glove keeps them only while that person stays signed in on that phone as a Technician, and never in your records, the business export or a backup archive. Each push that goes to that service is encrypted for the phone and holds only a generic line such as "Visit moved" and the job's opaque id: never the customer, address, time or notes. The key Glove signs pushes with is kept as an installation secret.
 
+The same holds for a person who deals with missed calls and turns on **Missed-call alerts** on Today for a device, while they stay signed in there and still deal with those calls. Their push says only that a call was missed: never who rang, when or how often.
+
 ## Your model provider
 
 Nameplate reading, the callback checklist and quote drafting use the model provider the owner connects under Manage → Team → **Model provider** (any OpenAI-compatible address, a model and your key). Each request asks the provider not to store it.

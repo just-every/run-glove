@@ -432,6 +432,12 @@
       "name": "0076_phone_line_keys.sql",
       "sha256": "e545dc0b38b3dd0e667cbb0653a6ee354e00c1c88ae96d04480c832c30540ceb",
       "sql": "-- COMM-009: the phone provider's key for the number the firm's calls come in on.\n-- Like every other credential it lives outside glove_records, so state, the\n-- business export and the installation archive (excludeTables) never carry it.\n-- Only adds one table: an installation that takes no calls keeps it empty.\nCREATE TABLE IF NOT EXISTS glove_phone_line_keys (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  value TEXT NOT NULL,\n  set_by TEXT NOT NULL,\n  set_at TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0077_missed_call_alerts.sql",
+      "sha256": "77cb8b726e21fbe5f74bce085fcf2ef760e939a3bf21d1f479a64974fb6e9e69",
+      "sql": "-- COMM-009: a person who deals with missed calls can have one device told that a\n-- call was missed. Each push subscription now says what it is for. Everything\n-- subscribed before this is a technician's and stays about visits.\nALTER TABLE glove_push_subscriptions ADD COLUMN topic TEXT NOT NULL DEFAULT 'visits' CHECK(topic IN ('visits','calls'));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

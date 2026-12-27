@@ -1,3 +1,4 @@
+export { alertMissedCall, alertSilentCalls } from './alerts'
 export { voiceEvents } from './callbacks'
 export { voiceSetup } from './check'
 export { missedCalls, readCall } from './desk'

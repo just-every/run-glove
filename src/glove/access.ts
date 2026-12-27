@@ -30,6 +30,9 @@ export const permissions: Record<string, Role[]> = {
   'call.reopen': desk,
   'call.block': desk,
   'call.unblock': ['owner'],
+  // COMM-009: whoever sees the missed calls (mayTakeCalls), signed in, chooses to have a device told of a new one.
+  'call.alertOn': desk,
+  'call.alertOff': desk,
   'xero.sync': ['owner'],
   'xero.reconcile': ['owner'],
   'xero.pull': ['owner'],
@@ -318,7 +321,7 @@ const reads: Record<Door, Role[]> = { state: all, export: ['owner', 'office'], f
 const ownerOnly = new Set(['service.onlineBooking', 'voice.configure', 'voice.textBack', 'xero.sync', 'xero.reconcile', 'xero.pull', 'xero.connect', 'xero.inspect', 'xero.discover', 'xero.map', 'xero.confirmLinks', 'invoice.fieldConfigure', 'booking.offer', 'review.configure', 'review.consent', 'review.request', 'location.delegate', 'location.fleetConnect', 'location.fleetRead', 'calendar.connect', 'sms.connect', 'sms.configure', 'sms.consent', 'visit.replyLink', 'fieldQuote.apply', 'fieldQuote.configure', 'enquiry.reply', 'reminder.preview', 'reminder.configure', 'reminder.consent', 'invoice.dispute', 'intake.configure', 'intake.withdrawPhotos', 'quote.consent', 'series.billing', 'lead.connect', 'tool.connect', 'tool.sendEarlier', 'maps.connect', 'technician.zones', 'document.template', 'document.photo', 'privacy.preview', 'privacy.export', 'privacy.erase', 'mail.callback', 'mail.connect', 'mail.morning', 'token.issue', 'token.revoke', 'business.save', 'branch.save', 'branch.limit', 'tax.connect', 'tax.lookup', 'companycam.connect', 'companycam.reconcile', 'marketing.connect', 'model.connect', 'role.set', 'role.save', 'grant.create', 'grant.revoke', 'agents.pause', 'import.stage', 'import.commit', 'import.undo', 'technician.calendar', 'push.setup', 'visit.agree', 'crew.save', 'payroll.settings', 'timesheet.approve', 'plan.save'])
 const fieldOnly = new Set(['invoice.fieldPrepare', 'location.consent', 'location.phone', 'fieldQuote.draft', 'visit.arrive', 'visit.capture', 'visit.complete', 'nameplate.read', 'nameplate.confirm', 'nameplate.discard', 'clock.in', 'clock.out', 'timer.start', 'timer.stop', 'push.subscribe', 'push.unsubscribe'])
 // First saved-card and inbox slices authorize named signed-in desk people only.
-const personOnly = new Set(['reconciliation.decide', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'payment.savedCardCharge', 'sms.reply', 'sms.thread', 'sms.assign', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview', 'visit.onMyWay'])
+const personOnly = new Set(['reconciliation.decide', 'payment.autopayAuthorize', 'payment.autopayRevoke', 'payment.autopayCharge', 'customer.hubPreview', 'customer.hubLink', 'customer.hubLinkRevoke', 'payment.savedCardRegister', 'payment.savedCardRevoke', 'payment.savedCardCharge', 'sms.reply', 'sms.thread', 'sms.assign', 'sms.inboxConfigure', 'visitNotice.configure', 'visitNotice.preview', 'visit.onMyWay', 'call.alertOn', 'call.alertOff'])
 ownerOnly.add('template.save')
 export const grantable = [...Object.keys(permissions).filter(t => t !== 'invoice.prepareBatch' && !ownerOnly.has(t) && !fieldOnly.has(t) && !personOnly.has(t)), 'reports.read', 'export.read']
 
@@ -335,15 +338,22 @@ branchReadOnly.add('call.block')
 fieldOnly.add('visit.onMyWay')
 fieldOnly.add('technician.portrait')
 
-const holds = (actor: Actor, type: string) => {
+const holds = (actor: Actor, type: string): boolean => {
   if (actor.branch && branchReadOnly.has(type)) return false
+  if (type === 'call.alertOn' || type === 'call.alertOff') return !!actor.sessionId && !actor.token && mayTakeCalls(actor)
   // Old custom roles may still carry the formerly grantable template permission.
   if (type === 'template.save') return actor.role === 'owner' && !!actor.sessionId && !actor.token
   return actor.custom ? actor.custom.permissions.includes(type === 'invoice.prepareBatch' ? 'invoice.prepare' : type) : permissions[type].includes(actor.role as Role)
 }
 
+const callTaking = ['call.close', 'call.note']
 /** COMM-009: who sees the calls nobody took: the people who deal with them. */
-export const mayTakeCalls = (actor: Actor) => holds(actor, 'call.close') || holds(actor, 'call.note')
+export const mayTakeCalls = (actor: Actor) => callTaking.some(type => holds(actor, type))
+/** The same of a person who is not asking right now, by the role they hold at this moment. */
+export const callTakerSql = (operator: string) => {
+  const role = roleSql(operator), quoted = (names: string[]) => names.map(name => `'${name}'`).join(',')
+  return `(${role} IN (${quoted(roles.filter(r => callTaking.some(type => permissions[type].includes(r))))}) OR EXISTS(SELECT 1 FROM glove_records held, json_each(held.data,'$.permissions') permission WHERE held.kind='roles' AND 'custom:'||held.id=${role} AND permission.value IN (${quoted(callTaking)})))`
+}
 
 export const customerPreviewAuthorityMessage = 'An Owner without branch limits must sign in to inspect this customer preview'
 
@@ -367,6 +377,12 @@ export const grants = (actor: Actor) => ({ commands: Object.keys(permissions).fi
 /** The edition role of an operator: an assigned Glove role, else owner for the native owner, else viewer. */
 export const roleSql = (operator: string) => `COALESCE((SELECT role FROM glove_roles WHERE operator_id=${operator}), (SELECT CASE WHEN role='owner' THEN 'owner' ELSE 'viewer' END FROM oa_operators WHERE id=${operator}))`
 
+/** The branch a person is limited to now, if any. */
+export async function branchLimit(db: D1Database, operatorId: string): Promise<Pick<Actor, 'branch' | 'branchRevision'>> {
+  const limit = await db.prepare("SELECT version,data FROM glove_records WHERE kind='branchAccess' AND id=?").bind(operatorId).first<{ version: number; data: string }>()
+  return { branch: limit && JSON.parse(limit.data).limited !== false ? { id: JSON.parse(limit.data).branchId, version: limit.version } : undefined, branchRevision: limit?.version ?? 0 }
+}
+
 export async function currentActor(request: Request, env: Bindings): Promise<Actor> {
   // API-002, API-006, API-007: an integration token acts as its own role and branch, never as a person.
   const token = await bearer(request, env.DB)
@@ -374,9 +390,7 @@ export async function currentActor(request: Request, env: Bindings): Promise<Act
   const session = await operatorAuth(env).getSession(request)
   if (!session) throw new Problem('AUTH', 'Sign in with a current session.', null, 401)
   const row = await env.DB.prepare(`SELECT ${roleSql('?')} AS role`).bind(session.operator.id, session.operator.id).first<{ role: string }>()
-  const limit = await env.DB.prepare("SELECT version,data FROM glove_records WHERE kind='branchAccess' AND id=?").bind(session.operator.id).first<{ version: number; data: string }>()
-  const branch = limit && JSON.parse(limit.data).limited !== false ? { id: JSON.parse(limit.data).branchId, version: limit.version } : undefined
-  return withRole(env.DB, { branch, branchRevision: limit?.version ?? 0, id: session.operator.id, name: session.operator.displayName, sessionId: session.id, operatorVersion: session.operator.version }, row?.role)
+  return withRole(env.DB, { ...await branchLimit(env.DB, session.operator.id), id: session.operator.id, name: session.operator.displayName, sessionId: session.id, operatorVersion: session.operator.version }, row?.role)
 }
 
 export async function withRole(db: D1Database, base: Omit<Actor, 'role'>, role: string | undefined): Promise<Actor> {

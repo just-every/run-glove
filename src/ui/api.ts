@@ -11,6 +11,8 @@ export type MissedCall = {
 }
 export type Glove = {
   missedCalls?: { waiting: MissedCall[]; settled: MissedCall[] }
+  /** For whoever sees the missed calls: whether calls ring through Glove at all. */
+  takesCalls?: boolean
   /** For the owner: calls somebody took this week that no job is known to have come of. */
   takenWithoutJob?: number
   customerHubLinks?: { customerId: string; id: string; expiresAt: string }[]

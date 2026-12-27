@@ -6,6 +6,7 @@
 // only for a technician, and sign-out clears both.
 // FIELD-004: a push shows its generic line; tapping it opens the signed-in
 // app on that job. The payload carries nothing else.
+// COMM-009: a missed-call alert says only that; tapping it opens the list.
 const SHELL = 'glove-shell-v1', FILES = 'glove-day-files'
 let fileEpoch = 0
 
@@ -43,13 +44,15 @@ self.addEventListener('push', event => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = {} }
   const jobId = typeof data.jobId === 'string' ? data.jobId : null
+  // COMM-009: the next missed call takes the place of the notice before it, and still makes itself heard.
+  if (data.view === 'missed-calls') { event.waitUntil(self.registration.showNotification(String(data.title || 'Glove'), { body: String(data.body || 'A call was missed'), tag: 'missed-calls', renotify: true, data: { view: 'missed-calls' } })); return }
   event.waitUntil(self.registration.showNotification(String(data.title || 'Glove'), { body: String(data.body || 'Your schedule changed'), tag: jobId ? `job-${jobId}` : 'schedule', data: { jobId } }))
 })
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const jobId = event.notification.data && event.notification.data.jobId
-  const target = new URL(jobId ? `/app?job=${encodeURIComponent(jobId)}` : '/app', self.location.origin).href
+  const { jobId, view } = event.notification.data || {}
+  const target = new URL(view === 'missed-calls' ? '/app#today' : jobId ? `/app?job=${encodeURIComponent(jobId)}` : '/app', self.location.origin).href
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => new URL(c.url).pathname === '/app')
     return open ? open.navigate(target).then(c => (c || open).focus()) : self.clients.openWindow(target)

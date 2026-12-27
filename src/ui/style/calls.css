@@ -26,6 +26,9 @@
 .glove-app .today-settled > summary { padding: 6px 0; cursor: pointer; color: var(--body); font-size: 14px; }
 .glove-app .today-settled .rows p { margin: 0; }
 .glove-app .today-settled .rows button { flex: none; }
+.glove-app .call-alerts { padding-block: 12px; }
+.glove-app .call-alerts summary { padding: 6px 0; cursor: pointer; font-size: 14px; }
+.glove-app .call-alerts p { margin: 6px 0 10px; }
 
 .glove-app .confirm { flex-basis: 100%; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
 

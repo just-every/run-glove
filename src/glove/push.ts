@@ -1,7 +1,7 @@
 import branding from '../branding.json'
 import { providerEvent } from './timeline'
 import type { Bindings } from '../auth.server'
-import { roleSql } from './access'
+import { callTakerSql, roleSql } from './access'
 import { fail, type Context, type Row, type State } from './model'
 
 // FIELD-004, FIELD-009, FIELD-010: Web Push to the technician app (as ct approved, 19 Oct 10:50Z).
@@ -14,6 +14,8 @@ import { fail, type Context, type Row, type State } from './model'
 // device (RFC 8291 aes128gcm) and signed with the VAPID key (RFC 8292); no
 // customer, site, time or note goes with it. Each push is sent once, never
 // retried; its outcome is kept on the subscription in plain words.
+// The missed-call alert (COMM-009, voice/alerts.ts) uses the same keys,
+// subscriptions and rules, for the people who deal with missed calls.
 
 const subtle = crypto.subtle
 type Bytes = Uint8Array<ArrayBuffer>
@@ -109,10 +111,10 @@ export function notices(before: State, after: State, now: string, removed = fals
 /** One push per technician per change: its line and job id, or a count when several visits changed. */
 export const message = (list: Notice[]) => list.length === 1 ? { title: branding.name, body: lines[list[0].kind], jobId: list[0].jobId } : { title: branding.name, body: `${list.length} changes to your schedule`, jobId: null }
 
-/** A subscription is usable while its session is live and its person is still an active Technician. */
-const live = `EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=p.session_id AND o.id=p.operator_id AND o.status='active' AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>?) AND ${roleSql('p.operator_id')}='technician'`
+/** A subscription is usable while its session is live and its person still does what it is for: visits are an active Technician's, missed calls (COMM-009) are for whoever deals with them. */
+const live = `EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=p.session_id AND o.id=p.operator_id AND o.status='active' AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>?) AND CASE p.topic WHEN 'calls' THEN ${callTakerSql('p.operator_id')} ELSE ${roleSql('p.operator_id')}='technician' END`
 
-/** Delete every subscription whose session ended (sign-out, revocation, expiry) or whose person is no longer an active Technician. */
+/** Delete every subscription whose session ended (sign-out, revocation, expiry) or whose person no longer holds the role it is for. */
 export const sweep = (db: D1Database) => db.prepare(`DELETE FROM glove_push_subscriptions AS p WHERE NOT (${live})`).bind(Date.now()).run()
 
 /** The signed-in person's own subscriptions, without endpoints or keys. */
@@ -122,22 +124,29 @@ export async function ownDevices(db: D1Database, actor: { id: string; sessionId:
   return rows.map(({ sessionId, ...r }) => ({ ...r, thisSession: sessionId === actor.sessionId }))
 }
 
+/** What a push is signed with; null while the owner has phone notifications off. */
+export type Signer = { privateJwk: string; publicKey: string; subject: string }
+export async function signer(env: Bindings, b: Row | undefined): Promise<Signer | null> {
+  if (!b?.webPush) return null
+  const privateJwk = (await env.DB.prepare("SELECT value FROM glove_provider_keys WHERE provider='vapid'").first<{ value: string }>())?.value
+  return privateJwk ? { privateJwk, publicKey: b.webPush.publicKey, subject: b.email ? `mailto:${b.email}` : new URL(env.AUTH_ORIGIN).origin } : null
+}
+
 /** After a committed change: send each affected technician's devices one push, once, and keep each outcome. */
 export async function notify(env: Bindings, before: State, c: Context, removed = false) {
   const changed = notices(before, c.s, c.now, removed), b = c.s.business[0]
   if (!changed.size || !b?.webPush) return
   try {
-    const privateJwk = (await env.DB.prepare("SELECT value FROM glove_provider_keys WHERE provider='vapid'").first<{ value: string }>())?.value
-    if (!privateJwk) return
+    const by = await signer(env, b)
+    if (!by) return
     await sweep(env.DB)
-    const subject = b.email ? `mailto:${b.email}` : new URL(env.AUTH_ORIGIN).origin
     const sends: Promise<void>[] = []
     for (const [technicianId, list] of changed) {
       const operatorId = c.s.technicians.find(t => t.id === technicianId)?.operatorId
       if (!operatorId) continue
-      const devices = (await env.DB.prepare('SELECT id,endpoint,p256dh,auth FROM glove_push_subscriptions WHERE operator_id=?').bind(operatorId).all<Row>()).results
-      const body = JSON.stringify(message(list))
-      for (const d of devices) sends.push(deliver(env.DB, d, body, privateJwk, b.webPush.publicKey, subject, c, technicianId, list.map(n => n.jobId)))
+      const devices = (await env.DB.prepare("SELECT id,endpoint,p256dh,auth FROM glove_push_subscriptions WHERE operator_id=? AND topic='visits'").bind(operatorId).all<Row>()).results
+      const body = JSON.stringify(message(list)), jobIds = list.map(n => n.jobId)
+      for (const d of devices) sends.push(deliver(env.DB, d, body, by, { commandId: c.commandId, jobId: jobIds.length === 1 ? jobIds[0] : null, data: { technicianId, jobIds } }))
     }
     await Promise.all(sends)
   } catch (error) {
@@ -145,10 +154,11 @@ export async function notify(env: Bindings, before: State, c: Context, removed =
   }
 }
 
-async function deliver(db: D1Database, d: Row, body: string, privateJwk: string, publicKey: string, subject: string, c: Context, technicianId: string, jobIds: string[]) {
+/** One push to one device, once. Its outcome is kept on the device and in Activity. */
+export async function deliver(db: D1Database, d: Row, body: string, by: Signer, about: { commandId: string; jobId: string | null; data: object; urgency?: 'high' }) {
   let outcome: string, status = 0
   try {
-    const res = await fetch(d.endpoint, { method: 'POST', signal: AbortSignal.timeout(5000), headers: { authorization: `vapid t=${await vapidToken(d.endpoint, privateJwk, subject)}, k=${publicKey}`, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '86400', urgency: 'normal' }, body: await encrypt(body, d.p256dh, d.auth) })
+    const res = await fetch(d.endpoint, { method: 'POST', signal: AbortSignal.timeout(5000), headers: { authorization: `vapid t=${await vapidToken(d.endpoint, by.privateJwk, by.subject)}, k=${by.publicKey}`, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '86400', urgency: about.urgency ?? 'normal' }, body: await encrypt(body, d.p256dh, d.auth) })
     status = res.status
     // 404 and 410: the push service no longer knows this subscription, so it is deleted.
     if (res.status === 404 || res.status === 410) outcome = `Not sent: the push service answered HTTP ${res.status}; subscription removed`
@@ -158,6 +168,6 @@ async function deliver(db: D1Database, d: Row, body: string, privateJwk: string,
   const at = new Date().toISOString()
   await db.batch([
     status === 404 || status === 410 ? db.prepare('DELETE FROM glove_push_subscriptions WHERE id=?').bind(d.id) : db.prepare('UPDATE glove_push_subscriptions SET last_at=?,last_outcome=? WHERE id=?').bind(at, outcome, d.id),
-    providerEvent(db, { id: `${c.commandId}:push:${d.id}`, at, commandId: c.commandId, provider: 'Web Push', jobId: jobIds.length === 1 ? jobIds[0] : null, subjectKind: 'push', subjectId: d.id, kind: 'push.outcome', summary: `Web Push: ${status ? `HTTP ${status}` : 'outcome not confirmed'}`, data: { subscriptionId: d.id, technicianId, jobIds, status } }),
+    providerEvent(db, { id: `${about.commandId}:push:${d.id}`, at, commandId: about.commandId, provider: 'Web Push', jobId: about.jobId, subjectKind: 'push', subjectId: d.id, kind: 'push.outcome', summary: `Web Push: ${status ? `HTTP ${status}` : 'outcome not confirmed'}`, data: { subscriptionId: d.id, ...about.data, status } }),
   ])
 }

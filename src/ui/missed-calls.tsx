@@ -4,6 +4,7 @@ import { Empty, Problem, useAction } from './controls'
 import { Glyph } from './glyphs'
 import { CallCustomer, CallJob, CallLink, CallNote, CloseCall } from './missed-call-forms'
 import { callerName, reachedAs } from './phone-number'
+import { CallAlerts } from './push'
 import { can } from './roles'
 import { TodayRows } from './today-rows'
 
@@ -101,6 +102,7 @@ export function MissedCallsPage({ s, run }: { s: Glove; run: Run }) {
   return <div className="page"><section className="titlebar"><div><h1>Today</h1></div></section>
     <MissedCalls s={s} run={run} />
     {!s.missedCalls?.waiting.length && !s.missedCalls?.settled.length && <Empty title="No missed calls" glyph="phone">A call nobody takes waits here to be called back.</Empty>}
+    <CallAlerts s={s} />
   </div>
 }
 

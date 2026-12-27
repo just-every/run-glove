@@ -3,7 +3,7 @@ import { TextInbox } from './sms-inbox'
 import { WebsiteRequestNotices } from './website-requests'
 import { useEffect, useState } from 'react'
 import branding from '../branding.json'
-import { PendingCommandContext, roleName, today, useGlove } from './api'
+import { PendingCommandContext, roleName, today, useGlove, type Glove } from './api'
 import { Empty } from './controls'
 import { Glyph, type GlyphName } from './glyphs'
 import { Dispatch } from './dispatch'
@@ -39,9 +39,9 @@ const myVisits = ['my-visits', 'My visits', 'clipboard'] as const
 const views = [...primary, ...more, myVisits].map(([id]) => id as string)
 const initials = (name: string) => name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
-async function signOut() {
+async function signOut(actor: Glove['actor']) {
   forgetDay()
-  await forgetPush()
+  await forgetPush(actor)
   await fetch('/auth/signout', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {})
   window.location.href = '/signin'
 }
@@ -59,9 +59,9 @@ export function GloveApp() {
   // The day chosen on Dispatch holds for the day it was chosen: a page left open overnight opens on the new day.
   const dayNow = today(s?.business[0]?.timezone ?? 'America/Chicago'), date = picked.on === dayNow ? picked.date : dayNow
   if (!s) return <main className="glove-app loading" aria-busy="true"><p role="status">{loadError || 'Loading your work…'}</p>{loadError && <button onClick={() => void refresh()}>Try again</button>}</main>
-  if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} /></CurrencyContext.Provider>
+  if (s.actor.role === 'technician' || s.actor.role === 'subcontractor') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut(s.actor)} /></CurrencyContext.Provider>
   const onSite = s.actor.role === 'owner' && s.technicians.some(t => t.active && t.operatorId === s.actor.id)
-  if (onSite && hashView === 'my-visits') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut()} desk /></CurrencyContext.Provider>
+  if (onSite && hashView === 'my-visits') return <CurrencyContext.Provider value={s.business[0]?.currency}><TechnicianApp s={s} refresh={refresh} keptAt={keptAt} signOut={() => void signOut(s.actor)} desk /></CurrencyContext.Provider>
   const setup = !s.business.length, reports = s.actor.reads.includes('reports')
   // Before the business exists, /app opens on Team, where setup starts; after it, the owner's home is Today (REPORT-001).
   const view = hashView || (s.actor.role === 'owner' ? (setup ? 'team' : 'today') : 'dispatch')
@@ -82,7 +82,7 @@ export function GloveApp() {
       <div className="account">
         {s.business[0]?.name && <p className="business-name">{s.business[0].name}</p>}
         <div className="who"><span className="avatar" aria-hidden="true">{initials(s.actor.name)}</span><span><strong>{s.actor.name}</strong><span className="muted">{s.actor.roleName ?? roleName(s.actor.role)}</span></span></div>
-        <button className="quiet" onClick={() => void signOut()}>Sign out</button>
+        <button className="quiet" onClick={() => void signOut(s.actor)}>Sign out</button>
       </div>
     </aside>
     <main className="workspace">

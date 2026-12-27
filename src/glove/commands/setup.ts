@@ -9,7 +9,7 @@ import { chosenBranch, siteBranch } from '../branches'
 import { payee } from '../subcontract'
 import { taxCodes, cents, dollars } from '../money'
 import { validZone } from '../time'
-import { allow, grantable } from '../access'
+import { allow, callTakerSql, grantable } from '../access'
 import { availability, rules, siteZip, skills } from '../eligibility'
 import { duplicatesOf } from '../duplicates'
 import { itemFields, reprice } from '../pricebook'
@@ -92,6 +92,8 @@ export const setup: Handler = async (c, type, p, db) => {
       const name = text(p.name, 'name', { max: 60 })
       if ([...roles, 'custom'].includes(name.toLowerCase()) || c.s.roles.some(r => r.name.toLowerCase() === name.toLowerCase() && r.id !== p.id)) fail('DUPLICATE', `A role called ${name} already exists.`)
       const row = save(c, 'roles', p, { name, permissions: grantable.filter(g => permissions.includes(g)) })
+      // COMM-009: whoever this edit stops from dealing with missed calls loses that alert now, in the same commit, so giving the permission back does not turn it on again.
+      if (previous) c.sql.push({ sql: `DELETE FROM glove_push_subscriptions AS p WHERE topic='calls' AND operator_id IN (SELECT operator_id FROM glove_roles WHERE role=?) AND NOT ${callTakerSql('p.operator_id')}`, params: [`custom:${row.id}`] })
       event(c, { jobId: null, subjectKind: 'role', subjectId: row.id, kind: 'role.saved', summary: `Role ${row.name}: ${row.permissions.length ? row.permissions.join(', ') : 'read only'}`, data: { permissions: row.permissions } })
       return row
     }

@@ -69,7 +69,7 @@ If the owner who saved the phones loses that role, no phone rings: callers hear 
 
 ## Deal with missed calls
 
-Glove tells nobody at the moment a call is missed. A call at night waits until somebody opens Glove, so look at Today first thing in the morning.
+Unless somebody turns on the alert below, Glove tells nobody at the moment a call is missed. A call at night waits until somebody opens Glove, so look at Today first thing in the morning.
 
 The owner, dispatchers and the office see **Missed calls** on **Today**, longest waiting first. One caller is one line, however often they rang. If they get through later, the line goes away. On a number that several of your customers share, each call is its own line and stays until you deal with it: somebody else may have got through. The line then says so. That holds for calls that came while the number was shared, also after you have corrected a customer's phone.
 
@@ -89,6 +89,23 @@ A caller who withheld their number is listed without one. Nobody can ring them b
 Calls missed before you updated to 0.1.16 are not on this list. They are in the customer's conversation, for the owner.
 
 The owner can also answer a customer's missed call with one booking text, if that customer agreed to such texts. A text may not arrive, so the line stays, marked "booking text asked for", until somebody closes it. There is no button for it; the [command API](https://github.com/just-every/run-glove/blob/main/API.md) has the details.
+
+## Be told when a call is missed
+
+Whoever sees the missed calls can have a phone or computer tell them of each new one. It starts off.
+
+1. The owner opens Manage → **Team** and chooses **Turn on phone notifications**, once for the company.
+2. Each person opens **Today** on the device that should tell them, opens **Missed-call alerts** and chooses **Turn on for this device**. On an iPhone, first add Glove to the Home Screen and open it from there.
+
+The device then shows "A call was missed. Open to see who to call back." It never says who rang or when, because a locked screen can be read by anybody. Tap it to open the list on **Today**. A newer alert takes the place of the one before it.
+
+- Each missed call alerts once. When Twilio never reports how a call ended, the alert comes about a quarter of an hour later.
+- Alerts come at every hour, also when you are closed. Use your device's own quiet hours if you do not want them at night.
+- Somebody limited to a branch is told only of calls on their own list, so not of a stranger's.
+- Alerts stop when you turn them off, sign out or your sign-in ends, when your role changes, and when your role can no longer deal with missed calls. Turn them on again after you sign in or get that access back.
+- An alert is a help, not a promise. Glove hands it to the phone maker's service once and cannot see whether it arrived. The call waits on **Today** either way.
+
+Technicians' notices about their visits are separate and do not change.
 
 ## See who took a call
 

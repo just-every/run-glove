@@ -31,7 +31,8 @@ The public commands are:
 took, longest waiting first. Owner, Dispatcher and Office tap the number to call
 back from their own phone, then record it, add a note, link the caller to a
 customer, add them as a new one, make a job or close the call. Glove itself
-calls and texts nobody from this list. [Calls on your business number](voice.md)
+calls and texts nobody from this list. Each of them can have a device told of a
+new missed call under **Missed-call alerts** there; it starts off. [Calls on your business number](voice.md)
 has the setup and what callers hear; [API.md](../API.md) has the commands.
 
 The owner enables incoming text retention under **Team → Text inbox**,
