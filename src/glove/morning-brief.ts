@@ -1,5 +1,5 @@
 import { dollarSymbol } from './currency'
-import { receivables } from './receivables'
+import { addCalendarDays, receivables } from './receivables'
 import { dueVisits } from './agreement-due'
 import { business, type Row, type State } from './model'
 import { cents, dollars } from './money'
@@ -14,7 +14,7 @@ import branding from '../branding.json'
 // - At risk today: visits on today's local date, not cancelled or completed,
 //   with no technician, not arrived 15 minutes after their start, or arrived and
 //   still open after their end.
-// - Unreported: visits of open jobs from the last 14 days that are over and
+// - Unreported: visits of open jobs on one of the 14 local dates before, over and
 //   neither completed nor cancelled, newest first. Without them a visit nobody
 //   reported leaves the owner's sight at midnight.
 // - Unbilled: completed jobs whose invoice is missing or not yet approved, and
@@ -24,7 +24,7 @@ import branding from '../branding.json'
 // PLAN-004, PLAN-007, PLAN-008, PLAN-009, PLAN-010, PLAN-011 adds outstanding included visits with agreement and Dispatch links.
 // Overdue invoices join with PAY-004, PAY-021, PAY-022, PAY-023; until then they are not tracked.
 
-const late = 15 * 60_000, waiting = 24 * 3_600_000, unreportedFor = 14 * 24 * 3_600_000
+const late = 15 * 60_000, waiting = 24 * 3_600_000, unreportedDays = 14
 type Item = { kind: string; id: string; text: string; action: { label: string; href: string } }
 
 export function morningBrief(s: State, at: string) {
@@ -37,7 +37,7 @@ export function morningBrief(s: State, at: string) {
     const why = !v.technicianId ? 'no technician is assigned' : v.status !== 'arrived' && now >= Date.parse(v.startAt) + late ? `${technician(v.technicianId)} has not arrived 15 minutes after the start` : v.status === 'arrived' && now >= Date.parse(v.endAt) ? `${technician(v.technicianId)} is still on site after the planned end` : null
     return why ? [{ kind: 'atRisk', id: v.id, text: `${label} for ${customer(j?.customerId)}: ${why}`, action: { label: 'Open dispatch', href: '#dispatch' } }] : []
   })
-  const oldest = localParts(new Date(now - unreportedFor).toISOString(), zone).date
+  const oldest = addCalendarDays(date, -unreportedDays)
   const unreported: Item[] = s.visits.map(v => ({ v, day: localParts(v.startAt, zone).date, j: job(v.jobId) })).filter(({ v, day, j }) => !['cancelled', 'completed'].includes(v.status) && day < date && day >= oldest && Date.parse(v.endAt) <= now && j?.status === 'open').sort((a, b) => b.v.startAt.localeCompare(a.v.startAt)).map(({ v, day, j }) => ({
     kind: 'unreported', id: v.id, text: `${j!.number} on ${day} for ${customer(j!.customerId)}: ${!v.technicianId ? 'no technician was assigned' : v.status === 'arrived' ? `${technician(v.technicianId)} arrived and has not finished it` : `${technician(v.technicianId)} has not said whether it was done`}`, action: { label: 'Open job', href: `#jobs/${j!.id}` },
   }))

@@ -48,5 +48,10 @@ export function instant(date: unknown, time: unknown, zone: string, name: string
   return new Date(result).toISOString()
 }
 
+/** The moment a local date begins: midnight, or 1:00 where the clocks skip midnight that day. */
+export function startOfDay(date: string, zone: string, name: string): string {
+  try { return instant(date, '00:00', zone, name) } catch { return instant(date, '01:00', zone, name) }
+}
+
 type Span = { [key: string]: any }
 export const overlaps = (a: Span, b: Span) => a.startAt < b.endAt && b.startAt < a.endAt

@@ -180,7 +180,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "27beeee50cd19e88055e4745696929c803cedbe722bf578a5f7321fb8f9bef3d",
+      "sha256": "788a2183813fb56099e6e2c5c64e7915fc12552883d8449159c700a5facc813c",
       "executable": false
     },
     "base-copies.json": {
@@ -288,7 +288,7 @@
       "executable": false
     },
     "docs/service-work-rules.md": {
-      "sha256": "065d79b15ba30f76dbae1db0dc0bcc1c3eff26e86b9d59223e2a79a60d4309ac",
+      "sha256": "a5444e5906a1d2995aed2ccef581a643d5e67426ca12dfac67cab7602e4589cc",
       "executable": false
     },
     "docs/site.json": {
@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "src/glove/calendar.ts": {
-      "sha256": "fadc0c1d2c1dfb56243495a7630c4fd964729b080bcc2f75d4073611fccf7661",
+      "sha256": "a96930c52744fcf9c33321cac601f3405e7988752d0b43a7604919c15e384188",
       "executable": false
     },
     "src/glove/callbacks.ts": {
@@ -2480,7 +2480,7 @@
       "executable": false
     },
     "src/glove/morning-brief.ts": {
-      "sha256": "5cf985b68216037d43dc0da5530e705f5861a50f1770f6456f4dcd65a29d450a",
+      "sha256": "995c791c771f34f69d781c802485ba56f2acaab1816072daaf916d98593e1dfc",
       "executable": false
     },
     "src/glove/morning-email.ts": {
@@ -2836,7 +2836,7 @@
       "executable": false
     },
     "src/glove/time.ts": {
-      "sha256": "eda0bc01f2d3d6a5c7324effa0731d51b89074ee4c1c0050c38aed33488b41ee",
+      "sha256": "58f77085f72720db4bd0dd66e30922364b4fb2e5e4471ac51f0d70adb8837a90",
       "executable": false
     },
     "src/glove/timeline.ts": {
@@ -6440,7 +6440,7 @@
       "executable": false
     },
     "src/ui/timesheets.tsx": {
-      "sha256": "82932777725e89b22ac86da629bbfab7a61f47e7442ab81c2454edee13cf047c",
+      "sha256": "e90414281368db758cbbd4a080cb156ffa15959642e8fdf607ac6c1d07ce0f1a",
       "executable": false
     },
     "src/ui/today-rows.tsx": {
@@ -6632,7 +6632,7 @@
       "executable": false
     },
     "tests/api/eligibility.test.mjs": {
-      "sha256": "af99e3d018a27ec9c266d5cbf5a0c8f918ce6eac96aba2563c3aa5cabde933b9",
+      "sha256": "e583f119ffa97b4600f5e970684294668dc3d4ba0b43960362290d8c58ccd6f2",
       "executable": false
     },
     "tests/api/email.test.mjs": {
@@ -6728,7 +6728,7 @@
       "executable": false
     },
     "tests/api/morning-brief.test.mjs": {
-      "sha256": "5b798151f73cf30b174204931a0d53a62ae5749e32c0a43c5044d48730147e90",
+      "sha256": "cd358d0da1d982466dd08a171d7e1e54c881bfe5028fb3f1330a0272d863dc1d",
       "executable": false
     },
     "tests/api/movein.test.mjs": {
@@ -6972,7 +6972,7 @@
       "executable": false
     },
     "tests/browser/commission-download-journey.ts": {
-      "sha256": "969f9b82595ee98939cb80d0bb319f46cecd1737179f0ee7b54328d204c88a18",
+      "sha256": "d95fba578ec307287f51def814934d74e544b22c691f7e22d8c44c80a1413968",
       "executable": false
     },
     "tests/browser/companycam.spec.ts": {

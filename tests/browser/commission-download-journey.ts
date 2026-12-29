@@ -2,7 +2,7 @@ import { closeHarnessContext, finishHarnessSetup, gotoHarness, restartHarness } 
 import { expect, type Browser } from '@playwright/test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { phoneScreen, origin } from './desk-fixture'
+import { deskPage, phoneScreen, origin } from './desk-fixture'
 import { nativeTransport } from './native-transport'
 
 /** TEAM-006: Owner downloads real attachments from Timesheets at both widths. */
@@ -14,6 +14,22 @@ export async function commissionDownloads(browser: Browser) {
   const h = await commissionInstallation()
   const transport = await nativeTransport(h, origin)
   try {
+    // Before the business is set up the payroll read is refused: the week says so, and the timesheets still work.
+    for (const width of [1440, 390]) {
+      const { context, page } = await deskPage(browser, h, width)
+      try {
+        await page.evaluate(() => { location.hash = '#reports' })
+        const sheets = page.getByRole('region', { name: 'Timesheets', exact: true })
+        for (const week of ['2026-11-02', '2026-10-26']) {
+          const [hours, payroll] = [page.waitForResponse(r => r.url().includes(`/timesheets?week=${week}`)), page.waitForResponse(r => r.url().includes(`/payroll.json?from=${week}`))]
+          await sheets.getByLabel('Week of', { exact: true }).fill(week)
+          expect([(await hours).status(), (await payroll).status()]).toEqual([200, 409])
+          await expect(sheets.getByLabel('Commissions this week', { exact: true }).getByRole('alert')).toBeVisible()
+          await expect(sheets.getByRole('alert')).toHaveCount(1)
+        }
+        await phoneScreen(page, width, 'commissions-unavailable', sheets.getByLabel('Commissions this week', { exact: true }))
+      } finally { await closeHarnessContext(context) }
+    }
     const f = await commissionFixture(h)
     await f.sold('2026-11-04', f.priya, '1234.50', '5%', '61.73')
     await h.command('payroll.settings', { commissions: { from: '2026-11-09', soldPercent: '10', completedPercent: '25', agreementSpiff: '40' } })
@@ -59,6 +75,7 @@ export async function commissionDownloads(browser: Browser) {
         const commissions = sheets.getByLabel('Commissions this week', { exact: true })
         await expect(commissions).toContainText('$111.74')
         await expect(commissions).toContainText('$35.01')
+        await expect(commissions.getByRole('alert')).toHaveCount(0)
         await expect(sheets).toContainText('Glove pays no one and files nothing.')
         await phoneScreen(page, width, 'commission-timesheets', sheets.getByRole('heading', { name: 'Timesheets', exact: true }))
         for (const [kind, label] of [['gusto', 'Gusto hours CSV'], ['adp-run', 'ADP RUN pay data CSV'], ['quickbooks', 'QuickBooks Payroll timesheet CSV']]) {

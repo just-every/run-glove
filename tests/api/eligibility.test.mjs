@@ -19,6 +19,7 @@ test('DATA-002, DATA-009, DATA-010 / DISP-004: busy time from a technician\'s ca
     'BEGIN:VEVENT', 'SUMMARY:Private dentist', 'DTSTART:20261102T220000Z', 'DTEND:20261102T233000Z', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261104T130000', 'DTEND;TZID=Australia/Sydney:20261104T140000', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:20261105', 'DTEND;VALUE=DATE:20261106', 'END:VEVENT',
+    'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:20261004', 'DTEND;VALUE=DATE:20261005', 'RRULE:FREQ=WEEKLY;UNTIL=20261108', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261106T090000', 'DTEND;TZID=Australia/Sydney:20261106T100000', 'TRANSP:TRANSPARENT', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261109T090000', 'DTEND;TZID=Australia/Sydney:20261109T100000', 'STATUS:CANCELLED', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261110T090000', 'DTEND;TZID=Australia/Sydney:20261110T100000', 'RRULE:FREQ=WEEKLY;COUNT=3', 'END:VEVENT',
@@ -37,7 +38,7 @@ test('DATA-002, DATA-009, DATA-010 / DISP-004: busy time from a technician\'s ca
   for (const other of [b.priyaPerson.cookie, b.dispatcher.cookie, b.office.cookie]) assert.equal((await door(other)).status, 403)
 
   const read = await b.dispatcher.run('technician.calendarRead', { technicianId: b.tom.id })
-  assert.equal(read.calendar.busy.length, 7, JSON.stringify(read.calendar.busy))
+  assert.equal(read.calendar.busy.length, 9, JSON.stringify(read.calendar.busy))
   assert.equal(read.calendar.unexpanded, 1)
   assert.ok(!JSON.stringify(read).includes('dentist'), 'busy spans carry no titles')
 
@@ -46,6 +47,8 @@ test('DATA-002, DATA-009, DATA-010 / DISP-004: busy time from a technician\'s ca
   assert.match((await book('2026-11-03', '09:30', '10:00')).message, /Tom B\.'s calendar shows busy time/)
   await book('2026-11-04', '13:30', '15:00')
   await book('2026-11-05', '07:00', '08:00')
+  // Every Sunday off, first on the 23-hour day the clocks went forward, still holds each later Sunday to midnight.
+  await book('2026-11-08', '23:15', '23:45')
   await book('2026-11-17', '09:00', '09:30')
   await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.tom.id, date: '2026-11-06', start: '09:00', end: '10:00' })
   await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.tom.id, date: '2026-11-03', start: '11:00', end: '12:00' })

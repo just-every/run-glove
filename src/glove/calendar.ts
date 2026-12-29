@@ -1,11 +1,13 @@
-import { instant, localParts } from './time'
+import { addDays } from './recurrence'
+import { instant, localParts, startOfDay } from './time'
 
 // DISP-004: busy time read from a technician's calendar feed (the secret iCal
 // address Google Calendar, Outlook and most calendars publish). Only start and
 // end are kept, never titles. An event marked free (TRANSP:TRANSPARENT) or
 // cancelled is not busy. Times in UTC (Z) or with a TZID are exact; floating
 // times and all-day dates are read in the business time zone (an all-day event
-// is busy from its date's midnight to its end date's midnight). A DAILY or
+// is busy from its date's midnight to its end date's midnight, on every repeat,
+// also when daylight saving makes a day 23 or 25 hours long). A DAILY or
 // WEEKLY rule (INTERVAL, COUNT, UNTIL, BYDAY) is expanded; any other rule is
 // read as its first occurrence only and counted in `unexpanded`.
 
@@ -16,7 +18,7 @@ const weekdays = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 function when(prop: string, value: string, zone: string): { at: string; allDay: boolean; zone: string } | null {
   const tzid = /;TZID=("?)([^;:"]+)\1/.exec(prop)?.[2]
   const date = /^(\d{4})(\d{2})(\d{2})$/.exec(value)
-  if (date) return { at: instant(`${date[1]}-${date[2]}-${date[3]}`, '00:00', zone, 'DTSTART'), allDay: true, zone }
+  if (date) return { at: startOfDay(`${date[1]}-${date[2]}-${date[3]}`, zone, 'DTSTART'), allDay: true, zone }
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/.exec(value)
   if (!m) return null
   const day = `${m[1]}-${m[2]}-${m[3]}`, time = `${m[4]}:${m[5]}`
@@ -39,6 +41,8 @@ export function busyFrom(ics: string, zone: string, from: string, to: string) {
       const end = e.DTEND ? when(e.DTEND.prop, e.DTEND.value, zone) : null
       const length = end ? Date.parse(end.at) - Date.parse(start.at) : start.allDay ? DAY : 0
       if (length <= 0) continue
+      const wholeDays = start.allDay && (!end || end.allDay) ? Math.round(length / DAY) : 0
+      const endOf = (t: number) => wholeDays ? Date.parse(startOfDay(addDays(localParts(new Date(t).toISOString(), zone).date, wholeDays), zone, 'DTEND')) : t + length
       const rule = e.RRULE ? Object.fromEntries(e.RRULE.value.split(';').map(p => p.split('='))) : null
       const starts: number[] = []
       const first = Date.parse(start.at), limit = Date.parse(to)
@@ -53,12 +57,12 @@ export function busyFrom(ics: string, zone: string, from: string, to: string) {
           const hit = rule.FREQ === 'DAILY' ? k % interval === 0 : Math.floor(k / 7) % interval === 0 && (byDay ? byDay.has(weekday) : k % 7 === 0)
           if (!hit) continue
           let t: number
-          try { t = Date.parse(instant(date, local.time, start.zone, 'RRULE')) } catch { continue }
+          try { t = Date.parse(wholeDays ? startOfDay(date, zone, 'RRULE') : instant(date, local.time, start.zone, 'RRULE')) } catch { continue }
           if (t > Math.min(until, limit)) break
           starts.push(t); n++
         }
       } else { starts.push(first); if (rule) unexpanded++ }
-      for (const t of starts) if (t < limit && t + length > Date.parse(from)) busy.push({ start: new Date(t).toISOString(), end: new Date(t + length).toISOString() })
+      for (const t of starts) if (t < limit && endOf(t) > Date.parse(from)) busy.push({ start: new Date(t).toISOString(), end: new Date(endOf(t)).toISOString() })
       continue
     }
     if (!event) continue

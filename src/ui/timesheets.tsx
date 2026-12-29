@@ -55,15 +55,30 @@ export function Timesheets({ s, run }: { s: Glove; run: Run }) {
   </section>
 }
 
-/** TEAM-003, TEAM-006: the week's commissions and spiffs per person, as the payroll files carry them. */
+/**
+ * TEAM-003, TEAM-006: the week's commissions and spiffs per person, as the payroll files carry them.
+ * A read that failed says so and why: a missing section would read as nobody having earned any.
+ */
 function Commissions({ period, version }: { period: string; version: number }) {
   const money = useMoney()
-  const [run, setRun] = useState<Rec | null>(null)
+  const [run, setRun] = useState<Rec | null>(null), [failure, setFailure] = useState('')
   useEffect(() => {
-    let live = true
-    void fetch(`/api/glove/reports/payroll.json?${period}`, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(body => { if (live) setRun(body as Rec | null) })
+    let live = true; setRun(null); setFailure('')
+    const read = async () => {
+      let refusal = ''
+      try {
+        const r = await fetch(`/api/glove/reports/payroll.json?${period}`, { credentials: 'same-origin', cache: 'no-store' })
+        const body = await r.json() as Rec
+        if (r.ok) { if (live) setRun(body); return }
+        // A server fault's own words are about commands, not reads.
+        if (r.status < 500) refusal = body.error?.code === 'BUSINESS' ? 'The business name and time zone are not set up yet, and the payroll files need them too. The owner saves them in Team.' : body.error?.message ?? ''
+      } catch { /* No answer, or not one from the application. */ }
+      if (live) setFailure(refusal || `${branding.name} could not read them. Reload the page to try again.`)
+    }
+    void read()
     return () => { live = false }
   }, [period, version])
+  if (failure) return <div aria-label="Commissions this week"><h3>Commissions this week</h3><p role="alert" className="problem late">Commissions are unavailable, so this week's amounts are not known. {failure}</p></div>
   const earners = [...(run?.people ?? []).filter((p: Rec) => p.commission.items.length), ...(run?.left ?? []).filter((p: Rec) => p.reason.startsWith('commissions'))]
   if (!earners.length) return null
   return <div aria-label="Commissions this week"><h3>Commissions this week</h3><ul className="rows">{earners.map((p: Rec) => <li key={p.technicianId}><div>
