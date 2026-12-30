@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.1.23 (30 Dec 2026)
+
+Glove no longer misses a technician’s long-running appointments. Before, a daily or weekly event that began more than about 13 months ago was not read from a technician’s calendar address, so a regular day off looked free and the technician could be double-booked. The Morning brief and the commission section are corrected too.
+
+**Do this after the update**
+
+1. Press **Read calendar now** for each technician with a calendar address. Until then Glove uses the times it read before.
+2. Compare upcoming visits with the technicians’ calendars once. Bookings already made over a day off are not checked or moved.
+
+**Technician calendars**
+
+- Every daily or weekly repeat in the next 90 days is busy, however long ago the event began. A series that has ended stays ended.
+- A single date that was cancelled or moved in the calendar is no longer busy at its old time.
+- A series every two weeks on several weekdays now keeps the right weeks.
+- Times from Outlook calendars are now read. Outlook uses its own time zone names, which earlier versions did not know, so those events looked free.
+- An event that falls in the hour the clocks skip in spring is busy an hour later. Before, that date was left out.
+- Repeating all-day events now end at local midnight. Earlier versions could accept a booking in the last hour of a 25-hour day, or refuse one in the first hour after a 23-hour day.
+- Events that give a length instead of an end, and extra dates added to an event, are read as well.
+
+You may see more busy times than before. If you set availability to refuse, Glove now refuses bookings it used to accept there.
+
+**Morning brief**
+
+The owner’s Morning brief now keeps an unreported visit for exactly 14 local dates. For two weeks after a clock change, earlier versions dropped the oldest date an hour before midnight in autumn, and kept a 15th for an hour after midnight in spring. No record was changed.
+
+**Commissions in Reports**
+
+Reports now says when commissions are unavailable, and why. Earlier versions hid the section, or could leave another week’s amounts on screen. Payroll files were not affected.
+
+**Connecting your own agent**
+
+The Claude Code command on the key page no longer contains the key. It asks for the key at a hidden prompt, and each new key gets its own connection name. Keys and connections you already have keep working.
+
+**Update from 0.1.22**
+
+Back up, then install and build 0.1.23 on the same stores. There is no migration. If you come from 0.1.21 or older, follow the 0.1.22 notes too: ask technicians to open Glove online once in the same browser, look through **Late evidence to review**, and check visits that were moved and then completed from a phone.
+
+**Limits**
+
+- Monthly and yearly events are still read at their first date only. The technician’s page says how many there are. Enter such days as time off.
+- Glove reads a calendar address only when someone presses **Read calendar now**, and 90 days ahead. Read it again after changes.
+- An event with an unusual custom time zone name is still not read. Compare the first reading with the calendar.
+- We tested with invented calendars and records on local databases. We did not test a live Google or Outlook calendar or a hosted installation.
+
+**Return to 0.1.22**
+
+Use signed 0.1.22 on the same stores. Restore or replay nothing. The faults above return, and each calendar must be read again after the switch. Make no new Claude Code connection there, because its command contains the key. Phones and booking revisions work the same in both versions. Before going further back to 0.1.21, read the return steps in the 0.1.22 notes.
+
 ## 0.1.22 (27 Dec 2026)
 
 Work a technician saved with no signal now stays with the booking it was done for. Before, if dispatch moved a visit away and back to the same hours, an older booking’s work could finish the new one and create its service report.

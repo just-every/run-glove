@@ -27,14 +27,25 @@ your phone or your customers' texts.
      bank statement without recording it. It opens no tool that changes anything.
    - **Look and work** also does the office work in the table below. Your policy
      decides which of it waits for your yes. A key never gives that yes.
-3. Copy the key, or the ready line for Claude Code or Codex. **It is shown once.**
+3. Connect your agent. **The key is shown once.** Keep it out of chats and shared files.
+   - **Claude Code.** Run the whole block in an interactive Bash or zsh terminal. Wait
+     for **Paste key (hidden)**, then copy **Key** from the page, paste it there and
+     press Enter. Nothing shows as you paste. Never paste the key at a shell prompt. If
+     `claude mcp add-json --help` does not offer `-` for standard input, update Claude Code.
+   - **Codex.** Add the lines to `~/.codex/config.toml`. They hold the key.
+   - **Any other MCP client** takes the address and sends the key as a bearer token.
+
+Both clients keep the key in plain text in your user settings, so protect those and
+their backups.
 
 Making a key needs a fresh sign-in by mail. In a Glove linked to a Business, open
 Glove from the Business instead. A Glove that sends no mail and has no Business asks
 for nothing more than the owner's session. The key works until its end date, until
 you press **Stop** beside it, or until your account or role changes. A stopped or
-unknown key gets **401**. **Pause** holds every agent, also this one. Both keys call
-their connection `glove`, so on one computer remove the first before adding another.
+unknown key gets **401**. **Pause** holds every agent, also this one. Each new key is a
+new agent with its own connection name. **Stop** does not remove the old connection from
+your client: check its address and name, then use `claude mcp remove --scope user NAME`,
+or delete its lines from the Codex file. Connections made before 0.1.23 are called `glove`.
 
 The page also lists what your policy lets an agent do without asking you. Without a
 Business, approving a price is not among it until your own policy allows that: see

@@ -24,6 +24,7 @@ test('DATA-002, DATA-009, DATA-010 / DISP-004: busy time from a technician\'s ca
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261109T090000', 'DTEND;TZID=Australia/Sydney:20261109T100000', 'STATUS:CANCELLED', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261110T090000', 'DTEND;TZID=Australia/Sydney:20261110T100000', 'RRULE:FREQ=WEEKLY;COUNT=3', 'END:VEVENT',
     'BEGIN:VEVENT', 'DTSTART;TZID=Australia/Sydney:20261111T150000', 'DTEND;TZID=Australia/Sydney:20261111T160000', 'RRULE:FREQ=MONTHLY', 'END:VEVENT',
+    'BEGIN:VEVENT', 'DTSTART;TZID=AUS Eastern Standard Time:20240903T160000', 'DTEND;TZID=AUS Eastern Standard Time:20240903T170000', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU', 'EXDATE;TZID=AUS Eastern Standard Time:20261124T160000', 'END:VEVENT',
     'END:VCALENDAR'].join('\r\n'))
 
   // Only the owner or Tom himself sets Tom's calendar.
@@ -38,7 +39,7 @@ test('DATA-002, DATA-009, DATA-010 / DISP-004: busy time from a technician\'s ca
   for (const other of [b.priyaPerson.cookie, b.dispatcher.cookie, b.office.cookie]) assert.equal((await door(other)).status, 403)
 
   const read = await b.dispatcher.run('technician.calendarRead', { technicianId: b.tom.id })
-  assert.equal(read.calendar.busy.length, 9, JSON.stringify(read.calendar.busy))
+  assert.equal(read.calendar.busy.length, 14, JSON.stringify(read.calendar.busy))
   assert.equal(read.calendar.unexpanded, 1)
   assert.ok(!JSON.stringify(read).includes('dentist'), 'busy spans carry no titles')
 
@@ -50,6 +51,9 @@ test('DATA-002, DATA-009, DATA-010 / DISP-004: busy time from a technician\'s ca
   // Every Sunday off, first on the 23-hour day the clocks went forward, still holds each later Sunday to midnight.
   await book('2026-11-08', '23:15', '23:45')
   await book('2026-11-17', '09:00', '09:30')
+  // Every second Tuesday from an Outlook calendar, begun two years ago, is still busy, without the one date it cancelled.
+  assert.match((await book('2026-11-10', '16:15', '16:45')).message, /Tom B\.'s calendar shows busy time/)
+  assert.ok(!read.calendar.busy.some(x => x.start.startsWith('2026-11-24T05:')))
   await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.tom.id, date: '2026-11-06', start: '09:00', end: '10:00' })
   await b.dispatcher.run('visit.book', { jobId: job.id, technicianId: b.tom.id, date: '2026-11-03', start: '11:00', end: '12:00' })
 

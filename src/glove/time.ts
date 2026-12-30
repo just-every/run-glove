@@ -10,8 +10,16 @@ export function validZone(zone: unknown): string {
   return zone
 }
 
+// Making a formatter costs far more than using it, and a calendar feed needs thousands of times.
+const formats = new Map<string, Intl.DateTimeFormat>()
+function format(zone: string) {
+  let made = formats.get(zone)
+  if (!made) formats.set(zone, made = new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }))
+  return made
+}
+
 function parts(instant: number, zone: string) {
-  const values = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(instant).map(p => [p.type, p.value]))
+  const values = Object.fromEntries(format(zone).formatToParts(instant).map(p => [p.type, p.value]))
   return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}` }
 }
 
